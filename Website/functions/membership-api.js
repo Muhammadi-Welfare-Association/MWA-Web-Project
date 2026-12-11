@@ -14,6 +14,8 @@ async function handle(req,res,{db,getAuth,origins,allowImportUpload=false,allowP
   if(!current)fail(403,'Explicit membership access is required.');
   const actor={...current,token},path=req.path.replace(/^\/api\/membership/,'').replace(/\/$/,'')||'/';
   if(path.startsWith('/payments')&&!allowPayments)fail(404,'Use the dedicated membership payment service.');
+  if(path==='/payments/fee-review-preview'&&req.method==='POST')return res.json(await require('./membership-fee-rollover').preview(db,actor,req.body||{}));
+  if(path==='/payments/fee-review'&&req.method==='POST')return res.json(await require('./membership-fee-rollover').issue(db,actor,req.body||{}));
   if(path==='/payments/close-stripe'&&req.method==='POST'){if(!stripe)fail(503,'Stripe reconciliation is not configured.');return res.json(await require('./membership-stripe').closeUnpaid(db,actor,stripe,req.body?.applicationId,paymentOptions));}
   if(path==='/payments'&&req.method==='GET')return res.json(await require('./membership-payment-store').pending(db,actor,req.query?.after));
   if(path==='/payments/verify-manual'&&req.method==='POST')return res.json(await require('./membership-payment-store').verifyManual(db,actor,req.body||{}));

@@ -19,3 +19,7 @@ test('own applicant status explains the mandatory personal meeting without priva
  const pending=render({kind:'non-member',canReadMemberDetails:false,application:{state:'in_person_review_required',inPersonReviewRequired:true,secretaryMeeting:{notes:'PRIVATE-NOTES'},referrals:[{referrerNameSnapshot:'PRIVATE-REFEREE'}]},benefits:[]});assert.match(pending,/come to MWA personally/);assert.match(pending,/both referees are entered and verified/);assert.doesNotMatch(pending,/PRIVATE-NOTES|PRIVATE-REFEREE|Your membership<\/h3>/);
  const met=render({kind:'non-member',canReadMemberDetails:false,application:{state:'pending_referral_verification',inPersonReviewRequired:false},benefits:[]});assert.doesNotMatch(met,/come to MWA personally/);
 });
+
+test('unpaid carried approval requires officer fee review without exposing payment or member controls',()=>{
+ const html=render({kind:'non-member',canReadMemberDetails:false,application:{state:'approved_pending_payment',inPersonReviewRequired:false,feeReviewRequired:true,paymentDue:{currency:'AUD',totalCents:14000,periodStartDate:'2026-07-01',periodEndDate:'2027-06-30'},paymentMethods:{stripe:true,manual:true}},membership:{membershipNumber:'PRIVATE'},benefits:[{id:'secret',title:'PRIVATE-BENEFIT'}]});assert.match(html,/EC approval is retained/);assert.match(html,/officer must review and issue/);assert.doesNotMatch(html,/Pay securely with Stripe|Check Stripe payment status|PRIVATE|Submit membership application|come to MWA personally/);
+});

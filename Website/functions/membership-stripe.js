@@ -65,7 +65,7 @@ async function ensureSession(db,stripe,checkout){
  await db.runTransaction(async tx=>{const ref=db.doc('_membershipStripeCheckouts/'+checkout.applicationId),current=await tx.get(ref);if(current.data()?.attemptId!==checkout.attemptId)M.fail(409,'Checkout changed.');if(!['activated','payment-review-required'].includes(current.data().status))tx.update(ref,{sessionId:session.id,sessionUrl:session.url||null,status:session.status==='expired'?'expired-unpaid':'open'});});return session;
 }
 async function checkout(db,who,stripe,{enabled=process.env.MWA_MEMBERSHIP_STRIPE_ENABLED==='true',mode='test',site='https://refreshed.muhammadiwelfare.org.au',allowTestActivation=false,now=Date.now()}={}){
- if(!enabled)M.fail(503,'Membership Stripe checkout is not enabled.');const own=await ownerApplication(db,who),ref=db.doc('_membershipStripeCheckouts/'+own.applicationId);let previous=(await ref.get()).data();
+ if(!enabled)M.fail(503,'Membership Stripe checkout is not enabled.');const own=await ownerApplication(db,who),ref=db.doc('_membershipStripeCheckouts/'+own.applicationId);if(own.app.state==='approved_pending_payment')await db.runTransaction(tx=>Payments.context(db,tx,own.applicationId,{now}));let previous=(await ref.get()).data();
  if(previous&&!['closed-unpaid','expired-unpaid'].includes(previous.status)){
   const session=await ensureSession(db,stripe,previous);const result=await fulfill(db,own.applicationId,session,previous,{mode,allowTestActivation,now});if(result.activated||result.status==='payment-review-required')return result;if(session.status==='open')return {status:'checkout-ready',url:checkoutUrl(session.url)};if(!['expired-unpaid','awaiting-payment'].includes(result.status))return result;previous={...previous,status:'expired-unpaid'};
  }
