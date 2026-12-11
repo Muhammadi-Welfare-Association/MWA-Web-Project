@@ -45,6 +45,13 @@
           }
         },
         {
+          "source": "/api/membership/import-staging/upload",
+          "function": {
+            "functionId": "membershipImportApi",
+            "region": "australia-southeast1"
+          }
+        },
+        {
           "source": "/api/**",
           "function": {
             "functionId": "websiteCmsApi",

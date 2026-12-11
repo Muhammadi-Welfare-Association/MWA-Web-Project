@@ -28,3 +28,6 @@
 
 .membership-admin textarea{font:inherit;color:var(--ink);background:var(--surface);border:1px solid var(--line);border-radius:.5em;padding:.65em .85em;max-width:100%;width:100%;min-width:0;min-height:6em;box-sizing:border-box;resize:vertical}
 .membership-admin :is(textarea,select):focus-visible{outline:2px solid var(--primary);outline-offset:3px}
+
+.membership-staging-jobs :is(th,td),.membership-staging-preview :is(th,td){min-width:9em}
+.membership-staging-jobs :is(th,td):first-child{min-width:15em}

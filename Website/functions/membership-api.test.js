@@ -20,3 +20,9 @@ test('mutation requires allowed origin, JSON and bounded payload; no unexpected 
  for(const change of [{get:()=>''},{is:()=>false},{body:{rows:'x'.repeat(500001)}}]){const e=env();Object.assign(e.req,{method:'POST'},change);await handle(e.req,e.res,e.options);assert.ok([403,413].includes(e.res.code));}
  const e=env();await handle(e.req,e.res,e.options);assert.equal(e.res.code,503);assert.doesNotMatch(e.res.body.error,/Unauthorised data read/);
 });
+
+test('large workbook upload is isolated, bounded and default-off',async()=>{
+ const direct=env(['membership-community','membership-admin']);direct.req.path='/api/membership/import-staging/upload';direct.req.method='POST';direct.req.body={};await handle(direct.req,direct.res,direct.options);assert.equal(direct.res.code,404);
+ const dedicated=env(['membership-community','membership-admin']);dedicated.req.path='/api/membership/import-staging/upload';dedicated.req.method='POST';dedicated.req.body={workbookBase64:'x'.repeat(3000001)};dedicated.options.allowImportUpload=true;await handle(dedicated.req,dedicated.res,dedicated.options);assert.equal(dedicated.res.code,413);
+ await assert.rejects(require('./import-staging').stage(null,{}, {},{enabled:false}),{status:503});
+});

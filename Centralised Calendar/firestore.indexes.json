@@ -541,6 +541,9 @@
     }
   ],
   "fieldOverrides": [
+    { "collectionGroup": "_membershipImportStaging", "fieldPath": "expiresAt", "ttl": true, "indexes": [{ "order": "ASCENDING", "queryScope": "COLLECTION" }] },
+    { "collectionGroup": "_membershipImportStaging", "fieldPath": "data", "indexes": [] },
+    { "collectionGroup": "_membershipImportLimits", "fieldPath": "expiresAt", "ttl": true, "indexes": [] },
     { "collectionGroup": "responses", "fieldPath": "eventId", "indexes": [{ "order": "ASCENDING", "queryScope": "COLLECTION" }, { "order": "DESCENDING", "queryScope": "COLLECTION" }, { "arrayConfig": "CONTAINS", "queryScope": "COLLECTION" }, { "order": "ASCENDING", "queryScope": "COLLECTION_GROUP" }] },
     { "collectionGroup": "_bookingVerificationChallenges", "fieldPath": "expiresAt", "ttl": true, "indexes": [] },
     { "collectionGroup": "_bookingVerificationSessions", "fieldPath": "expiresAt", "ttl": true, "indexes": [] },

@@ -22,6 +22,14 @@ exports.galleryUploadApi=onRequest({region:'australia-southeast1',memory:'1GiB',
  try{return await require('./gallery-api').handle(req,res,{db,editorFor,origins});}
  catch(e){return res.status(e.status||503).json({error:e.status?e.message:'Gallery upload is temporarily unavailable.'});}
 });
+// Workbook parsing is isolated from CMS and mailbox secrets and has bounded upload memory.
+exports.membershipImportApi=onRequest({region:'australia-southeast1',memory:'1GiB',maxInstances:2,concurrency:1,timeoutSeconds:120},async(req,res)=>{
+ if(req.path!=='/api/membership/import-staging/upload')return res.status(404).json({error:'Import upload route not found.'});
+ return require('./membership-api').handle(req,res,{db,getAuth,origins,allowImportUpload:true});
+});
+exports.membershipImportCleanup=require('firebase-functions/v2/scheduler').onSchedule({schedule:'every 5 minutes',region:'australia-southeast1',timeoutSeconds:120,maxInstances:1,concurrency:1,retryCount:3},async()=>{
+ let total=0,result;for(let page=0;page<10;page++){result=await require('./import-staging').cleanup(db);total+=result.deleted;if(!result.more)break;}console.info('Membership staging cleanup',{deleted:total,more:result.more});
+});
 // Community password verification runs without CMS, R2 or mailbox secrets.
 exports.communityPasswordApi=onRequest({region:'australia-southeast1',maxInstances:2,concurrency:10,timeoutSeconds:30,...(process.env.MWA_COMMUNITY_AUTH_SERVICE_ACCOUNT?{serviceAccount:process.env.MWA_COMMUNITY_AUTH_SERVICE_ACCOUNT}:{})},async(req,res)=>{
  res.set('Cache-Control','no-store');res.set('X-Content-Type-Options','nosniff');

@@ -1,0 +1,64 @@
+'use strict';
+const {Timestamp}=require('firebase-admin/firestore');
+const M=require('./community-identity'),Store=require('./community-store'),Workbook=require('./import-workbook');
+const RETENTION_MS=7*86400000,CHUNK=128*1024,SCHEMA='membership-preview-v1',grants=['membership-community','membership-admin'];
+const valid=value=>M.validId(value)?value:M.fail(400,'Choose a valid staging request.');
+const parts=bytes=>Array.from({length:Math.ceil(bytes.length/CHUNK)},(_,i)=>bytes.subarray(i*CHUNK,(i+1)*CHUNK));
+function assertJob(job,actor,now){if(!job||job.actorUid!==actor.uid)M.fail(404,'Import staging job not found.');if(job.status!=='staged'||job.expiresAt.toMillis()<=now)M.fail(410,'This staging job expired or was discarded. Upload the workbook again with a new request.');}
+function preview(rows,snapshot,mode){
+ let candidates=0;for(const row of rows){const matches=M.candidateMatches(row,snapshot.people,snapshot.memberships);candidates+=matches.candidates.length;if(matches.candidates.length>20||candidates>2000)M.fail(422,'This workbook needs a dedicated duplicate review; no partial match universe was returned.');}
+ const result=M.preview(rows,snapshot.people,snapshot.memberships);
+ return {...result,items:result.items.map((r,i)=>({...r,worksheetRow:rows[i].worksheetRow,proposedAction:r.status==='invalid'||r.status==='review-required'?'review':r.status==='no-match'?(mode==='update'?'skip-no-match':'propose-create'):(mode==='create'?'skip-existing':'propose-update')})),scope:{people:snapshot.people.length,memberships:snapshot.memberships.length},generation:snapshot.generation};
+}
+function metadata(id,j,now){return {jobId:id,mode:j.mode,templateVersion:j.templateVersion,createdAt:j.createdAt.toDate().toISOString(),expiresAt:j.expiresAt.toDate().toISOString(),status:j.status==='staged'&&j.expiresAt.toMillis()<=now?'expired':j.status,counts:j.counts,fileHash:j.fileHash};}
+async function stage(db,actor,input,{now=Date.now(),enabled=process.env.MWA_MEMBERSHIP_IMPORT_STAGING_ENABLED==='true'}={}){
+ if(!enabled)M.fail(503,'Membership import staging is not configured.');
+ await Store.requireAccess(db,actor,grants);valid(input.requestId);
+ if(!['create','update','upsert'].includes(input.mode))M.fail(400,'Choose create, update or upsert mode.');
+ const bytes=Workbook.decode(input.workbookBase64),fileHash=Workbook.digest(bytes),jobId=M.hash([actor.uid,input.requestId]),ref=db.doc('membershipImportJobs/'+jobId),old=await ref.get();
+ if(old.exists){assertJob(old.data(),actor,now);if(old.data().fileHash!==fileHash||old.data().mode!==input.mode)M.fail(409,'The staging request was already used for a different workbook or mode.');return get(db,actor,jobId,{now});}
+ const rate=await db.doc('_membershipImportLimits/'+actor.uid).get();if(rate.exists&&now-rate.data().windowStart<86400000&&rate.data().count>=10)M.fail(429,'The daily workbook staging limit has been reached.');
+ const parsed=await Workbook.parse(bytes),snapshot=await Store.inventory(db),result=preview(parsed.rows,snapshot,input.mode);
+ const rowBytes=Buffer.from(JSON.stringify(parsed.rows)),fileParts=parts(bytes),rowParts=parts(rowBytes),rowHash=Workbook.digest(rowBytes),expiresAt=Timestamp.fromMillis(now+RETENTION_MS),createdAt=Timestamp.fromMillis(now);
+ await db.runTransaction(async tx=>{
+  await Store.requireAccess(db,actor,grants,tx);
+  const [previous,state,rate]=await Promise.all([tx.get(ref),tx.get(db.doc('_communityState/identity')),tx.get(db.doc('_membershipImportLimits/'+actor.uid))]);
+  if(previous.exists){assertJob(previous.data(),actor,now);if(previous.data().fileHash!==fileHash||previous.data().mode!==input.mode)M.fail(409,'The staging request was already used.');return;}
+  if((state.data()?.generation||0)!==snapshot.generation)M.fail(409,'Community identities changed. Stage the workbook again.');
+  const period=rate.exists&&now-rate.data().windowStart<86400000?rate.data():{windowStart:now,count:0};if(period.count>=10)M.fail(429,'The daily workbook staging limit has been reached.');
+  const chunkIds=[];for(const [kind,chunks] of [['file',fileParts],['rows',rowParts]])for(const [index,data] of chunks.entries()){
+   const chunkId=jobId+'-'+kind+'-'+index;chunkIds.push(chunkId);tx.create(db.doc('_membershipImportStaging/'+chunkId),{jobId,kind,index,data,expiresAt});
+  }
+  tx.create(ref,{actorUid:actor.uid,status:'staged',mode:input.mode,templateVersion:SCHEMA,fileHash,rowHash,chunkIds,rowChunks:rowParts.length,createdAt,expiresAt,counts:result.counts,generation:snapshot.generation});
+  tx.set(db.doc('_membershipImportLimits/'+actor.uid),{windowStart:period.windowStart,count:period.count+1,expiresAt});
+  tx.create(db.collection('auditLog').doc(),{module:'membership',action:'membership.import_staged',userId:actor.uid,jobId,fileHash,mode:input.mode,templateVersion:SCHEMA,counts:result.counts,timestamp:createdAt.toDate().toISOString()});
+ });
+ return get(db,actor,jobId,{now});
+}
+async function get(db,actor,jobId,{now=Date.now()}={}){
+ await Store.requireAccess(db,actor,grants);valid(jobId);const ref=db.doc('membershipImportJobs/'+jobId),snap=await ref.get(),job=snap.data();assertJob(job,actor,now);
+ const chunks=await Promise.all(Array.from({length:job.rowChunks},(_,i)=>db.doc('_membershipImportStaging/'+jobId+'-rows-'+i).get()));
+ if(chunks.some((c,i)=>!c.exists||c.data().jobId!==jobId||c.data().index!==i||c.data().expiresAt.toMillis()<=now))M.fail(410,'Staged rows are unavailable. Upload the workbook again.');
+ const bytes=Buffer.concat(chunks.map(c=>c.data().data));if(Workbook.digest(bytes)!==job.rowHash)M.fail(409,'Staged rows failed their integrity check. Upload the workbook again.');
+ const rows=JSON.parse(bytes.toString('utf8')),snapshot=await Store.inventory(db),result=preview(rows,snapshot,job.mode);
+ await Store.requireAccess(db,actor,grants);const current=await ref.get();assertJob(current.data(),actor,Date.now());
+ await db.collection('auditLog').add({module:'membership',action:'membership.import_staging_viewed',userId:actor.uid,jobId,count:rows.length,timestamp:new Date().toISOString()});
+ return {...metadata(jobId,job,now),preview:result,notice:'Staged for seven days. This is a current identity preview only; no import or merge has been committed.'};
+}
+async function list(db,actor,after='',{now=Date.now()}={}){
+ await Store.requireAccess(db,actor,grants);if(after)valid(after);let q=db.collection('membershipImportJobs').where('actorUid','==',actor.uid).orderBy('__name__');if(after)q=q.startAfter(after);const snap=await q.limit(51).get();await Store.requireAccess(db,actor,grants);await db.collection('auditLog').add({module:'membership',action:'membership.import_jobs_viewed',userId:actor.uid,count:Math.min(snap.size,50),timestamp:new Date().toISOString()});return {items:snap.docs.slice(0,50).map(d=>metadata(d.id,d.data(),now)),next:snap.size>50?snap.docs[49].id:null};
+}
+async function discard(db,actor,input){
+ valid(input.jobId);return db.runTransaction(async tx=>{
+  await Store.requireAccess(db,actor,grants,tx);const ref=db.doc('membershipImportJobs/'+input.jobId),doc=await tx.get(ref),job=doc.data();if(!job||job.actorUid!==actor.uid)M.fail(404,'Import staging job not found.');
+  if(job.status==='discarded')return {status:'discarded'};
+  for(const id of job.chunkIds)tx.delete(db.doc('_membershipImportStaging/'+valid(id)));
+  tx.update(ref,{status:'discarded',discardedAt:Timestamp.now()});tx.create(db.collection('auditLog').doc(),{module:'membership',action:'membership.import_staging_discarded',userId:actor.uid,jobId:input.jobId,timestamp:new Date().toISOString()});return {status:'discarded'};
+ });
+}
+async function cleanup(db,{now=Date.now(),limit=400}={}){
+ // Flat independently expiring chunks avoid orphaned subcollections, including failed jobs.
+ const snap=await db.collection('_membershipImportStaging').where('expiresAt','<=',Timestamp.fromMillis(now)).orderBy('expiresAt').limit(Math.min(limit,400)).get();
+ const batch=db.batch();for(const doc of snap.docs)batch.delete(doc.ref);if(snap.size)await batch.commit();return {deleted:snap.size,more:snap.size===Math.min(limit,400)};
+}
+module.exports={stage,get,list,discard,cleanup,preview,RETENTION_MS,CHUNK};

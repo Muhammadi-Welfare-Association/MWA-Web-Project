@@ -2,17 +2,21 @@
 const {resolveAdmin}=require('./moduleAccess');
 const Store=require('./community-store');
 const {fail}=require('./community-identity');
-async function handle(req,res,{db,getAuth,origins}){
+async function handle(req,res,{db,getAuth,origins,allowImportUpload=false}){
  res.set('Cache-Control','no-store');res.set('X-Content-Type-Options','nosniff');
  try{
   if(!['GET','POST'].includes(req.method))fail(405,'Method not allowed.');
   if(req.method==='POST'&&(!origins.has(req.get('Origin'))||!req.is('application/json')))fail(403,'Use the MWA website and JSON requests.');
-  if(req.method==='POST'&&Buffer.byteLength(JSON.stringify(req.body||{}))>500000)fail(413,'Preview upload is too large.');
+  if(req.method==='POST'&&Buffer.byteLength(JSON.stringify(req.body||{}))>(allowImportUpload?3000000:500000))fail(413,'Preview upload is too large.');
   const bearer=/^Bearer (.+)$/.exec(req.get('Authorization')||'');if(!bearer)fail(401,'Admin sign-in required.');
   let token;try{token=await getAuth().verifyIdToken(bearer[1],true);}catch{fail(401,'Your session expired. Sign in again.');}
   const current=await resolveAdmin(db,token.uid,token);
   if(!current)fail(403,'Explicit membership access is required.');
   const actor={...current,token},path=req.path.replace(/^\/api\/membership/,'').replace(/\/$/,'')||'/';
+  if(path==='/import-staging/upload'&&req.method==='POST'){if(!allowImportUpload)fail(404,'Use the dedicated workbook upload route.');return res.status(201).json(await require('./import-staging').stage(db,actor,req.body||{}));}
+  if(path==='/import-staging'&&req.method==='GET')return res.json(await require('./import-staging').list(db,actor,req.query?.after));
+  if(path==='/import-staging/preview'&&req.method==='POST')return res.json(await require('./import-staging').get(db,actor,req.body?.jobId));
+  if(path==='/import-staging/discard'&&req.method==='POST')return res.json(await require('./import-staging').discard(db,actor,req.body||{}));
   if(path==='/claim-review/preview'&&req.method==='POST')return res.json(await require('./claim-review').preview(db,actor,req.body||{}));
   if(path==='/claim-review/decision'&&req.method==='POST')return res.json(await require('./claim-review').resolve(db,actor,req.body||{},getAuth()));
   if(path==='/claim-reviews'&&req.method==='GET')return res.json(await require('./membership-review').claims(db,actor,req.query?.after));

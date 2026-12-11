@@ -151,6 +151,8 @@ service cloud.firestore {
     match /_membershipReferrerLimits/{path=**} { allow read, write: if false; }
     match /_membershipReferrerSearch/{path=**} { allow read, write: if false; }
     match /_membershipDecisions/{path=**} { allow read, write: if false; }
+    match /_membershipImportStaging/{path=**} { allow read, write: if false; }
+    match /_membershipImportLimits/{path=**} { allow read, write: if false; }
     match /_membershipNumbers/{path=**} { allow read, write: if false; }
     // ── Audit log ────────────────────────────────────────────────────────────
     // Admin-only, and only ever written by Cloud Functions (Admin SDK).
