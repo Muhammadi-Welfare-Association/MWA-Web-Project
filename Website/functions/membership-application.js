@@ -1,6 +1,6 @@
 'use strict';
 const {randomUUID}=require('node:crypto');
-const M=require('./community-identity'),Store=require('./my-mwa-store');
+const M=require('./community-identity'),Store=require('./my-mwa-store'),Model=require('./my-mwa-model');
 const counts={two_known:2,one_known:1,assistance_needed:0};
 function searchTokens(record,profile){
  const tokens=new Set(['number:'+M.hash(String(record.membershipNumber||''))]);
@@ -13,9 +13,9 @@ async function account(db,who){const result=await Store.session(db,who);if(resul
 async function nominee(db,id){
  if(!M.validId(id))return null;
  const snap=await db.doc('memberships/'+id).get(),record=snap.data();
- if(!record||!['approved','active'].includes(record.status)||!M.validId(record.admissionDecisionId)||!M.validId(record.personId))return null;
+ if(!record||!['ordinary','honorary'].includes(record.category)||!['approved','active'].includes(record.status)||!M.validId(record.admissionDecisionId)||!M.validId(record.personId))return null;
  const decision=await db.doc('_membershipDecisions/'+record.admissionDecisionId).get();
- if(decision.data()?.state!=='approved'||decision.data()?.personId!==record.personId||decision.data()?.membershipId!==id)return null;
+ if(!Model.admissionVerified({...record,id},decision.data(),record.personId))return null;
  const person=await db.doc('communityPeople/'+record.personId).get();if(!person.exists||person.data().mergedInto)return null;
  return {...record,id,referrerNameSnapshot:[person.data().profile?.firstName,person.data().profile?.lastName].filter(Boolean).join(' ').trim()};
 }
@@ -40,11 +40,13 @@ async function findNominees(db,personId,query,{usageId,budget=20,fullMember=fals
  return {items,notice:'Nomination only. The Secretary must check eligibility and verify each referral; no member contact information is disclosed.'};
 }
 async function submit(db,who,input){
+ if(input?.category!==undefined&&input.category!=='ordinary')M.fail(400,'Only Ordinary membership can be applied for. Honorary membership is awarded, not applied for.');
  const self=await account(db,who),count=counts[input?.pathway],ids=input?.referrerMembershipIds;
  if(count===undefined||!Array.isArray(ids)||ids.length!==count||new Set(ids).size!==ids.length||ids.some(id=>!M.validId(id)))M.fail(400,'Choose the required number of distinct nominees for this pathway.');
  if(input.declarationAccepted!==true)M.fail(400,'Confirm your application declaration.');
  const nominations=[];
  for(const id of ids){const member=await nominee(db,id);if(!member||!member.referrerNameSnapshot||member.personId===self.personId)M.fail(400,'Choose distinct existing member nominees other than yourself.');nominations.push(member);}
+ if(nominations.length===2&&!nominations.some(member=>member.category==='ordinary'))M.fail(400,'At least one referee must be a current Ordinary Member under clause 5.1.');
  if(new Set(nominations.map(member=>member.personId)).size!==nominations.length)M.fail(400,'Two different people must provide the referrals.');
  const applicationId=randomUUID(),index=db.doc('_membershipApplicantIndex/'+self.personId);
  return db.runTransaction(async tx=>{
@@ -53,10 +55,10 @@ async function submit(db,who,input){
   if(current.exists){return {applicationId:current.data().applicationId,state:current.data().state,replayed:true};}
   if(memberships.size)M.fail(409,'Your membership record needs review before another application can be created.');
   const reviewed=[];
-  for(const member of nominations){const ref=await tx.get(db.doc('memberships/'+member.id)),decision=await tx.get(db.doc('_membershipDecisions/'+member.admissionDecisionId)),person=await tx.get(db.doc('communityPeople/'+member.personId));if(ref.data()?.personId!==member.personId||!['approved','active'].includes(ref.data()?.status)||ref.data()?.admissionDecisionId!==member.admissionDecisionId||decision.data()?.state!=='approved'||decision.data()?.personId!==member.personId||decision.data()?.membershipId!==member.id||!person.exists||person.data().mergedInto)M.fail(409,'A nominee changed. Review your selection.');reviewed.push(member.id);}
+  for(const member of nominations){const ref=await tx.get(db.doc('memberships/'+member.id)),decision=await tx.get(db.doc('_membershipDecisions/'+member.admissionDecisionId)),person=await tx.get(db.doc('communityPeople/'+member.personId));if(!Model.admissionVerified({...ref.data(),id:member.id},decision.data(),member.personId)||ref.data()?.personId!==member.personId||!['approved','active'].includes(ref.data()?.status)||ref.data()?.admissionDecisionId!==member.admissionDecisionId||decision.data()?.state!=='approved'||decision.data()?.personId!==member.personId||decision.data()?.membershipId!==member.id||!person.exists||person.data().mergedInto)M.fail(409,'A nominee changed. Review your selection.');reviewed.push(member.id);}
   const state=count<2?'referral_assistance_required':'in_person_review_required',createdAt=new Date().toISOString();
-  const referrals=[0,1].map(slot=>({slot:slot+1,referrerMembershipId:reviewed[slot]||null,referrerPersonId:nominations[slot]?.personId||null,referrerNameSnapshot:nominations[slot]?.referrerNameSnapshot||null,referrerMembershipNumber:nominations[slot]?.membershipNumber||null,verificationStatus:reviewed[slot]?'pending':'assistance_requested',nominationSource:'applicant'}));
-  tx.create(db.doc('membershipApplications/'+applicationId),{applicationId,applicantPersonId:self.personId,applicantUid:who.uid,profileSnapshot:person.data().profile,state,referralPathway:input.pathway,referrals,declarationAcceptedAt:createdAt,submittedAt:createdAt,revision:1});
+  const referrals=[0,1].map(slot=>({slot:slot+1,referrerMembershipId:reviewed[slot]||null,referrerCategorySnapshot:nominations[slot]?.category||null,referrerPersonId:nominations[slot]?.personId||null,referrerNameSnapshot:nominations[slot]?.referrerNameSnapshot||null,referrerMembershipNumber:nominations[slot]?.membershipNumber||null,verificationStatus:reviewed[slot]?'pending':'assistance_requested',nominationSource:'applicant'}));
+  tx.create(db.doc('membershipApplications/'+applicationId),{applicationId,category:'ordinary',applicantPersonId:self.personId,applicantUid:who.uid,profileSnapshot:person.data().profile,state,referralPathway:input.pathway,referrals,declarationAcceptedAt:createdAt,submittedAt:createdAt,revision:1});
   tx.create(index,{applicationId,state,inPersonReviewRequired:true,createdAt});
   tx.create(db.collection('auditLog').doc(),{module:'membership',action:'membership.application_submitted',applicationId,personId:self.personId,userId:who.uid,nomineeCount:count,timestamp:createdAt});
   return {applicationId,state,replayed:false};

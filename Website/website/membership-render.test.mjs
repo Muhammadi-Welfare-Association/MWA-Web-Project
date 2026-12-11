@@ -10,7 +10,7 @@ const bundle=await build({entryPoints:[path.join(directory,'MembershipAdmin.jsx'
 }}]});
 const module={exports:{}};new Function('require','module','exports',bundle.outputFiles[0].text)(createRequire(import.meta.url),module,module.exports);
 test('membership screen requires explicit grants; legacy members and finance/export alone see no directory controls',()=>{
- for(const grants of [[],['members'],['membership-finance'],['membership-export']]){
+ for(const grants of [[],['members'],['membership-export']]){
   globalThis.__membershipSession={isAdmin:true,canAccess:id=>grants.includes(id)};
   const html=renderToStaticMarkup(React.createElement(module.exports.default));assert.match(html,/do not have assigned membership access/);assert.doesNotMatch(html,/Save person|Preview workbook/);
  }
@@ -23,4 +23,8 @@ test('community and register scopes render independently in the existing admin s
   assert.equal(html.includes('Migration preview'),grants.length===2);
  }
  delete globalThis.__membershipSession;
+});
+
+test('an authorised financial scope exposes fee settings without community directory controls',()=>{
+ globalThis.__membershipSession={isAdmin:true,canAccess:id=>id==='membership-finance'};const html=renderToStaticMarkup(React.createElement(module.exports.default));assert.match(html,/Membership fees/);assert.doesNotMatch(html,/Save person|Community people|Identity assistance requests/);delete globalThis.__membershipSession;
 });

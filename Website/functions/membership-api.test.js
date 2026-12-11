@@ -26,3 +26,7 @@ test('large workbook upload is isolated, bounded and default-off',async()=>{
  const dedicated=env(['membership-community','membership-admin']);dedicated.req.path='/api/membership/import-staging/upload';dedicated.req.method='POST';dedicated.req.body={workbookBase64:'x'.repeat(3000001)};dedicated.options.allowImportUpload=true;await handle(dedicated.req,dedicated.res,dedicated.options);assert.equal(dedicated.res.code,413);
  await assert.rejects(require('./import-staging').stage(null,{}, {},{enabled:false}),{status:503});
 });
+
+test('CMS cannot broker membership payment actions',async()=>{
+ for(const path of ['/payments','/payments/verify-manual','/payments/close-stripe']){const e=env(['membership-finance']);e.docs['adminAllowlist/test@example.invalid'].membershipOffice='treasurer';e.req.path='/api/membership'+path;await handle(e.req,e.res,e.options);assert.equal(e.res.code,404);}
+});

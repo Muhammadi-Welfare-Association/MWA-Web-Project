@@ -19,10 +19,16 @@ function registration(input,who){
  const profile=M.cleanProfile({...input.profile,email:who.email,mobile:who.mobile});
  return profile;
 }
-function membershipProjection(record,decision,personId){
- const approved=!!record&&record.personId===personId&&['approved','active'].includes(record.status)&&!!decision&&decision.state==='approved'&&decision.personId===personId&&decision.membershipId===record.id;
- // Financial eligibility and benefit enforcement need approved financial policy/evidence.
- // Membership approval alone must never fabricate paid/financial entitlements.
- return approved?{kind:'member',canReadMemberDetails:true,membership:{membershipId:record.id,membershipNumber:record.membershipNumber,status:record.status},financialStatus:'not-confirmed',benefits:[]}:{kind:'non-member',canReadMemberDetails:false,action:record?'contact-secretary':'apply',benefits:[]};
+function admissionVerified(record,decision,personId){
+ const category=['ordinary','honorary'].includes(record?.category)?record.category:null;
+ const award=category!=='honorary'||decision?.admissionType==='honorary-award'&&decision?.award?.verified===true&&decision?.award?.executiveCommitteeNominationReference&&decision?.award?.generalMeetingResolutionReference&&decision?.award?.resolutionType==='ordinary';
+ return !!category&&decision?.category===category&&!!award&&!!record&&record.personId===personId&&['approved','active'].includes(record.status)&&!!decision&&decision.state==='approved'&&decision.personId===personId&&decision.membershipId===record.id;
 }
-module.exports={identity,registration,membershipProjection,RECENT_AUTH_SECONDS};
+function membershipProjection(record,decision,personId,period,now=Date.now()){
+ const category=record?.category,approved=admissionVerified(record,decision,personId);
+ const today=require('./membership-fees-model').sydneyDate(now);
+ const current=approved&&category==='ordinary'&&record.status==='active'&&record.currentPeriodId===period?.periodId&&decision?.paymentVerified===true&&decision.periodId===period?.periodId&&period?.membershipId===record.id&&period.personId===personId&&['verified','verified-no-charge'].includes(period.paymentStatus)&&Number.isSafeInteger(period.expectedCents)&&period.expectedCents>=0&&period.expectedCents===period.verifiedPaidCents&&period.financialReviewRequired!==true&&period.startDate<=today&&period.endDate>=today;
+ // Configured benefits and governance eligibility remain separate from payment status.
+ return approved?{kind:'member',canReadMemberDetails:true,membership:{membershipId:record.id,category,membershipNumber:record.membershipNumber,status:record.status},financialStatus:category==='honorary'?'fee-exempt-requires-eligibility-review':current?'paid-current-period':'not-confirmed',...(category==='honorary'?{votingAllowed:false,officeHoldingAllowed:false}:{}),benefits:[]}:{kind:'non-member',canReadMemberDetails:false,action:record?'contact-secretary':'apply',benefits:[]};
+}
+module.exports={identity,registration,membershipProjection,admissionVerified,RECENT_AUTH_SECONDS};

@@ -3,3 +3,7 @@ function env(){const req={path:'/api/my-mwa/activate',method:'POST',body:{},is:(
 test('registration rejects missing App Check, anonymous/unverified identity and cross-origin JSON',async()=>{
  for(const change of ['appcheck','origin','unverified','invalidapp']){const e=env();if(change==='appcheck')e.req.get=key=>key==='X-Firebase-AppCheck'?'':key==='Origin'?'https://example.invalid':'Bearer synthetic';if(change==='origin')e.req.get=()=>'';if(change==='invalidapp')e.options.getAppCheck=()=>({verifyToken:async()=>{throw Error('invalid')}});await handle(e.req,e.res,e.options);assert.ok([401,403].includes(e.res.code));assert.equal(e.reads,0);assert.doesNotMatch(e.res.body.error,/No unauthorised/);}
 });
+
+test('CMS cannot broker member Stripe checkout or reconciliation',async()=>{
+ for(const path of ['/payment/checkout','/payment/reconcile']){const e=env();e.req.path='/api/my-mwa'+path;await handle(e.req,e.res,e.options);assert.equal(e.res.code,404);assert.equal(e.reads,0);}
+});

@@ -16,8 +16,13 @@ test('non-members and imported paid/active flags receive no member details or be
  for(const record of [null,{id:'m',personId:'p',status:'active',financial:true,membershipNumber:'0001'}]){
   const result=M.membershipProjection(record,null,'p');assert.equal(result.canReadMemberDetails,false);assert.deepEqual(result.benefits,[]);assert.equal(result.membership,undefined);
  }
- const record={id:'m',personId:'p',status:'approved',membershipNumber:'0001'},decision={state:'approved',personId:'p',membershipId:'m'};
+ const record={category:'ordinary',id:'m',personId:'p',status:'approved',membershipNumber:'0001'},decision={state:'approved',category:'ordinary',personId:'p',membershipId:'m'};
  const result=M.membershipProjection(record,decision,'p');assert.equal(result.canReadMemberDetails,true);assert.equal(result.membership.membershipNumber,'0001');assert.deepEqual(result.benefits,[]);assert.equal(result.financialStatus,'not-confirmed');
  assert.equal(M.membershipProjection({...record,status:'suspended'},decision,'p').canReadMemberDetails,false);
  assert.equal(M.membershipProjection(record,{...decision,personId:'other'},'p').canReadMemberDetails,false);
+});
+
+test('Honorary category needs verified award evidence; unknown categories cannot unlock membership',()=>{
+ const record={id:'honorary-member',personId:'p',category:'honorary',status:'approved',membershipNumber:'H001'},decision={state:'approved',category:'honorary',personId:'p',membershipId:record.id};assert.equal(M.membershipProjection(record,decision,'p').canReadMemberDetails,false);
+ const awarded={...decision,admissionType:'honorary-award',award:{verified:true,executiveCommitteeNominationReference:'EC resolution',generalMeetingResolutionReference:'General meeting resolution',resolutionType:'ordinary'}};const result=M.membershipProjection(record,awarded,'p');assert.equal(result.canReadMemberDetails,true);assert.equal(result.votingAllowed,false);assert.equal(result.officeHoldingAllowed,false);assert.deepEqual(result.benefits,[]);assert.equal(M.membershipProjection({...record,category:null},awarded,'p').canReadMemberDetails,false);
 });

@@ -1,5 +1,6 @@
 {
   "indexes": [
+    {"collectionGroup":"_membershipStripeEvents","queryScope":"COLLECTION","fields":[{"fieldPath":"status","order":"ASCENDING"},{"fieldPath":"nextAttemptAt","order":"ASCENDING"}]},
     {"collectionGroup":"competitions","queryScope":"COLLECTION","fields":[{"fieldPath":"adminUids","arrayConfig":"CONTAINS"},{"fieldPath":"updatedAt","order":"DESCENDING"}]},
     {"collectionGroup":"competitionTemplates","queryScope":"COLLECTION","fields":[{"fieldPath":"createdBy","order":"ASCENDING"},{"fieldPath":"updatedAt","order":"DESCENDING"}]},
     {"collectionGroup":"niazEOIs","queryScope":"COLLECTION","fields":[{"fieldPath":"eventIds","arrayConfig":"CONTAINS"},{"fieldPath":"status","order":"ASCENDING"}]},

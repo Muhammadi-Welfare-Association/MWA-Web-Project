@@ -2,7 +2,7 @@
 const {resolveAdmin}=require('./moduleAccess');
 const Store=require('./community-store');
 const {fail}=require('./community-identity');
-async function handle(req,res,{db,getAuth,origins,allowImportUpload=false}){
+async function handle(req,res,{db,getAuth,origins,allowImportUpload=false,allowPayments=false,stripe,paymentOptions}){
  res.set('Cache-Control','no-store');res.set('X-Content-Type-Options','nosniff');
  try{
   if(!['GET','POST'].includes(req.method))fail(405,'Method not allowed.');
@@ -13,6 +13,12 @@ async function handle(req,res,{db,getAuth,origins,allowImportUpload=false}){
   const current=await resolveAdmin(db,token.uid,token);
   if(!current)fail(403,'Explicit membership access is required.');
   const actor={...current,token},path=req.path.replace(/^\/api\/membership/,'').replace(/\/$/,'')||'/';
+  if(path.startsWith('/payments')&&!allowPayments)fail(404,'Use the dedicated membership payment service.');
+  if(path==='/payments/close-stripe'&&req.method==='POST'){if(!stripe)fail(503,'Stripe reconciliation is not configured.');return res.json(await require('./membership-stripe').closeUnpaid(db,actor,stripe,req.body?.applicationId,paymentOptions));}
+  if(path==='/payments'&&req.method==='GET')return res.json(await require('./membership-payment-store').pending(db,actor,req.query?.after));
+  if(path==='/payments/verify-manual'&&req.method==='POST')return res.json(await require('./membership-payment-store').verifyManual(db,actor,req.body||{}));
+  if(path==='/fee-settings'&&req.method==='GET')return res.json(await require('./membership-fees').read(db,actor));
+  if(path==='/fee-settings'&&req.method==='POST')return res.json(await require('./membership-fees').save(db,actor,req.body||{}));
   if(path==='/import-staging/upload'&&req.method==='POST'){if(!allowImportUpload)fail(404,'Use the dedicated workbook upload route.');return res.status(201).json(await require('./import-staging').stage(db,actor,req.body||{}));}
   if(path==='/import-staging'&&req.method==='GET')return res.json(await require('./import-staging').list(db,actor,req.query?.after));
   if(path==='/import-staging/preview'&&req.method==='POST')return res.json(await require('./import-staging').get(db,actor,req.body?.jobId));

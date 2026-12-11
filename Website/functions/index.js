@@ -130,3 +130,5 @@ exports.mwaAiChat=require('firebase-functions/v2/https').onCall({region:'austral
  try{return await require('./mwa-ai').handle(request,{db,token:async()=>{const credentials=require('firebase-admin/app').applicationDefault();return (await credentials.getAccessToken()).access_token;}});}
  catch(error){if(error instanceof require('firebase-functions/v2/https').HttpsError)throw error;throw new (require('firebase-functions/v2/https').HttpsError)('unavailable','MWA Khadim is temporarily unavailable. Please use the website menu.');}
 });
+
+Object.assign(exports,require('./membership-payment-runtime'));

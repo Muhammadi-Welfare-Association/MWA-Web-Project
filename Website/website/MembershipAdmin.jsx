@@ -6,6 +6,8 @@ import './membership.css';
 import MembershipApplications from './MembershipApplications.jsx';
 import MembershipClaims from './MembershipClaims.jsx';
 import MembershipImportStaging from './MembershipImportStaging.jsx';
+import MembershipFees from './MembershipFees.jsx';
+import MembershipPayments from './MembershipPayments.jsx';
 async function api(path,body,signal){
  const user=auth.currentUser;if(!user)throw Error('Sign in again.');
  const response=await fetch('/api/membership'+path,{method:body?'POST':'GET',cache:'no-store',signal,headers:{Authorization:'Bearer '+await user.getIdToken(),...(body?{'Content-Type':'application/json'}:{})},...(body?{body:JSON.stringify(body)}:{})});
@@ -13,10 +15,10 @@ async function api(path,body,signal){
 }
 const blank=()=>({firstName:'',lastName:'',preferredName:'',email:'',mobile:'',suburb:''});
 export default function MembershipAdmin(){
- const session=useAuth(),community=session.isAdmin&&session.canAccess('membership-community'),register=session.isAdmin&&session.canAccess('membership-admin'),approval=session.isAdmin&&session.canAccess('membership-approval');
- const [tab,setTab]=useState(community?'community':register?'register':'applications'),[items,setItems]=useState([]),[next,setNext]=useState(null),[q,setQ]=useState(''),[search,setSearch]=useState(''),[profile,setProfile]=useState(blank),[error,setError]=useState(''),[notice,setNotice]=useState(''),[busy,setBusy]=useState(false),[reload,setReload]=useState(0);
+ const session=useAuth(),community=session.isAdmin&&session.canAccess('membership-community'),register=session.isAdmin&&session.canAccess('membership-admin'),approval=session.isAdmin&&session.canAccess('membership-approval'),finance=session.isAdmin&&session.canAccess('membership-finance');
+ const [tab,setTab]=useState(community?'community':register?'register':approval?'applications':'fees'),[items,setItems]=useState([]),[next,setNext]=useState(null),[q,setQ]=useState(''),[search,setSearch]=useState(''),[profile,setProfile]=useState(blank),[error,setError]=useState(''),[notice,setNotice]=useState(''),[busy,setBusy]=useState(false),[reload,setReload]=useState(0);
  const generation=useRef(0),request=useRef(null),writeId=useRef(null);
- useEffect(()=>{window.mwaPageReady?.();generation.current++;request.current?.abort();setItems([]);setNext(null);setProfile(blank());setError('');setNotice('');setBusy(false);return()=>{generation.current++;request.current?.abort();};},[session.user?.uid,community,register]);
+ useEffect(()=>{window.mwaPageReady?.();generation.current++;request.current?.abort();setItems([]);setNext(null);setProfile(blank());setError('');setNotice('');setBusy(false);return()=>{generation.current++;request.current?.abort();};},[session.user?.uid,community,register,approval,finance]);
  useEffect(()=>{
   if(tab==='community'&&!community||tab==='register'&&!register||!['community','register'].includes(tab))return;
   const control=new AbortController(),epoch=++generation.current;request.current?.abort();request.current=control;setBusy(true);setError('');setItems([]);setNext(null);
@@ -35,11 +37,13 @@ export default function MembershipAdmin(){
   const sheet=book.addWorksheet('Membership Import');sheet.addRow(['personId','membershipNumber','firstName','lastName','preferredName','email','mobile','suburb','migrationReference']);sheet.columns.forEach(column=>{column.width=24;column.numFmt='@';});sheet.getRow(1).font={bold:true};sheet.views=[{state:'frozen',ySplit:1}];
   const bytes=await book.xlsx.writeBuffer(),url=URL.createObjectURL(new Blob([bytes],{type:'application/vnd.openxmlformats-officedocument.spreadsheetml.sheet'})),link=document.createElement('a');link.href=url;link.download='MWA-membership-identity-preview-v1.xlsx';link.click();setTimeout(()=>URL.revokeObjectURL(url),1000);
  });}
- const allowed=community||register||approval;
+ const allowed=community||register||approval||finance;
  return <section className="membership-admin admin-console"><AdminBackButton/><div className="eyebrow">MWA · ADMINISTRATION</div><h1>Membership Management</h1>
  {!allowed?<p>You do not have assigned membership access.</p>:<>
  <p>Maintain community identities, review applications and manage membership records.</p>
- <nav aria-label="Membership sections">{[[community,'community','Community Database'],[register,'register','Membership Register'],[community&&register,'migration','Migration preview'],[register||approval,'applications','Applications & referrals'],[community,'claims','Identity assistance']].filter(([show])=>show).map(([,id,label])=><button type="button" key={id} aria-current={tab===id?'page':undefined} onClick={()=>{generation.current++;request.current?.abort();setBusy(false);setTab(id);setError('');setNotice('');}}>{label}</button>)}</nav>
+ <nav aria-label="Membership sections">{[[community,'community','Community Database'],[register,'register','Membership Register'],[community&&register,'migration','Migration preview'],[register||approval,'applications','Applications & referrals'],[community,'claims','Identity assistance'],[finance,'fees','Membership fees'],[finance,'payments','Payments & activation']].filter(([show])=>show).map(([,id,label])=><button type="button" key={id} aria-current={tab===id?'page':undefined} onClick={()=>{generation.current++;request.current?.abort();setBusy(false);setTab(id);setError('');setNotice('');}}>{label}</button>)}</nav>
+ {tab==='payments'&&finance&&<MembershipPayments key={session.user?.uid} request={api}/>}
+ {tab==='fees'&&finance&&<MembershipFees key={session.user?.uid} request={api}/>}
  {tab==='claims'&&community&&<MembershipClaims key={session.user?.uid} request={api}/>}
  {tab==='applications'&&(register||approval)&&<MembershipApplications key={[session.user?.uid,register,approval].join(':')} request={api} session={session}/>}
  {error&&<p role="alert">{error}</p>}{notice&&<p role="status">{notice}</p>}{busy&&<p role="status">Working…</p>}
@@ -47,7 +51,7 @@ export default function MembershipAdmin(){
  <p>Contacts shown here are not proof of account ownership.</p><div className="membership-table"><table><caption>Community people</caption><thead><tr><th>Name</th><th>Email</th><th>Mobile</th><th>Suburb</th><th>Person ID</th></tr></thead><tbody>{items.map(p=><tr key={p.personId}><td>{p.profile?.firstName} {p.profile?.lastName}{p.mergedInto?' (merged)':''}</td><td>{p.profile?.email||'—'}</td><td>{p.profile?.mobile||'—'}</td><td>{p.profile?.suburb||'—'}</td><td>{p.personId}</td></tr>)}</tbody></table></div>
  {!busy&&!items.length&&<p>No community people found.</p>}
  <details><summary>Add a community person</summary><p>Use this for an identified individual. Shared contacts require review; membership is managed separately.</p><form onSubmit={create}><div className="membership-fields">{Object.keys(blank()).map(key=><label key={key}>{({firstName:'First name',lastName:'Last name',preferredName:'Preferred name',email:'Email',mobile:'Mobile',suburb:'Suburb'})[key]}<input required={['firstName','lastName'].includes(key)} type={key==='email'?'email':'text'} value={profile[key]} maxLength={key==='email'?254:key==='mobile'?40:key==='suburb'?100:160} onChange={e=>setProfile(old=>({...old,[key]:e.target.value}))}/></label>)}</div><div className="membership-actions"><button disabled={busy}>Save person</button><button type="button" disabled={busy} onClick={()=>setProfile(blank())}>Clear</button></div></form></details></>}
- {tab==='register'&&register&&<><h2>Membership Register</h2><p>Membership status and financial eligibility are separate. No imported payment status is treated as verified.</p><div className="membership-table"><table><caption>Membership records</caption><thead><tr><th>Membership number</th><th>Name</th><th>Recorded status</th><th>Membership ID</th></tr></thead><tbody>{items.map(m=><tr key={m.membershipId}><td>{m.membershipNumber}</td><td>{m.firstName} {m.lastName}</td><td>{m.status}</td><td>{m.membershipId}</td></tr>)}</tbody></table></div>{!busy&&!items.length&&<p>No membership records yet. Production migration has not been performed.</p>}</>}
+ {tab==='register'&&register&&<><h2>Membership Register</h2><p>Membership status and financial eligibility are separate. No imported payment status is treated as verified.</p><div className="membership-table"><table><caption>Membership records</caption><thead><tr><th>Membership number</th><th>Name</th><th>Category</th><th>Recorded status</th><th>Membership ID</th></tr></thead><tbody>{items.map(m=><tr key={m.membershipId}><td>{m.membershipNumber}</td><td>{m.firstName} {m.lastName}</td><td>{m.category==='ordinary'?'Ordinary':m.category==='honorary'?'Honorary':'Requires category review'}</td><td>{m.status}</td><td>{m.membershipId}</td></tr>)}</tbody></table></div>{!busy&&!items.length&&<p>No membership records yet. Production migration has not been performed.</p>}</>}
  {next&&['community','register'].includes(tab)&&<button type="button" disabled={busy} onClick={more}>Load more</button>}
  {tab==='migration'&&community&&register&&<MembershipImportStaging key={session.user?.uid} request={api} onTemplate={template}/>}
  </>}

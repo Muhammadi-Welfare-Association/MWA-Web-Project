@@ -52,6 +52,34 @@
           }
         },
         {
+          "source": "/api/membership/stripe-webhook",
+          "function": {
+            "functionId": "membershipStripeWebhook",
+            "region": "australia-southeast1"
+          }
+        },
+        {
+          "source": "/api/membership/payments",
+          "function": {
+            "functionId": "membershipPaymentApi",
+            "region": "australia-southeast1"
+          }
+        },
+        {
+          "source": "/api/membership/payments/**",
+          "function": {
+            "functionId": "membershipPaymentApi",
+            "region": "australia-southeast1"
+          }
+        },
+        {
+          "source": "/api/my-mwa/payment/**",
+          "function": {
+            "functionId": "membershipPaymentApi",
+            "region": "australia-southeast1"
+          }
+        },
+        {
           "source": "/api/**",
           "function": {
             "functionId": "websiteCmsApi",
