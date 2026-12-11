@@ -52,6 +52,34 @@
           }
         },
         {
+          "source": "/api/membership/import-staging/row-preview",
+          "function": {
+            "functionId": "membershipImportApi",
+            "region": "australia-southeast1"
+          }
+        },
+        {
+          "source": "/api/membership/import-staging/row-commit",
+          "function": {
+            "functionId": "membershipImportApi",
+            "region": "australia-southeast1"
+          }
+        },
+        {
+          "source": "/api/membership/import-staging/batch-preview",
+          "function": {
+            "functionId": "membershipImportApi",
+            "region": "australia-southeast1"
+          }
+        },
+        {
+          "source": "/api/membership/import-staging/batch-commit",
+          "function": {
+            "functionId": "membershipImportApi",
+            "region": "australia-southeast1"
+          }
+        },
+        {
           "source": "/api/membership/stripe-webhook",
           "function": {
             "functionId": "membershipStripeWebhook",

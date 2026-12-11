@@ -24,7 +24,7 @@ exports.galleryUploadApi=onRequest({region:'australia-southeast1',memory:'1GiB',
 });
 // Workbook parsing is isolated from CMS and mailbox secrets and has bounded upload memory.
 exports.membershipImportApi=onRequest({region:'australia-southeast1',memory:'1GiB',maxInstances:2,concurrency:1,timeoutSeconds:120},async(req,res)=>{
- if(req.path!=='/api/membership/import-staging/upload')return res.status(404).json({error:'Import upload route not found.'});
+ if(!/^\/api\/membership\/import-staging\/(upload|row-preview|row-commit|batch-preview|batch-commit)$/.test(req.path))return res.status(404).json({error:'Import action not found.'});
  return require('./membership-api').handle(req,res,{db,getAuth,origins,allowImportUpload:true});
 });
 exports.membershipImportCleanup=require('firebase-functions/v2/scheduler').onSchedule({schedule:'every 5 minutes',region:'australia-southeast1',timeoutSeconds:120,maxInstances:1,concurrency:1,retryCount:3},async()=>{

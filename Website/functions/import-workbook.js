@@ -1,6 +1,6 @@
 'use strict';
 const {createHash}=require('node:crypto'),yauzl=require('yauzl');
-const M=require('./community-identity');
+const M=require('./community-identity'),Schema=require('../membership-import-schema.json');
 const MAX_FILE=2*1024*1024,MAX_EXPANDED=16*1024*1024;
 const HEADERS=['personId','membershipNumber','firstName','lastName','preferredName','email','mobile','suburb','migrationReference'];
 const digest=bytes=>createHash('sha256').update(bytes).digest('hex');
@@ -18,7 +18,7 @@ function inspectZip(bytes){return new Promise((resolve,reject)=>{
    count++;total+=entry.uncompressedSize;
    if(count>1000||total>MAX_EXPANDED||entry.uncompressedSize>8*1024*1024||entry.generalPurposeBitFlag&1||![0,8].includes(entry.compressionMethod)||names.has(entry.fileName)||/vbaProject|externalLinks/i.test(entry.fileName))return fail();
    names.add(entry.fileName);const worksheet=/^xl\/worksheets\/sheet[0-9]+\.xml$/.test(entry.fileName);if(worksheet&&++sheets>2)return fail();
-   zip.openReadStream(entry,(err,stream)=>{if(err)return fail();const chunks=[],inspect=worksheet||/^xl\/(sharedStrings|styles)\.xml$/.test(entry.fileName);stream.on('error',fail);stream.on('data',chunk=>{actual+=chunk.length;if(inspect)chunks.push(chunk);if(actual>MAX_EXPANDED){stream.destroy();fail();}});stream.on('end',()=>{if(inspect){const xml=Buffer.concat(chunks).toString('utf8');if(worksheet&&((xml.match(/<(?:[\w.-]+:)?row(?:\s|\/?>)/g)||[]).length>501||(xml.match(/<(?:[\w.-]+:)?c(?:\s|\/?>)/g)||[]).length>4510)||(xml.match(/<(?:[\w.-]+:)?si(?:\s|\/?>)/g)||[]).length>10000||(xml.match(/<(?:[\w.-]+:)?xf(?:\s|\/?>)/g)||[]).length>5000)return fail();}if(!done)zip.readEntry();});});
+   zip.openReadStream(entry,(err,stream)=>{if(err)return fail();const chunks=[],inspect=worksheet||/^xl\/(sharedStrings|styles)\.xml$/.test(entry.fileName);stream.on('error',fail);stream.on('data',chunk=>{actual+=chunk.length;if(inspect)chunks.push(chunk);if(actual>MAX_EXPANDED){stream.destroy();fail();}});stream.on('end',()=>{if(inspect){const xml=Buffer.concat(chunks).toString('utf8');if(worksheet&&((xml.match(/<(?:[\w.-]+:)?row(?:\s|\/?>)/g)||[]).length>501||(xml.match(/<(?:[\w.-]+:)?c(?:\s|\/?>)/g)||[]).length>Schema.maxCells)||(xml.match(/<(?:[\w.-]+:)?si(?:\s|\/?>)/g)||[]).length>10000||(xml.match(/<(?:[\w.-]+:)?xf(?:\s|\/?>)/g)||[]).length>5000)return fail();}if(!done)zip.readEntry();});});
   });zip.readEntry();
  });
 });}
@@ -27,18 +27,19 @@ async function parse(bytes){
  try{await book.xlsx.load(bytes);}catch{M.fail(400,'The XLSX workbook could not be read. Use the preview template.');}
  if(book.worksheets.some(sheet=>!['Instructions','Membership Import'].includes(sheet.name)))M.fail(400,'Use only the Instructions and Membership Import worksheets.');
  const instructions=book.getWorksheet('Instructions'),sheet=book.getWorksheet('Membership Import');
- if(!sheet||instructions?.getCell('B1').value!=='membership-preview-v1')M.fail(400,'Use the versioned membership-preview-v1 template.');
- if(sheet.rowCount>501||sheet.columnCount>HEADERS.length||HEADERS.some((name,i)=>sheet.getRow(1).getCell(i+1).value!==name))M.fail(400,'Use the template columns and at most 500 data rows.');
+ const templateVersion=instructions?.getCell('B1').value,headers=templateVersion===Schema.version?Schema.headers:templateVersion==='membership-preview-v1'?HEADERS:null;
+ if(!sheet||!headers)M.fail(400,'Use a versioned membership-historical-v2 or membership-preview-v1 template.');
+ if(sheet.rowCount>501||sheet.columnCount>headers.length||headers.some((name,i)=>sheet.getRow(1).getCell(i+1).value!==name))M.fail(400,'Use the template columns and at most 500 data rows.');
  const rows=[];
  for(let i=2;i<=sheet.rowCount;i++){
-  const row={};for(let j=0;j<HEADERS.length;j++){
+  const row={};for(let j=0;j<headers.length;j++){
    const value=sheet.getRow(i).getCell(j+1).value;
    if(value!=null&&typeof value!=='string')M.fail(400,`Worksheet row ${i}: every value must be text. Formulas, links, dates and numeric cells are not accepted; preserve identifiers as text.`);
-   if(typeof value==='string'&&value.length>254)M.fail(400,`Worksheet row ${i}: a value exceeds the template field limit.`);
-   row[HEADERS[j]]=value||'';
+   if(typeof value==='string'&&value.length>(headers[j]==='notes'?1200:254))M.fail(400,`Worksheet row ${i}: a value exceeds the template field limit.`);
+   row[headers[j]]=value||'';
   }
   if(Object.values(row).some(Boolean))rows.push({...row,worksheetRow:i});
  }
- if(!rows.length)M.fail(400,'Add at least one data row to the template.');return {rows,templateVersion:'membership-preview-v1',fileHash:digest(bytes)};
+ if(!rows.length)M.fail(400,'Add at least one data row to the template.');return {rows,templateVersion,fileHash:digest(bytes)};
 }
 module.exports={decode,parse,inspectZip,digest,HEADERS,MAX_FILE,MAX_EXPANDED};

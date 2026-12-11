@@ -20,7 +20,7 @@ test('community and register scopes render independently in the existing admin s
   globalThis.__membershipSession={isAdmin:true,canAccess:id=>grants.includes(id)};
   const html=renderToStaticMarkup(React.createElement(module.exports.default));assert.match(html,/Membership Management/);
   assert.equal(html.includes('Save person'),grants.includes('membership-community'));
-  assert.equal(html.includes('Migration preview'),grants.length===2);
+  assert.equal(html.includes('Import &amp; review'),grants.length===2);
   assert.equal(html.includes('Duplicate management'),grants.length===2);
  }
  delete globalThis.__membershipSession;
@@ -28,4 +28,8 @@ test('community and register scopes render independently in the existing admin s
 
 test('an authorised financial scope exposes fee settings without community directory controls',()=>{
  globalThis.__membershipSession={isAdmin:true,canAccess:id=>id==='membership-finance'};const html=renderToStaticMarkup(React.createElement(module.exports.default));assert.match(html,/Membership fees/);assert.doesNotMatch(html,/Save person|Community people|Identity assistance requests/);delete globalThis.__membershipSession;
+});
+
+test('historical admission queue requires the independent approval grant',()=>{
+ for(const grants of [['membership-approval'],['membership-admin','membership-community'],['membership-finance']]){globalThis.__membershipSession={isAdmin:true,canAccess:id=>grants.includes(id)};const html=renderToStaticMarkup(React.createElement(module.exports.default));assert.equal(html.includes('Historical admissions'),grants.includes('membership-approval'));}delete globalThis.__membershipSession;
 });

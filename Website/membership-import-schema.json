@@ -1,0 +1,9 @@
+{
+  "version":"membership-historical-v2",
+  "headers":["personId","membershipNumber","firstName","lastName","preferredName","email","mobile","suburb","migrationReference","membershipId","membershipCategory","joinDate","membershipStatus","alternatePhone","address","state","postcode","periodStart","periodEnd","paymentStatus","notes"],
+  "statuses":["active","former","suspended","review-required"],
+  "paymentStatuses":["unknown","paid","unpaid","partial","exempt"],
+  "categories":["ordinary","honorary"],
+  "maxRows":500,
+  "maxCells":11025
+}

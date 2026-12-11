@@ -13,6 +13,7 @@ async function handle(req,res,{db,getAuth,origins,allowImportUpload=false,allowP
   const current=await resolveAdmin(db,token.uid,token);
   if(!current)fail(403,'Explicit membership access is required.');
   const actor={...current,token},path=req.path.replace(/^\/api\/membership/,'').replace(/\/$/,'')||'/';
+  if(/^\/import-staging\/(row-preview|row-commit|batch-preview|batch-commit)$/.test(path)&&!allowImportUpload)fail(404,'Use the dedicated membership import service.');
   if((path.startsWith('/payments')||path.startsWith('/reinstatements'))&&!allowPayments)fail(404,'Use the dedicated membership payment service.');
   if(path==='/reinstatements'&&req.method==='GET')return res.json(await require('./membership-reinstatement').list(db,actor,req.query?.after));
   if(path==='/reinstatements/preview'&&req.method==='POST')return res.json(await require('./membership-reinstatement').preview(db,actor,req.body||{}));
@@ -33,6 +34,13 @@ async function handle(req,res,{db,getAuth,origins,allowImportUpload=false,allowP
   if(path==='/import-staging/upload'&&req.method==='POST'){if(!allowImportUpload)fail(404,'Use the dedicated workbook upload route.');return res.status(201).json(await require('./import-staging').stage(db,actor,req.body||{}));}
   if(path==='/import-staging'&&req.method==='GET')return res.json(await require('./import-staging').list(db,actor,req.query?.after));
   if(path==='/import-staging/preview'&&req.method==='POST')return res.json(await require('./import-staging').get(db,actor,req.body?.jobId));
+  if(path==='/import-staging/batch-preview'&&req.method==='POST')return res.json(await require('./import-historical-batch').preview(db,actor,req.body||{}));
+  if(path==='/import-staging/batch-commit'&&req.method==='POST')return res.json(await require('./import-historical-batch').commit(db,actor,req.body||{}));
+  if(path==='/import-staging/row-preview'&&req.method==='POST')return res.json(await require('./import-historical').preview(db,actor,req.body||{}));
+  if(path==='/import-staging/row-commit'&&req.method==='POST')return res.json(await require('./import-historical').commit(db,actor,req.body||{}));
+  if(path==='/historical-admissions'&&req.method==='GET')return res.json(await require('./import-admission').list(db,actor,req.query?.after));
+  if(path==='/historical-admissions/preview'&&req.method==='POST')return res.json(await require('./import-admission').preview(db,actor,req.body||{}));
+  if(path==='/historical-admissions/certify'&&req.method==='POST')return res.json(await require('./import-admission').certify(db,actor,req.body||{}));
   if(path==='/import-staging/discard'&&req.method==='POST')return res.json(await require('./import-staging').discard(db,actor,req.body||{}));
   if(path==='/claim-review/preview'&&req.method==='POST')return res.json(await require('./claim-review').preview(db,actor,req.body||{}));
   if(path==='/claim-review/decision'&&req.method==='POST')return res.json(await require('./claim-review').resolve(db,actor,req.body||{},getAuth()));

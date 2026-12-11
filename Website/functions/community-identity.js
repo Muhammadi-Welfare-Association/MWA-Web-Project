@@ -68,4 +68,4 @@ function preview(rows,people,memberships){
  const items=prepared.map(row=>({...row,differences:row.status==='proposed-match'?Object.entries(row.input).filter(([key,value])=>!['personId','membershipNumber','migrationReference'].includes(key)&&value&&value!==(people.find(p=>p.id===row.candidates[0].personId)?.profile?.[key]||'')).map(([field,value])=>({field,existing:people.find(p=>p.id===row.candidates[0].personId)?.profile?.[field]||'',proposed:value})):[]}));
  return {items,counts:Object.fromEntries(['proposed-match','review-required','no-match','invalid'].map(status=>[status,items.filter(row=>row.status===status).length])),notice:'Preview only. No people, memberships, payments, account identifiers or source records have changed. Proposed matches still require authorised confirmation. Historical financial status requires separate evidence.'};
 }
-module.exports={email,mobile,normalName,validId,cleanProfile,keys,hash,contactHashes,candidateMatches,preview,fail};
+module.exports={text,email,mobile,normalName,validId,cleanProfile,keys,hash,contactHashes,candidateMatches,preview,fail};

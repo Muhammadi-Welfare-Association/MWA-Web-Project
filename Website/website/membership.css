@@ -39,3 +39,6 @@
 .membership-eligibility-tag[data-state="eligible"]{background:var(--primary);color:var(--on-primary)}
 
 .membership-eligibility-countdown{font-size:1.15em;font-weight:700;color:var(--primary)}
+
+.membership-historical :is(p,summary,h3,h4){overflow-wrap:anywhere}
+.membership-historical fieldset{min-inline-size:0}
