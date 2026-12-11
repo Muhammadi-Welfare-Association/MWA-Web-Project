@@ -2,6 +2,18 @@
 
 Status: foundation on `feature/membership-management`, based on main `6cbbc28`. Not deployed; no production migration or account activation. The Version 2.0 brief dated 10 December 2026 is authoritative and is available locally under `Project Documentation/3. Modules/Membership Administration/`. The original workbook is illustrative, not the implemented schema.
 
+## Constitutional renewal rules reviewed — pending implementation
+
+Source: canonical `Project Documentation/MWA-New-Constitution-2026.pdf`, clauses 5.5, 6(d), 7, 8(b), 9.1, 10.2–10.3, 45(c) and 56; SHA-256 `37f22ad08398df743eeafd0de27606e469d1a5176b2ee989e8c04a89027108b5`.
+
+- Existing-member annual fees are payable before 1 July. Clause 10.3 permits payment through 31 July before nonpayment suspension starts on 1 August. Before cessation, paying the outstanding annual fee ends this fee suspension; no fresh EC admission is specified for that case.
+- Membership ceases when payment remains outstanding three months after the original due date (clauses 6(d)/10.3), not three months after suspension starts. The cessation date belongs in the register and membership entitlements terminate. The constitution supplies no automatic post-cessation restoration provision: preserve the person/UID/history and refer a former member for EC/readmission review, rather than letting payment alone reactivate them. This is distinct from payment lifting a temporary fee suspension; payment must also never clear disciplinary suspension, expulsion or other cessation grounds.
+- No late-payment surcharge, penalty amount/rate or late-fee schedule was found. Do not charge one from the user's conditional preference. Any future surcharge needs approved authority and defined rules first.
+- The grace period does not automatically confer financial benefits or voting rights. Clause 45(c) separately requires all money due to be paid and twelve months' Ordinary membership for general-meeting voting. Existing configured benefits remain unimplemented.
+- An approved applicant who never paid/became a member is a separate case: clause 10.3 excepts new-member paragraph 10.2(b), and clause 5.5 ties membership to payment/register entry. No explicit EC approval expiry or financial-year carry-forward rule was found. The user has been asked whether to retain that approval with officer-reviewed new-year fees or require fresh approval. Until resolved, preserve the original fee snapshot and hold expired-period activation; do not apply renewal grace to manufacture membership or invent an expiry of approval.
+
+These are verified source notes, not implemented renewal/suspension/cessation/readmission automation. Existing default-off new-admission payment activation remains as described below; no live membership status or payment was changed by this review.
+
 ## Constitutional categories, future fees and payment activation (11 December increment)
 
 The latest approved policy is Ordinary membership AUD 140 annually, joining fee currently zero. The fee settings screen supports future financial-year versions, including an optional separately EC-approved joining fee. It requires the protected finance permission and an authority attestation/reference. Existing versions and application approval snapshots are immutable. Current charges cannot be rewritten by editing future policy. No retrospective historical charges, proration, late fees or automatic constitutional cancellation are inferred. Financial year is 1 July–30 June (constitution clause 56).
