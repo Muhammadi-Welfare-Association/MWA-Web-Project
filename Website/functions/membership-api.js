@@ -13,7 +13,13 @@ async function handle(req,res,{db,getAuth,origins,allowImportUpload=false,allowP
   const current=await resolveAdmin(db,token.uid,token);
   if(!current)fail(403,'Explicit membership access is required.');
   const actor={...current,token},path=req.path.replace(/^\/api\/membership/,'').replace(/\/$/,'')||'/';
-  if(path.startsWith('/payments')&&!allowPayments)fail(404,'Use the dedicated membership payment service.');
+  if((path.startsWith('/payments')||path.startsWith('/reinstatements'))&&!allowPayments)fail(404,'Use the dedicated membership payment service.');
+  if(path==='/reinstatements'&&req.method==='GET')return res.json(await require('./membership-reinstatement').list(db,actor,req.query?.after));
+  if(path==='/reinstatements/preview'&&req.method==='POST')return res.json(await require('./membership-reinstatement').preview(db,actor,req.body||{}));
+  if(path==='/reinstatements/issue'&&req.method==='POST')return res.json(await require('./membership-reinstatement').issue(db,actor,req.body||{}));
+  if(path==='/reinstatements/approve'&&req.method==='POST')return res.json(await require('./membership-reinstatement').approve(db,actor,req.body||{}));
+  if(path==='/reinstatements/verify-manual'&&req.method==='POST'){if(!req.body?.applicationId?.startsWith('ri_'))fail(400,'Choose a reinstatement request.');return res.json(await require('./membership-payment-store').verifyManual(db,actor,req.body));}
+  if(path==='/reinstatements/close-stripe'&&req.method==='POST'){if(!stripe||!req.body?.applicationId?.startsWith('ri_'))fail(409,'Choose a configured reinstatement checkout.');return res.json(await require('./membership-stripe').closeUnpaid(db,actor,stripe,req.body.applicationId,paymentOptions));}
   if(path==='/payments/fee-review-preview'&&req.method==='POST')return res.json(await require('./membership-fee-rollover').preview(db,actor,req.body||{}));
   if(path==='/payments/fee-review'&&req.method==='POST')return res.json(await require('./membership-fee-rollover').issue(db,actor,req.body||{}));
   if(path==='/payments/close-stripe'&&req.method==='POST'){if(!stripe)fail(503,'Stripe reconciliation is not configured.');return res.json(await require('./membership-stripe').closeUnpaid(db,actor,stripe,req.body?.applicationId,paymentOptions));}

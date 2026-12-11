@@ -80,6 +80,27 @@
           }
         },
         {
+          "source": "/api/membership/reinstatements",
+          "function": {
+            "functionId": "membershipPaymentApi",
+            "region": "australia-southeast1"
+          }
+        },
+        {
+          "source": "/api/membership/reinstatements/**",
+          "function": {
+            "functionId": "membershipPaymentApi",
+            "region": "australia-southeast1"
+          }
+        },
+        {
+          "source": "/api/my-mwa/reinstatement/payment/**",
+          "function": {
+            "functionId": "membershipPaymentApi",
+            "region": "australia-southeast1"
+          }
+        },
+        {
           "source": "/api/**",
           "function": {
             "functionId": "websiteCmsApi",

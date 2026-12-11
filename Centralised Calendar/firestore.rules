@@ -152,6 +152,10 @@ service cloud.firestore {
     match /_membershipReferrerLimits/{path=**} { allow read, write: if false; }
     match /_membershipReferrerSearch/{path=**} { allow read, write: if false; }
     match /_membershipDecisions/{path=**} { allow read, write: if false; }
+    match /membershipReinstatements/{path=**} { allow read, write: if false; }
+    match /_membershipReinstatementIndex/{path=**} { allow read, write: if false; }
+    match /_membershipDuesStatements/{path=**} { allow read, write: if false; }
+    match /_membershipPaymentPeriodAllocations/{path=**} { allow read, write: if false; }
     match /_membershipFeeReviews/{path=**} { allow read, write: if false; }
     match /_membershipPaymentRequests/{path=**} { allow read, write: if false; }
     match /_membershipPaymentReferences/{path=**} { allow read, write: if false; }

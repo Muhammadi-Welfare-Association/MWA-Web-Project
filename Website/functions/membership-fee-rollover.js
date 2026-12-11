@@ -5,6 +5,7 @@ function quoteHash(snapshot){const {preparedAt,...price}=snapshot;return Evidenc
 async function prepare(db,tx,actor,value,now){
  await Store.requireAccess(db,actor,['membership-finance'],tx);
  const c=await Payments.context(db,tx,value.applicationId,{now,allowExpiredPeriod:true});
+ if(c.target==='reinstatement')M.fail(400,'Use the reinstatement dues review.');
  if(c.app.revision!==value.revision)M.fail(409,'The application changed. Reload before reviewing its fee.');
  const today=require('./membership-fees-model').sydneyDate(now);if(c.snapshot.period.endDate>=today)M.fail(409,'Only a past financial-year fee can be replaced by this review.');
  const checkout=await tx.get(db.doc('_membershipStripeCheckouts/'+value.applicationId));if(checkout.exists&&(!['closed-unpaid','expired-unpaid'].includes(checkout.data().status)||checkout.data().financialReviewRequired))M.fail(409,'Reconcile and close the old Stripe checkout unpaid before reviewing the new-year fee.');

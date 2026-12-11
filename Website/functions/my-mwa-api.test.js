@@ -5,5 +5,5 @@ test('registration rejects missing App Check, anonymous/unverified identity and 
 });
 
 test('CMS cannot broker member Stripe checkout or reconciliation',async()=>{
- for(const path of ['/payment/checkout','/payment/reconcile']){const e=env();e.req.path='/api/my-mwa'+path;await handle(e.req,e.res,e.options);assert.equal(e.res.code,404);assert.equal(e.reads,0);}
+ for(const path of ['/payment/checkout','/payment/reconcile','/reinstatement/payment/checkout','/reinstatement/payment/reconcile']){const e=env();e.req.path='/api/my-mwa'+path;await handle(e.req,e.res,e.options);assert.equal(e.res.code,404);assert.equal(e.reads,0);}
 });

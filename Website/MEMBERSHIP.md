@@ -2,6 +2,22 @@
 
 Status: foundation on `feature/membership-management`, based on main `6cbbc28`. Not deployed; no production migration or account activation. The Version 2.0 brief dated 10 December 2026 is authoritative and is available locally under `Project Documentation/3. Modules/Membership Administration/`. The original workbook is illustrative, not the implemented schema.
 
+## Reinstatement after annual-fee cessation — approved workflow
+
+The user approved an explanation-only return process, without a new membership application, personal-meeting requirement or referee checks: the member submits an explanation, pays fully verified recorded outstanding membership dues plus the current annual fee, then an authorised office bearer approves reinstatement. No automatic charge is created for years after membership had ceased. The same person ID, Firebase UID, membership number, original joining date and history remain; a separate reinstatement date/decision is recorded.
+
+Protected President/Secretary/Treasurer financial access (or Super Admin) can assess/verify dues. Final reinstatement additionally requires explicit `membership-approval`; payment alone never activates membership. Statements itemise approved fees and recorded partial payments, count an existing current-year bill once, and add no joining fee. Historic bill/credit evidence must reconcile. Unverified flags, ambiguous histories, foreign currency or unexplained charges require financial assistance. No automatic debt waiver, credit write-off or donation is inferred.
+
+Membership principal is non-waivable. Only a separately authorised late-payment fee may be waived by those office bearers. Current policy has no authorised late-fee charge, so late fees/waivers are zero and no live surcharge/waiver action is offered. Server calculation separates principal/late-fee/waiver and rejects principal waiver or invented late-fee inputs.
+
+`membership-reinstatement.js` handles own explanation, source review, immutable `_membershipDuesStatements`, source allocation and protected approval; `membership-reinstatement-stripe.js` reuses the existing strict provider verifier and event queue using private target metadata. Member-only details/benefits stay unavailable until approval and eligibility. Verified cash/EFTPOS or Stripe moves the request to `awaiting_office_approval`. Original receipt references remain authoritative; per-period splits live in `_membershipPaymentPeriodAllocations` and do not duplicate the accounting ledger. Refund/dispute/identity/source holds prevent approval.
+
+Routes: own POST `/api/my-mwa/reinstatement`; dedicated `/api/my-mwa/reinstatement/payment/{checkout,reconcile}`; office GET `/api/membership/reinstatements` and POST `{preview,issue,verify-manual,close-stripe,approve}`. Direct clients cannot read/write `membershipReinstatements`, `_membershipReinstatementIndex`, `_membershipDuesStatements` or `_membershipPaymentPeriodAllocations`. Own session projects only own status/itemised dues; private explanation is available only to the protected officer queue. Runtime remains default-off via `MWA_MEMBERSHIP_REINSTATEMENT_ENABLED=true` plus the existing relevant manual/Stripe flags, reviewed IAM/App Check and staging acceptance. No production/provider setting or actual data changed.
+
+Source requirements for the future renewal writer/reviewed historical import: a protected nonpayment cessation decision linked to prior Ordinary admission and the specific overdue period; issued-fee decisions matching person/member/period/snapshot; verified paid allocations and consistent account/person/number indexes. A raw imported `ceased` or `paid` flag is insufficient. Disciplinary/other cessation, Honorary membership and identity holds cannot enter this flow. Automatic billing and nonpayment cessation generation are still unimplemented. Unknown histories remain assisted-review cases.
+
+Expired unpaid statements may be reviewed again after old checkout is closed unpaid, preserving the prior statement. Paid statements awaiting office approval across a financial-year boundary are held for current-year financial review, with no automatic second charge or retroactive approval. Their full adjudication workflow remains incomplete. Voting/office qualification after reinstatement also remains pending the user's tenure decision; original join and reinstatement dates are preserved without automatically granting eligibility.
+
 ## Constitutional renewal rules reviewed — pending implementation
 
 Source: canonical `Project Documentation/MWA-New-Constitution-2026.pdf`, clauses 5.5, 6(d), 7, 8(b), 9.1, 10.2–10.3, 45(c) and 56; SHA-256 `37f22ad08398df743eeafd0de27606e469d1a5176b2ee989e8c04a89027108b5`.
@@ -24,7 +40,7 @@ Immutable server-only `_membershipFeeReviews` preserves prior/current snapshots 
 
 Only ended financial-year snapshots qualify. Open/uncertain Stripe sessions, unresolved payment evidence, identity holds and changed admission evidence block a new fee. Close/reconcile an old checkout unpaid first. An expired-year Stripe URL cannot be resumed through My MWA; old receipts cannot silently fund a new period. The officer UI disables expired-period cash/EFTPOS controls, and the applicant sees the retained-approval review message instead of payment controls. No automatic rollover, late fee or arrears for years of never-held membership is added. Payment exceptions still require future financial adjudication; this feature does not resolve them.
 
-Existing-member renewal and post-cessation readmission remain separate unfinished workflows. A question is pending on whether a ceased member must repeat the Secretary meeting/two current verified referees or have EC review existing history; do not invent that return process or reactivate on payment alone.
+Existing-member renewal and post-cessation readmission remain separate unfinished workflows. The user approved explanation, recorded dues plus current annual fee, then protected office-bearer approval with no new application/referee checks, as documented above. Payment alone does not reinstate membership.
 
 ## Constitutional categories, future fees and payment activation (11 December increment)
 

@@ -23,3 +23,9 @@ test('own applicant status explains the mandatory personal meeting without priva
 test('unpaid carried approval requires officer fee review without exposing payment or member controls',()=>{
  const html=render({kind:'non-member',canReadMemberDetails:false,application:{state:'approved_pending_payment',inPersonReviewRequired:false,feeReviewRequired:true,paymentDue:{currency:'AUD',totalCents:14000,periodStartDate:'2026-07-01',periodEndDate:'2027-06-30'},paymentMethods:{stripe:true,manual:true}},membership:{membershipNumber:'PRIVATE'},benefits:[{id:'secret',title:'PRIVATE-BENEFIT'}]});assert.match(html,/EC approval is retained/);assert.match(html,/officer must review and issue/);assert.doesNotMatch(html,/Pay securely with Stripe|Check Stripe payment status|PRIVATE|Submit membership application|come to MWA personally/);
 });
+
+test('ceased members use explanation-only reinstatement without new application/referees or member benefits',()=>{
+ const base={kind:'non-member',canReadMemberDetails:false,action:'reinstate',membership:{membershipNumber:'PRIVATE-NUMBER'},benefits:[{id:'secret',title:'PRIVATE-BENEFIT'}]};
+ const initial=render({...base,reinstatement:{eligible:true,enabled:true,state:'explanation_required'}});assert.match(initial,/Explanation for reinstatement/);assert.doesNotMatch(initial,/Submit membership application|Find referee|PRIVATE-NUMBER|PRIVATE-BENEFIT/);
+ const paid=render({...base,reinstatement:{eligible:true,enabled:true,state:'awaiting_office_approval'}});assert.match(paid,/payment is verified/);assert.match(paid,/inactive until an authorised office bearer/);assert.doesNotMatch(paid,/Pay securely with Stripe|Your membership<\/h3>|Submit membership application|PRIVATE/);
+});

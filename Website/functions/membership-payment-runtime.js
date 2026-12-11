@@ -7,7 +7,7 @@ const origins=new Set(['https://refreshed.muhammadiwelfare.org.au','https://mwa-
 exports.membershipPaymentApi=onRequest({region:'australia-southeast1',maxInstances:2,concurrency:10,timeoutSeconds:60,secrets:[key]},async(req,res)=>{
  const origin=req.get('Origin');res.set('Cache-Control','no-store');if(origins.has(origin)){res.set('Access-Control-Allow-Origin',origin);res.set('Vary','Origin');res.set('Access-Control-Allow-Headers','Authorization, Content-Type, X-Firebase-AppCheck');res.set('Access-Control-Allow-Methods','GET, POST, OPTIONS');}
  if(req.method==='OPTIONS')return res.status(origins.has(origin)?204:403).end();
- const own=/^\/api\/my-mwa\/payment\/(checkout|reconcile)$/.test(req.path),admin=/^\/api\/membership\/payments(?:\/(verify-manual|close-stripe|fee-review-preview|fee-review))?$/.test(req.path);
+ const own=/^\/api\/my-mwa\/(?:reinstatement\/)?payment\/(checkout|reconcile)$/.test(req.path),admin=/^\/api\/membership\/(?:payments(?:\/(verify-manual|close-stripe|fee-review-preview|fee-review))?|reinstatements(?:\/(preview|issue|verify-manual|close-stripe|approve))?)$/.test(req.path);
  if(!own&&!admin)return res.status(404).json({error:'Payment action not found.'});
  try{const needsStripe=own||req.path.endsWith('/close-stripe'),stripeEnabled=needsStripe&&process.env.MWA_MEMBERSHIP_STRIPE_ENABLED==='true',options=stripeEnabled?configuration():{},stripe=stripeEnabled?client(options):null;
   const args={db:getFirestore(),getAuth,origins,allowPayments:true,paymentOptions:{...options,enabled:stripeEnabled},stripe};
