@@ -6,9 +6,11 @@ service cloud.firestore {
     function userDoc()   { return get(/databases/$(database)/documents/users/$(request.auth.uid)); }
     // After the owner's first Google sign-in, sessions opened with email/password lose admin rights.
     function passwordSessionAllowed() {
-      return request.auth.token.firebase.sign_in_provider != 'password'
+      return !(request.auth.token.firebase.sign_in_provider in ['custom','phone'])
+        && request.auth.token.get('mwaPasswordLogin', false) != true
+        && (request.auth.token.firebase.sign_in_provider != 'password'
         || !exists(/databases/$(database)/documents/calendarSettings/auth)
-        || get(/databases/$(database)/documents/calendarSettings/auth).data.get('passwordLoginDisabled', false) != true;
+        || get(/databases/$(database)/documents/calendarSettings/auth).data.get('passwordLoginDisabled', false) != true);
     }
     function adminEmail(){return request.auth.token.email.lower();}
     function sameUserEmail(){return userDoc().data.get('email', '').lower() == adminEmail();}
@@ -137,6 +139,19 @@ service cloud.firestore {
     match /_communityRequests/{path=**} { allow read, write: if false; }
     match /_communityState/{path=**} { allow read, write: if false; }
 
+    match /_communityPasswordLimits/{path=**} { allow read, write: if false; }
+    match /_communityContactHistory/{path=**} { allow read, write: if false; }
+    match /_communityPersonAccounts/{path=**} { allow read, write: if false; }
+    match /_communityLoginIdentifiers/{path=**} { allow read, write: if false; }
+    match /_communityClaimReviews/{path=**} { allow read, write: if false; }
+    match /_communityAccountLimits/{path=**} { allow read, write: if false; }
+    match /_communityPortalLimits/{path=**} { allow read, write: if false; }
+    match /_communityMembershipIndex/{path=**} { allow read, write: if false; }
+    match /_membershipApplicantIndex/{path=**} { allow read, write: if false; }
+    match /_membershipReferrerLimits/{path=**} { allow read, write: if false; }
+    match /_membershipReferrerSearch/{path=**} { allow read, write: if false; }
+    match /_membershipDecisions/{path=**} { allow read, write: if false; }
+    match /_membershipNumbers/{path=**} { allow read, write: if false; }
     // ── Audit log ────────────────────────────────────────────────────────────
     // Admin-only, and only ever written by Cloud Functions (Admin SDK).
     match /auditLog/{entryId} {

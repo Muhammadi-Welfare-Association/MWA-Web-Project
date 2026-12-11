@@ -10,6 +10,7 @@ import {onAuthStateChanged} from 'firebase/auth';
 import {doc,onSnapshot} from 'firebase/firestore';
 import {auth,db,firebaseConfigured} from '@calendar/firebase/firebase.js';
 import {AuthProvider,useAuth} from '@calendar/contexts/AuthContext.jsx';
+const MyMwa=lazy(()=>import('./MyMwa.jsx'));
 const AdminLogin=lazy(()=>import('./AdminEntry.jsx'));
 const EnquiriesPage=lazy(()=>import('./EnquiriesPage.jsx'));
 const Registrations=lazy(()=>import('./Registrations.jsx'));
@@ -99,7 +100,8 @@ if(niazRoute){
  const main=document.createElement('main');main.id='niaz-main';document.querySelector('#main').after(main);
  document.querySelector('.skip')?.setAttribute('href','#niaz-main');
 }
-if(location.pathname.replace(/\/$/,'')==='/member-login')window.MWA_BRIDGE_READY.then(()=>{document.querySelector('[data-action="login"]').click()});
+const communityRoute=['/my-mwa','/member-login'].includes(location.pathname.replace(/\/$/,''));
+if(communityRoute){document.querySelector('#main').hidden=true;const root=document.createElement('div');root.id='my-mwa-root';document.querySelector('#main').after(root);document.querySelector('.skip')?.setAttribute('href','#my-mwa-main');}
 
 function WebsiteSession(){
  const session=useAuth();
@@ -107,7 +109,7 @@ function WebsiteSession(){
  const [busy,setBusy]=useState(false);const [error,setError]=useState('');
  useEffect(()=>{window.mwaAdminSession={loading:session.loading,isAdmin:session.isAdmin,signedIn:!!session.user,modules:session.modules};if(session.loading)return;resolveAdminReady();window.MWA_BRIDGE_RESOLVE();window.dispatchEvent(new Event('mwa-auth-changed'))},[session.loading,session.isAdmin,session.user?.uid,session.modules.join(',')]);
  async function signOut(){setBusy(true);setError('');const frame=document.querySelector('#mwa-calendar-frame');if(frame)frame.remove();window.mwaAdminSession={loading:false,isAdmin:false,signedIn:false,modules:[]};window.dispatchEvent(new Event('mwa-auth-changed'));try{await session.logout()}catch{setError('Could not sign out. Please try again.')}finally{setBusy(false)}}
- return <>{session.isAdmin?<button className="btn alt small admin-header" type="button" disabled={busy} aria-busy={busy} onClick={signOut}>Admin Sign out</button>:<a className="btn alt small admin-header" href="/admin-login">Admin Login</a>}{session.isAdmin&&createPortal(<><a className="nav-admin-console" href="/admin-login" aria-current={location.pathname==='/admin-login'?'page':undefined}>Admin Console</a></>,document.querySelector('#nav'))}{cmsHeading&&createPortal(<AdminBackButton onBack={cmsBack}/>,cmsBackRoot)}{cmsGateRoot.isConnected&&createPortal(<AdminBackButton onBack={()=>{document.querySelector('#close-modal')?.click();goAdminBack();}}/>,cmsGateRoot)}{error&&<span role="alert" className="admin-header-error">{error}</span>}{location.pathname.replace(/\/$/,'')==='/admin-login'&&createPortal(<AdminLogin/>,document.querySelector('#admin-root'))}{location.pathname.replace(/\/$/,'')==='/enquiries'&&createPortal(<EnquiriesPage/>,document.querySelector('#enquiries-root'))}{registrationsRoute&&createPortal(<Registrations/>,document.querySelector('#registrations-main'))}{mediaRoute&&createPortal(<MediaHubPage/>,document.querySelector('#media-root'))}{location.pathname==='/'&&createPortal(<RegistrationList panel/>,document.querySelector('#registrations-panel-root'))}</>;
+ return <>{session.isAdmin?<button className="btn alt small admin-header" type="button" disabled={busy} aria-busy={busy} onClick={signOut}>Admin Sign out</button>:<a className="btn alt small admin-header" href="/admin-login">Admin Login</a>}{session.isAdmin&&createPortal(<><a className="nav-admin-console" href="/admin-login" aria-current={location.pathname==='/admin-login'?'page':undefined}>Admin Console</a></>,document.querySelector('#nav'))}{cmsHeading&&createPortal(<AdminBackButton onBack={cmsBack}/>,cmsBackRoot)}{cmsGateRoot.isConnected&&createPortal(<AdminBackButton onBack={()=>{document.querySelector('#close-modal')?.click();goAdminBack();}}/>,cmsGateRoot)}{error&&<span role="alert" className="admin-header-error">{error}</span>}{location.pathname.replace(/\/$/,'')==='/admin-login'&&createPortal(<AdminLogin/>,document.querySelector('#admin-root'))}{location.pathname.replace(/\/$/,'')==='/enquiries'&&createPortal(<EnquiriesPage/>,document.querySelector('#enquiries-root'))}{communityRoute&&createPortal(<MyMwa/>,document.querySelector('#my-mwa-root'))}{registrationsRoute&&createPortal(<Registrations/>,document.querySelector('#registrations-main'))}{mediaRoute&&createPortal(<MediaHubPage/>,document.querySelector('#media-root'))}{location.pathname==='/'&&createPortal(<RegistrationList panel/>,document.querySelector('#registrations-panel-root'))}</>;
 }
 const adminHeader=document.querySelector('.admin-header');
 const sessionRoot=document.createElement('span');sessionRoot.className='admin-header-slot';

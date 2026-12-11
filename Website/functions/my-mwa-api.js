@@ -1,0 +1,28 @@
+'use strict';
+const M=require('./community-identity'),Model=require('./my-mwa-model'),Store=require('./my-mwa-store');
+async function handle(req,res,{db,getAuth,origins,getAppCheck=()=>require('firebase-admin/app-check').getAppCheck(),passwordOptions,allowPasswordLogin=false}){
+ res.set('Cache-Control','no-store');res.set('X-Content-Type-Options','nosniff');
+ try{
+  if(!['GET','POST'].includes(req.method))M.fail(405,'Method not allowed.');
+  if(req.method==='POST'&&(!origins.has(req.get('Origin'))||!req.is('application/json')))M.fail(403,'Use the MWA website and JSON requests.');
+  if(req.method==='POST'&&Buffer.byteLength(JSON.stringify(req.body||{}))>12000)M.fail(413,'Profile submission is too large.');
+  const appToken=req.get('X-Firebase-AppCheck');if(!appToken)M.fail(401,'Website verification is required.');
+  try{await getAppCheck().verifyToken(appToken);}catch{M.fail(401,'Website verification failed. Refresh and try again.');}
+  const path=req.path.replace(/^\/api\/my-mwa/,'').replace(/\/$/,'')||'/';
+  if(path==='/password-login'&&req.method==='POST'){if(!allowPasswordLogin)M.fail(404,'My MWA action not found.');return res.json(await require('./community-password').login(db,getAuth(),req.body||{},{...passwordOptions,network:req.ip||''}));}
+  const bearer=/^Bearer (.+)$/.exec(req.get('Authorization')||'');if(!bearer)M.fail(401,'Sign in to My MWA.');
+  let token,user;try{token=await getAuth().verifyIdToken(bearer[1],true);user=await getAuth().getUser(token.uid);}catch{M.fail(401,'Sign in again to continue.');}
+  const who=Model.identity(token,user,{recent:['/activate','/link-mobile','/credential-ready','/contact-assistance'].includes(path)});
+  if(token.firebase?.sign_in_provider==='google.com')who.personalAdminGoogle=!!await require('./moduleAccess').resolveAdmin(db,token.uid,token);
+  await Store.limit(db,who.uid);
+  if(path==='/session'&&req.method==='GET')return res.json(await Store.session(db,who));
+  if(path==='/activate'&&req.method==='POST')return res.json(await Store.activate(db,who,req.body||{}));
+  if(path==='/contact-assistance'&&req.method==='POST')return res.json(await Store.requestAssistance(db,who,req.body||{}));
+  if(path==='/link-mobile'&&req.method==='POST')return res.json(await Store.linkMobile(db,who));
+  if(path==='/credential-ready'&&req.method==='POST')return res.json(await Store.credentialReady(db,who));
+  if(path==='/referrer-search'&&req.method==='POST')return res.json(await require('./membership-application').search(db,who,req.body?.query));
+  if(path==='/application'&&req.method==='POST')return res.json(await require('./membership-application').submit(db,who,req.body||{}));
+  M.fail(404,'My MWA action not found.');
+ }catch(error){return res.status(error.status||503).json({error:error.status?error.message:'My MWA is temporarily unavailable.'});}
+}
+module.exports={handle};

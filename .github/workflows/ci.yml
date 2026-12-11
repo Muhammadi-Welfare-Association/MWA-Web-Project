@@ -218,3 +218,7 @@ jobs:
             --only firestore \
             --project demo-mwa \
             "$TEST_CMD"
+
+      - name: My MWA Auth and Firestore identity suites
+        working-directory: Website/functions
+        run: npm run test:account-emulator

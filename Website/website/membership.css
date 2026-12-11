@@ -15,3 +15,13 @@
 .membership-table caption{text-align:start;color:var(--muted);padding-block:.75em}
 .membership-table :is(th,td){text-align:start;vertical-align:top;padding:.75em;border-bottom:1px solid var(--line);overflow-wrap:anywhere}
 .membership-admin [role="alert"]{border-inline-start:3px solid var(--primary);padding:1em;background:var(--soft)}
+
+.membership-admin select{font:inherit;max-width:100%;background:var(--surface);color:var(--ink);padding:.65em;border:1px solid var(--line);border-radius:.5em}
+.membership-application{border:1px solid var(--line);border-radius:.6em;padding:1em;margin-block:1em;background:var(--surface)}
+.membership-application form{margin-block:1em}
+
+.membership-admin select{min-width:0;width:100%}
+.membership-admin fieldset{min-width:0;max-width:100%;border:1px solid var(--line);border-radius:.5em;padding:1em}
+.membership-admin .membership-choice{display:flex;align-items:flex-start;gap:.6em;margin-block:.75em}
+.membership-choice input{flex:0 0 auto;width:auto}
+.membership-choice span{min-width:0;overflow-wrap:anywhere}

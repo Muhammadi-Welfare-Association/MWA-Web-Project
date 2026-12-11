@@ -1,0 +1,90 @@
+'use strict';
+const {randomUUID}=require('node:crypto');
+const M=require('./community-identity'),Store=require('./community-store'),{searchTokens}=require('./membership-application');
+function id(value){if(!M.validId(value))M.fail(400,'Choose a valid application or membership ID.');return value;}
+function notes(value){return typeof value==='string'&&value.trim()&&value.length<=1200?value.trim():M.fail(400,'Record a reason or verification note (up to 1,200 characters).');}
+const active=state=>['referral_assistance_required','pending_referral_verification','referral_correction_required','ready_for_approval','pending_approval'].includes(state);
+function nextState(referrals){if(referrals.every(r=>r.referrerMembershipId&&r.verificationStatus==='verified'&&r.eligibilityAttested===true))return 'ready_for_approval';if(referrals.some(r=>r.verificationStatus==='not_verified'))return 'referral_correction_required';return referrals.filter(r=>r.referrerMembershipId).length<2?'referral_assistance_required':'pending_referral_verification';}
+function audit(db,tx,actor,action,details){tx.create(db.collection('auditLog').doc(),{module:'membership',action,userId:actor.uid,timestamp:new Date().toISOString(),...details});}
+async function list(db,actor,after=''){
+ let current;try{current=await Store.requireAccess(db,actor,['membership-admin']);}catch(e){if(e.status!==403)throw e;current=await Store.requireAccess(db,actor,['membership-approval']);}
+ let query=db.collection('membershipApplications').orderBy('__name__');if(after)query=query.startAfter(id(after));
+ const snap=await query.limit(51).get(),privateAllowed=current.modules.includes('membership-admin');
+ await Store.requireAccess(db,actor,[privateAllowed?'membership-admin':'membership-approval']);
+ await db.collection('auditLog').add({module:'membership',action:'membership.applications_viewed',userId:actor.uid,count:Math.min(snap.size,50),timestamp:new Date().toISOString()});
+ return {items:snap.docs.slice(0,50).map(doc=>{const a=doc.data(),p=a.profileSnapshot||{};return {applicationId:doc.id,applicantPersonId:a.applicantPersonId,revision:a.revision,state:a.state,submittedAt:a.submittedAt,name:[p.firstName,p.lastName].filter(Boolean).join(' '),...(privateAllowed?{email:p.email||'',mobile:p.mobile||''}:{}),referrals:a.referrals||[],membershipId:a.membershipId||null};}),next:snap.size>50?snap.docs[49].id:null};
+}
+async function referral(db,actor,input){
+ const applicationId=id(input.applicationId),slot=input.slot,memberId=input.referrerMembershipId||null,status=input.status;
+ if(![1,2].includes(slot)||memberId&&!M.validId(memberId)||!['pending','verified','not_verified','assistance_requested'].includes(status))M.fail(400,'Choose a valid referral action.');
+ const reason=notes(input.notes);
+ if(status==='verified'&&(!memberId||input.eligibilityAttested!==true))M.fail(400,'Select a real nominee and attest that you checked eligibility.');
+ if(memberId&&status==='assistance_requested'||!memberId&&status!=='assistance_requested')M.fail(400,'Choose a nominee or request referral assistance.');
+ return db.runTransaction(async tx=>{
+  await Store.requireAccess(db,actor,['membership-admin'],tx);
+  const ref=db.doc('membershipApplications/'+applicationId),snap=await tx.get(ref),app=snap.data();
+  if(!app||!active(app.state)||app.revision!==input.revision)M.fail(409,'The application changed. Reload before reviewing.');
+  const old=app.referrals.find(r=>r.slot===slot),others=app.referrals.filter(r=>r.slot!==slot);
+  if(!old||memberId&&others.some(r=>r.referrerMembershipId===memberId))M.fail(400,'Choose two distinct nominees.');
+  if(old.referrerMembershipId!==memberId&&status==='verified')M.fail(409,'Save the replacement nominee first, then verify it separately.');
+  if(memberId){
+   const member=await tx.get(db.doc('memberships/'+memberId)),m=member.data();
+   if(!m||!['approved','active'].includes(m.status)||m.personId===app.applicantPersonId||!M.validId(m.admissionDecisionId))M.fail(400,'Choose an existing approved member other than the applicant.');
+   const decision=await tx.get(db.doc('_membershipDecisions/'+m.admissionDecisionId));if(decision.data()?.state!=='approved'||decision.data()?.membershipId!==memberId||decision.data()?.personId!==m.personId)M.fail(409,'Nominee admission evidence needs review.');
+   const person=await tx.get(db.doc('communityPeople/'+m.personId));if(!person.exists||person.data().mergedInto)M.fail(409,'Nominee identity needs review.');
+   const otherId=others.find(r=>r.referrerMembershipId)?.referrerMembershipId;
+   if(otherId){const other=await tx.get(db.doc('memberships/'+otherId));if(other.data()?.personId===m.personId)M.fail(400,'Two different people must provide the referrals.');}
+  }
+  const stamp=new Date().toISOString(),next={slot,referrerMembershipId:memberId,verificationStatus:status,nominationSource:old.referrerMembershipId===memberId?old.nominationSource:'secretary',eligibilityAttested:status==='verified',verificationNotes:reason,verifiedBy:status==='verified'?actor.uid:null,verifiedAt:status==='verified'?stamp:null};
+  const referrals=[...others,next].sort((a,b)=>a.slot-b.slot),state=nextState(referrals),revision=app.revision+1;
+  tx.update(ref,{referrals,state,revision,updatedAt:stamp});tx.set(db.doc('_membershipApplicantIndex/'+app.applicantPersonId),{applicationId,state,updatedAt:stamp});
+  tx.create(ref.collection('history').doc(),{action:'referral-reviewed',slot,before:old,after:next,actorUid:actor.uid,createdAt:stamp,revision});
+  audit(db,tx,actor,'membership.referral_reviewed',{applicationId,slot,status,revision});return {applicationId,state,revision};
+ });
+}
+async function decide(db,actor,input){
+ const applicationId=id(input.applicationId),decision=input.decision,reason=notes(input.reason),number=typeof input.membershipNumber==='string'?input.membershipNumber.trim():'';
+ if(!['approve','reject'].includes(decision)||decision==='approve'&&(!number||number.length>80||/[\u0000-\u001f]/.test(number)))M.fail(400,'Choose a decision and preserve the membership number as text.');
+ return db.runTransaction(async tx=>{
+  await Store.requireAccess(db,actor,['membership-approval'],tx);
+  const ref=db.doc('membershipApplications/'+applicationId),snapshot=await tx.get(ref),app=snapshot.data();
+  if(!app)M.fail(404,'Application not found.');
+  if(app.state==='approved'&&decision==='approve'){const existing=await tx.get(db.doc('memberships/'+app.membershipId));if(existing.data()?.membershipNumber!==number)M.fail(409,'The approved membership number differs.');return {applicationId,membershipId:app.membershipId,state:'approved',replayed:true};}
+  if(!active(app.state)||app.revision!==input.revision)M.fail(409,'The application changed. Reload before deciding.');
+  const person=await tx.get(db.doc('communityPeople/'+app.applicantPersonId));if(!person.exists||person.data().mergedInto)M.fail(409,'Applicant identity needs review.');
+  const account=M.validId(app.applicantUid)?await tx.get(db.doc('_communityAccountLinks/'+app.applicantUid)):null,owner=await tx.get(db.doc('_communityPersonAccounts/'+app.applicantPersonId));
+  if(account?.data()?.personId!==app.applicantPersonId||account.data()?.status!=='active'||owner.data()?.uid!==app.applicantUid)M.fail(409,'Applicant account identity needs review.');
+  let memberId,decisionId,index,oldIndex,numberIndex,oldNumber,existing,state;
+  if(decision==='approve'){
+   if(account.data()?.identityAssistancePending===true)M.fail(409,'Resolve the pending identity assistance before approval.');
+   if(app.state!=='ready_for_approval'||!Array.isArray(app.referrals)||app.referrals.length!==2||new Set(app.referrals.map(r=>r.referrerMembershipId)).size!==2||app.referrals.some(r=>r.verificationStatus!=='verified'||r.eligibilityAttested!==true||!r.verificationNotes||!r.verifiedBy))M.fail(409,'Two distinct Secretary-verified, eligible referrals are required.');
+   const people=new Set();
+   for(const r of app.referrals){id(r.referrerMembershipId);const member=await tx.get(db.doc('memberships/'+r.referrerMembershipId)),m=member.data();if(!m||m.personId===app.applicantPersonId||!['approved','active'].includes(m.status)||!M.validId(m.admissionDecisionId))M.fail(409,'A nominee is no longer admitted. Review referrals again.');const admitted=await tx.get(db.doc('_membershipDecisions/'+m.admissionDecisionId)),person=await tx.get(db.doc('communityPeople/'+m.personId));if(admitted.data()?.state!=='approved'||admitted.data()?.membershipId!==r.referrerMembershipId||admitted.data()?.personId!==m.personId||!person.exists||person.data().mergedInto||people.has(m.personId))M.fail(409,'A nominee admission or identity changed. Review again.');people.add(m.personId);}
+   index=db.doc('_communityMembershipIndex/'+app.applicantPersonId);numberIndex=db.doc('_membershipNumbers/'+M.hash(number));
+   [oldIndex,oldNumber,existing,state]=await Promise.all([tx.get(index),tx.get(numberIndex),tx.get(db.collection('memberships').where('personId','==',app.applicantPersonId).limit(1)),tx.get(db.doc('_communityState/identity'))]);
+   const numberMatches=await tx.get(db.collection('memberships').where('membershipNumber','==',number).limit(1));
+   if(oldIndex.exists||oldNumber.exists||existing.size||numberMatches.size)M.fail(409,'Resolve the existing membership or number before approving.');
+   memberId=randomUUID();decisionId=randomUUID();
+  }
+  const stamp=new Date().toISOString(),newState=decision==='approve'?'approved':'rejected';
+  if(memberId){
+   const record={personId:app.applicantPersonId,membershipId:memberId,membershipNumber:number,status:'approved',admissionDecisionId:decisionId,applicationId,createdAt:stamp};
+   tx.create(db.doc('memberships/'+memberId),record);tx.create(db.doc('_membershipDecisions/'+decisionId),{state:'approved',personId:app.applicantPersonId,membershipId:memberId,applicationId,reason,actorUid:actor.uid,createdAt:stamp});
+   tx.create(index,{personId:app.applicantPersonId,membershipId:memberId});tx.create(numberIndex,{membershipId:memberId,membershipNumber:number});
+   tx.create(db.doc('_membershipReferrerSearch/'+memberId),{personId:app.applicantPersonId,tokens:searchTokens(record,person.data().profile||{})});
+   tx.set(db.doc('_communityState/identity'),{generation:(state.data()?.generation||0)+1});
+  }
+  tx.update(ref,{state:newState,revision:app.revision+1,membershipId:memberId||null,decision:{action:decision,reason,actorUid:actor.uid,createdAt:stamp}});
+  tx.set(db.doc('_membershipApplicantIndex/'+app.applicantPersonId),{applicationId,state:newState,membershipId:memberId||null,updatedAt:stamp});
+  audit(db,tx,actor,'membership.application_'+newState,{applicationId,personId:app.applicantPersonId,...(memberId?{membershipId:memberId}:{})});
+  return {applicationId,state:newState,membershipId:memberId||null,replayed:false};
+ });
+}
+async function claims(db,actor,after=''){
+ await Store.requireAccess(db,actor,['membership-community']);
+ let query=db.collection('_communityClaimReviews').orderBy('__name__');if(after)query=query.startAfter(id(after));
+ const snap=await query.limit(51).get();await Store.requireAccess(db,actor,['membership-community']);
+ await db.collection('auditLog').add({module:'membership',action:'membership.claim_queue_viewed',userId:actor.uid,count:Math.min(snap.size,50),timestamp:new Date().toISOString()});
+ return {items:snap.docs.slice(0,50).map(doc=>{const value=doc.data(),p=value.submittedProfile||{},contact=value.verifiedContacts||{};return {id:doc.id,name:[p.firstName,p.lastName].filter(Boolean).join(' '),email:contact.email||'',mobile:contact.mobile||'',requestedMobile:value.requestedMobile||'',type:value.type||'account-claim',status:value.status,createdAt:value.createdAt};}),next:snap.size>50?snap.docs[49].id:null};
+}
+module.exports={list,referral,decide,nextState,claims};

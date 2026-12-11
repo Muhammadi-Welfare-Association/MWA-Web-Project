@@ -6,6 +6,7 @@ const stateRef=db=>db.doc('_communityState/identity');
 const generation=snap=>snap.data()?.generation||0;
 const version=snap=>snap.exists?`${snap.updateTime.seconds}:${snap.updateTime.nanoseconds}`:'';
 function audit(db,tx,actor,action,details={}){tx.create(db.collection('auditLog').doc(),{module:'membership',action,userId:actor.uid,timestamp:new Date().toISOString(),...details});}
+async function readAudit(db,actor,action,count){await db.collection('auditLog').add({module:'membership',action,userId:actor.uid,count,timestamp:new Date().toISOString()});}
 async function requireAccess(db,actor,permissions,tx){
  // resolveAdmin uses the transaction reader on writes: revocation races retry safely.
  const reader=tx?{doc:path=>({get:()=>tx.get(db.doc(path))})}:db;
@@ -25,6 +26,7 @@ async function migrationPreview(db,actor,rows){
  await requireAccess(db,actor,['membership-community','membership-admin']);
  const snapshot=await inventory(db),result=M.preview(rows,snapshot.people,snapshot.memberships);
  await requireAccess(db,actor,['membership-community','membership-admin']);
+ await readAudit(db,actor,'membership.migration_previewed',rows.length);
  return {...result,generation:snapshot.generation,generatedAt:new Date().toISOString(),scope:{people:snapshot.people.length,memberships:snapshot.memberships.length},reviewToken:M.hash([snapshot.generation,rows,result])};
 }
 async function list(db,actor,{after='',q=''}={}){
@@ -41,6 +43,7 @@ async function list(db,actor,{after='',q=''}={}){
   const snap=await query.limit(51).get();items=snap.docs.slice(0,50).map(doc=>({...doc.data(),id:doc.id}));next=snap.size>50?items.at(-1).id:null;
  }
  await requireAccess(db,actor,['membership-community']);
+ await readAudit(db,actor,'membership.community_directory_viewed',items.length);
  return {items:items.map(p=>({personId:p.id,profile:Object.fromEntries(['firstName','lastName','preferredName','email','mobile','suburb'].map(key=>[key,p.profile?.[key]||''])),revision:p.revision,mergedInto:p.mergedInto||null,createdAt:p.createdAt})),next};
 }
 async function createPerson(db,actor,input){
@@ -77,6 +80,7 @@ async function respondentPreview(db,actor,respondentId){
  }
  if(version(await db.doc('_insightsState/respondentVersion').get())!==version(identity)||version(await db.doc('_respondents/'+respondentId).get())!==result.personVersion)M.fail(409,'Respondent evidence changed. Review again.');
  await requireAccess(db,actor,['membership-community','form-insights-people']);
+ await readAudit(db,actor,'membership.respondent_bridge_previewed',sources.length);
  return {respondentId,sources,personVersion:result.personVersion,identityVersion:version(identity),reviewToken:M.hash([respondentId,result.personVersion,version(identity),sources]),notice:'Reviewed respondent bridge preview. Existing Form Insights records remain unchanged. Confirm only after independently reviewing the canonical identity.'};
 }
 async function bridgeRespondent(db,actor,input){
@@ -116,6 +120,6 @@ async function register(db,actor,{after=''}={}){
   const profile=person?.data()?.profile||{};
   items.push({membershipId:doc.id,personId:data.personId,membershipNumber:data.membershipNumber,status:data.status||'review-required',firstName:profile.firstName||'',lastName:profile.lastName||''});
  }
- await requireAccess(db,actor,['membership-admin']);return {items,next:snap.size>50?snap.docs[49].id:null};
+ await requireAccess(db,actor,['membership-admin']);await readAudit(db,actor,'membership.register_viewed',items.length);return {items,next:snap.size>50?snap.docs[49].id:null};
 }
 module.exports={requireAccess,inventory,migrationPreview,list,register,createPerson,respondentPreview,bridgeRespondent};

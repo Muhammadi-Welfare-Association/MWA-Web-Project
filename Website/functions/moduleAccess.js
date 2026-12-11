@@ -20,7 +20,7 @@ function accessActive(entry,now=Date.now()){
 function hasModule(email,entry,id){return ids.has(id)&&(normalizeEmail(email)===OWNER_EMAIL||(accessActive(entry)&&effectiveModules(entry).includes(id)));}
 async function resolveAdmin(db,uid,token,moduleId=null){
  const email=normalizeEmail(token?.email);
- if(!uid||!email||token.email_verified!==true)return null;
+ if(!uid||!email||token.email_verified!==true||token.mwaPasswordLogin===true)return null;
  const [user,listed,settings]=await Promise.all([db.doc('users/'+uid).get(),db.doc('adminAllowlist/'+email).get(),db.doc('calendarSettings/auth').get()]);
  const profile=user.exists?user.data():null,entry=listed.exists?listed.data():null;
  if(!profile||profile.role!=='admin'||normalizeEmail(profile.email)!==email||(!listed.exists&&email!==OWNER_EMAIL))return null;

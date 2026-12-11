@@ -123,7 +123,7 @@
     {
       "id": "membership-approval",
       "name": "Membership Management - approval",
-      "live": false
+      "live": true
     },
     {
       "id": "membership-finance",

@@ -1,0 +1,16 @@
+import test from 'node:test';import assert from 'node:assert/strict';import {build} from 'esbuild';import {createRequire} from 'node:module';import path from 'node:path';import {fileURLToPath} from 'node:url';import React from 'react';import {renderToStaticMarkup} from 'react-dom/server';
+const directory=path.dirname(fileURLToPath(import.meta.url));
+const built=await build({entryPoints:[path.join(directory,'MyMwa.jsx')],bundle:true,write:false,platform:'node',format:'cjs',jsx:'automatic',packages:'external',loader:{'.css':'empty'},plugins:[{name:'portal-service-fixture',setup(b){
+ b.onResolve({filter:/community-auth\.js$/},()=>({path:'service',namespace:'fixture'}));
+ b.onLoad({filter:/.*/,namespace:'fixture'},()=>({contents:'export const communityAuth=null;export const communityReady=Promise.resolve();export const portalApi=()=>{};export const passwordLogin=()=>{};export const sendMobileLinkCode=()=>{};export const confirmMobileLink=()=>{};export const clearMobileVerifier=()=>{};export const enableExistingMobile=()=>{};export const existingAdminGoogle=()=>{};',loader:'js'}));
+}}]});
+const module={exports:{}};new Function('require','module','exports',built.outputFiles[0].text)(createRequire(import.meta.url),module,module.exports);
+const render=data=>renderToStaticMarkup(React.createElement(module.exports.MembershipStatus,{data,uid:'synthetic',onSubmitted:()=>{}}));
+test('non-members receive application choices but no injected member details or benefits',()=>{
+ for(const canReadMemberDetails of [false,undefined]){const html=render({kind:'non-member',canReadMemberDetails,action:'apply',membership:{membershipNumber:'PRIVATE-NUMBER'},benefits:[{id:'private',title:'PRIVATE-BENEFIT'}]});assert.match(html,/Apply for MWA membership/);assert.match(html,/I need help finding two referrers/);assert.doesNotMatch(html,/PRIVATE-NUMBER|PRIVATE-BENEFIT|Your membership<\/h3>/);}
+});
+test('member view requires both authoritative admission flags; pending applications stay on own status',()=>{
+ const own={kind:'member',canReadMemberDetails:true,membership:{membershipNumber:'0007',status:'approved'},benefits:[]};assert.match(render(own),/Membership number: 0007/);
+ assert.doesNotMatch(render({...own,canReadMemberDetails:false}),/Membership number: 0007/);
+ const pending=render({kind:'non-member',canReadMemberDetails:false,application:{state:'pending_referral_verification'},benefits:[]});assert.match(pending,/pending referral verification/);assert.doesNotMatch(pending,/Submit membership application/);
+});

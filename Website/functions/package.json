@@ -14,7 +14,8 @@
   },
   "scripts": {
     "test": "node --test \"*.test.js\" \"*.test.mjs\"",
-    "test:emulator": "node --test community-store.emulator.test.js niaz-api.emulator.test.js enquiries-oauth.test.js enquiries.test.js form-insights.test.js registrations-api.test.js ../website/enquiries-rules.test.mjs ../website/module-access-rules.test.mjs",
-    "check": "node --check index.js"
+    "test:emulator": "node --test my-mwa.emulator.test.js community-store.emulator.test.js niaz-api.emulator.test.js enquiries-oauth.test.js enquiries.test.js form-insights.test.js registrations-api.test.js ../website/enquiries-rules.test.mjs ../website/module-access-rules.test.mjs",
+    "check": "node --check index.js",
+    "test:account-emulator": "firebase emulators:exec --config \"../../Centralised Calendar/firebase.json\" --only auth,firestore --project demo-mwa-auth \"node --test my-mwa-auth.emulator.test.js my-mwa.emulator.test.js community-store.emulator.test.js ../website/module-access-rules.test.mjs\""
   }
 }

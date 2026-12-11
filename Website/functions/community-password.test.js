@@ -1,0 +1,19 @@
+const test=require('node:test'),assert=require('node:assert/strict'),P=require('./community-password'),M=require('./community-identity');
+function setup(){const docs=new Map(),calls=[],user={uid:'u',email:'test@example.invalid',emailVerified:true,phoneNumber:'+61412345678'};docs.set('_communityLoginIdentifiers/'+M.hash(['mobile',user.phoneNumber]),{uid:'u'});const ref=path=>({path,get:async()=>({exists:docs.has(path),data:()=>docs.get(path)})});const db={doc:ref,runTransaction:async fn=>fn({get:r=>r.get(),set:(r,value)=>docs.set(r.path,value)})};const auth={getUserByEmail:async email=>{if(email!==user.email)throw Error('unknown');return user},getUser:async()=>user,verifyIdToken:async(_,revoked)=>{assert.equal(revoked,true);return {uid:'u',email:user.email,firebase:{sign_in_provider:'password'}}},createCustomToken:async(uid,claims)=>{assert.equal(uid,'u');assert.equal(claims.mwaPasswordLogin,true);assert.equal(Number.isSafeInteger(claims.mwaPasswordVerifiedAt),true);return 'synthetic-custom-token'}};const options={enabled:true,apiKey:'local-test-key',network:'test-network',fetchImpl:async(url,input)=>{calls.push({url,body:JSON.parse(input.body)});return {ok:true,json:async()=>({idToken:'synthetic-id-token'})}}};return {db,docs,user,auth,calls,options};}
+test('email and verified indexed mobile resolve the same managed password and UID without exposing aliases',async()=>{
+ for(const identifier of ['test@example.invalid','0412345678']){const e=setup(),result=await P.login(e.db,e.auth,{identifier,password:'synthetic-password'},e.options);assert.deepEqual(result,{customToken:'synthetic-custom-token'});assert.equal(e.calls[0].body.email,e.user.email);assert.equal([...e.docs.values()].some(value=>JSON.stringify(value).includes('synthetic-password')),false);assert.equal(JSON.stringify(result).includes(e.user.email),false);}
+});
+test('missing/changed identifiers, wrong-password and admin accounts use generic failure and never mint a session',async()=>{
+ for(const mode of ['unknown','changed-phone','wrong-password','admin','unverified']){const e=setup();let issued=false;e.auth.createCustomToken=async()=>{issued=true;return 'bad'};let identifier=e.user.email;if(mode==='unknown')identifier='unknown@example.invalid';if(mode==='changed-phone'){identifier='0412345678';e.user.phoneNumber='+61499999999';}if(mode==='admin')e.docs.set('users/u',{role:'admin'});if(mode==='unverified')e.user.emailVerified=false;if(mode==='wrong-password')e.options.fetchImpl=async()=>({ok:false,json:async()=>({error:'INVALID_PASSWORD'})});await assert.rejects(P.login(e.db,e.auth,{identifier,password:'wrong'},e.options),{status:401,message:P.GENERIC});assert.equal(issued,false);}
+});
+test('password gateway is off without configuration; attempt buckets limit guessing',async()=>{
+ const e=setup();await assert.rejects(P.login(e.db,e.auth,{identifier:e.user.email,password:'x'},{...e.options,enabled:false}),{status:503});for(let i=0;i<5;i++)await P.rateLimit(e.db,'identifier','network',100);await assert.rejects(P.rateLimit(e.db,'identifier','network',100),{status:429});await P.rateLimit(e.db,'identifier','network',1000000);
+});
+test('community custom sessions cannot access the owner/admin module boundary',async()=>{
+ const {resolveAdmin}=require('./moduleAccess'),{decideSignIn,sessionAllowed}=require('./adminAccess');
+ const token={uid:'owner',email:'admin@muhammadiwelfare.org.au',email_verified:true,mwaPasswordLogin:true,firebase:{sign_in_provider:'custom'}};
+ assert.equal(await resolveAdmin({doc(){throw Error('must reject before admin data reads')}},token.uid,token,'membership-admin'),null);
+ assert.equal(sessionAllowed({provider:'custom',passwordLoginDisabled:false}),false);
+ assert.equal(sessionAllowed({provider:'phone',passwordLoginDisabled:false}),false);
+ assert.equal(decideSignIn({email:token.email,provider:'custom',emailVerified:true,allowlisted:true,uid:'owner'}).action,'deny');
+});

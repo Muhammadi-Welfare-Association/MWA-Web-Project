@@ -1,0 +1,50 @@
+const test=require('node:test'),assert=require('node:assert/strict');
+const {initializeApp,deleteApp}=require('firebase-admin/app'),{getFirestore}=require('firebase-admin/firestore'),{randomUUID}=require('node:crypto');
+const S=require('./my-mwa-store'),A=require('./membership-application'),R=require('./membership-review');
+const profile=(name='Test')=>({firstName:name,lastName:'Synthetic',suburb:'Test'});
+test('verified registration, assisted collisions, three referral pathways and approval preserve one account',{skip:!process.env.FIRESTORE_EMULATOR_HOST},async()=>{
+ const app=initializeApp({projectId:'demo-mwa-portal'},'portal-'+randomUUID()),db=getFirestore(app);
+ const who=n=>({uid:'user-'+n,email:`user-${n}@example.invalid`,mobile:'',passwordAuthenticated:true}),activate=n=>S.activate(db,who(n),{privacyAccepted:true,profile:profile(n)});
+ const actor={uid:'secretary',token:{uid:'secretary',email:'secretary@example.invalid',email_verified:true,firebase:{sign_in_provider:'google.com'}}};
+ const approver={uid:'approver',token:{uid:'approver',email:'approver@example.invalid',email_verified:true,firebase:{sign_in_provider:'google.com'}}};
+ async function seedMember(name){const w=who(name);await activate(name);const person=(await db.doc('_communityAccountLinks/'+w.uid).get()).data().personId,id='member-'+name,decision='admit-'+name,record={personId:person,membershipNumber:'M-'+name,status:'approved',admissionDecisionId:decision};await db.doc('memberships/'+id).set(record);await db.doc('_membershipDecisions/'+decision).set({state:'approved',personId:person,membershipId:id});await db.doc('_membershipReferrerSearch/'+id).set({personId:person,tokens:A.searchTokens(record,{...profile(name),email:w.email})});return id;}
+ async function current(id){return (await db.doc('membershipApplications/'+id).get()).data();}
+ async function change(id,slot,ref,status,attested=false){const a=await current(id);return R.referral(db,actor,{applicationId:id,revision:a.revision,slot,referrerMembershipId:ref,status,notes:'Secretary checked the nomination under MWA rules.',eligibilityAttested:attested});}
+ try{
+  await db.doc('users/secretary').set({role:'admin',email:actor.token.email});await db.doc('adminAllowlist/'+actor.token.email).set({uid:actor.uid,modules:['membership-admin']});
+  await db.doc('users/approver').set({role:'admin',email:approver.token.email});await db.doc('adminAllowlist/'+approver.token.email).set({uid:approver.uid,modules:['membership-approval']});
+  const same=await Promise.all([activate('new'),activate('new')]);assert.equal(same.every(r=>r.accountStatus==='active'),true);const originalLink=(await db.doc('_communityAccountLinks/user-new').get()).data();
+  assert.equal((await db.collection('communityPeople').get()).size,1);
+  const initial=await S.session(db,who('new'));assert.equal(initial.kind,'non-member');assert.equal(initial.membership,undefined);assert.deepEqual(initial.benefits,[]);
+  const collision=await S.activate(db,{uid:'different',email:who('new').email,mobile:''},{privacyAccepted:true,profile:profile('Other')});assert.equal(collision.accountStatus,'assisted-review');assert.equal((await S.session(db,{uid:'different',email:who('new').email,mobile:''})).profile,undefined);assert.equal((await db.collection('communityPeople').get()).size,1);
+  const refs=[await seedMember('one'),await seedMember('two'),await seedMember('three')];
+  const zero=await A.submit(db,who('new'),{pathway:'assistance_needed',referrerMembershipIds:[],declarationAccepted:true});assert.equal(zero.state,'referral_assistance_required');
+  const again=await A.submit(db,who('new'),{pathway:'assistance_needed',referrerMembershipIds:[],declarationAccepted:true});assert.equal(again.applicationId,zero.applicationId);
+  const first=await current(zero.applicationId);
+  await assert.rejects(R.decide(db,approver,{applicationId:zero.applicationId,revision:first.revision,decision:'approve',membershipNumber:'0007',reason:'Approved'}),{status:409});
+  await assert.rejects(R.referral(db,approver,{applicationId:zero.applicationId,revision:first.revision,slot:1,referrerMembershipId:refs[0],status:'pending',notes:'Not Secretary'}),{status:403});
+  await change(zero.applicationId,1,refs[0],'pending');await change(zero.applicationId,1,refs[0],'verified',true);
+  await change(zero.applicationId,2,refs[1],'pending');await assert.rejects(change(zero.applicationId,2,refs[1],'verified',false),{status:400});await change(zero.applicationId,2,refs[1],'verified',true);
+  assert.equal((await current(zero.applicationId)).state,'ready_for_approval');
+  await assert.rejects(change(zero.applicationId,1,refs[2],'verified',true),{status:409});await change(zero.applicationId,1,refs[2],'pending');assert.notEqual((await current(zero.applicationId)).state,'ready_for_approval');await change(zero.applicationId,1,refs[2],'verified',true);
+  const ready=await current(zero.applicationId),decision={applicationId:zero.applicationId,revision:ready.revision,decision:'approve',membershipNumber:'0007',reason:'Authorised admission; no financial eligibility asserted.'};
+  await assert.rejects(R.decide(db,actor,decision),{status:403});const result=await R.decide(db,approver,decision);assert.equal((await R.decide(db,approver,decision)).membershipId,result.membershipId);
+  const member=await S.session(db,who('new'));assert.equal(member.kind,'member');assert.equal(member.membership.membershipNumber,'0007');assert.deepEqual(member.benefits,[]);assert.equal(member.personId,originalLink.personId);assert.deepEqual((await db.doc('_communityAccountLinks/user-new').get()).data(),originalLink);assert.equal((await db.collection('_communityAccountLinks').where('uid','==','user-new').get()).size,1);
+  await activate('one-path');await activate('two-path');
+  assert.equal((await A.submit(db,who('one-path'),{pathway:'one_known',referrerMembershipIds:[refs[0]],declarationAccepted:true})).state,'referral_assistance_required');
+  assert.equal((await A.submit(db,who('two-path'),{pathway:'two_known',referrerMembershipIds:refs.slice(0,2),declarationAccepted:true})).state,'pending_referral_verification');
+  await activate('bad');await assert.rejects(A.submit(db,who('bad'),{pathway:'two_known',referrerMembershipIds:[refs[0],refs[0]],declarationAccepted:true}),{status:400});
+  const found=await A.search(db,who('bad'),'one');assert.equal(found.items.length,1);assert.equal(found.items[0].email,undefined);assert.match(found.items[0].label,/number ending/);
+  const approvalList=await R.list(db,approver);assert.ok(approvalList.items.length>0);assert.equal(approvalList.items.some(row=>Object.hasOwn(row,'email')),false);
+  await assert.rejects(R.claims(db,approver),{status:403});
+  await db.doc('adminAllowlist/'+actor.token.email).set({uid:actor.uid,modules:['membership-admin','membership-community']});
+  const claims=await R.claims(db,actor);assert.equal(claims.items.length,1);assert.equal(claims.items[0].status,'pending');
+  const readAudits=await db.collection('auditLog').where('action','in',['membership.applications_viewed','membership.claim_queue_viewed']).get();assert.equal(readAudits.size,2);for(const row of readAudits.docs)assert.equal(JSON.stringify(row.data()).includes('@example.invalid'),false);
+  const onePath=(await db.doc('_membershipApplicantIndex/'+(await S.session(db,who('one-path'))).personId).get()).data().applicationId;
+  await change(onePath,1,refs[0],'verified',true);await change(onePath,2,refs[1],'pending');await change(onePath,2,refs[1],'verified',true);
+  const assistance=await S.requestAssistance(db,who('one-path'),{mobile:'0412345099'});assert.equal(assistance.status,'assisted-review');assert.equal((await S.session(db,who('one-path'))).identityAssistancePending,true);
+  const held=await current(onePath);await assert.rejects(R.decide(db,approver,{applicationId:onePath,revision:held.revision,decision:'approve',membershipNumber:'0008',reason:'Held for identity'}),{status:409,message:'Resolve the pending identity assistance before approval.'});
+  await db.doc('memberships/'+result.membershipId).update({status:'suspended'});assert.equal((await S.session(db,who('new'))).canReadMemberDetails,false);
+  await assert.rejects(S.session(db,{...who('new'),email:'other@example.invalid'}),{status:403});
+ }finally{await db.terminate();await deleteApp(app);}
+});

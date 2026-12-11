@@ -13,6 +13,10 @@ async function handle(req,res,{db,getAuth,origins}){
   const current=await resolveAdmin(db,token.uid,token);
   if(!current)fail(403,'Explicit membership access is required.');
   const actor={...current,token},path=req.path.replace(/^\/api\/membership/,'').replace(/\/$/,'')||'/';
+  if(path==='/claim-reviews'&&req.method==='GET')return res.json(await require('./membership-review').claims(db,actor,req.query?.after));
+  if(path==='/applications'&&req.method==='GET')return res.json(await require('./membership-review').list(db,actor,req.query?.after));
+  if(path==='/application/referral'&&req.method==='POST')return res.json(await require('./membership-review').referral(db,actor,req.body||{}));
+  if(path==='/application/decision'&&req.method==='POST')return res.json(await require('./membership-review').decide(db,actor,req.body||{}));
   if(path==='/people'&&req.method==='GET')return res.json(await Store.list(db,actor,req.query));
   if(path==='/memberships'&&req.method==='GET')return res.json(await Store.register(db,actor,req.query));
   if(path==='/people'&&req.method==='POST')return res.status(201).json(await Store.createPerson(db,actor,req.body||{}));

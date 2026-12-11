@@ -22,13 +22,24 @@ exports.galleryUploadApi=onRequest({region:'australia-southeast1',memory:'1GiB',
  try{return await require('./gallery-api').handle(req,res,{db,editorFor,origins});}
  catch(e){return res.status(e.status||503).json({error:e.status?e.message:'Gallery upload is temporarily unavailable.'});}
 });
+// Community password verification runs without CMS, R2 or mailbox secrets.
+exports.communityPasswordApi=onRequest({region:'australia-southeast1',maxInstances:2,concurrency:10,timeoutSeconds:30,...(process.env.MWA_COMMUNITY_AUTH_SERVICE_ACCOUNT?{serviceAccount:process.env.MWA_COMMUNITY_AUTH_SERVICE_ACCOUNT}:{})},async(req,res)=>{
+ res.set('Cache-Control','no-store');res.set('X-Content-Type-Options','nosniff');
+ const origin=req.get('Origin');if(origin&&origins.has(origin)){res.set('Access-Control-Allow-Origin',origin);res.set('Vary','Origin');res.set('Access-Control-Allow-Headers','Content-Type, X-Firebase-AppCheck');res.set('Access-Control-Allow-Methods','POST, OPTIONS');}
+ if(req.method==='OPTIONS')return res.status(origin&&origins.has(origin)?204:403).end();
+ if(req.path!=='/api/my-mwa/password-login')return res.status(404).json({error:'My MWA action not found.'});
+ if(req.method!=='POST')return res.status(405).json({error:'Only POST is supported for password sign-in.'});
+ if(!process.env.MWA_COMMUNITY_AUTH_SERVICE_ACCOUNT&&!process.env.FIREBASE_AUTH_EMULATOR_HOST)return res.status(503).json({error:'My MWA secure sign-in is not configured.'});
+ return require('./my-mwa-api').handle(req,res,{db,getAuth,origins,allowPasswordLogin:true});
+});
 exports.websiteCmsApi=onRequest({region:'australia-southeast1',maxInstances:3,secrets:[posterAccessKey,posterSecretKey,galleryAccessKey,gallerySecretKey]},async(req,res)=>{
  res.set('Cache-Control','no-store');res.set('X-Content-Type-Options','nosniff');
- const origin=req.get('Origin');if(origin&&origins.has(origin)){res.set('Access-Control-Allow-Origin',origin);res.set('Vary','Origin');res.set('Access-Control-Allow-Headers','Authorization, Content-Type');res.set('Access-Control-Allow-Methods','GET, PUT, POST, PATCH, OPTIONS')}
+ const origin=req.get('Origin');if(origin&&origins.has(origin)){res.set('Access-Control-Allow-Origin',origin);res.set('Vary','Origin');res.set('Access-Control-Allow-Headers','Authorization, Content-Type, X-Firebase-AppCheck');res.set('Access-Control-Allow-Methods','GET, PUT, POST, PATCH, OPTIONS')}
  if(req.method==='OPTIONS')return res.status(origin&&origins.has(origin)?204:403).end();
  try{
   if(req.path.replace(/\/$/,'')==='/api/gallery/admin/upload')return res.status(404).json({error:'Use the website gallery upload route.'});
   if(/^\/api\/gallery(?:\/|$)/.test(req.path)){try{return await require('./gallery-api').handle(req,res,{db,editorFor,origins});}catch(e){return res.status(e.status||503).json({error:e.status?e.message:'Gallery is temporarily unavailable.'});}}
+  if(/^\/api\/my-mwa(?:\/|$)/.test(req.path))return require('./my-mwa-api').handle(req,res,{db,getAuth,origins});
   if(/^\/api\/membership(?:\/|$)/.test(req.path))return require('./membership-api').handle(req,res,{db,getAuth,origins});
   if(/^\/api\/form-insights(?:\/|$)/.test(req.path))return require('./form-insights').handle(req,res,{db,getAuth,origins});
   if(/^\/api\/insights-detail(?:\/|$)/.test(req.path))return require('./insights-detail-api').handle(req,res,{db,getAuth,origins});

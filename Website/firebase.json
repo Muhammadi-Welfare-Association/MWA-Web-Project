@@ -38,6 +38,13 @@
           }
         },
         {
+          "source": "/api/my-mwa/password-login",
+          "function": {
+            "functionId": "communityPasswordApi",
+            "region": "australia-southeast1"
+          }
+        },
+        {
           "source": "/api/**",
           "function": {
             "functionId": "websiteCmsApi",
