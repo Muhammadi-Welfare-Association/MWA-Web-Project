@@ -82,21 +82,59 @@
     },
     {
       "id": "form-insights",
-      "name": "Form Insights \u2014 aggregate reports",
+      "name": "Form Insights — aggregate reports",
       "live": true
     },
     {
       "id": "form-insights-people",
-      "name": "Form Insights \u2014 person search",
+      "name": "Form Insights — person search",
       "live": true
     },
     {
       "id": "form-insights-export",
-      "name": "Form Insights \u2014 exports",
+      "name": "Form Insights — exports",
       "live": true
     },
-    {"id":"niaz-read","name":"Niaz Administration - oversight read","live":true},
-    {"id":"niaz-finance","name":"Niaz Administration - financial reports","live":true}
+    {
+      "id": "niaz-read",
+      "name": "Niaz Administration - oversight read",
+      "live": true
+    },
+    {
+      "id": "niaz-finance",
+      "name": "Niaz Administration - financial reports",
+      "live": true
+    },
+    {
+      "id": "membership-admin",
+      "name": "Membership Management - register and applications",
+      "live": true
+    },
+    {
+      "id": "membership-community",
+      "name": "Membership Management - community identities",
+      "live": true
+    },
+    {
+      "id": "membership-drive",
+      "name": "Membership Management - recruitment",
+      "live": false
+    },
+    {
+      "id": "membership-approval",
+      "name": "Membership Management - approval",
+      "live": false
+    },
+    {
+      "id": "membership-finance",
+      "name": "Membership Management - finance",
+      "live": false
+    },
+    {
+      "id": "membership-export",
+      "name": "Membership Management - exports",
+      "live": false
+    }
   ],
   "legacyModules": [
     "events-bookings",

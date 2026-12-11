@@ -1,0 +1,22 @@
+const test=require('node:test'),assert=require('node:assert/strict');
+const {handle}=require('./membership-api');
+function env(modules=['membership-community']){
+ const token={uid:'u',email:'test@example.invalid',email_verified:true,firebase:{sign_in_provider:'google.com'}};
+ const docs={'users/u':{email:token.email,role:'admin'},['adminAllowlist/'+token.email]:{uid:'u',modules}};
+ const db={doc:path=>({get:async()=>({exists:!!docs[path],data:()=>docs[path]})}),collection:()=>{throw Error('Unauthorised data read');}};
+ const req={path:'/api/membership/people',method:'GET',query:{},get:key=>({Authorization:'Bearer synthetic',Origin:'https://example.invalid'})[key],is:()=>true};
+ const res={code:200,headers:{},set(k,v){this.headers[k]=v;return this},status(v){this.code=v;return this},json(v){this.body=v;return this}};
+ return {req,res,options:{db,getAuth:()=>({verifyIdToken:async(value,revocation)=>{assert.equal(revocation,true);return token}}),origins:new Set(['https://example.invalid'])},docs};
+}
+test('unauthenticated, legacy, expired and wrong-scope callers cannot read membership PII',async()=>{
+ for(const modules of [[],['members'],['tools-automation'],['membership-admin'],['membership-export'],undefined]){
+  const e=env(modules);if(modules===undefined)delete e.docs['adminAllowlist/test@example.invalid'].modules;
+  await handle(e.req,e.res,e.options);assert.equal(e.res.code,403);assert.match(e.res.body.error,/access/i);assert.equal(e.res.headers['Cache-Control'],'no-store');
+ }
+ const e=env();e.req.get=()=>'';await handle(e.req,e.res,e.options);assert.equal(e.res.code,401);
+ const expired=env();expired.docs['adminAllowlist/test@example.invalid'].accessExpiresAt=new Date(0);await handle(expired.req,expired.res,expired.options);assert.equal(expired.res.code,403);
+});
+test('mutation requires allowed origin, JSON and bounded payload; no unexpected errors leak',async()=>{
+ for(const change of [{get:()=>''},{is:()=>false},{body:{rows:'x'.repeat(500001)}}]){const e=env();Object.assign(e.req,{method:'POST'},change);await handle(e.req,e.res,e.options);assert.ok([403,413].includes(e.res.code));}
+ const e=env();await handle(e.req,e.res,e.options);assert.equal(e.res.code,503);assert.doesNotMatch(e.res.body.error,/Unauthorised data read/);
+});

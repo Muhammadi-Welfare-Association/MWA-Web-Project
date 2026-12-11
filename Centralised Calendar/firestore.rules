@@ -121,6 +121,22 @@ service cloud.firestore {
     match /_respondentContacts/{path=**} { allow read, write: if false; }
     match /_respondentMerges/{path=**} { allow read, write: if false; }
 
+    // Membership and community PII are server-only, including for assigned admins.
+    match /communityPeople/{path=**} { allow read, write: if false; }
+    match /memberships/{path=**} { allow read, write: if false; }
+    match /membershipPeriods/{path=**} { allow read, write: if false; }
+    match /membershipApplications/{path=**} { allow read, write: if false; }
+    match /applicationReferrals/{path=**} { allow read, write: if false; }
+    match /membershipBenefits/{path=**} { allow read, write: if false; }
+    match /membershipRecruitment/{path=**} { allow read, write: if false; }
+    match /membershipImportJobs/{path=**} { allow read, write: if false; }
+    match /_communityContactIndex/{path=**} { allow read, write: if false; }
+    match /_communitySourceLinks/{path=**} { allow read, write: if false; }
+    match /_communityMergeHistory/{path=**} { allow read, write: if false; }
+    match /_communityAccountLinks/{path=**} { allow read, write: if false; }
+    match /_communityRequests/{path=**} { allow read, write: if false; }
+    match /_communityState/{path=**} { allow read, write: if false; }
+
     // ── Audit log ────────────────────────────────────────────────────────────
     // Admin-only, and only ever written by Cloud Functions (Admin SDK).
     match /auditLog/{entryId} {

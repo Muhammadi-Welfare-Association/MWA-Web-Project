@@ -29,6 +29,7 @@ exports.websiteCmsApi=onRequest({region:'australia-southeast1',maxInstances:3,se
  try{
   if(req.path.replace(/\/$/,'')==='/api/gallery/admin/upload')return res.status(404).json({error:'Use the website gallery upload route.'});
   if(/^\/api\/gallery(?:\/|$)/.test(req.path)){try{return await require('./gallery-api').handle(req,res,{db,editorFor,origins});}catch(e){return res.status(e.status||503).json({error:e.status?e.message:'Gallery is temporarily unavailable.'});}}
+  if(/^\/api\/membership(?:\/|$)/.test(req.path))return require('./membership-api').handle(req,res,{db,getAuth,origins});
   if(/^\/api\/form-insights(?:\/|$)/.test(req.path))return require('./form-insights').handle(req,res,{db,getAuth,origins});
   if(/^\/api\/insights-detail(?:\/|$)/.test(req.path))return require('./insights-detail-api').handle(req,res,{db,getAuth,origins});
   if(/^\/api\/site-images(?:\/|$)/.test(req.path)){try{return await require('./site-images').handle(req,res,{db,editorFor,origins});}catch(e){return res.status(e.status||503).json({error:e.status?e.message:'Photograph storage is temporarily unavailable.'});}}

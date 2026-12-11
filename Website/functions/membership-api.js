@@ -1,0 +1,25 @@
+'use strict';
+const {resolveAdmin}=require('./moduleAccess');
+const Store=require('./community-store');
+const {fail}=require('./community-identity');
+async function handle(req,res,{db,getAuth,origins}){
+ res.set('Cache-Control','no-store');res.set('X-Content-Type-Options','nosniff');
+ try{
+  if(!['GET','POST'].includes(req.method))fail(405,'Method not allowed.');
+  if(req.method==='POST'&&(!origins.has(req.get('Origin'))||!req.is('application/json')))fail(403,'Use the MWA website and JSON requests.');
+  if(req.method==='POST'&&Buffer.byteLength(JSON.stringify(req.body||{}))>500000)fail(413,'Preview upload is too large.');
+  const bearer=/^Bearer (.+)$/.exec(req.get('Authorization')||'');if(!bearer)fail(401,'Admin sign-in required.');
+  let token;try{token=await getAuth().verifyIdToken(bearer[1],true);}catch{fail(401,'Your session expired. Sign in again.');}
+  const current=await resolveAdmin(db,token.uid,token);
+  if(!current)fail(403,'Explicit membership access is required.');
+  const actor={...current,token},path=req.path.replace(/^\/api\/membership/,'').replace(/\/$/,'')||'/';
+  if(path==='/people'&&req.method==='GET')return res.json(await Store.list(db,actor,req.query));
+  if(path==='/memberships'&&req.method==='GET')return res.json(await Store.register(db,actor,req.query));
+  if(path==='/people'&&req.method==='POST')return res.status(201).json(await Store.createPerson(db,actor,req.body||{}));
+  if(path==='/migration-preview'&&req.method==='POST')return res.json(await Store.migrationPreview(db,actor,req.body?.rows));
+  if(path==='/respondent-preview'&&req.method==='POST')return res.json(await Store.respondentPreview(db,actor,req.body?.respondentId));
+  if(path==='/respondent-link'&&req.method==='POST')return res.json(await Store.bridgeRespondent(db,actor,req.body||{}));
+  fail(404,'Membership action not found.');
+ }catch(error){return res.status(error.status||503).json({error:error.status?error.message:'Membership data is temporarily unavailable.'});}
+}
+module.exports={handle};

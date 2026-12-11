@@ -1,0 +1,26 @@
+import test from 'node:test';import assert from 'node:assert/strict';
+import {build} from 'esbuild';import {createRequire} from 'node:module';
+import path from 'node:path';import {fileURLToPath} from 'node:url';
+import React from 'react';import {renderToStaticMarkup} from 'react-dom/server';
+const directory=path.dirname(fileURLToPath(import.meta.url));
+const bundle=await build({entryPoints:[path.join(directory,'MembershipAdmin.jsx')],bundle:true,write:false,platform:'node',format:'cjs',jsx:'automatic',packages:'external',loader:{'.css':'empty'},plugins:[{name:'membership-fixture',setup(b){
+ b.onResolve({filter:/^react$/},()=>({path:'react',external:true}));
+ b.onResolve({filter:/^@calendar\//},args=>({path:args.path,namespace:'fixture'}));
+ b.onLoad({filter:/.*/,namespace:'fixture'},({path:p})=>({contents:p.includes('AuthContext')?'export const useAuth=()=>globalThis.__membershipSession;':p.includes('AdminBackButton')?"import React from 'react';export default ()=>React.createElement('a',{href:'/admin'},'Back');":'export const auth={currentUser:null};',loader:'js'}));
+}}]});
+const module={exports:{}};new Function('require','module','exports',bundle.outputFiles[0].text)(createRequire(import.meta.url),module,module.exports);
+test('membership screen requires explicit grants; legacy members and finance/export alone see no directory controls',()=>{
+ for(const grants of [[],['members'],['membership-finance'],['membership-export']]){
+  globalThis.__membershipSession={isAdmin:true,canAccess:id=>grants.includes(id)};
+  const html=renderToStaticMarkup(React.createElement(module.exports.default));assert.match(html,/do not have assigned membership access/);assert.doesNotMatch(html,/Save person|Preview workbook/);
+ }
+});
+test('community and register scopes render independently in the existing admin shell',()=>{
+ for(const grants of [['membership-community'],['membership-admin'],['membership-community','membership-admin']]){
+  globalThis.__membershipSession={isAdmin:true,canAccess:id=>grants.includes(id)};
+  const html=renderToStaticMarkup(React.createElement(module.exports.default));assert.match(html,/Membership Management/);
+  assert.equal(html.includes('Save person'),grants.includes('membership-community'));
+  assert.equal(html.includes('Migration preview'),grants.length===2);
+ }
+ delete globalThis.__membershipSession;
+});

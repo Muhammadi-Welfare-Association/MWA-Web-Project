@@ -1,6 +1,6 @@
 export function adminReturnTarget(value){
  if(typeof value!=='string')return null;
- if(/^\/admin-login\?module=(donations|treasurer|social-media|gallery|form-builder|form-insights|insights-people|insights-detail|niaz|competitions)$/.test(value))return value;
+ if(/^\/admin-login\?module=(membership|donations|treasurer|social-media|gallery|form-builder|form-insights|insights-people|insights-detail|niaz|competitions)$/.test(value))return value;
  if(/^\/admin-login\?module=niaz&tab=(eois|dashboard|workspace|programmes|assignments|sponsors)$/.test(value))return value;
  if(value==='/admin-login?module=niaz&tools=notifications')return value;
  if(/^\/tools-automation\/\?tab=(team|audit)$/.test(value))return value;

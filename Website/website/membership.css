@@ -1,0 +1,17 @@
+.membership-admin{color:var(--ink)}
+.membership-admin nav,.membership-actions{display:flex;flex-wrap:wrap;align-items:end;gap:1em;margin-block:1em}
+.membership-admin button,.membership-admin input{font:inherit;color:var(--ink);background:var(--surface);border:1px solid var(--line);border-radius:.5em;padding:.65em .85em;max-width:100%;min-width:0}
+.membership-admin button{cursor:pointer}
+.membership-admin button[aria-current="page"]{background:var(--primary);color:var(--on-primary)}
+.membership-admin button:disabled{opacity:.6;cursor:wait}
+.membership-admin :is(button,input,summary):focus-visible{outline:2px solid var(--primary);outline-offset:3px}
+.membership-admin label{display:grid;gap:.4em;min-width:0}
+.membership-admin details{border:1px solid var(--line);border-radius:.6em;background:var(--surface);padding:1em;margin-block:1.5em}
+.membership-admin summary{cursor:pointer}
+.membership-fields{display:grid;grid-template-columns:repeat(auto-fit,minmax(min(100%,16em),1fr));gap:1em}
+.membership-table{max-width:100%;overflow:auto;margin-block:1em}
+.membership-table table{width:100%;min-width:44em;border-collapse:collapse;color:var(--ink);background:var(--surface)}
+.membership-table th{white-space:nowrap}
+.membership-table caption{text-align:start;color:var(--muted);padding-block:.75em}
+.membership-table :is(th,td){text-align:start;vertical-align:top;padding:.75em;border-bottom:1px solid var(--line);overflow-wrap:anywhere}
+.membership-admin [role="alert"]{border-inline-start:3px solid var(--primary);padding:1em;background:var(--soft)}
