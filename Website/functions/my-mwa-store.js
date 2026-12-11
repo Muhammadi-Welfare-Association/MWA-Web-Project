@@ -41,7 +41,7 @@ async function activate(db,who,input){
 }
 async function session(db,who){
  const link=await linkRef(db,who.uid).get();
- if(!link.exists){const review=await db.doc('_communityClaimReviews/'+who.uid).get();return {accountStatus:review.exists?'assisted-review':'needs-profile',kind:'non-member',canReadMemberDetails:false,benefits:[]};}
+ if(!link.exists){const review=await db.doc('_communityClaimReviews/'+who.uid).get(),status=review.data()?.status;return {accountStatus:review.exists?'assisted-review':'needs-profile',...(review.exists?{reviewStatus:['pending','rejected','recovery-required'].includes(status)?status:'pending'}:{}),kind:'non-member',canReadMemberDetails:false,benefits:[]};}
  const account=link.data();
  if(who.passwordAuthenticated!==true&&who.personalAdminGoogle!==true)return {accountStatus:'password-required',passwordSetupRequired:account.passwordSetupRequired===true,kind:'non-member',canReadMemberDetails:false,benefits:[]};
  if(account.status!=='active'||!M.validId(account.personId))M.fail(403,'Your profile needs assistance. Contact the Membership Secretary.');

@@ -13,6 +13,8 @@ async function handle(req,res,{db,getAuth,origins}){
   const current=await resolveAdmin(db,token.uid,token);
   if(!current)fail(403,'Explicit membership access is required.');
   const actor={...current,token},path=req.path.replace(/^\/api\/membership/,'').replace(/\/$/,'')||'/';
+  if(path==='/claim-review/preview'&&req.method==='POST')return res.json(await require('./claim-review').preview(db,actor,req.body||{}));
+  if(path==='/claim-review/decision'&&req.method==='POST')return res.json(await require('./claim-review').resolve(db,actor,req.body||{},getAuth()));
   if(path==='/claim-reviews'&&req.method==='GET')return res.json(await require('./membership-review').claims(db,actor,req.query?.after));
   if(path==='/applications'&&req.method==='GET')return res.json(await require('./membership-review').list(db,actor,req.query?.after));
   if(path==='/application/referral'&&req.method==='POST')return res.json(await require('./membership-review').referral(db,actor,req.body||{}));
