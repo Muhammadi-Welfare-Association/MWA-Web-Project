@@ -1,10 +1,60 @@
 {
-  "source": {"path":"Project Documentation/MWA-New-Constitution-2026.pdf","sha256":"37f22ad08398df743eeafd0de27606e469d1a5176b2ee989e8c04a89027108b5","clauses":{"categories":"2-4","ordinaryApplications":"5","fees":"10","financialYear":"56"}},
-  "currency":"AUD",
-  "financialYear":{"startMonth":7,"startDay":1,"endMonth":6,"endDay":30,"timeZone":"Australia/Sydney"},
-  "categories":[
-    {"id":"ordinary","name":"Ordinary Member","admission":"application","annualFeeExempt":false,"joiningFeeExempt":false,"minimumAge":18,"eligibilityReview":"Constitution clause 3.1; manual review required"},
-    {"id":"honorary","name":"Honorary Member","admission":"award-only","annualFeeExempt":true,"joiningFeeExempt":true,"minimumAge":18,"canVote":false,"canHoldOffice":false,"requiredAwardEvidence":["Executive Committee nomination","Ordinary resolution of members at a general meeting"]}
+  "source": {
+    "path": "Project Documentation/MWA-New-Constitution-2026.pdf",
+    "sha256": "37f22ad08398df743eeafd0de27606e469d1a5176b2ee989e8c04a89027108b5",
+    "clauses": {
+      "categories": "2-4",
+      "ordinaryApplications": "5",
+      "fees": "10",
+      "financialYear": "56"
+    }
+  },
+  "currency": "AUD",
+  "financialYear": {
+    "startMonth": 7,
+    "startDay": 1,
+    "endMonth": 6,
+    "endDay": 30,
+    "timeZone": "Australia/Sydney"
+  },
+  "categories": [
+    {
+      "id": "ordinary",
+      "name": "Ordinary Member",
+      "admission": "application",
+      "annualFeeExempt": false,
+      "joiningFeeExempt": false,
+      "minimumAge": 18,
+      "eligibilityReview": "Constitution clause 3.1; manual review required"
+    },
+    {
+      "id": "honorary",
+      "name": "Honorary Member",
+      "admission": "award-only",
+      "annualFeeExempt": true,
+      "joiningFeeExempt": true,
+      "minimumAge": 18,
+      "canVote": false,
+      "canHoldOffice": false,
+      "requiredAwardEvidence": [
+        "Executive Committee nomination",
+        "Ordinary resolution of members at a general meeting"
+      ]
+    }
   ],
-  "baseline":{"versionId":"user-confirmed-2026-12-11","effectiveFromYear":2026,"annualFeeCents":14000,"joiningFeeEnabled":false,"joiningFeeCents":0,"approvalReference":"Annual AUD 140 and no joining fee confirmed by MWA user on 11 December 2026; Honorary exemption under clause 4.1","authority":"User-confirmed operating fees; constitution clauses 4.1, 10 and 56"}
+  "baseline": {
+    "versionId": "user-confirmed-2026-12-11",
+    "effectiveFromYear": 2026,
+    "annualFeeCents": 14000,
+    "joiningFeeEnabled": false,
+    "joiningFeeCents": 0,
+    "approvalReference": "Annual AUD 140 and no joining fee confirmed by MWA user on 11 December 2026; Honorary exemption under clause 4.1",
+    "authority": "User-confirmed operating fees; constitution clauses 4.1, 10 and 56",
+    "openingDaysBeforeYearEnd": 90
+  },
+  "renewal": {
+    "openingDaysBeforeYearEnd": 90,
+    "timeZone": "Australia/Sydney",
+    "authority": "User approved 90 calendar days before financial-year end on 12 December 2026; future changes remain explicitly configured"
+  }
 }

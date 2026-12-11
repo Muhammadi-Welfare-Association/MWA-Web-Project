@@ -55,7 +55,7 @@ async function session(db,who){
   const decision=M.validId(record.admissionDecisionId)?await db.doc('_membershipDecisions/'+record.admissionDecisionId).get():null;
   const period=M.validId(record.currentPeriodId)?await db.doc('membershipPeriods/'+record.currentPeriodId).get():null;
   projection=Model.membershipProjection(record,decision?.data(),account.personId,period?.data());
-  if(projection.canReadMemberDetails)projection={...projection,governance:await require('./membership-eligibility').own(db,record,{who})};
+  if(projection.canReadMemberDetails)projection={...projection,governance:await require('./membership-eligibility').own(db,record,{who}),renewal:await require('./membership-renewal').own(db,record,{who})};
   if(record.status==='ceased'){const reinstatement=await require('./membership-reinstatement').status(db,who,record);if(reinstatement)projection={...projection,action:'reinstate',reinstatement};}
  }
  if(memberships.size>1)projection={...projection,action:'contact-secretary',notice:'Membership records require review.'};

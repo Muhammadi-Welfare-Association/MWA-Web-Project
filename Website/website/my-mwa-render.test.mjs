@@ -35,3 +35,10 @@ test('eligibility tags and tenure countdowns appear only for verified member vie
  const member=render({kind:'member',canReadMemberDetails:true,membership:{membershipNumber:'0007',category:'ordinary',status:'active'},governance,benefits:[]});assert.match(member,/3 months remaining/);assert.match(member,/Not yet eligible to vote in EC elections/);assert.match(member,/Eligible to hold office · review required/);assert.match(member,/2027-03-12/);
  const outsider=render({kind:'non-member',canReadMemberDetails:false,action:'apply',governance});assert.doesNotMatch(outsider,/3 months remaining|Your eligibility|Eligible to hold office/);
 });
+
+test('renewal forecasts are member-only and cannot display a joining charge or payment control',()=>{
+ const renewal={status:'scheduled',period:{label:'2027-2028',startDate:'2027-07-01'},opensOn:'2027-04-01',openingDaysBeforeYearEnd:90,daysUntilOpen:12,annualFeeCents:14000};
+ const member={kind:'member',canReadMemberDetails:true,membership:{membershipNumber:'0007',status:'active',category:'ordinary'},renewal};
+ const html=renderToStaticMarkup(React.createElement(module.exports.MembershipStatus,{data:member,uid:'u'}));assert.match(html,/1 April 2027/);assert.match(html,/90 calendar days/);assert.match(html,/No joining fee/);assert.doesNotMatch(html,/Pay renewal/);
+ const hidden=renderToStaticMarkup(React.createElement(module.exports.MembershipStatus,{data:{...member,kind:'non-member',canReadMemberDetails:false},uid:'u'}));assert.doesNotMatch(hidden,/Annual renewal|90 calendar days/);
+});
