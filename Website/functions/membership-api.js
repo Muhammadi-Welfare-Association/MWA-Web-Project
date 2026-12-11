@@ -42,6 +42,10 @@ async function handle(req,res,{db,getAuth,origins,allowImportUpload=false,allowP
   if(path==='/application/meeting'&&req.method==='POST')return res.json(await require('./membership-review').meeting(db,actor,req.body||{}));
   if(path==='/application/referral'&&req.method==='POST')return res.json(await require('./membership-review').referral(db,actor,req.body||{}));
   if(path==='/application/decision'&&req.method==='POST')return res.json(await require('./membership-review').decide(db,actor,req.body||{}));
+  if(path==='/duplicates/preview'&&req.method==='POST')return res.json(await require('./community-merge').preview(db,actor,req.body||{}));
+  if(path==='/duplicates/commit'&&req.method==='POST')return res.json(await require('./community-merge').commit(db,actor,req.body||{}));
+  if(path==='/duplicates/recovery-preview'&&req.method==='POST')return res.json(await require('./community-merge').recoveryPreview(db,actor,req.body||{}));
+  if(path==='/duplicates/recover'&&req.method==='POST')return res.json(await require('./community-merge').recover(db,actor,req.body||{}));
   if(path==='/people'&&req.method==='GET')return res.json(await Store.list(db,actor,req.query));
   if(path==='/memberships'&&req.method==='GET')return res.json(await Store.register(db,actor,req.query));
   if(path==='/people'&&req.method==='POST')return res.status(201).json(await Store.createPerson(db,actor,req.body||{}));

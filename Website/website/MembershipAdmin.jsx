@@ -5,6 +5,7 @@ import AdminBackButton from '@calendar/components/AdminBackButton.jsx';
 import './membership.css';
 import MembershipApplications from './MembershipApplications.jsx';
 import MembershipClaims from './MembershipClaims.jsx';
+import MembershipDuplicates from './MembershipDuplicates.jsx';
 import MembershipImportStaging from './MembershipImportStaging.jsx';
 import MembershipFees from './MembershipFees.jsx';
 import MembershipPayments from './MembershipPayments.jsx';
@@ -43,7 +44,8 @@ export default function MembershipAdmin(){
  return <section className="membership-admin admin-console"><AdminBackButton/><div className="eyebrow">MWA · ADMINISTRATION</div><h1>Membership Management</h1>
  {!allowed?<p>You do not have assigned membership access.</p>:<>
  <p>Maintain community identities, review applications and manage membership records.</p>
- <nav aria-label="Membership sections">{[[community,'community','Community Database'],[register,'register','Membership Register'],[community&&register,'migration','Migration preview'],[register||approval,'applications','Applications & referrals'],[community,'claims','Identity assistance'],[finance,'fees','Membership fees'],[finance,'payments','Payments & activation'],[finance,'reinstatements','Reinstatements'],[finance&&approval,'eligibility','Eligibility reviews']].filter(([show])=>show).map(([,id,label])=><button type="button" key={id} aria-current={tab===id?'page':undefined} onClick={()=>{generation.current++;request.current?.abort();setBusy(false);setTab(id);setError('');setNotice('');}}>{label}</button>)}</nav>
+ <nav aria-label="Membership sections">{[[community,'community','Community Database'],[register,'register','Membership Register'],[community&&register,'migration','Migration preview'],[community&&register,'duplicates','Duplicate management'],[register||approval,'applications','Applications & referrals'],[community,'claims','Identity assistance'],[finance,'fees','Membership fees'],[finance,'payments','Payments & activation'],[finance,'reinstatements','Reinstatements'],[finance&&approval,'eligibility','Eligibility reviews']].filter(([show])=>show).map(([,id,label])=><button type="button" key={id} aria-current={tab===id?'page':undefined} onClick={()=>{generation.current++;request.current?.abort();setBusy(false);setTab(id);setError('');setNotice('');}}>{label}</button>)}</nav>
+ {tab==='duplicates'&&community&&register&&<MembershipDuplicates key={session.user?.uid} request={api}/>}
  {tab==='eligibility'&&finance&&approval&&<MembershipEligibilityReview key={session.user?.uid} request={api}/>}
  {tab==='reinstatements'&&finance&&<MembershipReinstatements key={[session.user?.uid,approval].join(':')} request={api} canApprove={approval}/>}
  {tab==='payments'&&finance&&<MembershipPayments key={session.user?.uid} request={api}/>}

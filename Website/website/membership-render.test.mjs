@@ -21,6 +21,7 @@ test('community and register scopes render independently in the existing admin s
   const html=renderToStaticMarkup(React.createElement(module.exports.default));assert.match(html,/Membership Management/);
   assert.equal(html.includes('Save person'),grants.includes('membership-community'));
   assert.equal(html.includes('Migration preview'),grants.length===2);
+  assert.equal(html.includes('Duplicate management'),grants.length===2);
  }
  delete globalThis.__membershipSession;
 });
