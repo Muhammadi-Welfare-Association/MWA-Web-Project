@@ -21,6 +21,8 @@ async function handle(req,res,{db,getAuth,origins,allowImportUpload=false}){
   if(path==='/claim-review/decision'&&req.method==='POST')return res.json(await require('./claim-review').resolve(db,actor,req.body||{},getAuth()));
   if(path==='/claim-reviews'&&req.method==='GET')return res.json(await require('./membership-review').claims(db,actor,req.query?.after));
   if(path==='/applications'&&req.method==='GET')return res.json(await require('./membership-review').list(db,actor,req.query?.after));
+  if(path==='/application/referrer-search'&&req.method==='POST')return res.json(await require('./membership-review').findReferees(db,actor,req.body||{}));
+  if(path==='/application/meeting'&&req.method==='POST')return res.json(await require('./membership-review').meeting(db,actor,req.body||{}));
   if(path==='/application/referral'&&req.method==='POST')return res.json(await require('./membership-review').referral(db,actor,req.body||{}));
   if(path==='/application/decision'&&req.method==='POST')return res.json(await require('./membership-review').decide(db,actor,req.body||{}));
   if(path==='/people'&&req.method==='GET')return res.json(await Store.list(db,actor,req.query));

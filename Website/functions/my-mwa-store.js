@@ -58,7 +58,7 @@ async function session(db,who){
  if(memberships.size>1)projection={...projection,action:'contact-secretary',notice:'Membership records require review.'};
  // Return only own public application state; never referrals, private notes or other people.
  const state=application.data()?.state;
- if(!projection.canReadMemberDetails&&['draft','referral_assistance_required','pending_referral_verification','ready_for_approval','pending_approval','approved_pending_payment','rejected','withdrawn'].includes(state))projection={...projection,action:state==='draft'?'continue-application':'track-application',application:{state}};
+ if(!projection.canReadMemberDetails&&['draft','in_person_review_required','referral_correction_required','referral_assistance_required','pending_referral_verification','ready_for_approval','pending_approval','approved_pending_payment','rejected','withdrawn'].includes(state))projection={...projection,action:state==='draft'?'continue-application':'track-application',application:{state,inPersonReviewRequired:application.data()?.inPersonReviewRequired!==false}};
  const data=person.data().profile||{};
  return {accountStatus:'active',personId:account.personId,profile:{firstName:data.firstName||'',lastName:data.lastName||'',preferredName:data.preferredName||''},security:{canLinkMobile:who.passwordAuthenticated===true},identityAssistancePending:account.identityAssistancePending===true,...projection};
 }

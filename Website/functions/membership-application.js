@@ -17,23 +17,24 @@ async function nominee(db,id){
  const decision=await db.doc('_membershipDecisions/'+record.admissionDecisionId).get();
  if(decision.data()?.state!=='approved'||decision.data()?.personId!==record.personId||decision.data()?.membershipId!==id)return null;
  const person=await db.doc('communityPeople/'+record.personId).get();if(!person.exists||person.data().mergedInto)return null;
- return {...record,id};
+ return {...record,id,referrerNameSnapshot:[person.data().profile?.firstName,person.data().profile?.lastName].filter(Boolean).join(' ').trim()};
 }
-async function search(db,who,query){
- const self=await account(db,who);
+async function search(db,who,query){const self=await account(db,who);return findNominees(db,self.personId,query,{usageId:who.uid});}
+async function findNominees(db,personId,query,{usageId,budget=20,fullMember=false}){
+ if(!M.validId(usageId))M.fail(400,'Choose a valid search context.');
  if(typeof query!=='string'||query.trim().length<3||query.length>100)M.fail(400,'Enter at least three characters.');
- const usage=db.doc('_membershipReferrerLimits/'+who.uid),now=Date.now();
- await db.runTransaction(async tx=>{const old=(await tx.get(usage)).data(),current=old&&now-old.start<3600000?old:{start:now,count:0};if(current.count>=20)M.fail(429,'Please contact the Membership Secretary for help finding referrers.');tx.set(usage,{start:current.start,count:current.count+1});});
+ const usage=db.doc('_membershipReferrerLimits/'+usageId),now=Date.now();
+ await db.runTransaction(async tx=>{const old=(await tx.get(usage)).data(),current=old&&now-old.start<3600000?old:{start:now,count:0};if(current.count>=budget)M.fail(429,'Please contact the Membership Secretary for help finding referrers.');tx.set(usage,{start:current.start,count:current.count+1});});
  const q=M.normalName(query),mail=M.email(query),phone=M.mobile(query),tokens=['name:'+q,'number:'+M.hash(query.trim()),...(mail?['email:'+M.hash(mail)]:[]),...(phone?['mobile:'+M.hash(phone)]:[])];
  const snap=await db.collection('_membershipReferrerSearch').where('tokens','array-contains-any',tokens).limit(7).get();if(snap.size>6)M.fail(422,'Enter a more specific name or membership number.');
  const items=[];
  for(const doc of snap.docs){
-  if(doc.data().personId===self.personId)continue;
+  if(doc.data().personId===personId)continue;
   const record=await nominee(db,doc.id);if(!record)continue;
-  if(record.personId===self.personId)continue;
+  if(record.personId===personId)continue;
   const person=await db.doc('communityPeople/'+record.personId).get();if(!person.exists||person.data().mergedInto)continue;
   const profile=person.data().profile||{},key=M.keys(profile);
-  if(record.membershipNumber===query.trim()||key.name.includes(q)||mail&&key.email===mail||phone&&key.mobile===phone)items.push({membershipId:doc.id,label:`${profile.firstName||'Member'} ${profile.lastName?.slice(0,1)||''}. · number ending ${String(record.membershipNumber||'').slice(-3)}`});
+  if(record.membershipNumber===query.trim()||key.name.includes(q)||mail&&key.email===mail||phone&&key.mobile===phone)items.push({membershipId:doc.id,label:fullMember?`${profile.firstName||'Member'} ${profile.lastName||''} · ${record.membershipNumber}`:`${profile.firstName||'Member'} ${profile.lastName?.slice(0,1)||''}. · number ending ${String(record.membershipNumber||'').slice(-3)}`});
   if(items.length>5)M.fail(422,'More than five members match. Enter a more specific name or membership number.');
  }
  return {items,notice:'Nomination only. The Secretary must check eligibility and verify each referral; no member contact information is disclosed.'};
@@ -43,7 +44,7 @@ async function submit(db,who,input){
  if(count===undefined||!Array.isArray(ids)||ids.length!==count||new Set(ids).size!==ids.length||ids.some(id=>!M.validId(id)))M.fail(400,'Choose the required number of distinct nominees for this pathway.');
  if(input.declarationAccepted!==true)M.fail(400,'Confirm your application declaration.');
  const nominations=[];
- for(const id of ids){const member=await nominee(db,id);if(!member||member.personId===self.personId)M.fail(400,'Choose distinct existing member nominees other than yourself.');nominations.push(member);}
+ for(const id of ids){const member=await nominee(db,id);if(!member||!member.referrerNameSnapshot||member.personId===self.personId)M.fail(400,'Choose distinct existing member nominees other than yourself.');nominations.push(member);}
  if(new Set(nominations.map(member=>member.personId)).size!==nominations.length)M.fail(400,'Two different people must provide the referrals.');
  const applicationId=randomUUID(),index=db.doc('_membershipApplicantIndex/'+self.personId);
  return db.runTransaction(async tx=>{
@@ -53,12 +54,12 @@ async function submit(db,who,input){
   if(memberships.size)M.fail(409,'Your membership record needs review before another application can be created.');
   const reviewed=[];
   for(const member of nominations){const ref=await tx.get(db.doc('memberships/'+member.id)),decision=await tx.get(db.doc('_membershipDecisions/'+member.admissionDecisionId)),person=await tx.get(db.doc('communityPeople/'+member.personId));if(ref.data()?.personId!==member.personId||!['approved','active'].includes(ref.data()?.status)||ref.data()?.admissionDecisionId!==member.admissionDecisionId||decision.data()?.state!=='approved'||decision.data()?.personId!==member.personId||decision.data()?.membershipId!==member.id||!person.exists||person.data().mergedInto)M.fail(409,'A nominee changed. Review your selection.');reviewed.push(member.id);}
-  const state=count<2?'referral_assistance_required':'pending_referral_verification',createdAt=new Date().toISOString();
-  const referrals=[0,1].map(slot=>({slot:slot+1,referrerMembershipId:reviewed[slot]||null,verificationStatus:reviewed[slot]?'pending':'assistance_requested',nominationSource:'applicant'}));
+  const state=count<2?'referral_assistance_required':'in_person_review_required',createdAt=new Date().toISOString();
+  const referrals=[0,1].map(slot=>({slot:slot+1,referrerMembershipId:reviewed[slot]||null,referrerPersonId:nominations[slot]?.personId||null,referrerNameSnapshot:nominations[slot]?.referrerNameSnapshot||null,referrerMembershipNumber:nominations[slot]?.membershipNumber||null,verificationStatus:reviewed[slot]?'pending':'assistance_requested',nominationSource:'applicant'}));
   tx.create(db.doc('membershipApplications/'+applicationId),{applicationId,applicantPersonId:self.personId,applicantUid:who.uid,profileSnapshot:person.data().profile,state,referralPathway:input.pathway,referrals,declarationAcceptedAt:createdAt,submittedAt:createdAt,revision:1});
-  tx.create(index,{applicationId,state,createdAt});
+  tx.create(index,{applicationId,state,inPersonReviewRequired:true,createdAt});
   tx.create(db.collection('auditLog').doc(),{module:'membership',action:'membership.application_submitted',applicationId,personId:self.personId,userId:who.uid,nomineeCount:count,timestamp:createdAt});
   return {applicationId,state,replayed:false};
  });
 }
-module.exports={search,submit,searchTokens};
+module.exports={search,submit,searchTokens,findNominees};

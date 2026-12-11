@@ -14,3 +14,8 @@ test('member view requires both authoritative admission flags; pending applicati
  assert.doesNotMatch(render({...own,canReadMemberDetails:false}),/Membership number: 0007/);
  const pending=render({kind:'non-member',canReadMemberDetails:false,application:{state:'pending_referral_verification'},benefits:[]});assert.match(pending,/pending referral verification/);assert.doesNotMatch(pending,/Submit membership application/);
 });
+
+test('own applicant status explains the mandatory personal meeting without private meeting evidence',()=>{
+ const pending=render({kind:'non-member',canReadMemberDetails:false,application:{state:'in_person_review_required',inPersonReviewRequired:true,secretaryMeeting:{notes:'PRIVATE-NOTES'},referrals:[{referrerNameSnapshot:'PRIVATE-REFEREE'}]},benefits:[]});assert.match(pending,/come to MWA personally/);assert.match(pending,/both referees are entered and verified/);assert.doesNotMatch(pending,/PRIVATE-NOTES|PRIVATE-REFEREE|Your membership<\/h3>/);
+ const met=render({kind:'non-member',canReadMemberDetails:false,application:{state:'pending_referral_verification',inPersonReviewRequired:false},benefits:[]});assert.doesNotMatch(met,/come to MWA personally/);
+});
