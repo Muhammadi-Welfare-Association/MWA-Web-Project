@@ -1,0 +1,412 @@
+{
+  "version": 1,
+  "channels": [
+    {
+      "id": "email",
+      "name": "Email",
+      "available": true
+    },
+    {
+      "id": "whatsapp",
+      "name": "WhatsApp",
+      "available": false
+    },
+    {
+      "id": "sms",
+      "name": "SMS",
+      "available": false
+    }
+  ],
+  "rules": [
+    {
+      "id": "membership.renewal-90",
+      "module": "membership",
+      "moduleName": "Membership Management",
+      "name": "Annual renewal \u00b7 90-day reminder",
+      "viewScopes": [
+        "membership-finance"
+      ],
+      "manageScopes": [
+        "membership-finance"
+      ],
+      "kind": "scheduled",
+      "anchor": "renewal-due",
+      "leadDays": 90,
+      "adapter": "membership-renewal",
+      "editable": true,
+      "defaultEnabled": true
+    },
+    {
+      "id": "membership.renewal-60",
+      "module": "membership",
+      "moduleName": "Membership Management",
+      "name": "Annual renewal \u00b7 60-day reminder",
+      "viewScopes": [
+        "membership-finance"
+      ],
+      "manageScopes": [
+        "membership-finance"
+      ],
+      "kind": "scheduled",
+      "anchor": "renewal-due",
+      "leadDays": 60,
+      "adapter": "membership-renewal",
+      "editable": true,
+      "defaultEnabled": true
+    },
+    {
+      "id": "membership.renewal-30",
+      "module": "membership",
+      "moduleName": "Membership Management",
+      "name": "Annual renewal \u00b7 30-day reminder",
+      "viewScopes": [
+        "membership-finance"
+      ],
+      "manageScopes": [
+        "membership-finance"
+      ],
+      "kind": "scheduled",
+      "anchor": "renewal-due",
+      "leadDays": 30,
+      "adapter": "membership-renewal",
+      "editable": true,
+      "defaultEnabled": true
+    },
+    {
+      "id": "membership.renewal-7",
+      "module": "membership",
+      "moduleName": "Membership Management",
+      "name": "Annual renewal \u00b7 7-day reminder",
+      "viewScopes": [
+        "membership-finance"
+      ],
+      "manageScopes": [
+        "membership-finance"
+      ],
+      "kind": "scheduled",
+      "anchor": "renewal-due",
+      "leadDays": 7,
+      "adapter": "membership-renewal",
+      "editable": true,
+      "defaultEnabled": true
+    },
+    {
+      "id": "membership.grace-7",
+      "module": "membership",
+      "moduleName": "Membership Management",
+      "name": "Annual renewal \u00b7 grace-period reminder",
+      "viewScopes": [
+        "membership-finance"
+      ],
+      "manageScopes": [
+        "membership-finance"
+      ],
+      "kind": "scheduled",
+      "anchor": "grace-end",
+      "leadDays": 7,
+      "adapter": "membership-renewal",
+      "editable": true,
+      "defaultEnabled": true
+    },
+    {
+      "id": "niaz.approval",
+      "module": "niaz",
+      "moduleName": "Niaz Administration",
+      "name": "Approved sponsorship notice",
+      "viewScopes": [
+        "niaz",
+        "niaz-read"
+      ],
+      "manageScopes": [
+        "niaz"
+      ],
+      "kind": "event",
+      "adapter": "niaz",
+      "editable": true,
+      "defaultEnabled": true
+    },
+    {
+      "id": "niaz.coordinator-reminder",
+      "module": "niaz",
+      "moduleName": "Niaz Administration",
+      "name": "Coordinator programme reminder",
+      "viewScopes": [
+        "niaz",
+        "niaz-read"
+      ],
+      "manageScopes": [
+        "niaz"
+      ],
+      "kind": "scheduled",
+      "anchor": "programme-date",
+      "leadDays": 7,
+      "adapter": "niaz",
+      "editable": true,
+      "defaultEnabled": true
+    },
+    {
+      "id": "niaz.sponsor-followup",
+      "module": "niaz",
+      "moduleName": "Niaz Administration",
+      "name": "Consenting sponsor follow-up",
+      "viewScopes": [
+        "niaz",
+        "niaz-read"
+      ],
+      "manageScopes": [
+        "niaz"
+      ],
+      "kind": "scheduled",
+      "anchor": "programme-date",
+      "leadDays": 3,
+      "adapter": "niaz",
+      "editable": true,
+      "defaultEnabled": true
+    },
+    {
+      "id": "booking.submission-requester",
+      "module": "events-bookings",
+      "moduleName": "Events & Bookings",
+      "name": "Booking submission \u00b7 requester",
+      "viewScopes": [
+        "events-bookings"
+      ],
+      "manageScopes": [
+        "events-bookings"
+      ],
+      "kind": "event",
+      "adapter": "calendar",
+      "editable": true,
+      "defaultEnabled": true
+    },
+    {
+      "id": "booking.submission-admin",
+      "module": "events-bookings",
+      "moduleName": "Events & Bookings",
+      "name": "Booking submission \u00b7 administrators",
+      "viewScopes": [
+        "events-bookings"
+      ],
+      "manageScopes": [
+        "events-bookings"
+      ],
+      "kind": "event",
+      "adapter": "calendar",
+      "editable": true,
+      "defaultEnabled": true
+    },
+    {
+      "id": "booking.decision",
+      "module": "events-bookings",
+      "moduleName": "Events & Bookings",
+      "name": "Approval, rejection or cancellation \u00b7 requester",
+      "viewScopes": [
+        "events-bookings"
+      ],
+      "manageScopes": [
+        "events-bookings"
+      ],
+      "kind": "event",
+      "adapter": "calendar",
+      "editable": true,
+      "defaultEnabled": true
+    },
+    {
+      "id": "booking.cancellation-admin",
+      "module": "events-bookings",
+      "moduleName": "Events & Bookings",
+      "name": "Cancellation \u00b7 administrators",
+      "viewScopes": [
+        "events-bookings"
+      ],
+      "manageScopes": [
+        "events-bookings"
+      ],
+      "kind": "event",
+      "adapter": "calendar",
+      "editable": true,
+      "defaultEnabled": true
+    },
+    {
+      "id": "booking.updated",
+      "module": "events-bookings",
+      "moduleName": "Events & Bookings",
+      "name": "Booking updated \u00b7 requester",
+      "viewScopes": [
+        "events-bookings"
+      ],
+      "manageScopes": [
+        "events-bookings"
+      ],
+      "kind": "event",
+      "adapter": "calendar",
+      "editable": true,
+      "defaultEnabled": true
+    },
+    {
+      "id": "booking.deleted",
+      "module": "events-bookings",
+      "moduleName": "Events & Bookings",
+      "name": "Booking deleted \u00b7 requester",
+      "viewScopes": [
+        "events-bookings"
+      ],
+      "manageScopes": [
+        "events-bookings"
+      ],
+      "kind": "event",
+      "adapter": "calendar",
+      "editable": true,
+      "defaultEnabled": true
+    },
+    {
+      "id": "booking.series-created",
+      "module": "events-bookings",
+      "moduleName": "Events & Bookings",
+      "name": "Recurring booking confirmation",
+      "viewScopes": [
+        "events-bookings"
+      ],
+      "manageScopes": [
+        "events-bookings"
+      ],
+      "kind": "event",
+      "adapter": "calendar",
+      "editable": true,
+      "defaultEnabled": true
+    },
+    {
+      "id": "booking.reminder",
+      "module": "events-bookings",
+      "moduleName": "Events & Bookings",
+      "name": "Confirmed booking reminder",
+      "viewScopes": [
+        "events-bookings"
+      ],
+      "manageScopes": [
+        "events-bookings"
+      ],
+      "kind": "scheduled",
+      "anchor": "booking-date",
+      "leadDays": 2,
+      "adapter": "calendar-scheduled",
+      "editable": true,
+      "defaultEnabled": true
+    },
+    {
+      "id": "booking.pending-digest",
+      "module": "events-bookings",
+      "moduleName": "Events & Bookings",
+      "name": "Pending booking digest",
+      "viewScopes": [
+        "events-bookings"
+      ],
+      "manageScopes": [
+        "events-bookings"
+      ],
+      "kind": "recurring",
+      "adapter": "calendar-scheduled",
+      "editable": true,
+      "defaultEnabled": true,
+      "anchor": "schedule-start"
+    },
+    {
+      "id": "booking.hijri-change",
+      "module": "events-bookings",
+      "moduleName": "Events & Bookings",
+      "name": "Hijri date change and recovery notices",
+      "viewScopes": [
+        "events-bookings",
+        "calendar-management"
+      ],
+      "manageScopes": [
+        "events-bookings"
+      ],
+      "kind": "provider",
+      "adapter": "pending",
+      "editable": false,
+      "defaultEnabled": true
+    },
+    {
+      "id": "enquiries.team-alert",
+      "module": "enquiries",
+      "moduleName": "Contact & Enquiries",
+      "name": "New enquiry and incoming-reply team alerts",
+      "viewScopes": [
+        "enquiries"
+      ],
+      "manageScopes": [
+        "enquiries"
+      ],
+      "kind": "event",
+      "adapter": "enquiries",
+      "editable": true,
+      "defaultEnabled": true
+    },
+    {
+      "id": "enquiries.direct-reply",
+      "module": "enquiries",
+      "moduleName": "Contact & Enquiries",
+      "name": "Administrator-written replies",
+      "viewScopes": [
+        "enquiries"
+      ],
+      "manageScopes": [
+        "enquiries"
+      ],
+      "kind": "manual",
+      "adapter": "manual",
+      "editable": false,
+      "defaultEnabled": true
+    },
+    {
+      "id": "donations.sandbox-notices",
+      "module": "donations",
+      "moduleName": "Donations",
+      "name": "Sandbox donation confirmations, receipts and recurring notices",
+      "viewScopes": [
+        "donations"
+      ],
+      "manageScopes": [
+        "donations"
+      ],
+      "kind": "provider",
+      "adapter": "pending",
+      "editable": false,
+      "defaultEnabled": true
+    },
+    {
+      "id": "accounts.verification",
+      "module": "community-accounts",
+      "moduleName": "Community Accounts",
+      "name": "Email verification and password recovery",
+      "viewScopes": [
+        "membership-admin",
+        "membership-community"
+      ],
+      "manageScopes": [
+        "membership-admin"
+      ],
+      "kind": "provider",
+      "adapter": "authentication",
+      "editable": false,
+      "defaultEnabled": true
+    },
+    {
+      "id": "booking.verification",
+      "module": "events-bookings",
+      "moduleName": "Events & Bookings",
+      "name": "Booking contact verification codes",
+      "viewScopes": [
+        "events-bookings"
+      ],
+      "manageScopes": [
+        "events-bookings"
+      ],
+      "kind": "provider",
+      "adapter": "authentication",
+      "editable": false,
+      "defaultEnabled": true
+    }
+  ]
+}

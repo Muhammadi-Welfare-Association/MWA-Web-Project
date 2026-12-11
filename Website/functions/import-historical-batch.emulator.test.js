@@ -1,5 +1,5 @@
 const test=require('node:test'),assert=require('node:assert/strict'),{randomUUID}=require('node:crypto'),ExcelJS=require('exceljs'),{initializeApp,deleteApp}=require('firebase-admin/app'),{getFirestore,Timestamp}=require('firebase-admin/firestore');
-const Stage=require('./import-staging'),Batch=require('./import-historical-batch'),Store=require('./community-store'),Schema=require('../membership-import-schema.json');
+const Stage=require('./import-staging'),Batch=require('./import-historical-batch'),Store=require('./community-store'),Schema=require('./membership-import-schema.json');
 test('reviewed batches cap selection, retain partial successes and resume without duplicates',{skip:!process.env.FIRESTORE_EMULATOR_HOST},async()=>{
  const app=initializeApp({projectId:'demo-mwa-historical-batch'},'batch-'+randomUUID()),db=getFirestore(app),actor={uid:'batch-reviewer',token:{uid:'batch-reviewer',email:'batch@example.invalid',email_verified:true,firebase:{sign_in_provider:'google.com'}}};
  try{

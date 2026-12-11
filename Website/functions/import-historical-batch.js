@@ -1,5 +1,5 @@
 'use strict';
-const Store=require('./community-store'),Stage=require('./import-staging'),Import=require('./import-historical'),M=require('./community-identity'),E=require('./membership-payment-evidence'),Schema=require('../membership-import-schema.json');
+const Store=require('./community-store'),Stage=require('./import-staging'),Import=require('./import-historical'),M=require('./community-identity'),E=require('./membership-payment-evidence'),Schema=require('./membership-import-schema.json');
 const grants=['membership-community','membership-admin'],id=v=>M.validId(v)?v:M.fail(400,'Choose a valid import batch.'),hash=E.hash;
 async function preview(db,actor,input){
  await Store.requireAccess(db,actor,grants);const jobId=id(input.jobId),staged=await Stage.readRows(db,actor,jobId);if(staged.job.templateVersion!==Schema.version)M.fail(409,'Use the historical-v2 template.');const snapshot=await Store.inventory(db),result=Stage.preview(staged.rows,snapshot,staged.job.mode,staged.job.templateVersion),eligible=result.items.filter(r=>r.historical&&['no-match','proposed-match'].includes(r.status)&&!r.proposedAction.startsWith('skip'));

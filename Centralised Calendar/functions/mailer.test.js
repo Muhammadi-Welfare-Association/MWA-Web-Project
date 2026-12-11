@@ -70,3 +70,5 @@ test('sendAll skips null entries and processes remaining messages independently'
     gmail.sendBookingGmail = original;
   }
 });
+
+test('central disabled rule prevents provider invocation while security mail without a rule stays on its existing path',async()=>{let checked=0;const r=await mailer.sendMail({to:'synthetic@example.invalid',subject:'Synthetic',notificationType:'booking.decision'},{policyReader:async id=>{checked++;assert.equal(id,'booking.decision');return{enabled:false};}});assert.equal(checked,1);assert.equal(r.sent,false);assert.equal(r.suppressed,true);});

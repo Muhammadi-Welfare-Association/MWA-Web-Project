@@ -1,6 +1,6 @@
 'use strict';
 const {randomUUID}=require('node:crypto');
-const M=require('./community-identity'),Store=require('./community-store'),Staging=require('./import-staging'),Model=require('./import-historical-model'),Schema=require('../membership-import-schema.json'),E=require('./membership-payment-evidence');
+const M=require('./community-identity'),Store=require('./community-store'),Staging=require('./import-staging'),Model=require('./import-historical-model'),Schema=require('./membership-import-schema.json'),E=require('./membership-payment-evidence');
 const grants=['membership-community','membership-admin'],id=v=>M.validId(v)?v:M.fail(400,'Choose a valid import reference.'),hash=E.hash;
 const stamp=now=>new Date(now).toISOString();
 function audit(db,tx,actor,action,details,now){tx.create(db.collection('auditLog').doc(),{module:'membership',action,userId:actor.uid,timestamp:stamp(now),...details});}

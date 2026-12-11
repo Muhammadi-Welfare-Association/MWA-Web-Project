@@ -47,6 +47,7 @@ exports.websiteCmsApi=onRequest({region:'australia-southeast1',maxInstances:3,se
  try{
   if(req.path.replace(/\/$/,'')==='/api/gallery/admin/upload')return res.status(404).json({error:'Use the website gallery upload route.'});
   if(/^\/api\/gallery(?:\/|$)/.test(req.path)){try{return await require('./gallery-api').handle(req,res,{db,editorFor,origins});}catch(e){return res.status(e.status||503).json({error:e.status?e.message:'Gallery is temporarily unavailable.'});}}
+  if(req.path.replace(/\/$/,'')==='/api/notification-settings')return require('./notification-settings').handle(req,res,{db,getAuth,origins});
   if(/^\/api\/my-mwa(?:\/|$)/.test(req.path))return require('./my-mwa-api').handle(req,res,{db,getAuth,origins});
   if(/^\/api\/membership(?:\/|$)/.test(req.path))return require('./membership-api').handle(req,res,{db,getAuth,origins});
   if(/^\/api\/form-insights(?:\/|$)/.test(req.path))return require('./form-insights').handle(req,res,{db,getAuth,origins});
@@ -114,6 +115,8 @@ exports.niazSandboxDonationProjection=firestore.onDocumentWritten({document:'_st
 });
 exports.niazReminderPreparation=require('firebase-functions/v2/scheduler').onSchedule({schedule:'every 60 minutes',region:'australia-southeast1',timeoutSeconds:240,maxInstances:1},()=>require('./niaz-lifecycle').prepareNotices(db));
 exports.niazAnnualCarryoverScan=require('firebase-functions/v2/scheduler').onSchedule({schedule:'every 60 minutes',region:'australia-southeast1',timeoutSeconds:240,maxInstances:1,concurrency:1},()=>require('./niaz-carryover').scanExistingEvents(db));
+exports.membershipNotificationPreparation=require('firebase-functions/v2/scheduler').onSchedule({schedule:'every 30 minutes',timeZone:'Australia/Sydney',region:'australia-southeast1',timeoutSeconds:240,maxInstances:1,concurrency:1},()=>require('./membership-notifications').prepare(db));
+exports.membershipNotificationWorker=require('firebase-functions/v2/scheduler').onSchedule({schedule:'every 5 minutes',region:'australia-southeast1',timeoutSeconds:240,maxInstances:1,concurrency:1,secrets:mailSecrets},()=>require('./membership-notifications').run(db));
 exports.niazNotificationWorker=require('firebase-functions/v2/scheduler').onSchedule({schedule:'every 5 minutes',region:'australia-southeast1',timeoutSeconds:240,maxInstances:1,concurrency:1,secrets:mailSecrets},()=>require('./niaz-notifications').run(db));
 exports.registrationInsightsIndex=firestore.onDocumentWritten({document:'registrationForms/{formId}/responses/{responseId}',region:'australia-southeast1',retry:true},async event=>{
  const insights=require('./form-insights'),state=require('./insights-state');

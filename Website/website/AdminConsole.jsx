@@ -10,7 +10,7 @@ export const adminModules=[
  {id:'niaz',name:'Niaz Administration',icon:UtensilsCrossed,description:'Coordinate Niaz arrangements and contributions.',href:'/admin-login?module=niaz'},
  {id:'volunteers',name:'Volunteer Administration',icon:HandHeart,description:'Organise volunteer teams and responsibilities.'},
  {id:'membership',access:['membership-admin','membership-community','membership-approval'],name:'Membership Management',icon:Users,description:'Maintain community identities and review membership migration matches.',href:'/admin-login?module=membership'},
- {id:'tools-automation',name:'Tools & Automation',icon:Workflow,description:'Manage the admin team and review activity across modules.',href:'/tools-automation/'},
+ {id:'tools-automation',name:'Tools & Automation',icon:Workflow,description:'Manage the admin team, module notification settings and activity.',href:'/tools-automation/'},
  {id:'maintenance',name:'Maintenance Administration',icon:Wrench,description:'Coordinate facility care and maintenance requests.'},
  {id:'treasurer',access:['expenses','donations'],name:"Treasurer's Dashboard",icon:Receipt,description:'Review donations and, when available, manage expenses.',href:'/admin-login?module=treasurer'},
  {id:'social-media',name:'Social Media Administration',icon:Megaphone,description:'Review channel status and connect MWA social accounts.',href:'/admin-login?module=social-media'},

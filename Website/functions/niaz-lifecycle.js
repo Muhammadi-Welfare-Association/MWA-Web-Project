@@ -135,6 +135,7 @@ async function prepareNotices(db,time=new Date()){
  await pruneExpired(db,time.getTime());
  const config=(await db.doc('_niazPrivate/settings').get()).data()||{};
  if(config.notificationEnabled!==true)return {disabled:true};
+ const configured=await require('./niaz-configured-notifications').prepare(db,time,config);if(configured!==null)return configured;
  const events=await db.collection('events').where('startAt','>=',time.toISOString()).where('startAt','<',new Date(time.getTime()+9*86400000).toISOString()).orderBy('startAt').limit(501).get();
  if(events.size>500)throw M.fault(413,'Reminder scan exceeds safe event bound.');
  let queued=0;

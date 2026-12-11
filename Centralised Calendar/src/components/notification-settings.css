@@ -1,0 +1,10 @@
+.notification-settings :is(p,h2,h3,legend){overflow-wrap:anywhere}
+.notification-settings .notification-section{margin-block:2em}
+.notification-settings .notification-rule{border:1px solid var(--border);border-radius:.6em;padding:1em;margin-block:1em;background:var(--card)}
+.notification-settings fieldset{min-inline-size:0;border:1px solid var(--border);border-radius:.5em;padding:1em}
+.notification-settings label{display:grid;gap:.4em;min-width:0}
+.notification-settings :is(input,select){max-width:100%;min-width:0;font:inherit}
+.notification-settings .notification-fields{display:grid;grid-template-columns:repeat(auto-fit,minmax(min(100%,15em),1fr));gap:1em;margin-block:1em}
+.notification-settings .notification-check{display:flex;align-items:flex-start;gap:.6em;margin-block:.6em}
+.notification-settings .notification-check input{width:auto;flex:0 0 auto}
+.notification-settings .notification-channels{display:flex;flex-wrap:wrap;gap:1em}

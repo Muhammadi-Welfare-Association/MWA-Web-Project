@@ -1,6 +1,6 @@
 'use strict';
 const {createHash}=require('node:crypto'),yauzl=require('yauzl');
-const M=require('./community-identity'),Schema=require('../membership-import-schema.json');
+const M=require('./community-identity'),Schema=require('./membership-import-schema.json');
 const MAX_FILE=2*1024*1024,MAX_EXPANDED=16*1024*1024;
 const HEADERS=['personId','membershipNumber','firstName','lastName','preferredName','email','mobile','suburb','migrationReference'];
 const digest=bytes=>createHash('sha256').update(bytes).digest('hex');

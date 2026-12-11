@@ -1,5 +1,5 @@
 'use strict';
-const M=require('./community-identity'),Dates=require('./membership-eligibility-model'),Schema=require('../membership-import-schema.json');
+const M=require('./community-identity'),Dates=require('./membership-eligibility-model'),Schema=require('./membership-import-schema.json');
 function row(input){
  const profile=M.cleanProfile(input),membershipNumber=M.text(input.membershipNumber,'membership number',80),migrationReference=M.text(input.migrationReference,'migration reference',160),membershipId=M.text(input.membershipId,'membership ID',128),category=M.text(input.membershipCategory,'membership category',40),joinDate=M.text(input.joinDate,'joining date',10),recordedStatus=M.text(input.membershipStatus,'membership status',40)||'review-required',paymentStatus=M.text(input.paymentStatus,'payment status',40)||'unknown',periodStart=M.text(input.periodStart,'period start',10),periodEnd=M.text(input.periodEnd,'period end',10);
  if(!membershipNumber||!migrationReference)M.fail(400,'Membership number and stable migration reference are required.');

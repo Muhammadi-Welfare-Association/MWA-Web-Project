@@ -14,9 +14,10 @@ async function sendAll(messages) {
 }
 
 /** Best-effort send. Resolves to {sent:boolean, reason?} — never throws. */
-async function sendMail({ to, cc, replyTo = DEFAULT_REPLY_TO, subject, text, html, attachments }, { notAfter } = {}) {
+async function sendMail({ to, cc, replyTo = DEFAULT_REPLY_TO, subject, text, html, attachments, notificationType }, { notAfter, policyReader } = {}) {
   if (!to) return { sent: false, reason: 'no-recipient' };
   try {
+    if(notificationType){const policy=await (policyReader?policyReader(notificationType):require('./notification-runtime-policy').read(require('firebase-admin/firestore').getFirestore(),notificationType));if(!policy.enabled)return {sent:false,suppressed:true,reason:'notification-rule-disabled'};}
     const result = await require('./gmailBookingMail').sendBookingGmail(
       { to, cc, replyTo, subject, text, html, attachments },
       { notAfter }

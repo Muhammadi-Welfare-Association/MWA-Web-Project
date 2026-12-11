@@ -136,6 +136,13 @@ service cloud.firestore {
     match /_communityContactIndex/{path=**} { allow read, write: if false; }
     match /_communitySourceLinks/{path=**} { allow read, write: if false; }
     match /_communityMergeHistory/{path=**} { allow read, write: if false; }
+    match /_bookingNotificationJobs/{path=**} { allow read, write: if false; }
+    match /_notificationRules/{path=**} { allow read, write: if false; }
+    match /_notificationRuleHistory/{path=**} { allow read, write: if false; }
+    match /_notificationRuleRequests/{path=**} { allow read, write: if false; }
+    match /_membershipNotificationOutbox/{path=**} { allow read, write: if false; }
+    match /_membershipNotificationLog/{path=**} { allow read, write: if false; }
+    match /_membershipServiceNotices/{path=**} { allow read, write: if false; }
     match /_membershipImportBatches/{path=**} { allow read, write: if false; }
     match /_membershipImportHistory/{path=**} { allow read, write: if false; }
     match /_membershipImportKeys/{path=**} { allow read, write: if false; }

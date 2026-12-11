@@ -237,3 +237,6 @@ module.exports = {
   moonSightingRequester, moonSightingAdmin, reminderRequester, pendingDigestAdmin,
   sydneyDateKey, icsAttachment, detailRows, timeText
 };
+
+const notificationTypes={submissionRequester:'booking.submission-requester',submissionAdmin:'booking.submission-admin',decisionRequester:'booking.decision',cancellationAdmin:'booking.cancellation-admin',updateRequester:'booking.updated',deletionRequester:'booking.deleted',seriesCreatedRequester:'booking.series-created',reminderRequester:'booking.reminder',pendingDigestAdmin:'booking.pending-digest'};
+for(const [name,notificationType]of Object.entries(notificationTypes)){const original=module.exports[name];module.exports[name]=(...args)=>{const message=original(...args);return message?{...message,notificationType}:message;};}

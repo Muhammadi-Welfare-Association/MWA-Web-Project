@@ -8,7 +8,7 @@ import MembershipClaims from './MembershipClaims.jsx';
 import MembershipDuplicates from './MembershipDuplicates.jsx';
 import MembershipImportStaging from './MembershipImportStaging.jsx';
 import MembershipHistoricalAdmissions from './MembershipHistoricalAdmissions.jsx';
-import importSchema from '../membership-import-schema.json';
+import importSchema from '../functions/membership-import-schema.json';
 import MembershipFees from './MembershipFees.jsx';
 import MembershipPayments from './MembershipPayments.jsx';
 import MembershipReinstatements from './MembershipReinstatements.jsx';

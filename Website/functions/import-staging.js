@@ -1,6 +1,6 @@
 'use strict';
 const {Timestamp}=require('firebase-admin/firestore');
-const M=require('./community-identity'),Store=require('./community-store'),Workbook=require('./import-workbook'),Historical=require('./import-historical-model'),Schema=require('../membership-import-schema.json');
+const M=require('./community-identity'),Store=require('./community-store'),Workbook=require('./import-workbook'),Historical=require('./import-historical-model'),Schema=require('./membership-import-schema.json');
 const RETENTION_MS=7*86400000,CHUNK=128*1024,grants=['membership-community','membership-admin'];
 const valid=value=>M.validId(value)?value:M.fail(400,'Choose a valid staging request.');
 const parts=bytes=>Array.from({length:Math.ceil(bytes.length/CHUNK)},(_,i)=>bytes.subarray(i*CHUNK,(i+1)*CHUNK));

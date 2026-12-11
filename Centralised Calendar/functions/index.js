@@ -1551,6 +1551,7 @@ exports.resolveHijriNotificationReview = onCall({ cors: true }, async request =>
 // Runs daily at 9 am Sydney; reminderSentFor guards against duplicates (it records the date reminded for,
 // so a booking that is later moved gets a fresh reminder).
 exports.sendBookingReminders = onSchedule({ schedule: '0 9 * * *', timeZone: 'Australia/Sydney', secrets: emailSecrets }, async () => {
+  if((await require('./notification-runtime-policy').read(db,'booking.reminder')).explicit)return;
   const target = notify.sydneyDateKey(new Date(), 2);
   const from = new Date(Date.now() + 86400000).toISOString();
   const to = new Date(Date.now() + 4 * 86400000).toISOString();
@@ -1569,11 +1570,14 @@ exports.sendBookingReminders = onSchedule({ schedule: '0 9 * * *', timeZone: 'Au
 
 // ── Scheduled: 8 am Sydney digest of pending requests to the admin inbox (row 13) ──
 exports.sendPendingDigest = onSchedule({ schedule: '0 8 * * *', timeZone: 'Australia/Sydney', secrets: emailSecrets }, async () => {
+  if((await require('./notification-runtime-policy').read(db,'booking.pending-digest')).explicit)return;
   const snap = await db.collection('events').where('status', '==', 'pending').get();
   const pending = snap.docs.map(d => d.data());
   if (!pending.length) return;
   await sendAll([notify.pendingDigestAdmin(pending)]);
 });
+
+exports.sendConfiguredBookingNotices=onSchedule({schedule:'every 15 minutes',timeZone:'Australia/Sydney',secrets:emailSecrets},()=>require('./configuredBookingNotices').run(db,{notify,sendMail:require('./mailer').sendMail,getHijriOverrides,hijriInfoFor}));
 
 // Venue edits (buffer hours, whole-site flag) change who conflicts with whom: refresh stored flags.
 exports.onVenueChanged = onDocumentWritten({ document: 'venues/{venueId}', region: 'australia-southeast1' }, async () => {
