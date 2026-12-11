@@ -83,3 +83,9 @@ body{background:var(--background);color:var(--foreground)}
 .calendar-date .ev{box-shadow:0 2px 4px -1px color-mix(in srgb,var(--booking-outline,var(--border)) 22%,transparent)}
 .dept-chips .chip:hover{box-shadow:0 0 0 1px var(--booking-outline),0 4px 10px -3px color-mix(in srgb,var(--booking-outline) 35%,transparent)}
 .dept-chips .chip[aria-pressed=false]{box-shadow:none}
+
+.team-access-editor .field select{font:inherit;min-width:0;max-width:100%;width:420px;padding:10px 12px;border:1px solid var(--border);border-radius:8px;background:var(--background);color:var(--foreground)}
+
+.team-access-editor fieldset{min-width:0}.team-access-editor legend{max-width:100%;white-space:normal}
+.team-owner-note{background:var(--secondary);color:var(--foreground);border:1px solid var(--border)}
+@media(max-width:600px){.team-inline-editor .team-access-editor{max-width:calc(100vw - 64px);position:sticky;left:0}}

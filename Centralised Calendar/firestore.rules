@@ -18,7 +18,8 @@ service cloud.firestore {
     function teamEntry(){return get(/databases/$(database)/documents/adminAllowlist/$(adminEmail()));}
     function accessActive(){return teamEntry().data.get('accessExpiresAt', null) == null || request.time < teamEntry().data.accessExpiresAt;}
     function isAdmin(){return signedIn() && request.auth.token.email_verified == true && userDoc().data.role == 'admin' && sameUserEmail() && passwordSessionAllowed() && (owner() || (exists(/databases/$(database)/documents/adminAllowlist/$(adminEmail())) && teamEntry().data.get('uid', '') == request.auth.uid && accessActive()));}
-    function hasModule(moduleId){return isAdmin() && (owner() || moduleId in teamEntry().data.get('modules', ["events-bookings", "enquiries", "calendar-management", "niaz", "volunteers", "members", "tools-automation", "maintenance", "expenses", "donations", "social-media", "speakers-reciters", "website-cms"]));}
+    function membershipOfficeAllowed(){return teamEntry().data.get('membershipOffice', '') in ['president','secretary','treasurer'];}
+    function hasModule(moduleId){return isAdmin() && (owner() || ((!(moduleId in ['membership-finance','membership-export']) || membershipOfficeAllowed()) && moduleId in teamEntry().data.get('modules', ["events-bookings", "enquiries", "calendar-management", "niaz", "volunteers", "members", "tools-automation", "maintenance", "expenses", "donations", "social-media", "speakers-reciters", "website-cms"])));}
 
     // ── Users ────────────────────────────────────────────────────────────────
     // users/{uid}.role is managed only by Cloud Functions (syncAdminAccess /

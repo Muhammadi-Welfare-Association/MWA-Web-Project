@@ -82,17 +82,17 @@
     },
     {
       "id": "form-insights",
-      "name": "Form Insights — aggregate reports",
+      "name": "Form Insights \u2014 aggregate reports",
       "live": true
     },
     {
       "id": "form-insights-people",
-      "name": "Form Insights — person search",
+      "name": "Form Insights \u2014 person search",
       "live": true
     },
     {
       "id": "form-insights-export",
-      "name": "Form Insights — exports",
+      "name": "Form Insights \u2014 exports",
       "live": true
     },
     {
@@ -150,5 +150,14 @@
     "social-media",
     "speakers-reciters",
     "website-cms"
+  ],
+  "membershipFinancialOffices": [
+    "president",
+    "secretary",
+    "treasurer"
+  ],
+  "membershipRestrictedModules": [
+    "membership-finance",
+    "membership-export"
   ]
 }

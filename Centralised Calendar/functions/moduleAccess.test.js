@@ -73,3 +73,25 @@ test('owner edits are audited atomically and reject stale revisions and owner ch
 test('website and calendar deploy identical module policy and catalogue',()=>{
  const fs=require('node:fs'),path=require('node:path');for(const file of ['moduleAccess.js','adminModules.json'])assert.equal(fs.readFileSync(path.join(__dirname,file),'utf8'),fs.readFileSync(path.join(__dirname,'../../Website/functions',file),'utf8'));
 });
+
+test('membership finance/export require a protected eligible office and explicit grants',async()=>{
+ const restricted=['membership-finance','membership-export'];
+ for(const office of ['',undefined,'vice-president','President','member','president','secretary','treasurer']){
+  const e=environment('ec@example.org',{modules:['membership-admin',...restricted],membershipOffice:office});const eligible=['president','secretary','treasurer'].includes(office);
+  for(const module of restricted)assert.equal(!!await resolveAdmin(e.db,'u',e.auth.token,module),eligible);
+  assert.ok(await resolveAdmin(e.db,'u',e.auth.token,'membership-admin'));
+ }
+ const title=environment('ec@example.org',{modules:restricted,displayName:'President',position:'president'});title.docs.set('users/u',{role:'admin',email:'ec@example.org',membershipOffice:'president'});for(const module of restricted)assert.equal(await resolveAdmin(title.db,'u',title.auth.token,module),null);
+ const noGrant=environment('ec@example.org',{modules:[],membershipOffice:'treasurer'});assert.equal(await resolveAdmin(noGrant.db,'u',noGrant.auth.token,'membership-finance'),null);
+ const owner=environment(OWNER_EMAIL,{modules:[],membershipOffice:'',accessExpiresAt:new Date(0)});for(const module of restricted)assert.ok(await resolveAdmin(owner.db,'u',owner.auth.token,module));
+});
+test('only Super Admin assigns financial offices; role removal and stale edits are controlled',async()=>{
+ const e=teamEnv(),data={email:'finance@example.org',modules:['membership-admin','membership-finance','membership-export'],expiryDate:null};
+ await assert.rejects(e.addAdminEmail({auth:e.auth,data}),{code:'invalid-argument'});await assert.rejects(e.addAdminEmail({auth:e.auth,data:{...data,membershipOffice:'vice-president'}}),{code:'invalid-argument'});
+ await e.addAdminEmail({auth:e.auth,data:{...data,membershipOffice:'secretary'}});let saved=e.docs.get('adminAllowlist/'+data.email);assert.equal(saved.membershipOffice,'secretary');assert.equal(saved.membershipOfficeAssignedBy,OWNER_EMAIL);
+ await e.setAdminModules({auth:e.auth,data:{...data,revision:1}});assert.equal(e.docs.get('adminAllowlist/'+data.email).membershipOffice,'secretary');
+ await assert.rejects(e.setAdminModules({auth:e.auth,data:{...data,membershipOffice:'',revision:2}}),{code:'invalid-argument'});
+ await e.setAdminModules({auth:e.auth,data:{...data,modules:['membership-admin'],membershipOffice:'',revision:2}});saved=e.docs.get('adminAllowlist/'+data.email);assert.equal(saved.membershipOffice,'');assert.deepEqual(effectiveModules(saved),['membership-admin']);
+ const ordinary=teamEnv('ec@example.org');await assert.rejects(ordinary.addAdminEmail({auth:ordinary.auth,data:{...data,membershipOffice:'president'}}),{code:'permission-denied'});
+ const logs=[...e.docs.entries()].filter(([key])=>key.startsWith('auditLog/')).map(([,value])=>value);assert.equal(logs.length,3);assert.equal(logs[0].diff.membershipOffice.after,'secretary');assert.equal(logs[2].diff.membershipOffice.after,'');
+});
