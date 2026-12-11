@@ -29,3 +29,9 @@ test('ceased members use explanation-only reinstatement without new application/
  const initial=render({...base,reinstatement:{eligible:true,enabled:true,state:'explanation_required'}});assert.match(initial,/Explanation for reinstatement/);assert.doesNotMatch(initial,/Submit membership application|Find referee|PRIVATE-NUMBER|PRIVATE-BENEFIT/);
  const paid=render({...base,reinstatement:{eligible:true,enabled:true,state:'awaiting_office_approval'}});assert.match(paid,/payment is verified/);assert.match(paid,/inactive until an authorised office bearer/);assert.doesNotMatch(paid,/Pay securely with Stripe|Your membership<\/h3>|Submit membership application|PRIVATE/);
 });
+
+test('eligibility tags and tenure countdowns appear only for verified member views',()=>{
+ const governance={voting:{status:'not_yet_eligible',reason:'twelve-month-wait',eligibleFrom:'2027-03-12',tenureRemaining:{months:3,days:0}},ecElectionVoting:{status:'not_yet_eligible',reason:'twelve-month-wait',eligibleFrom:'2027-03-12',tenureRemaining:{months:3,days:0}},officeHolding:{status:'review_required',reason:'continuous-good-standing-review-required'}};
+ const member=render({kind:'member',canReadMemberDetails:true,membership:{membershipNumber:'0007',category:'ordinary',status:'active'},governance,benefits:[]});assert.match(member,/3 months remaining/);assert.match(member,/Not yet eligible to vote in EC elections/);assert.match(member,/Eligible to hold office · review required/);assert.match(member,/2027-03-12/);
+ const outsider=render({kind:'non-member',canReadMemberDetails:false,action:'apply',governance});assert.doesNotMatch(outsider,/3 months remaining|Your eligibility|Eligible to hold office/);
+});

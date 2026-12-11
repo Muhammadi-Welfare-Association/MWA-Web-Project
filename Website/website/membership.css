@@ -31,3 +31,11 @@
 
 .membership-staging-jobs :is(th,td),.membership-staging-preview :is(th,td){min-width:9em}
 .membership-staging-jobs :is(th,td):first-child{min-width:15em}
+
+.membership-eligibility ul{list-style:none;padding:0;display:flex;flex-wrap:wrap;gap:.75em;align-items:flex-start}
+.membership-eligibility li{flex:1 1 15em;min-width:0;max-width:100%;border:1px solid var(--line);border-radius:.6em;padding:.8em;background:var(--surface)}
+.membership-eligibility li p{margin:.65em 0 0;overflow-wrap:anywhere}
+.membership-eligibility-tag{display:inline-block;max-width:100%;padding:.35em .65em;border-radius:.5em;background:var(--soft);color:var(--ink);font-weight:700;overflow-wrap:anywhere}
+.membership-eligibility-tag[data-state="eligible"]{background:var(--primary);color:var(--on-primary)}
+
+.membership-eligibility-countdown{font-size:1.15em;font-weight:700;color:var(--primary)}

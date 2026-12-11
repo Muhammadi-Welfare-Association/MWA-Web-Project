@@ -25,6 +25,9 @@ async function handle(req,res,{db,getAuth,origins,allowImportUpload=false,allowP
   if(path==='/payments/close-stripe'&&req.method==='POST'){if(!stripe)fail(503,'Stripe reconciliation is not configured.');return res.json(await require('./membership-stripe').closeUnpaid(db,actor,stripe,req.body?.applicationId,paymentOptions));}
   if(path==='/payments'&&req.method==='GET')return res.json(await require('./membership-payment-store').pending(db,actor,req.query?.after));
   if(path==='/payments/verify-manual'&&req.method==='POST')return res.json(await require('./membership-payment-store').verifyManual(db,actor,req.body||{}));
+  if(path==='/eligibility'&&req.method==='GET')return res.json(await require('./membership-eligibility').list(db,actor,req.query?.after));
+  if(path==='/eligibility/preview'&&req.method==='POST')return res.json(await require('./membership-eligibility').preview(db,actor,req.body||{}));
+  if(path==='/eligibility/review'&&req.method==='POST')return res.json(await require('./membership-eligibility').save(db,actor,req.body||{}));
   if(path==='/fee-settings'&&req.method==='GET')return res.json(await require('./membership-fees').read(db,actor));
   if(path==='/fee-settings'&&req.method==='POST')return res.json(await require('./membership-fees').save(db,actor,req.body||{}));
   if(path==='/import-staging/upload'&&req.method==='POST'){if(!allowImportUpload)fail(404,'Use the dedicated workbook upload route.');return res.status(201).json(await require('./import-staging').stage(db,actor,req.body||{}));}
