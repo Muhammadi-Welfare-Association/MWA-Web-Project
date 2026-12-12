@@ -27,12 +27,30 @@ export default defineConfig({
     chunkSizeWarningLimit: 800,
     rollupOptions: {
       output: {
-        manualChunks: {
-          'react-vendor': ['react', 'react-dom'],
-          'firebase-app': ['firebase/app'],
-          'firebase-auth': ['firebase/auth'],
-          'firebase-firestore': ['firebase/firestore'],
-          'firebase-functions': ['firebase/functions']
+        manualChunks(id) {
+          const normalized = id.replace(/\\/g, '/');
+          if (normalized.includes('node_modules')) {
+            if (
+              normalized.includes('/react/') ||
+              normalized.includes('/react-dom/') ||
+              normalized.includes('/scheduler/')
+            )
+              return 'react-vendor';
+            if (
+              normalized.includes('@firebase/firestore') ||
+              normalized.includes('firebase/firestore')
+            )
+              return 'firebase-firestore';
+            if (normalized.includes('@firebase/auth') || normalized.includes('firebase/auth'))
+              return 'firebase-auth';
+            if (
+              normalized.includes('@firebase/functions') ||
+              normalized.includes('firebase/functions')
+            )
+              return 'firebase-functions';
+            if (normalized.includes('@firebase/') || normalized.includes('/firebase/'))
+              return 'firebase-app';
+          }
         }
       }
     }
