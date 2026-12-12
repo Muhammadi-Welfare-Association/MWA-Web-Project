@@ -3,6 +3,13 @@
 
 # MWA Web Project — Codex / Copilot handover
 
+## Advance notice before future late fees — user direction recorded; exact minimum pending
+
+- User requires members to be informed at least 4–6 months in advance of a late fee unless the constitution provides otherwise. This supersedes the previous proposal to apply a rate announced in June from the following 1 August. A June announcement cannot satisfy either four or six calendar months for that August. Do not implement that previous proposal or silently reprice existing bills.
+- Rechecked the supplied MWA-New-Constitution-2026.pdf, SHA256 37f22ad08398df743eeafd0de27606e469d1a5176b2ee989e8c04a89027108b5. Clause 10 sets annual fees/AGM determination and annual payment/grace/suspension/cessation dates. It contains no express daily late-fee charge or specific advance-notice interval for a late fee. Clause 55 describes service of notices and when they are treated as served; it does not prescribe a late-fee notice interval. This is a finding about the supplied document, not a new constitutional authority for a surcharge. Existing approved authority/evidence requirements remain.
+- Asked one genuine implementation question: require SIX calendar months before 1 August (notice by 1 February, recommended), or a FOUR-month minimum with six preferred (notice by 1 April)? Exact minimum remains unanswered. Do not select a value or implement dependent enforcement until answered. Any required member notice is separate from merely saving a fee setting; no notice has been sent or claimed.
+- Documentation only: recorded the confirmed advance-notice requirement and constitutional source check here and in Website/MEMBERSHIP.md. No runtime, fee amount, bill, receipt, waiver, grant, provider, notification setting or live data changed; daily rate/release gate remain zero/off. Prior d5db8ff verification remains the last code checkpoint; no code tests were rerun for this documentation-only clarification. Whitespace checked for this accompanying local documentation commit. Next: resolve the exact minimum, implement source-bound notice/effective-date validation and tests, then continue guarded reinstatement and the outstanding roadmap.
+
 ## Daily receipt and EC-waiver settlement — local integration checkpoint, release disabled
 
 - Confirmed policy: annual principal receives receipts first; daily accrual stops on its actual fully received Sydney date or at cessation, whichever is earlier. Remaining late fees must be paid OR EC-waived. Annual membership principal is never waivable. Default rate remains AUD 0/day. The constitutional July grace/August suspension/October cessation and original identity/admission/history are preserved. No new decision is inferred.
