@@ -92,7 +92,7 @@ test(
       await db.doc('users/secretary').set({ role: 'admin', email: actor.token.email });
       await db
         .doc('adminAllowlist/' + actor.token.email)
-        .set({ uid: actor.uid, modules: ['membership-admin'] });
+        .set({ uid: actor.uid, membershipOffice: 'secretary', modules: ['membership-admin'] });
       await db.doc('users/approver').set({ role: 'admin', email: approver.token.email });
       await db
         .doc('adminAllowlist/' + approver.token.email)
@@ -254,6 +254,33 @@ test(
       await db
         .doc('membershipApplications/' + zero.applicationId)
         .update({ secretaryMeeting: savedMeeting });
+      // A legacy/untrusted authority label cannot authorise final admission.
+      for (const field of ['meeting', 'referee']) {
+        const saved = await current(zero.applicationId);
+        const broken =
+          field === 'meeting'
+            ? {
+                secretaryMeeting: {
+                  ...saved.secretaryMeeting,
+                  recordedAuthority: 'membership-admin'
+                }
+              }
+            : { referrals: saved.referrals.map((r) => ({ ...r, verifiedAuthority: null })) };
+        await db.doc('membershipApplications/' + zero.applicationId).update(broken);
+        await assert.rejects(
+          R.decide(db, approver, {
+            applicationId: zero.applicationId,
+            revision: saved.revision,
+            decision: 'approve',
+            membershipNumber: '0007',
+            reason: 'Untrusted authority must hold'
+          }),
+          { status: 409 }
+        );
+        await db
+          .doc('membershipApplications/' + zero.applicationId)
+          .update({ secretaryMeeting: saved.secretaryMeeting, referrals: saved.referrals });
+      }
       const meetingHistory = await db
         .doc('membershipApplications/' + zero.applicationId)
         .collection('history')
@@ -349,9 +376,11 @@ test(
         true
       );
       await assert.rejects(R.claims(db, approver), { status: 403 });
-      await db
-        .doc('adminAllowlist/' + actor.token.email)
-        .set({ uid: actor.uid, modules: ['membership-admin', 'membership-community'] });
+      await db.doc('adminAllowlist/' + actor.token.email).set({
+        uid: actor.uid,
+        membershipOffice: 'secretary',
+        modules: ['membership-admin', 'membership-community']
+      });
       const claims = await R.claims(db, actor);
       assert.equal(claims.items.length, 1);
       assert.equal(claims.items[0].status, 'pending');

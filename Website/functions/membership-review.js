@@ -3,7 +3,8 @@ const { randomUUID } = require('node:crypto');
 const M = require('./community-identity'),
   Store = require('./community-store'),
   Meeting = require('./membership-meeting'),
-  Model = require('./my-mwa-model');
+  Model = require('./my-mwa-model'),
+  Secretary = require('./membership-secretary');
 function id(value) {
   if (!M.validId(value)) M.fail(400, 'Choose a valid application or membership ID.');
   return value;
@@ -67,7 +68,9 @@ async function list(db, actor, after = '') {
         submittedAt: a.submittedAt,
         name: [p.firstName, p.lastName].filter(Boolean).join(' '),
         ...(privateAllowed ? { email: p.email || '', mobile: p.mobile || '' } : {}),
-        inPersonReviewComplete: Meeting.complete(a.secretaryMeeting),
+        inPersonReviewComplete:
+          Meeting.complete(a.secretaryMeeting) &&
+          Secretary.valid(a.secretaryMeeting.recordedAuthority),
         secretaryMeeting: a.secretaryMeeting
           ? { ...a.secretaryMeeting, ...(!privateAllowed ? { notes: undefined } : {}) }
           : null,
@@ -75,11 +78,12 @@ async function list(db, actor, after = '') {
         membershipId: a.membershipId || null
       };
     }),
-    next: snap.size > 50 ? snap.docs[49].id : null
+    next: snap.size > 50 ? snap.docs[49].id : null,
+    secretaryActionsAllowed: await Secretary.allowed(db, actor)
   };
 }
 async function findReferees(db, actor, input) {
-  await Store.requireAccess(db, actor, ['membership-admin']);
+  await Secretary.authority(db, actor);
   const app = await db.doc('membershipApplications/' + id(input.applicationId)).get();
   if (!app.exists || !active(app.data().state) || !Meeting.complete(app.data().secretaryMeeting))
     M.fail(409, 'Record the in-person meeting before arranging referees.');
@@ -89,7 +93,7 @@ async function findReferees(db, actor, input) {
     input.query,
     { usageId: M.hash(['admin-referee-search', actor.uid]), budget: 100, fullMember: true }
   );
-  await Store.requireAccess(db, actor, ['membership-admin']);
+  await Secretary.authority(db, actor);
   await db.collection('auditLog').add({
     module: 'membership',
     action: 'membership.referees_searched',
@@ -108,7 +112,7 @@ async function meeting(db, actor, input) {
   if (action === 'record' && (input.attested !== true || !Meeting.validDate(input.meetingDate)))
     M.fail(400, 'Confirm the in-person meeting and choose its actual date, not a future date.');
   return db.runTransaction(async (tx) => {
-    await Store.requireAccess(db, actor, ['membership-admin'], tx);
+    const secretaryAuthority = await Secretary.authority(db, actor, tx);
     const ref = db.doc('membershipApplications/' + applicationId),
       snap = await tx.get(ref),
       app = snap.data();
@@ -123,6 +127,7 @@ async function meeting(db, actor, input) {
         meetingDate: action === 'record' ? input.meetingDate : null,
         notes: reason,
         recordedBy: actor.uid,
+        recordedAuthority: secretaryAuthority,
         recordedAt: timestamp,
         revision: (previous?.revision || 0) + 1
       };
@@ -133,6 +138,7 @@ async function meeting(db, actor, input) {
               verificationStatus: 'pending',
               eligibilityAttested: false,
               verifiedBy: null,
+              verifiedAuthority: null,
               verifiedAt: null,
               verificationNotes: null,
               meetingRevision: null
@@ -141,6 +147,7 @@ async function meeting(db, actor, input) {
       ),
       state = nextState(referrals, secretaryMeeting),
       revision = app.revision + 1;
+    await Secretary.authority(db, actor, tx);
     tx.update(ref, { secretaryMeeting, referrals, state, revision, updatedAt: timestamp });
     tx.set(db.doc('_membershipApplicantIndex/' + app.applicantPersonId), {
       applicationId,
@@ -185,7 +192,7 @@ async function referral(db, actor, input) {
   )
     M.fail(400, 'Choose a nominee or request referral assistance.');
   return db.runTransaction(async (tx) => {
-    await Store.requireAccess(db, actor, ['membership-admin'], tx);
+    const secretaryAuthority = await Secretary.authority(db, actor, tx);
     const ref = db.doc('membershipApplications/' + applicationId),
       snap = await tx.get(ref),
       app = snap.data();
@@ -256,11 +263,13 @@ async function referral(db, actor, input) {
         eligibilityAttested: status === 'verified',
         verificationNotes: reason,
         verifiedBy: status === 'verified' ? actor.uid : null,
+        verifiedAuthority: status === 'verified' ? secretaryAuthority : null,
         verifiedAt: status === 'verified' ? stamp : null
       };
     const referrals = [...others, next].sort((a, b) => a.slot - b.slot),
       state = nextState(referrals, app.secretaryMeeting),
       revision = app.revision + 1;
+    await Secretary.authority(db, actor, tx);
     tx.update(ref, { referrals, state, revision, updatedAt: stamp });
     tx.set(db.doc('_membershipApplicantIndex/' + app.applicantPersonId), {
       applicationId,
@@ -326,7 +335,10 @@ async function decide(db, actor, input) {
         );
       if (account.data()?.identityAssistancePending === true)
         M.fail(409, 'Resolve the pending identity assistance before approval.');
-      if (!Meeting.complete(app.secretaryMeeting))
+      if (
+        !Meeting.complete(app.secretaryMeeting) ||
+        !Secretary.valid(app.secretaryMeeting.recordedAuthority)
+      )
         M.fail(409, 'The Secretary must record the in-person meeting before approval.');
       if (
         app.state !== 'ready_for_approval' ||
@@ -339,6 +351,7 @@ async function decide(db, actor, input) {
           (r) =>
             r.verificationStatus !== 'verified' ||
             r.eligibilityAttested !== true ||
+            !Secretary.valid(r.verifiedAuthority) ||
             !r.verificationNotes ||
             !r.verifiedBy ||
             typeof r.verifiedAt !== 'string' ||

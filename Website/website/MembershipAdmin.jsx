@@ -35,7 +35,11 @@ async function api(path, body, signal) {
     ...(body ? { body: JSON.stringify(body) } : {})
   });
   const data = await response.json();
-  if (!response.ok) throw Error(data.error || 'Membership request failed.');
+  if (!response.ok) {
+    const error = Error(data.error || 'Membership request failed.');
+    error.status = response.status;
+    throw error;
+  }
   return data;
 }
 const blank = () => ({

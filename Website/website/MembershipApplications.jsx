@@ -217,21 +217,25 @@ export default function MembershipApplications({ request, session }) {
     [next, setNext] = useState(null),
     [error, setError] = useState(''),
     [busy, setBusy] = useState(false),
-    [reload, setReload] = useState(0);
+    [reload, setReload] = useState(0),
+    [secretaryAllowed, setSecretaryAllowed] = useState(false);
   const active = useRef(true),
     epoch = useRef(0),
-    canVerify = session.canAccess('membership-admin'),
+    canAdmin = session.canAccess('membership-admin'),
+    canVerify = canAdmin && secretaryAllowed,
     canApprove = session.canAccess('membership-approval');
   useEffect(() => {
     active.current = true;
     const stamp = ++epoch.current;
     setBusy(true);
     setItems([]);
+    setSecretaryAllowed(false);
     setError('');
     request('/applications')
       .then((data) => {
         if (active.current && stamp === epoch.current) {
           setItems(data.items);
+          setSecretaryAllowed(data.secretaryActionsAllowed === true);
           setNext(data.next);
         }
       })
@@ -245,17 +249,21 @@ export default function MembershipApplications({ request, session }) {
       active.current = false;
       epoch.current++;
     };
-  }, [session.user?.uid, canVerify, canApprove, reload]);
+  }, [session.user?.uid, canAdmin, canApprove, reload]);
   async function save(path, body) {
+    const stamp = epoch.current;
     setBusy(true);
     setError('');
     try {
       await request(path, body);
-      if (active.current) setReload((n) => n + 1);
+      if (active.current && stamp === epoch.current) setReload((n) => n + 1);
     } catch (e) {
-      if (active.current) setError(e.message);
+      if (active.current && stamp === epoch.current) {
+        setError(e.message);
+        if (e.status === 403) setSecretaryAllowed(false);
+      }
     } finally {
-      if (active.current) setBusy(false);
+      if (active.current && stamp === epoch.current) setBusy(false);
     }
   }
   async function more() {
@@ -264,6 +272,7 @@ export default function MembershipApplications({ request, session }) {
     try {
       const data = await request('/applications?after=' + encodeURIComponent(next));
       if (active.current && stamp === epoch.current) {
+        setSecretaryAllowed(data.secretaryActionsAllowed === true);
         setItems((old) => [...old, ...data.items]);
         setNext(data.next);
       }
@@ -282,6 +291,13 @@ export default function MembershipApplications({ request, session }) {
         verified. Final approval is a separate assigned permission and does not establish financial
         eligibility.
       </p>
+      <p>
+        Meeting and referee changes require the assigned Secretary office or Super Admin. Final
+        approval stays separate.
+      </p>
+      <button type="button" disabled={busy} onClick={() => setReload((n) => n + 1)}>
+        Refresh applications
+      </button>
       {error && <p role="alert">{error}</p>}
       {busy && <p role="status">Working…</p>}
       {!busy && !items.length && <p>No applications yet.</p>}
@@ -291,7 +307,7 @@ export default function MembershipApplications({ request, session }) {
           <p>
             {app.state.replaceAll('_', ' ')} · {app.applicationId}
           </p>
-          {canVerify && (
+          {canAdmin && (
             <p>
               {app.email} {app.mobile}
             </p>
