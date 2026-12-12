@@ -29,6 +29,7 @@ import MembershipRenewal from './MembershipRenewal.jsx';
 import MembershipRenewalPayment from './MembershipRenewalPayment.jsx';
 import CommunityMobileEntry from './CommunityMobileEntry.jsx';
 import CommunityEmailContact from './CommunityEmailContact.jsx';
+import MembershipOwnHistory from './MembershipOwnHistory.jsx';
 const empty = () => ({ firstName: '', lastName: '', preferredName: '', suburb: '' });
 export function MembershipStatus({ data, uid, onSubmitted }) {
   if (
@@ -720,6 +721,7 @@ export default function MyMwa() {
                       track your application.
                     </p>
                   )}
+                  <MembershipOwnHistory key={user.uid} uid={user.uid} />
                   <MembershipStatus
                     data={data}
                     uid={user.uid}

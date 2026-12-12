@@ -150,6 +150,8 @@ async function handle(
       return res.json(
         await require('./community-email-contact').complete(db, getAuth(), who, req.body || {})
       );
+    if (path === '/history' && req.method === 'GET')
+      return res.json(await require('./my-mwa-history').list(db, who, req.query || {}));
     if (path === '/session' && req.method === 'GET') return res.json(await Store.session(db, who));
     if (path === '/activate' && req.method === 'POST')
       return res.json(await Store.activate(db, who, req.body || {}));
