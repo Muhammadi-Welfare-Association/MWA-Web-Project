@@ -3,6 +3,35 @@
 
 # MWA Web Project — Codex / Copilot handover
 
+## GFE Client IP Hardening & Decoupled Sharded OTP Rate Limiting (Issue #52 / Epic #63) — 13 December 2026 (02:00 AEDT)
+
+User-approved after a 5-decision `/grill-me` session on branch `security/gfe-client-ip-and-otp-rate-limit` (from synced `main` `61cbe61`). Decisions: execute `#52` first in its own PR before staging `#46` in 2 PRs (Functions/Express 5/CI first, then Frontend React 19/Vite 8/Firebase 13/Lucide 1); extract the rightmost valid IP from `X-Forwarded-For` (Google Front End / Cloud Run hop), normalize IPv4/IPv6 (stripping `::ffff:`, ports, and zones), fall back to `socket.remoteAddress`/`req.ip` only for local emulator/tests, wire into all 5 public handlers plus `express-rate-limit`'s `keyGenerator`, and keep `mwa-ai.js` rejecting missing identity; decouple `takeVerificationRateLimit` into a per-caller transaction (`contact: 3 / 15 min`, `ip: 10 / 15 min`) followed by an independent 10-shard global safety cap (`50 / shard` = `500 / 15 min` aggregate) so rejected callers never burn global quota and single-doc contention is eliminated; zero live Firebase deployments.
+
+**Affected files:**
+- **Shared GFE Client IP Helper (`Website/functions` & `Centralised Calendar/functions`):**
+  - `Website/functions/clientIp.js` & `Centralised Calendar/functions/clientIp.js`: Added identical self-contained `normalizeIp()`, `extractForwardedClientIp()`, and `extractClientIp()` helpers parsing rightmost valid `X-Forwarded-For` hops with IPv4/IPv6 normalization and safe local-emulator fallback.
+  - `Website/functions/enquiries-api.js`, `Website/functions/registrations-api.js`, `Website/functions/donations.js`, `Website/functions/mwa-ai.js`: Replaced `req.ip` / `request.rawRequest?.ip` rate-limit identity extraction with `extractClientIp()`.
+  - `Centralised Calendar/functions/index.js` & `Centralised Calendar/functions/restSecurity.js`: Wired `extractClientIp()` into `requestIp()` and `restRateLimitOptions` (`keyGenerator` with `validate: { keyGeneratorIpFallback: false }`).
+- **Decoupled Sharded OTP Verification Rate Limit:**
+  - `Centralised Calendar/functions/verificationRateLimit.js` & `Centralised Calendar/functions/index.js`: Extracted and decoupled `takeVerificationRateLimit()` so per-contact (`3 / 15 min`) and per-IP (`10 / 15 min`) checks run atomically first, and only permitted attempts increment one of `10` independent global shards (`shard-0`..`shard-9`, `50 / shard` = `500 / 15 min` aggregate).
+- **Tests:**
+  - `Website/functions/clientIp.test.js` & `Centralised Calendar/functions/clientIp.test.js`: Added multi-hop `X-Forwarded-For`, IPv4/IPv6/`::ffff:`/port/zone normalization, callable `rawRequest`, malformed header, and emulator fallback tests.
+  - `Centralised Calendar/functions/verificationRateLimit.test.js`: Added tests proving per-contact and per-IP rejections never touch global shards, independent shard isolation, and short-secret rejection.
+  - `Centralised Calendar/functions/restSecurity.test.js`: Added multi-hop `X-Forwarded-For` spoofing regression test proving rotating leftmost IPs cannot bypass the rightmost GFE IP bucket.
+
+**Verification:**
+- `npm run format:check`: passed (`All matched files use Prettier code style!`).
+- `npm run lint` (`eslint .`): **0 errors** (`122` non-blocking legacy warnings).
+- `npm run lint:syntax`: **0 errors**.
+- `npm --prefix Website/functions test`: **253 tests, 224 passed, 0 failed** (29 emulator-only skipped).
+- `npm --prefix "Centralised Calendar/functions" test`: **229 tests, 195 passed, 0 failed** (34 emulator-only skipped).
+- `npm --prefix Website test`: **84 tests, 82 passed, 0 failed** (2 emulator-only skipped), incl. Admin Team owner/read-only render checks.
+- `npm --prefix "Centralised Calendar" test`: **89 tests, 89 passed, 0 failed**, incl. Admin Team render check.
+- `npm --prefix Website run build`: passed (`index-zaS_4ePN.js` `65.16 kB` / `22.99 kB` gzip; embedded Calendar `index-BBTi-ZJi.js` `223.90 kB` / `68.46 kB` gzip).
+- **Git & PR status:** Ready to commit, push `security/gfe-client-ip-and-otp-rate-limit`, open PR closing `#52` with matching labels, and squash-merge once all CI/CodeQL checks pass.
+- **Not deployed:** Zero live Firebase Hosting or Cloud Functions deployments executed.
+- **Next step:** Squash-merge `#52` PR after green CI/CodeQL, then proceed to `#46` PR A (Functions SDKs `firebase-admin@14`, `firebase-functions@7`, `express@5` + CI Actions).
+
 ## Flat-config ESLint, hidden source maps, `.git-blame-ignore-revs`, CI wiring & PR workflow rule (Issue #35 — PR 2 of 2) — 13 December 2026 (01:15 AEDT)
 
 User-approved after PR `#122` (`chore/prettier-format-baseline`) passed all 5 CI/CodeQL checks and was squash-merged into `main` as `a1db266` (remote/local branch deleted), plus user approval of the `/learn` workspace rule update (`AGENTS.md` & `.github/copilot-instructions.md`). Executed on branch `chore/eslint-flat-config-sourcemaps` (from synced `main` `a1db266`) with zero live Firebase deployments.
@@ -31,8 +60,9 @@ User-approved after PR `#122` (`chore/prettier-format-baseline`) passed all 5 CI
 - `npm --prefix Website/functions test`: **250 tests, 221 passed, 0 failed** (29 emulator-only skipped).
 - `npm --prefix "Centralised Calendar/functions" test`: **222 tests, 188 passed, 0 failed** (34 emulator-only skipped).
 - `npm --prefix Website run build`: passed (`index-CAyWSrzn.js` `65.16 kB` / `22.99 kB` gzip; embedded Calendar `index-BBTi-ZJi.js` `223.90 kB` / `68.46 kB` gzip; **`74` `.js.map` files emitted, `0` public `sourceMappingURL=` comments**).
+- **Git & PR status:** All 5 GitHub Actions & CodeQL checks passed green on PR `#124` (`Hygiene & Production Build` incl. `format:check` + `eslint .`, `Frontend Unit & SSR Render Tests`, `Cloud Functions & Firestore Emulator Tests`, `CodeQL (JavaScript)`, and `CodeQL`). PR `#124` (labeled with Issue `#35`'s exact labels) squash-merged into `main` as `61cbe61` (closing `#35`), and remote/local `chore/eslint-flat-config-sourcemaps` deleted. Local checkout is on `main` (`61cbe61`) with only this post-merge status note updated locally.
 - **Not deployed:** Zero live Firebase Hosting or Cloud Functions deployments executed.
-- **Next step:** Wait for all 5 GitHub Actions & CodeQL checks on PR 2 to pass green, squash-merge PR 2 (closing `#35`), and then proceed to Node.js 24 / SDK upgrades (`#46`) or Milestone `#2` (`#67`) per owner direction.
+- **Next step:** Proceed to Node.js 24 + CI/Functions SDK upgrades (`#46`) or Milestone `#2` (`#67`) via `/grill-me` when ready.
 
 ## Prettier formatting baseline & `.editorconfig` rollout (Issue #35 — PR 1 of 2) — 13 December 2026 (00:15 AEDT)
 
