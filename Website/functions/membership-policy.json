@@ -57,5 +57,14 @@
     "openingDaysBeforeYearEnd": 90,
     "timeZone": "Australia/Sydney",
     "authority": "User approved 90 calendar days before financial-year end on 12 December 2026; future changes remain explicitly configured"
+  },
+  "lateFeePolicy": {
+    "calculation": "daily-after-july-grace-v1",
+    "firstChargeMonth": 8,
+    "firstChargeDay": 1,
+    "timeZone": "Australia/Sydney",
+    "cessationAccrual": "stop-on-cessation",
+    "nonpaymentCessationMonth": 10,
+    "nonpaymentCessationDay": 1
   }
 }
