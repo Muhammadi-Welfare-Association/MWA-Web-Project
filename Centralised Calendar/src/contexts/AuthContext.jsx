@@ -15,6 +15,7 @@ import { doc, onSnapshot } from 'firebase/firestore';
 import { auth, db, firebaseConfigured } from '../firebase/firebase';
 import { syncAdminAccess } from '../services/adminTeamService';
 import { createAdminSessionCheck, sessionIdentity } from '../utils/adminSessionCheck.mjs';
+import { redirectTopOrSelf } from '../utils/frameGuard.mjs';
 
 const AuthContext = createContext(null);
 
@@ -273,8 +274,8 @@ export function AuthProvider({ children }) {
       if (event.key !== 'mwa-admin-signout' || !event.newValue) return;
       clearAdminWorkspace();
       signOut(auth)
-        .then(() => window.top.location.replace('/'))
-        .catch(() => window.top.location.replace('/'));
+        .then(() => redirectTopOrSelf('/'))
+        .catch(() => redirectTopOrSelf('/'));
     };
     window.addEventListener('storage', receiveSignOut);
     return () => window.removeEventListener('storage', receiveSignOut);
@@ -287,7 +288,7 @@ export function AuthProvider({ children }) {
       localStorage.setItem('mwa-admin-signout', Date.now() + '-' + Math.random());
     } catch {}
     await signOut(auth);
-    window.top.location.replace('/');
+    redirectTopOrSelf('/');
   };
   const ownerIdentity =
     !!user?.emailVerified && email === OWNER_EMAIL && profile?.email?.toLowerCase() === email;

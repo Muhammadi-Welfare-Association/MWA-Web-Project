@@ -7,11 +7,12 @@ import './theme.css';
 import './website-appearance.css';
 import '../../Website/shared/admin-ui.css';
 import { calendarWebsiteUrl } from '@mwa/calendar-entry';
+import { isSameOriginEmbedded } from './utils/frameGuard.mjs';
 
 function PageReady() {
   useEffect(() => {
     const frame = requestAnimationFrame(() => {
-      if (window.parent !== window)
+      if (isSameOriginEmbedded())
         window.parent.postMessage({ type: 'mwa-page-ready' }, location.origin);
     });
     return () => cancelAnimationFrame(frame);
@@ -19,7 +20,7 @@ function PageReady() {
   return null;
 }
 
-const embedded = window.self !== window.top;
+const embedded = isSameOriginEmbedded();
 if (embedded) {
   document.documentElement.dataset.mwaEmbedded = 'true';
   document.documentElement.dataset.mwaView =

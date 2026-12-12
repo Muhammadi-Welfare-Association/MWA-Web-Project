@@ -3,6 +3,28 @@
 
 # MWA Web Project — Codex / Copilot handover
 
+## Firebase Hosting HTTP Security Headers & `/calendar-app/` Same-Origin Framing Guard (Issue #53 / Epic #63) — 13 December 2026 (10:18 AEDT)
+
+User-approved after a 3-decision `/grill-me` session on branch `security/hosting-headers-and-frame-guard` (from `main` `01ba3b2`). Decisions: emit enforcing `Content-Security-Policy` plus `X-Frame-Options: SAMEORIGIN`, `Strict-Transport-Security`, `X-Content-Type-Options: nosniff`, `Referrer-Policy`, and `Permissions-Policy` across both `firebase.json` files (tailored allowlist on `website` compatible with inline CMS scripts, Firebase Auth/Firestore/2nd Gen Functions, App Check/reCAPTCHA Enterprise, Google Fonts, YouTube embeds/thumbnails, `data:`/`blob:`, and Stripe Checkout; strict `'self'`-only CSP on `calendar-redirect` targets; omitting `upgrade-insecure-requests` to keep local HTTP emulator testing intact); add a unit-tested `frameGuard.mjs` helper enforcing same-origin parent verification in `main.jsx`/`Header.jsx` and safe `try/catch` `window.top` redirect fallback in `AuthContext.jsx`; open PR closing `#53` with matching labels & Milestone `#5`, squash-merge once all 5 CI/CodeQL checks pass, and hold live Firebase Hosting deployment (`#133` + `#53`) for explicit user go-ahead.
+
+**Affected files:**
+- `Website/firebase.json` & `Centralised Calendar/firebase.json`: Added enforcing `Content-Security-Policy`, `X-Frame-Options: SAMEORIGIN`, `Strict-Transport-Security: max-age=31536000; includeSubDomains`, `X-Content-Type-Options: nosniff`, `Referrer-Policy: strict-origin-when-cross-origin`, and `Permissions-Policy: camera=(), microphone=(), geolocation=(), payment=()` to the `**` header rules across `hosting[target="website"]`, `hosting[target="calendar"]`, and `Centralised Calendar/firebase.json`.
+- `Centralised Calendar/src/utils/frameGuard.mjs`: Added `isSameOriginEmbedded()` (verifying `win.self !== win.top` and `win.parent.location.origin === win.location.origin` inside `try/catch`) and `redirectTopOrSelf()` (trying same-origin `win.top.location.replace(url)` inside `try/catch` with `win.location.replace(url)` fallback).
+- `Centralised Calendar/src/main.jsx`, `Centralised Calendar/src/components/Header.jsx`, `Centralised Calendar/src/contexts/AuthContext.jsx`: Replaced unguarded `window.self !== window.top` / `window.parent !== window` and all 3 `window.top.location.replace('/')` calls with `isSameOriginEmbedded()` and `redirectTopOrSelf('/')`.
+- `Centralised Calendar/src/utils/frameGuard.test.mjs` & `Website/website/hosting-headers.test.mjs`: Added 9 unit tests for same-origin framing & cross-origin `SecurityError` fallbacks, plus 2 regression tests validating all 6 security headers and CSP directives across both `firebase.json` files.
+
+**Verification:**
+- `npm run format:check`: passed (`All matched files use Prettier code style!`).
+- `npm run lint` (`eslint .`): **0 errors** (`122` non-blocking legacy warnings).
+- `npm run lint:syntax`: passed (`0` errors).
+- `npm --prefix Website test`: **88 tests, 86 passed, 0 failed** (2 emulator-only skipped), including the 2 new `hosting-headers.test.mjs` tests and Admin Team owner/read-only render checks.
+- `npm --prefix "Centralised Calendar" test`: **98 tests, 98 passed, 0 failed**, including all 9 new `frameGuard.test.mjs` tests and Admin Team SSR render check.
+- `npm --prefix Website run build`: passed (`index-D19kyP-B.js` `63.91 kB` / `22.27 kB` gzip; embedded Calendar `index-rLerlOH4.js` `200.44 kB` / `61.32 kB` gzip).
+- `git diff --check`: clean (`0` errors).
+- **Git & PR status:** Branch `security/hosting-headers-and-frame-guard` pushed; PR pending CI/CodeQL green checks before squash-merge into `main` (closing `#53`).
+- **Not deployed:** Zero live Firebase Hosting or Cloud Functions deployments executed (held per user decision).
+- **Next step:** Once PR for `#53` passes CI/CodeQL and is squash-merged into `main`, deploy `hosting:website` and `hosting:calendar` (shipping `#133` + `#53`) once explicitly approved by the user.
+
 ## Mobile `Support MWA | Donate` dropdown clipping fix (Issue #133) — 13 December 2026 (10:02 AEDT)
 
 User-approved after a 2-decision `/grill-me` session on branch `fix/mobile-support-menu-clipping` (from `main` `fe38e69`). Decisions: center `.garden .mwa-support-options` beneath the centered mobile/tablet (`<=1199px`) pill in `Website/website/mobile-menu.css` with viewport clamping (`left:50%; right:auto; transform:translateX(-50%); width:min(320px,calc(100vw - 28px)); max-width:calc(100vw - 28px); box-sizing:border-box`), leaving desktop (`>=1200px`) alignment untouched; add regression test; open PR closing `#133` with matching labels, squash-merge once all 5 CI/CodeQL checks pass, and hold live Firebase Hosting deployment for explicit user go-ahead.
@@ -18,8 +40,9 @@ User-approved after a 2-decision `/grill-me` session on branch `fix/mobile-suppo
 - `npm --prefix Website test`: **86 tests, 84 passed, 0 failed** (2 emulator-only skipped), including the 2 new `support-menu.test.mjs` tests and Admin Team owner/read-only render checks.
 - `npm --prefix Website run build`: passed (`index-DJ9Eyp56.js` `63.80 kB` / `22.22 kB` gzip; embedded Calendar `index-B_vYD9jK.js` `200.20 kB` / `61.22 kB` gzip).
 - `git diff --check`: clean (`0` errors).
+- **Git & PR status:** All 5 GitHub Actions & CodeQL checks passed green on PR `#134` (`Hygiene & Production Build` 33s, `Frontend Unit & SSR Render Tests` 48s, `Cloud Functions & Firestore Emulator Tests` 1m15s, `CodeQL (JavaScript)` 1m4s, and `CodeQL` 2s). PR `#134` (with `#133`'s labels & Milestone `#5`) squash-merged into `main` as `01ba3b2` (closing `#133`), remote and local `fix/mobile-support-menu-clipping` deleted, and local checkout synced to `main` (`01ba3b2`).
 - **Not deployed:** Zero live Firebase Hosting or Cloud Functions deployments executed (held per user decision).
-- **Next step:** Push branch, open PR closing `#133` with matching labels, squash-merge after all 5 CI/CodeQL checks pass, then proceed to `#53` (`[P1][SEC-04]`) via `/grill-me`.
+- **Next step:** Proceed to `#53` (`[P1][SEC-04]` Firebase Hosting HTTP security headers & `/calendar-app/` same-origin framing) via `/grill-me`, then deploy `hosting:website` (shipping `#133` + `#53`) once explicitly approved.
 
 ## Live Staged Production Deployment Verified for `#35`, `#52`, `#46`, `#103` & `#111` (Stages 1–2 Complete) — 13 December 2026 (05:00 AEDT)
 
