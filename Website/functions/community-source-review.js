@@ -75,6 +75,20 @@ function contact(kind, value) {
     M.fail(409, 'The original source contact needs review in its own module.');
   return { name: name.trim(), email: M.email(email), mobile: M.mobile(phone) };
 }
+function sourceContact(kind, source, sponsor) {
+  if (!source || (kind === 'niaz-eoi' && !sponsor))
+    M.fail(404, 'The original source or parent is unavailable.');
+  if (
+    kind === 'niaz-eoi' &&
+    (sponsor.nameReviewRequired ||
+      (source.applicantName && M.normalName(source.applicantName) !== M.normalName(sponsor.name)))
+  )
+    M.fail(409, 'Review the original Niaz applicant/sponsor name discrepancy first.');
+  return contact(
+    kind === 'niaz-eoi' ? 'niaz-sponsor' : kind,
+    kind === 'niaz-eoi' ? sponsor : source
+  );
+}
 async function context(db, tx, actor, v) {
   const config = input(v);
   await Store.requireAccess(db, actor, ['membership-community', ...config.grants], tx);
@@ -128,15 +142,7 @@ async function context(db, tx, actor, v) {
   }
   if (available) {
     try {
-      const sponsor = parent?.data();
-      if (
-        sponsor &&
-        (sponsor.nameReviewRequired ||
-          (source.applicantName &&
-            M.normalName(source.applicantName) !== M.normalName(sponsor.name)))
-      )
-        M.fail(409, 'Review the original Niaz applicant/sponsor name discrepancy first.');
-      info = contact(v.kind === 'niaz-eoi' ? 'niaz-sponsor' : v.kind, sponsor || source);
+      info = sourceContact(v.kind, source, parent?.data());
     } catch (e) {
       if (e.status === 409 && link) available = false;
       else throw e;
@@ -344,4 +350,4 @@ async function save(
     return result;
   });
 }
-module.exports = { kinds, input, evidence, contact, preview, save };
+module.exports = { kinds, input, evidence, contact, sourceContact, preview, save };

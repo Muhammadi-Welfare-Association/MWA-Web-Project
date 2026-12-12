@@ -5,9 +5,16 @@ const labels = {
   'sandbox-donation': 'Sandbox donation payer',
   'event-contact': 'Event / booking contact'
 };
-export default function MembershipSourceReview({ personId, kinds, request, onSaved }) {
-  const [kind, setKind] = useState(kinds[0] || ''),
-    [sourceId, setSourceId] = useState(''),
+export default function MembershipSourceReview({
+  personId,
+  kinds,
+  request,
+  onSaved,
+  initialKind,
+  initialSourceId
+}) {
+  const [kind, setKind] = useState(initialKind || kinds[0] || ''),
+    [sourceId, setSourceId] = useState(initialSourceId || ''),
     [data, setData] = useState(null),
     [notes, setNotes] = useState(''),
     [reference, setReference] = useState(''),

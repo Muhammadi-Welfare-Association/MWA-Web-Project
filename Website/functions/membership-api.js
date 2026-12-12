@@ -251,6 +251,10 @@ async function handle(
       return res.status(201).json(await Store.createPerson(db, actor, req.body || {}));
     if (path === '/migration-preview' && req.method === 'POST')
       return res.json(await Store.migrationPreview(db, actor, req.body?.rows));
+    if (path === '/source-review/list' && req.method === 'POST')
+      return res.json(
+        await require('./community-source-inventory').list(db, actor, req.body || {})
+      );
     if (path === '/source-review/preview' && req.method === 'POST')
       return res.json(
         await require('./community-source-review').preview(db, actor, req.body || {})

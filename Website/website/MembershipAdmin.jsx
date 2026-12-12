@@ -16,6 +16,7 @@ import MembershipExport from './MembershipExport.jsx';
 import MembershipReports from './MembershipReports.jsx';
 import MembershipProfileCorrection from './MembershipProfileCorrection.jsx';
 import MembershipSourceReview from './MembershipSourceReview.jsx';
+import MembershipSourceInventory from './MembershipSourceInventory.jsx';
 import MembershipRespondentBridge from './MembershipRespondentBridge.jsx';
 import MembershipPayments from './MembershipPayments.jsx';
 import MembershipReinstatements from './MembershipReinstatements.jsx';
@@ -295,6 +296,14 @@ export default function MembershipAdmin() {
                 </button>
               ))}
           </nav>
+          {tab === 'community' && community && (
+            <MembershipSourceInventory
+              key={(session.user?.uid || '') + sourceKinds.join(':')}
+              kinds={sourceKinds}
+              request={api}
+              onSaved={() => setReload((n) => n + 1)}
+            />
+          )}
           {tab === 'reports' && (register || finance || drive) && (
             <MembershipReports
               key={[session.user?.uid, register, finance, drive].join(':')}

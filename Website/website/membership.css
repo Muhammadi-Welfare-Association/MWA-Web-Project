@@ -47,3 +47,5 @@
 
 .membership-admin td details :is(p,h4){overflow-wrap:anywhere}
 .membership-admin td details li{overflow-wrap:anywhere}
+
+.membership-source-inventory :is(p,summary,h3,h4){overflow-wrap:anywhere}
