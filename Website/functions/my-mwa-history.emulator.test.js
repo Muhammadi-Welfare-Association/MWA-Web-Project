@@ -26,14 +26,12 @@ test(
         day: '2-digit'
       }).format(new Date(now));
     try {
-      await db
-        .doc('_communityAccountLinks/' + uid)
-        .set({
-          status: 'active',
-          personId,
-          verifiedContacts: { email },
-          passwordSetupRequired: false
-        });
+      await db.doc('_communityAccountLinks/' + uid).set({
+        status: 'active',
+        personId,
+        verifiedContacts: { email },
+        passwordSetupRequired: false
+      });
       await db.doc('_communityPersonAccounts/' + personId).set({ uid, personId });
       await db
         .doc('communityPeople/' + personId)
@@ -106,17 +104,15 @@ test(
       );
       const id = first.items[0].id,
         refId = 'ref-' + id;
-      await db
-        .doc('_membershipPaymentAllocations/shared-' + suffix)
-        .set({
-          personId: 'another-person',
-          membershipId: 'another-member',
-          referenceId: refId,
-          method: 'cash',
-          amountCents: 100,
-          currency: 'AUD',
-          verifiedAt: stamp
-        });
+      await db.doc('_membershipPaymentAllocations/shared-' + suffix).set({
+        personId: 'another-person',
+        membershipId: 'another-member',
+        referenceId: refId,
+        method: 'cash',
+        amountCents: 100,
+        currency: 'AUD',
+        verifiedAt: stamp
+      });
       assert.equal(
         (await S.list(db, who, { accountUid: uid }, options)).items[0].status,
         'requires-review'

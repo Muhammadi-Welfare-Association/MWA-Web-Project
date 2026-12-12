@@ -42,3 +42,5 @@
 
 .membership-historical :is(p,summary,h3,h4){overflow-wrap:anywhere}
 .membership-historical fieldset{min-inline-size:0}
+
+.membership-card :is(p,h4){overflow-wrap:anywhere}

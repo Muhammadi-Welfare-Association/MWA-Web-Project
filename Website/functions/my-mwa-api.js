@@ -53,6 +53,12 @@ async function handle(
         })
       );
     }
+    if (path === '/card/verify' && req.method === 'POST')
+      return res.json(
+        await require('./membership-card').verify(db, req.body || {}, {
+          network: require('./clientIp').extractClientIp(req, { fallback: '' })
+        })
+      );
     const bearer = /^Bearer (.+)$/.exec(req.get('Authorization') || '');
     if (!bearer) M.fail(401, 'Sign in to My MWA.');
     let token, user;
@@ -150,6 +156,8 @@ async function handle(
       return res.json(
         await require('./community-email-contact').complete(db, getAuth(), who, req.body || {})
       );
+    if (path === '/card' && req.method === 'POST')
+      return res.json(await require('./membership-card').issue(db, who, req.body || {}));
     if (path === '/history' && req.method === 'GET')
       return res.json(await require('./my-mwa-history').list(db, who, req.query || {}));
     if (path === '/session' && req.method === 'GET') return res.json(await Store.session(db, who));

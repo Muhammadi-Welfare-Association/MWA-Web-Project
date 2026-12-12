@@ -1,5 +1,6 @@
 {
   "indexes": [
+    {"collectionGroup":"_communityRequests","queryScope":"COLLECTION","fields":[{"fieldPath":"kind","order":"ASCENDING"},{"fieldPath":"tokenHash","order":"ASCENDING"}]},
     {"collectionGroup":"membershipPeriods","queryScope":"COLLECTION","fields":[{"fieldPath":"feeSnapshot.purpose","order":"ASCENDING"},{"fieldPath":"startDate","order":"ASCENDING"},{"fieldPath":"paymentStatus","order":"ASCENDING"}]},
     {"collectionGroup":"membershipPeriods","queryScope":"COLLECTION","fields":[{"fieldPath":"feeSnapshot.purpose","order":"ASCENDING"},{"fieldPath":"paymentStatus","order":"ASCENDING"}]},
     {"collectionGroup":"membershipPeriods","queryScope":"COLLECTION","fields":[{"fieldPath":"feeSnapshot.purpose","order":"ASCENDING"},{"fieldPath":"endDate","order":"ASCENDING"}]},

@@ -30,6 +30,7 @@ import MembershipRenewalPayment from './MembershipRenewalPayment.jsx';
 import CommunityMobileEntry from './CommunityMobileEntry.jsx';
 import CommunityEmailContact from './CommunityEmailContact.jsx';
 import MembershipOwnHistory from './MembershipOwnHistory.jsx';
+import { MembershipCard, MembershipCardVerification } from './MembershipCard.jsx';
 const empty = () => ({ firstName: '', lastName: '', preferredName: '', suburb: '' });
 export function MembershipStatus({ data, uid, onSubmitted }) {
   if (
@@ -150,7 +151,7 @@ export function MembershipStatus({ data, uid, onSubmitted }) {
     </section>
   );
 }
-export default function MyMwa() {
+function MyMwaAccount() {
   const [user, setUser] = useState(null),
     [ready, setReady] = useState(false),
     [data, setData] = useState(null),
@@ -721,6 +722,11 @@ export default function MyMwa() {
                       track your application.
                     </p>
                   )}
+                  {data.canReadMemberDetails &&
+                    data.kind === 'member' &&
+                    data.financialStatus === 'paid-current-period' && (
+                      <MembershipCard key={user.uid} uid={user.uid} />
+                    )}
                   <MembershipOwnHistory key={user.uid} uid={user.uid} />
                   <MembershipStatus
                     data={data}
@@ -823,5 +829,15 @@ export default function MyMwa() {
         <a href="/#contact">Get account assistance</a>
       </p>
     </main>
+  );
+}
+
+export default function MyMwa() {
+  const hash = typeof window === 'undefined' ? '' : window.location.hash,
+    marker = '#verify-card=';
+  return hash.startsWith(marker) ? (
+    <MembershipCardVerification token={hash.slice(marker.length, marker.length + 65)} />
+  ) : (
+    <MyMwaAccount />
   );
 }

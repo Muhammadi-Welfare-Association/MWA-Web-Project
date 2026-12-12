@@ -175,3 +175,19 @@ export async function portalApi(path, body, signal) {
   if (!response.ok) throw Error(data.error || 'My MWA request failed.');
   return data;
 }
+
+export async function verifyMembershipCard(token, signal) {
+  if (!appCheck) throw Error('Website verification is not configured.');
+  const checked = await getToken(appCheck),
+    response = await fetch('/api/my-mwa/card/verify', {
+      method: 'POST',
+      cache: 'no-store',
+      referrerPolicy: 'no-referrer',
+      signal,
+      headers: { 'Content-Type': 'application/json', 'X-Firebase-AppCheck': checked.token },
+      body: JSON.stringify({ token })
+    });
+  const data = await response.json();
+  if (!response.ok) throw Error('Membership verification is unavailable.');
+  return data;
+}

@@ -26,7 +26,7 @@ const built = await build({
         }));
         b.onLoad({ filter: /.*/, namespace: 'fixture' }, () => ({
           contents:
-            'export const communityAuth=null;export const communityReady=Promise.resolve();export const portalApi=()=>{};export const passwordLogin=()=>{};export const sendMobileLinkCode=()=>{};export const confirmMobileLink=()=>{};export const clearMobileVerifier=()=>{};export const enableExistingMobile=()=>{};export const existingAdminGoogle=()=>{};export const mobileRegistrationAvailable=false;export const sendMobileSignInCode=()=>{};export const confirmMobileSignIn=()=>{};',
+            'export const verifyMembershipCard=()=>{};export const communityAuth=null;export const communityReady=Promise.resolve();export const portalApi=()=>{};export const passwordLogin=()=>{};export const sendMobileLinkCode=()=>{};export const confirmMobileLink=()=>{};export const clearMobileVerifier=()=>{};export const enableExistingMobile=()=>{};export const existingAdminGoogle=()=>{};export const mobileRegistrationAvailable=false;export const sendMobileSignInCode=()=>{};export const confirmMobileSignIn=()=>{};',
           loader: 'js'
         }));
       }
