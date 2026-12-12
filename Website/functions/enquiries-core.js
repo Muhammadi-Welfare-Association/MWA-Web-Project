@@ -86,15 +86,37 @@ function stripHtmlBlock(source, openPattern, closePattern) {
   }
   return out;
 }
+function stripHtmlTags(raw) {
+  const s = String(raw || '');
+  let out = '',
+    i = 0;
+  while (i < s.length) {
+    const lt = s.indexOf('<', i);
+    if (lt < 0) {
+      out += s.slice(i);
+      break;
+    }
+    out += s.slice(i, lt);
+    const gt = s.indexOf('>', lt + 1);
+    if (gt < 0) break;
+    const tag = s
+      .slice(lt + 1, gt)
+      .trim()
+      .toLowerCase();
+    if (/^(?:br(?:\s*\/)?|\/p|\/div)$/.test(tag)) out += '\n';
+    i = gt + 1;
+  }
+  return out;
+}
 function htmlToPlainText(raw) {
   let out = String(raw || ''),
     prev;
   do {
     prev = out;
-    out = stripHtmlBlock(out, /<!--/, /-->/);
+    out = stripHtmlBlock(out, /<!--/, /--!?>/);
     out = stripHtmlBlock(out, /<script(?:\s|>|\/|$)/i, /<\/script[^>]*>/i);
     out = stripHtmlBlock(out, /<style(?:\s|>|\/|$)/i, /<\/style[^>]*>/i);
-    out = out.replace(/<br\s*\/?\s*>|<\/p\s*>|<\/div\s*>/gi, '\n').replace(/<[^>]*>/g, '');
+    out = stripHtmlTags(out);
   } while (out !== prev);
   return out
     .replace(/[<>]/g, '')

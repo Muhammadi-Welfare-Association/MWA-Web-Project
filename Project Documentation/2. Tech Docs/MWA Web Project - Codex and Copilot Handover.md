@@ -15,6 +15,7 @@ User-approved after a 6-decision `/grill-me` session on branch `chore/prettier-f
 - **Formatting-only sweep (zero application logic changes):**
   - Formatted all tracked `.js`, `.jsx`, `.mjs`, and `.cjs` source and test files across `scripts/`, `Website/`, and `Centralised Calendar/` (expanding the 125 previously compacted/single-line files into standard structured code).
   - `Website/functions/enquiries-oauth.test.js`: Made the source-text secret-binding regex assertions whitespace-tolerant (`\s*`) so they do not depend on compacted unspaced formatting.
+  - `Website/functions/donations.test.js` & `Website/functions/enquiries-core.js`: Fixed 3 pre-existing CodeQL alerts surfaced by line-number shifts on PR `#122` (case-insensitive `<script>` assertion in `donations.test.js`, `/--!?>/` HTML comment end tag + linear `stripHtmlTags()` scanner in `enquiries-core.js`).
   - `Website/functions/generated/calendar-runtime.cjs`: Regenerated cleanly by `Website/build.mjs` (`sync-ai-calendar.mjs`).
 
 **Verification:**

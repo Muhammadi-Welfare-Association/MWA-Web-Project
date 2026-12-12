@@ -252,7 +252,7 @@ test('branded email contains plain and HTML alternatives and embedded logo', () 
   assert.match(raw, /Content-ID: <mwa-logo>/);
   const html = renderHtml({ subject: 'Confirmation', text: '<script>alert(1)</script>' });
   assert.match(html, /MUHAMMADI WELFARE ASSOCIATION/);
-  assert.doesNotMatch(html, /<script>/);
+  assert.equal(html.toLowerCase().includes('<script>'), false);
   assert.match(html, /&lt;script&gt;/);
 });
 const { paymentStatus } = require('./donations');
