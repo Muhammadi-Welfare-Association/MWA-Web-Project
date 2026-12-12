@@ -3,6 +3,30 @@
 
 # MWA Web Project — Codex / Copilot handover
 
+## Cloud Functions SDKs (`firebase-admin` 14, `firebase-functions` 7), Express 5 & CI Actions Upgrades (Issue #46 — PR 1 of 2) — 13 December 2026 (02:25 AEDT)
+
+User-approved after the 5-decision `/grill-me` session on branch `chore/upgrade-functions-sdks-express5-ci` (from synced `main` `36acd02`). Decisions: keep Cloud Functions `engines.node` and GitHub Actions CI on Node 22 LTS for zero runtime-cutover risk during major SDK/framework upgrades; stage `#46` as PR 1 (Cloud Functions SDKs + Express 5 + CI Actions) followed by PR 2 (Frontend React 19 + Vite 8 + Firebase 13 + Lucide 1); zero live Firebase deployments.
+
+**Affected files:**
+- **Cloud Functions SDK & Express 5 Upgrades:**
+  - `Website/functions/package.json` & `Website/functions/package-lock.json`: Upgraded `firebase-admin` `^12.1.0` -> `^14.6.0` and `firebase-functions` `^5.0.0` -> `^7.4.0` (`43` transitive packages removed; `npm audit --omit=dev`: **0 vulnerabilities**).
+  - `Centralised Calendar/functions/package.json` & `Centralised Calendar/functions/package-lock.json`: Upgraded `firebase-admin` `^12.1.0` -> `^14.6.0`, `firebase-functions` `^5.0.0` -> `^7.4.0`, and `express` `^4.19.2` -> `^5.3.0`; removed obsolete Express 4 `body-parser: "1.20.9"` override (`64` transitive packages removed; `npm audit --omit=dev`: **0 vulnerabilities**).
+- **CI Workflows (`.github/workflows/`):**
+  - `.github/workflows/ci.yml`: Upgraded `actions/checkout@v7`, `actions/setup-node@v7`, `actions/setup-java@v6`, and `actions/cache@v6` (Node 22 LTS preserved).
+  - `.github/workflows/codeql.yml`: Upgraded `actions/checkout@v7` and `github/codeql-action/{init,analyze}@v4`.
+
+**Verification:**
+- `npm --prefix Website/functions audit --omit=dev` & `npm --prefix "Centralised Calendar/functions" audit --omit=dev`: **0 vulnerabilities**.
+- `npm run format:check`, `npm run lint` (`eslint .`, **0 errors**), `npm run lint:syntax`: passed.
+- `npm --prefix Website/functions test`: **253 tests, 224 passed, 0 failed** (29 emulator-only skipped).
+- `npm --prefix "Centralised Calendar/functions" test`: **229 tests, 195 passed, 0 failed** (34 emulator-only skipped).
+- `npm --prefix Website test`: **84 tests, 82 passed, 0 failed** (2 emulator-only skipped), incl. Admin Team owner/read-only render checks.
+- `npm --prefix "Centralised Calendar" test`: **89 tests, 89 passed, 0 failed**, incl. Admin Team render check.
+- `npm --prefix Website run build`: passed (`index-ThZ3bFcK.js` `65.16 kB` / `22.99 kB` gzip; embedded Calendar `index-BBTi-ZJi.js` `223.90 kB` / `68.46 kB` gzip).
+- **Git & PR status:** Ready to commit, push `chore/upgrade-functions-sdks-express5-ci`, open PR 1 of 2 for `#46` with matching labels, and squash-merge once all CI/CodeQL checks pass.
+- **Not deployed:** Zero live Firebase Hosting or Cloud Functions deployments executed.
+- **Next step:** Squash-merge `#46` PR 1 after green CI/CodeQL, then proceed to `#46` PR 2 (Frontend React 19, Vite 8, Firebase 13, Lucide 1, closing `#46`).
+
 ## GFE Client IP Hardening & Decoupled Sharded OTP Rate Limiting (Issue #52 / Epic #63) — 13 December 2026 (02:00 AEDT)
 
 User-approved after a 5-decision `/grill-me` session on branch `security/gfe-client-ip-and-otp-rate-limit` (from synced `main` `61cbe61`). Decisions: execute `#52` first in its own PR before staging `#46` in 2 PRs (Functions/Express 5/CI first, then Frontend React 19/Vite 8/Firebase 13/Lucide 1); extract the rightmost valid IP from `X-Forwarded-For` (Google Front End / Cloud Run hop), normalize IPv4/IPv6 (stripping `::ffff:`, ports, and zones), fall back to `socket.remoteAddress`/`req.ip` only for local emulator/tests, wire into all 5 public handlers plus `express-rate-limit`'s `keyGenerator`, and keep `mwa-ai.js` rejecting missing identity; decouple `takeVerificationRateLimit` into a per-caller transaction (`contact: 3 / 15 min`, `ip: 10 / 15 min`) followed by an independent 10-shard global safety cap (`50 / shard` = `500 / 15 min` aggregate) so rejected callers never burn global quota and single-doc contention is eliminated; zero live Firebase deployments.
@@ -28,7 +52,7 @@ User-approved after a 5-decision `/grill-me` session on branch `security/gfe-cli
 - `npm --prefix Website test`: **84 tests, 82 passed, 0 failed** (2 emulator-only skipped), incl. Admin Team owner/read-only render checks.
 - `npm --prefix "Centralised Calendar" test`: **89 tests, 89 passed, 0 failed**, incl. Admin Team render check.
 - `npm --prefix Website run build`: passed (`index-zaS_4ePN.js` `65.16 kB` / `22.99 kB` gzip; embedded Calendar `index-BBTi-ZJi.js` `223.90 kB` / `68.46 kB` gzip).
-- **Git & PR status:** Ready to commit, push `security/gfe-client-ip-and-otp-rate-limit`, open PR closing `#52` with matching labels, and squash-merge once all CI/CodeQL checks pass.
+- **Git & PR status:** All 5 GitHub Actions & CodeQL checks passed green on PR `#128` (`Hygiene & Production Build`, `Frontend Unit & SSR Render Tests`, `Cloud Functions & Firestore Emulator Tests`, `CodeQL (JavaScript)`, and `CodeQL`). PR `#128` (labeled with Issue `#52`'s exact labels) squash-merged into `main` as `36acd02` (closing `#52`), and remote/local `security/gfe-client-ip-and-otp-rate-limit` deleted.
 - **Not deployed:** Zero live Firebase Hosting or Cloud Functions deployments executed.
 - **Next step:** Squash-merge `#52` PR after green CI/CodeQL, then proceed to `#46` PR A (Functions SDKs `firebase-admin@14`, `firebase-functions@7`, `express@5` + CI Actions).
 
