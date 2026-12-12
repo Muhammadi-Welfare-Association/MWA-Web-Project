@@ -9,7 +9,7 @@ function project(rows,record){
   if(d.state==='suspended'){type='suspension';date=d.effectiveDate;reasonCode=d.reason==='annual-fee-nonpayment'?'annual-fee-nonpayment':'other-suspension';}
   else if(d.state==='ceased'){type='cessation';date=d.effectiveDate;reasonCode=d.reason==='annual-fee-nonpayment'?'annual-fee-nonpayment':'other-cessation';}
   else if(d.state==='approved'&&d.admissionType==='ordinary-reinstatement'){type='restoration';date=Dates.day(d.createdAt);reasonCode='approved-restoration';}
-  else if(d.state==='approved'&&M.validId(d.liftedSuspensionDecisionId)){type='suspension-lifted';date=Dates.day(d.createdAt);reasonCode='verified-renewal-payment';}
+  else if(d.state==='approved'&&M.validId(d.liftedSuspensionDecisionId)){type='suspension-lifted';date=Dates.day(d.createdAt);reasonCode=d.admissionType==='annual-fee-principal-clearance'?'annual-principal-received':'verified-renewal-payment';}
   else continue;
   if(!Dates.validDate(date)){reviewRequired=true;date=null;}
   const close=type==='suspension'?closures.get(d.id):null;
