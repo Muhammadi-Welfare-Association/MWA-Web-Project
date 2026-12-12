@@ -3,6 +3,14 @@
 
 # MWA Web Project — Codex / Copilot handover
 
+## Constitution retained; suspension versus cessation continuity clarification
+
+User has explicitly withdrawn the indefinite-suspension preference and directed retaining the constitution. This supersedes the preceding policy-conflict pause: keep grace through 31 July, annual-fee suspension from 1 August and nonpayment cessation from 1 October, rather than an indefinite suspension override. No runtime change had been made in response to that preference, so no code rollback is needed. Previously approved recorded outstanding dues plus current-year fee remains the returning-member operating basis; do not invent intervening ceased-year charges or a late fee.
+
+User now asks the difference between suspension and cessation and whether later payment preserves uninterrupted tenure. Rechecked extracted source clauses 6(d), 7(b), 10.2–10.3, 16.5, 16.7, 17.4 and 45(c) against the previously hash-verified canonical PDF. Fee suspension does not itself end membership; payment before cessation lifts that suspension, but does not retrospectively authorise voting/benefits while unpaid or prove continuous good standing. Cessation ends membership and entitlements; six-month-later payment does not by itself erase the gap, backdate restoration or restore uninterrupted tenure. Preserve original joining date separately from cessation/restoration and payment history. Clause 16.5 requires two consecutive years in good standing immediately before EC nomination, so a cessation gap cannot be bridged with historical tenure. Clause 45(c) requires all money due paid and twelve months Ordinary membership but does not expressly settle counting pre-cessation tenure after restoration; that voting interpretation remains genuinely unresolved, rather than automatically granting credit or asserting an explicit reset. The effect of a temporary fee suspension on continuous good standing is also not expressly defined by these clauses and should not be silently inferred.
+
+Documentation-only explanation and record of the corrected instruction, committed with this canonical handover following 7023c28. No code/config/rules/status/payment/fee change, runtime tests/build needed, push/deployment or outgoing message. Next continue constitutional lifecycle work after explaining these distinctions; do not revive the superseded indefinite-suspension request or re-ask its rejected policy choice.
+
 ## Indefinite suspension request — constitutional clarification pending
 
 User requested keeping unpaid memberships suspended rather than ceasing, and confirmed recorded outstanding dues plus the current-year fee for multi-year restoration without inventing intervening-year charges. User then explicitly asked to hear what the constitution says FIRST. Implementation is paused for that explanation; do not treat the preferred operating policy as an amendment to the source constitution or as settled authority to override it.
