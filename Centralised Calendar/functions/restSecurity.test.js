@@ -230,6 +230,28 @@ test('Route rate limiters enforce 60/min on GET routes and 15/min on POST/PATCH 
       headers: { 'X-Forwarded-For': '198.51.100.25' }
     });
     assert.equal(blockedRead.status, 429);
+
+    // Spoofing leftmost X-Forwarded-For hops must not bypass the rightmost GFE IP bucket
+    for (let i = 0; i < REST_WRITE_LIMIT_MAX; i += 1) {
+      const ok = await fetch(`${baseUrl}/v1/events`, {
+        method: 'POST',
+        headers: {
+          'X-Forwarded-For': `192.0.2.${i + 1}, 203.0.113.77`,
+          'Content-Type': 'application/json'
+        },
+        body: JSON.stringify({})
+      });
+      assert.equal(ok.status, 201);
+    }
+    const spoofedBlocked = await fetch(`${baseUrl}/v1/events`, {
+      method: 'POST',
+      headers: {
+        'X-Forwarded-For': '192.0.2.250, 203.0.113.77',
+        'Content-Type': 'application/json'
+      },
+      body: JSON.stringify({})
+    });
+    assert.equal(spoofedBlocked.status, 429);
   });
 });
 

@@ -5,6 +5,7 @@ const { OWNER_EMAIL } = require('./adminAccess');
 const { midnight, validDate, publicEvent, eventList } = require('./donation-records');
 const { bumpSourceVersionTx, bumpFormsVersionTx } = require('./insights-state');
 const Poster = require('./registration-poster');
+const { extractClientIp } = require('./clientIp');
 const model = import('./registration-model.mjs');
 const fault = (status, message) => Object.assign(Error(message), { status });
 const hash = (value) => createHash('sha256').update(value).digest('hex');
@@ -400,7 +401,7 @@ async function handle(req, res, { db, getAuth, origins, posterStorage }) {
     if (publicMatch) {
       const [, id, action] = publicMatch;
       if (action === '/submit' && req.method === 'POST')
-        return res.status(201).json(await submit(db, id, req.body, req.ip || 'unknown'));
+        return res.status(201).json(await submit(db, id, req.body, extractClientIp(req)));
       if (action === '/poster' && req.method === 'GET') {
         const ref = db.doc('registrationForms/' + id),
           before = await ref.get(),
