@@ -2,6 +2,7 @@ import { getApps, initializeApp } from 'firebase/app';
 import { getAuth, browserLocalPersistence, setPersistence } from 'firebase/auth';
 import {
   signInWithCustomToken,
+  signInWithCredential,
   PhoneAuthProvider,
   RecaptchaVerifier,
   linkWithCredential,
@@ -52,6 +53,43 @@ export function clearMobileVerifier() {
   mobileVerifier?.clear();
   mobileVerifier = null;
   pendingMobile = '';
+}
+export const mobileRegistrationAvailable =
+  import.meta.env.VITE_MWA_MOBILE_REGISTRATION_ENABLED === 'true';
+export async function sendMobileSignInCode(mobile) {
+  await communityReady;
+  if (!mobileRegistrationAvailable || !appCheck || !communityAuth)
+    throw Error('Mobile registration is not available yet.');
+  if (communityAuth.currentUser)
+    throw Error('Use the existing account linking controls, or sign out before SMS recovery.');
+  let number = String(mobile || '')
+    .trim()
+    .replace(/[\s().-]/g, '');
+  if (/^04\d{8}$/.test(number)) number = '+61' + number.slice(1);
+  if (!/^\+[1-9]\d{7,14}$/.test(number))
+    throw Error('Use an Australian mobile or include the country code.');
+  clearMobileVerifier();
+  mobileVerifier = new RecaptchaVerifier(communityAuth, 'my-mwa-entry-recaptcha', {
+    size: 'invisible'
+  });
+  try {
+    return await new PhoneAuthProvider(communityAuth).verifyPhoneNumber(number, mobileVerifier);
+  } catch (e) {
+    clearMobileVerifier();
+    throw e;
+  }
+}
+export async function confirmMobileSignIn(verificationId, code) {
+  if (!mobileRegistrationAvailable || !communityAuth || communityAuth.currentUser)
+    throw Error('Start mobile verification while signed out.');
+  try {
+    return await signInWithCredential(
+      communityAuth,
+      PhoneAuthProvider.credential(verificationId, code)
+    );
+  } finally {
+    clearMobileVerifier();
+  }
 }
 export async function sendMobileLinkCode(mobile, password) {
   if (!communityAuth?.currentUser) throw Error('Sign in first.');
@@ -108,9 +146,11 @@ export async function confirmMobileLink(verificationId, code, password) {
 }
 export async function enableExistingMobile(password) {
   const uid = communityAuth.currentUser?.uid,
-    email = communityAuth.currentUser?.email;
-  if (!uid || !email) throw Error('Sign in again.');
-  await passwordLogin(email, password);
+    identifier = communityAuth.currentUser?.emailVerified
+      ? communityAuth.currentUser.email
+      : communityAuth.currentUser?.phoneNumber;
+  if (!uid || !identifier) throw Error('Sign in again.');
+  await passwordLogin(identifier, password);
   if (communityAuth.currentUser.uid !== uid) throw Error('Your session changed.');
   return portalApi('/link-mobile', {});
 }

@@ -134,3 +134,11 @@ test('password gateway accepts only allowlisted runtime config and uses the trus
     P.login = original;
   }
 });
+
+test('CMS cannot broker mobile-only credential writes', async () => {
+  const e = env();
+  e.req.path = '/api/my-mwa/mobile-password';
+  await handle(e.req, e.res, e.options);
+  assert.equal(e.res.code, 404);
+  assert.equal(e.reads, 0);
+});

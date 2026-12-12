@@ -40,6 +40,8 @@ async function handle(
       !allowPayments
     )
       M.fail(404, 'Use the dedicated membership payment service.');
+    if (path === '/mobile-password' && !allowPasswordLogin)
+      M.fail(404, 'Use the dedicated community credential service.');
     if (path === '/password-login' && req.method === 'POST') {
       if (!allowPasswordLogin) M.fail(404, 'My MWA action not found.');
       return res.json(
@@ -61,9 +63,13 @@ async function handle(
       M.fail(401, 'Sign in again to continue.');
     }
     const who = Model.identity(token, user, {
-      recent: ['/activate', '/link-mobile', '/credential-ready', '/contact-assistance'].includes(
-        path
-      )
+      recent: [
+        '/activate',
+        '/link-mobile',
+        '/credential-ready',
+        '/contact-assistance',
+        '/mobile-password'
+      ].includes(path)
     });
     if (token.firebase?.sign_in_provider === 'google.com')
       who.personalAdminGoogle = !!(await require('./moduleAccess').resolveAdmin(
@@ -72,6 +78,16 @@ async function handle(
         token
       ));
     await Store.limit(db, who.uid);
+    if (path === '/mobile-password' && req.method === 'POST')
+      return res.json(
+        await require('./community-mobile-password').change(
+          db,
+          getAuth(),
+          { ...who, provider: token.firebase?.sign_in_provider, authTime: token.auth_time },
+          req.body || {},
+          { network: require('./clientIp').extractClientIp(req, { fallback: '' }) }
+        )
+      );
     if (
       path.startsWith('/payment/') ||
       path.startsWith('/reinstatement/payment/') ||

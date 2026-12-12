@@ -146,12 +146,12 @@ exports.communityPasswordApi = onRequest(
     if (origin && origins.has(origin)) {
       res.set('Access-Control-Allow-Origin', origin);
       res.set('Vary', 'Origin');
-      res.set('Access-Control-Allow-Headers', 'Content-Type, X-Firebase-AppCheck');
+      res.set('Access-Control-Allow-Headers', 'Authorization, Content-Type, X-Firebase-AppCheck');
       res.set('Access-Control-Allow-Methods', 'POST, OPTIONS');
     }
     if (req.method === 'OPTIONS')
       return res.status(origin && origins.has(origin) ? 204 : 403).end();
-    if (req.path !== '/api/my-mwa/password-login')
+    if (!['/api/my-mwa/password-login', '/api/my-mwa/mobile-password'].includes(req.path))
       return res.status(404).json({ error: 'My MWA action not found.' });
     if (req.method !== 'POST')
       return res.status(405).json({ error: 'Only POST is supported for password sign-in.' });

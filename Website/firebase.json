@@ -53,6 +53,13 @@
           }
         },
         {
+          "source": "/api/my-mwa/mobile-password",
+          "function": {
+            "functionId": "communityPasswordApi",
+            "region": "australia-southeast1"
+          }
+        },
+        {
           "source": "/api/membership/import-staging/upload",
           "function": {
             "functionId": "membershipImportApi",

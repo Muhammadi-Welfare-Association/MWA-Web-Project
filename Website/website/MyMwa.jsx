@@ -17,7 +17,8 @@ import {
   confirmMobileLink,
   clearMobileVerifier,
   enableExistingMobile,
-  existingAdminGoogle
+  existingAdminGoogle,
+  mobileRegistrationAvailable
 } from './community-auth.js';
 import './membership.css';
 import MembershipApplication from './MembershipApplication.jsx';
@@ -26,6 +27,7 @@ import MembershipReinstatement from './MembershipReinstatement.jsx';
 import MembershipEligibility from './MembershipEligibility.jsx';
 import MembershipRenewal from './MembershipRenewal.jsx';
 import MembershipRenewalPayment from './MembershipRenewalPayment.jsx';
+import CommunityMobileEntry from './CommunityMobileEntry.jsx';
 const empty = () => ({ firstName: '', lastName: '', preferredName: '', suburb: '' });
 export function MembershipStatus({ data, uid, onSubmitted }) {
   if (
@@ -153,6 +155,8 @@ export default function MyMwa() {
     [mode, setMode] = useState('signin'),
     [email, setEmail] = useState(''),
     [password, setPassword] = useState(''),
+    [passwordAgain, setPasswordAgain] = useState(''),
+    [credentialConfirmed, setCredentialConfirmed] = useState(false),
     [profile, setProfile] = useState(empty),
     [privacy, setPrivacy] = useState(false),
     [busy, setBusy] = useState(false),
@@ -160,7 +164,8 @@ export default function MyMwa() {
     [notice, setNotice] = useState(''),
     [refresh, setRefresh] = useState(0);
   const epoch = useRef(0),
-    controller = useRef(null);
+    controller = useRef(null),
+    credentialRetry = useRef(null);
   const [mobile, setMobile] = useState(''),
     [sms, setSms] = useState(''),
     [verificationId, setVerificationId] = useState('');
@@ -179,6 +184,7 @@ export default function MyMwa() {
         if (!active) return;
         off = onAuthStateChanged(communityAuth, (u) => {
           epoch.current++;
+          if (credentialRetry.current?.uid !== u?.uid) credentialRetry.current = null;
           controller.current?.abort();
           clearMobileVerifier();
           setUser(u);
@@ -187,6 +193,8 @@ export default function MyMwa() {
           setProfile(empty());
           setPrivacy(false);
           setPassword('');
+          setPasswordAgain('');
+          setCredentialConfirmed(false);
           setMobilePassword('');
           setMobile('');
           setSms('');
@@ -304,10 +312,37 @@ export default function MyMwa() {
   async function finishSignIn(event) {
     event.preventDefault();
     await perform(async () => {
-      if (data?.passwordSetupRequired) await updatePassword(communityAuth.currentUser, password);
-      await passwordLogin(user.emailVerified ? user.email : user.phoneNumber, password);
+      const uid = communityAuth.currentUser.uid,
+        identifier = user.emailVerified ? user.email : user.phoneNumber,
+        changing = data?.passwordSetupRequired || (mode === 'recoverMobile' && !user.emailVerified);
+      if (changing) {
+        if (password !== passwordAgain || !credentialConfirmed || password.length < 12)
+          throw Error(
+            'Confirm matching passwords of at least 12 characters and your own account action.'
+          );
+        if (!user.emailVerified && user.phoneNumber) {
+          const body = {
+            action: data?.passwordSetupRequired ? 'setup' : 'recover',
+            confirmed: credentialConfirmed,
+            password
+          };
+          if (
+            credentialRetry.current?.uid !== uid ||
+            credentialRetry.current.action !== body.action
+          )
+            credentialRetry.current = { uid, action: body.action, id: crypto.randomUUID() };
+          await portalApi('/mobile-password', { ...body, operationId: credentialRetry.current.id });
+        } else if (data?.passwordSetupRequired)
+          await updatePassword(communityAuth.currentUser, password);
+      }
+      await passwordLogin(identifier, password);
+      if (communityAuth.currentUser.uid !== uid)
+        throw Error('Your session changed. Sign in again.');
+      credentialRetry.current = null;
       await portalApi('/credential-ready', {});
       setPassword('');
+      setPasswordAgain('');
+      setCredentialConfirmed(false);
       setData(null);
       setUser(communityAuth.currentUser);
       setRefresh((n) => n + 1);
@@ -367,72 +402,92 @@ export default function MyMwa() {
             <button type="button" disabled={busy} onClick={() => setMode('verify')}>
               Continue email verification
             </button>
+            {mobileRegistrationAvailable && (
+              <>
+                <button type="button" disabled={busy} onClick={() => setMode('mobile')}>
+                  Register with mobile
+                </button>
+                <button type="button" disabled={busy} onClick={() => setMode('recoverMobile')}>
+                  Recover mobile-only account
+                </button>
+              </>
+            )}
           </nav>
-          <form onSubmit={authenticate}>
-            <div className="membership-fields">
-              <label>
-                {mode === 'signin' ? 'Verified email or linked mobile' : 'Email'}
-                <input
-                  type={mode === 'signin' ? 'text' : 'email'}
-                  value={email}
-                  autoComplete="username"
-                  required
-                  maxLength={254}
-                  onChange={(e) => setEmail(e.target.value)}
-                />
-              </label>
-              {mode !== 'register' && (
-                <label>
-                  Password
-                  <input
-                    type="password"
-                    value={password}
-                    autoComplete="current-password"
-                    required
-                    onChange={(e) => setPassword(e.target.value)}
-                  />
-                </label>
-              )}
-            </div>
-            <div className="membership-actions">
-              <button disabled={busy}>
-                {mode === 'register'
-                  ? 'Create account'
-                  : mode === 'verify'
-                    ? 'Continue verification'
-                    : 'Sign in'}
-              </button>
-              <button
-                type="button"
-                disabled={busy}
-                onClick={() => {
-                  setPassword('');
-                  setEmail('');
-                  setError('');
-                }}
-              >
-                Clear
-              </button>
-              <button
-                type="button"
-                disabled={busy || !email.includes('@')}
-                onClick={() =>
-                  perform(async () => {
-                    await sendPasswordResetEmail(communityAuth, email.trim());
-                    setNotice(
-                      'If recovery is available, check your verified email for instructions.'
-                    );
-                  })
-                }
-              >
-                Reset password
-              </button>
-            </div>
-          </form>
-          <p>
-            New registration starts with email verification. You will choose your password after
-            activating your community profile. A linked mobile uses the same password.
-          </p>
+          {['mobile', 'recoverMobile'].includes(mode) ? (
+            <CommunityMobileEntry key={mode} recovery={mode === 'recoverMobile'} />
+          ) : (
+            <>
+              <form onSubmit={authenticate}>
+                <div className="membership-fields">
+                  <label>
+                    {mode === 'signin' ? 'Verified email or mobile' : 'Email'}
+                    <input
+                      type={mode === 'signin' ? 'text' : 'email'}
+                      value={email}
+                      autoComplete="username"
+                      required
+                      maxLength={254}
+                      onChange={(e) => setEmail(e.target.value)}
+                    />
+                  </label>
+                  {mode !== 'register' && (
+                    <label>
+                      Password
+                      <input
+                        type="password"
+                        value={password}
+                        autoComplete="current-password"
+                        required
+                        onChange={(e) => {
+                          setPassword(e.target.value);
+                          credentialRetry.current = null;
+                          setCredentialConfirmed(false);
+                        }}
+                      />
+                    </label>
+                  )}
+                </div>
+                <div className="membership-actions">
+                  <button disabled={busy}>
+                    {mode === 'register'
+                      ? 'Create account'
+                      : mode === 'verify'
+                        ? 'Continue verification'
+                        : 'Sign in'}
+                  </button>
+                  <button
+                    type="button"
+                    disabled={busy}
+                    onClick={() => {
+                      setPassword('');
+                      setEmail('');
+                      setError('');
+                    }}
+                  >
+                    Clear
+                  </button>
+                  <button
+                    type="button"
+                    disabled={busy || !email.includes('@')}
+                    onClick={() =>
+                      perform(async () => {
+                        await sendPasswordResetEmail(communityAuth, email.trim());
+                        setNotice(
+                          'If recovery is available, check your verified email for instructions.'
+                        );
+                      })
+                    }
+                  >
+                    Reset password
+                  </button>
+                </div>
+              </form>
+              <p>
+                Email registration starts with verification. You will choose your password after
+                activating your community profile. A linked mobile uses the same password.
+              </p>
+            </>
+          )}
           <button
             type="button"
             disabled={busy}
@@ -490,34 +545,113 @@ export default function MyMwa() {
             <>
               {data?.accountStatus === 'password-required' && (
                 <>
-                  <h2>Finish secure sign-in</h2>
+                  <h2>
+                    {mode === 'recoverMobile' && !user.emailVerified
+                      ? 'Recover your account password'
+                      : 'Finish secure sign-in'}
+                  </h2>
                   <p>
-                    {data.passwordSetupRequired
+                    {data.passwordSetupRequired || (mode === 'recoverMobile' && !user.emailVerified)
                       ? 'Your contact and community profile are ready. Choose one password for your verified sign-in identifiers.'
                       : 'Enter your account password to open your profile. Contact verification by itself does not unlock membership information.'}
                   </p>
                   <form onSubmit={finishSignIn}>
                     <label>
-                      {data.passwordSetupRequired ? 'Choose your account password' : 'Password'}
+                      {data.passwordSetupRequired ||
+                      (mode === 'recoverMobile' && !user.emailVerified)
+                        ? 'Choose your account password'
+                        : 'Password'}
                       <input
                         type="password"
                         required
                         value={password}
                         autoComplete={
-                          data.passwordSetupRequired ? 'new-password' : 'current-password'
+                          data.passwordSetupRequired ||
+                          (mode === 'recoverMobile' && !user.emailVerified)
+                            ? 'new-password'
+                            : 'current-password'
                         }
-                        onChange={(e) => setPassword(e.target.value)}
+                        onChange={(e) => {
+                          setPassword(e.target.value);
+                          credentialRetry.current = null;
+                          setCredentialConfirmed(false);
+                        }}
                       />
                     </label>
+                    {(data.passwordSetupRequired ||
+                      (mode === 'recoverMobile' && !user.emailVerified)) && (
+                      <>
+                        <label>
+                          Confirm your account password
+                          <input
+                            type="password"
+                            autoComplete="new-password"
+                            required
+                            minLength={12}
+                            maxLength={128}
+                            value={passwordAgain}
+                            onChange={(e) => {
+                              setPasswordAgain(e.target.value);
+                              credentialRetry.current = null;
+                              setCredentialConfirmed(false);
+                            }}
+                          />
+                        </label>
+                        <label>
+                          <span>
+                            <input
+                              type="checkbox"
+                              required
+                              checked={credentialConfirmed}
+                              onChange={(e) => setCredentialConfirmed(e.target.checked)}
+                            />
+                            I am setting or recovering my own account password.
+                          </span>
+                        </label>
+                      </>
+                    )}
                     <button disabled={busy}>Open My MWA</button>
                   </form>
+                  {mobileRegistrationAvailable && (
+                    <button
+                      type="button"
+                      disabled={busy}
+                      onClick={() =>
+                        perform(async () => {
+                          setMode('recoverMobile');
+                          await signOut(communityAuth);
+                        })
+                      }
+                    >
+                      Verify mobile again for recovery
+                    </button>
+                  )}
+                  {mode === 'recoverMobile' && user.emailVerified && (
+                    <>
+                      <p>This account has a verified email. Use email password recovery.</p>
+                      <button
+                        type="button"
+                        disabled={busy}
+                        onClick={() =>
+                          perform(async () => {
+                            await sendPasswordResetEmail(communityAuth, user.email);
+                            setNotice(
+                              'Check your verified email for password recovery instructions.'
+                            );
+                          })
+                        }
+                      >
+                        Send password recovery email
+                      </button>
+                    </>
+                  )}
                 </>
               )}
               {data?.accountStatus === 'needs-profile' && (
                 <>
                   <h2>Complete your community profile</h2>
                   <p>
-                    Your verified email will be used for this account. If it matches an existing
+                    Your verified contact will be used for this account. If it matches an existing
                     identity, the Membership Secretary will assist with linking it.
                   </p>
                   <form onSubmit={activate}>
