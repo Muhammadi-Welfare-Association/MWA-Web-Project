@@ -42,7 +42,17 @@ export default function MembershipDuplicates({ request }) {
       const result = await fn();
       if (live.current && n === epoch.current) return result;
     } catch (e) {
-      if (live.current && n === epoch.current) setError(e.message);
+      if (live.current && n === epoch.current) {
+        setError(e.message);
+        if (e.status === 403) {
+          setPreview(null);
+          setRecovery(null);
+          setReason('');
+          setVerified(false);
+          setConfirmed(false);
+          retry.current = null;
+        }
+      }
     } finally {
       if (live.current && n === epoch.current) setBusy(false);
     }

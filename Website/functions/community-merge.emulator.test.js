@@ -66,7 +66,10 @@ test(
     });
     try {
       await db.doc('users/' + actor.uid).set({ role: 'admin', email: actor.token.email });
-      await allow.set({ uid: actor.uid, modules: ['membership-community', 'membership-admin'] });
+      await allow.set({
+        uid: actor.uid,
+        modules: ['membership-community', 'membership-admin', 'form-insights-people']
+      });
       await seed();
       const first = await S.preview(db, actor, input);
       assert.deepEqual(first.filled, ['preferredName']);
@@ -221,7 +224,9 @@ test(
       const revoked = body(await S.preview(db, actor, input));
       await allow.update({ modules: ['membership-community'] });
       await assert.rejects(S.commit(db, actor, revoked, { enabled: true }), { status: 403 });
-      await allow.update({ modules: ['membership-community', 'membership-admin'] });
+      await allow.update({
+        modules: ['membership-community', 'membership-admin', 'form-insights-people']
+      });
       let batch = db.batch();
       for (let i = 0; i < 201; i++)
         batch.set(db.doc('_communitySourceLinks/large-' + i), { personId: 'duplicate' });

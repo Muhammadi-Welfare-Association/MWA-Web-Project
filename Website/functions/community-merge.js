@@ -2,7 +2,8 @@
 const { randomUUID } = require('node:crypto');
 const M = require('./community-identity'),
   Store = require('./community-store'),
-  E = require('./membership-payment-evidence');
+  E = require('./membership-payment-evidence'),
+  SourcePermissions = require('./community-source-permissions');
 const grants = ['membership-community', 'membership-admin'],
   MAX_LINKS = 200;
 const id = (v) => (M.validId(v) ? v : M.fail(400, 'Choose two valid community people.'));
@@ -34,7 +35,7 @@ function identity(person, personId) {
   )
     M.fail(409, 'Verified contacts require the account/identity recovery workflow.');
 }
-async function context(db, tx, input, { recoveryId } = {}) {
+async function context(db, tx, input, actor, { recoveryId } = {}) {
   const { sourceId, targetId } = ids(input),
     people = await Promise.all(
       [sourceId, targetId].map((p) => tx.get(db.doc('communityPeople/' + p)))
@@ -118,6 +119,10 @@ async function context(db, tx, input, { recoveryId } = {}) {
     );
   if (sourceLinks.size + targetLinks.size > MAX_LINKS)
     M.fail(422, 'This merge exceeds the 200-source recovery limit. No partial merge is allowed.');
+  await SourcePermissions.requireAccess(db, tx, actor, [
+    ...docs(sourceLinks),
+    ...docs(targetLinks)
+  ]);
   const contactKeys = [
       ...new Set([...M.contactHashes(source.profile), ...M.contactHashes(target.profile)])
     ].sort(),
@@ -201,7 +206,7 @@ function audit(db, tx, actor, action, details) {
 async function preview(db, actor, input) {
   return db.runTransaction(async (tx) => {
     await Store.requireAccess(db, actor, grants, tx);
-    const c = await context(db, tx, input),
+    const c = await context(db, tx, input, actor),
       result = {
         ...summary(c),
         reviewToken: fingerprint(c),
@@ -258,12 +263,16 @@ async function commit(
     if (previous.exists) {
       if (previous.data().fingerprint !== requestHash)
         M.fail(409, 'This operation ID was already used.');
+      const history = (
+        await tx.get(db.doc('_communityMergeHistory/' + previous.data().result.mergeId))
+      ).data();
+      await historicalSourceAccess(db, tx, actor, history);
       const recovery = await tx.get(
         db.doc('_communityMergeRecoveries/' + previous.data().result.mergeId)
       );
       return { ...previous.data().result, replayed: true, recovered: recovery.exists };
     }
-    const c = await context(db, tx, body);
+    const c = await context(db, tx, body, actor);
     if (fingerprint(c) !== body.reviewToken)
       M.fail(409, 'Identity or source history changed. Preview again.');
     const p = plan(c),
@@ -332,15 +341,24 @@ async function commit(
     return { ...result, replayed: false };
   });
 }
+async function historicalSourceAccess(db, tx, actor, h) {
+  if (!h?.before || !Array.isArray(h.before.sourceLinks) || !Array.isArray(h.before.targetLinks))
+    M.fail(409, 'Merge history needs assisted source authority review.');
+  await SourcePermissions.requireAccess(db, tx, actor, [
+    ...h.before.sourceLinks,
+    ...h.before.targetLinks
+  ]);
+}
 async function recoveryPreview(db, actor, input) {
   id(input.mergeId);
   return db.runTransaction(async (tx) => {
     await Store.requireAccess(db, actor, grants, tx);
     const h = (await tx.get(db.doc('_communityMergeHistory/' + input.mergeId))).data();
     if (!h) M.fail(404, 'Merge history not found.');
+    await historicalSourceAccess(db, tx, actor, h);
     const r = await tx.get(db.doc('_communityMergeRecoveries/' + input.mergeId));
     if (r.exists) return { mergeId: input.mergeId, recovered: true };
-    const c = await recoverable(db, tx, h);
+    const c = await recoverable(db, tx, h, actor);
     audit(db, tx, actor, 'membership.duplicate_recovery_previewed', { mergeId: h.mergeId });
     return {
       mergeId: h.mergeId,
@@ -354,8 +372,8 @@ async function recoveryPreview(db, actor, input) {
     };
   });
 }
-async function recoverable(db, tx, h) {
-  const c = await context(db, tx, h, { recoveryId: h.mergeId }),
+async function recoverable(db, tx, h, actor) {
+  const c = await context(db, tx, h, actor, { recoveryId: h.mergeId }),
     links = [...h.before.targetLinks, ...h.after.links].sort((a, b) =>
       a.path.localeCompare(b.path)
     ),
@@ -397,6 +415,7 @@ async function recover(
     await Store.requireAccess(db, actor, grants, tx);
     const h = (await tx.get(db.doc('_communityMergeHistory/' + input.mergeId))).data();
     if (!h) M.fail(404, 'Merge history not found.');
+    await historicalSourceAccess(db, tx, actor, h);
     const recoveryRef = db.doc('_communityMergeRecoveries/' + input.mergeId),
       previous = await tx.get(recoveryRef);
     if (previous.exists) {
@@ -407,7 +426,7 @@ async function recover(
         M.fail(409, 'This merge was already recovered under another review.');
       return { mergeId: h.mergeId, recovered: true, replayed: true };
     }
-    const c = await recoverable(db, tx, h);
+    const c = await recoverable(db, tx, h, actor);
     if (hash({ mergeId: h.mergeId, current: c }) !== input.reviewToken)
       M.fail(409, 'Recovery evidence changed. Preview again.');
     const at = stamp();

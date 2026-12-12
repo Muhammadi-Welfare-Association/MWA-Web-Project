@@ -326,7 +326,14 @@ export default function MembershipAdmin() {
             <MembershipHistoricalAdmissions key={session.user?.uid} request={api} />
           )}
           {tab === 'duplicates' && community && register && (
-            <MembershipDuplicates key={session.user?.uid} request={api} />
+            <MembershipDuplicates
+              key={[
+                session.user?.uid,
+                ...sourceKinds,
+                session.canAccess('form-insights-people')
+              ].join(':')}
+              request={api}
+            />
           )}
           {tab === 'eligibility' && finance && approval && (
             <MembershipEligibilityReview key={session.user?.uid} request={api} />
