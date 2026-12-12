@@ -28,6 +28,7 @@ import MembershipEligibility from './MembershipEligibility.jsx';
 import MembershipRenewal from './MembershipRenewal.jsx';
 import MembershipRenewalPayment from './MembershipRenewalPayment.jsx';
 import CommunityMobileEntry from './CommunityMobileEntry.jsx';
+import CommunityEmailContact from './CommunityEmailContact.jsx';
 const empty = () => ({ firstName: '', lastName: '', preferredName: '', suburb: '' });
 export function MembershipStatus({ data, uid, onSubmitted }) {
   if (
@@ -516,6 +517,7 @@ export default function MyMwa() {
           >
             Sign out
           </button>
+          <CommunityEmailContact key={user.uid} uid={user.uid} />
           {!user.emailVerified && !user.phoneNumber ? (
             <>
               <h2>Verify your email</h2>

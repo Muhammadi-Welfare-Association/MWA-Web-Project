@@ -68,6 +68,8 @@ async function handle(
         '/link-mobile',
         '/credential-ready',
         '/contact-assistance',
+        '/email-contact/prepare',
+        '/email-contact/complete',
         '/mobile-password'
       ].includes(path)
     });
@@ -138,6 +140,16 @@ async function handle(
         );
       M.fail(404, 'Payment action not found.');
     }
+    if (path.startsWith('/email-contact/') && req.body?.accountUid !== who.uid)
+      M.fail(409, 'Your session changed. Sign in again before changing contacts.');
+    if (path === '/email-contact/prepare' && req.method === 'POST')
+      return res.json(
+        await require('./community-email-contact').prepare(db, getAuth(), who, req.body || {})
+      );
+    if (path === '/email-contact/complete' && req.method === 'POST')
+      return res.json(
+        await require('./community-email-contact').complete(db, getAuth(), who, req.body || {})
+      );
     if (path === '/session' && req.method === 'GET') return res.json(await Store.session(db, who));
     if (path === '/activate' && req.method === 'POST')
       return res.json(await Store.activate(db, who, req.body || {}));
