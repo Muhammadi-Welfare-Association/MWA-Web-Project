@@ -9,14 +9,15 @@ export function planSeriesDeletes(items, scope = 'single') {
   const bySeries = new Map();
   for (const item of items) {
     if (!item.seriesId || scope === 'single') {
-      plans.push({ anchor: item, scope: 'single', covers: e => e.id === item.id });
+      plans.push({ anchor: item, scope: 'single', covers: (e) => e.id === item.id });
       continue;
     }
     const current = bySeries.get(item.seriesId);
     if (!current || item.startAt < current.startAt) bySeries.set(item.seriesId, item);
   }
   for (const anchor of bySeries.values()) {
-    const covers = (e, nowIso) => e.seriesId === anchor.seriesId &&
+    const covers = (e, nowIso) =>
+      e.seriesId === anchor.seriesId &&
       (!nowIso || e.startAt > nowIso) &&
       (scope === 'all' || e.startAt >= anchor.startAt || e.id === anchor.id);
     plans.push({ anchor, scope, covers });

@@ -19,7 +19,10 @@ function devFastEmbeddedLogo() {
     enforce: 'pre',
     transformIndexHtml(html) {
       return html
-        .replace(/(<img\b[^>]*\bclass="official-logo"[^>]*\bsrc=")data:image\/[^"]+(")/g, '$1/images/mwa-logo.png$2')
+        .replace(
+          /(<img\b[^>]*\bclass="official-logo"[^>]*\bsrc=")data:image\/[^"]+(")/g,
+          '$1/images/mwa-logo.png$2'
+        )
         .replace(/"logo":"data:image\/[^"]+"/g, '"logo":"/images/mwa-logo.png"');
     }
   };
@@ -52,10 +55,12 @@ function devServeBuiltCalendarApp() {
         if (!existsSync(calendarDist)) return next();
         const rel = rawUrl.slice('/calendar-app'.length).replace(/^\/+/, '') || 'index.html';
         const candidate = path.resolve(calendarDist, rel);
-        if (candidate !== calendarDist && !candidate.startsWith(calendarDist + path.sep)) return next();
-        const targetFile = existsSync(candidate) && statSync(candidate).isFile()
-          ? candidate
-          : path.join(calendarDist, 'index.html');
+        if (candidate !== calendarDist && !candidate.startsWith(calendarDist + path.sep))
+          return next();
+        const targetFile =
+          existsSync(candidate) && statSync(candidate).isFile()
+            ? candidate
+            : path.join(calendarDist, 'index.html');
         if (!existsSync(targetFile)) return next();
         const ext = path.extname(targetFile).toLowerCase();
         res.setHeader('Content-Type', DEV_MIME_TYPES[ext] || 'application/octet-stream');
@@ -69,7 +74,13 @@ export default defineConfig({
   define: { __MWA_BUILD_ID__: JSON.stringify(Date.now().toString(36)) },
   root: path.join(root, 'website'),
   envDir: root,
-  plugins: [devFastEmbeddedLogo(), devServeBuiltCalendarApp(), react(), textSizeHtml(), embeddedImages()],
+  plugins: [
+    devFastEmbeddedLogo(),
+    devServeBuiltCalendarApp(),
+    react(),
+    textSizeHtml(),
+    embeddedImages()
+  ],
   css: { postcss: { plugins: [textSizeCss()] } },
   resolve: {
     alias: {
@@ -81,12 +92,22 @@ export default defineConfig({
     dedupe: ['react', 'react-dom', 'firebase', 'exceljs']
   },
   optimizeDeps: {
-    include: ['react', 'react-dom', 'react-dom/client', 'firebase/app', 'firebase/auth', 'firebase/firestore', 'firebase/functions']
+    include: [
+      'react',
+      'react-dom',
+      'react-dom/client',
+      'firebase/app',
+      'firebase/auth',
+      'firebase/firestore',
+      'firebase/functions'
+    ]
   },
   server: {
     host: '127.0.0.1',
     port: 5174,
-    proxy: { '/api': { target: 'https://websitecmsapi-5s3kgiefba-ts.a.run.app', changeOrigin: true } },
+    proxy: {
+      '/api': { target: 'https://websitecmsapi-5s3kgiefba-ts.a.run.app', changeOrigin: true }
+    },
     fs: { allow: [root, path.dirname(calendar)] }
   },
   build: {
@@ -97,10 +118,14 @@ export default defineConfig({
       output: {
         manualChunks(id) {
           if (id.includes('node_modules')) {
-            if (id.includes('/react/') || id.includes('/react-dom/') || id.includes('/scheduler/')) return 'react-vendor';
-            if (id.includes('@firebase/firestore') || id.includes('firebase/firestore')) return 'firebase-firestore';
-            if (id.includes('@firebase/auth') || id.includes('firebase/auth')) return 'firebase-auth';
-            if (id.includes('@firebase/functions') || id.includes('firebase/functions')) return 'firebase-functions';
+            if (id.includes('/react/') || id.includes('/react-dom/') || id.includes('/scheduler/'))
+              return 'react-vendor';
+            if (id.includes('@firebase/firestore') || id.includes('firebase/firestore'))
+              return 'firebase-firestore';
+            if (id.includes('@firebase/auth') || id.includes('firebase/auth'))
+              return 'firebase-auth';
+            if (id.includes('@firebase/functions') || id.includes('firebase/functions'))
+              return 'firebase-functions';
             if (id.includes('@firebase/') || id.includes('/firebase/')) return 'firebase-app';
           }
         }

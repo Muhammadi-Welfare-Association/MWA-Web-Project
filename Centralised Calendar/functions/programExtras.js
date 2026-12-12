@@ -17,15 +17,16 @@ function sanitizeList(list, label, mapItem) {
   if (!Array.isArray(list)) throw new Error(`${label} must be a list.`);
   if (list.length > LIMITS.list) throw new Error(`${label}: at most ${LIMITS.list} entries.`);
   return list
-    .filter(x => x && typeof x === 'object')
+    .filter((x) => x && typeof x === 'object')
     .map((x, i) => ({ id: itemId(x.id, i), ...mapItem(x) }))
-    .filter(x => x.name || x.description);
+    .filter((x) => x.name || x.description);
 }
 
 function parseAmount(v) {
   if (v === '' || v == null) return 0;
   const n = typeof v === 'number' ? v : Number(String(v).replace(/[$,\s]/g, ''));
-  if (!Number.isFinite(n) || n < 0 || n > 10000000) throw new Error('Expense amount must be a positive number.');
+  if (!Number.isFinite(n) || n < 0 || n > 10000000)
+    throw new Error('Expense amount must be a positive number.');
   return Math.round(n * 100) / 100;
 }
 
@@ -35,22 +36,29 @@ function parseAmount(v) {
  */
 function sanitizeProgramExtras(input) {
   const src = input && typeof input === 'object' ? input : {};
-  if ('niazSponsor' in src) throw new Error('Use Niaz assignments to manage sponsors for this event.');
+  if ('niazSponsor' in src)
+    throw new Error('Use Niaz assignments to manage sponsors for this event.');
   const out = {};
   if ('reciters' in src) {
-    out.reciters = sanitizeList(src.reciters, 'Reciters', x => ({
-      name: text(x.name, LIMITS.name), role: text(x.role, LIMITS.short), notes: text(x.notes, LIMITS.notes)
+    out.reciters = sanitizeList(src.reciters, 'Reciters', (x) => ({
+      name: text(x.name, LIMITS.name),
+      role: text(x.role, LIMITS.short),
+      notes: text(x.notes, LIMITS.notes)
     }));
   }
   if ('volunteers' in src) {
-    out.volunteers = sanitizeList(src.volunteers, 'Volunteers', x => ({
-      name: text(x.name, LIMITS.name), phone: text(x.phone, LIMITS.short), duty: text(x.duty, LIMITS.name)
+    out.volunteers = sanitizeList(src.volunteers, 'Volunteers', (x) => ({
+      name: text(x.name, LIMITS.name),
+      phone: text(x.phone, LIMITS.short),
+      duty: text(x.duty, LIMITS.name)
     }));
   }
   if ('expenses' in src) {
-    out.expenses = sanitizeList(src.expenses, 'Expenses', x => ({
-      description: text(x.description, LIMITS.name), amount: parseAmount(x.amount),
-      paidBy: text(x.paidBy, LIMITS.name), notes: text(x.notes, LIMITS.notes)
+    out.expenses = sanitizeList(src.expenses, 'Expenses', (x) => ({
+      description: text(x.description, LIMITS.name),
+      amount: parseAmount(x.amount),
+      paidBy: text(x.paidBy, LIMITS.name),
+      notes: text(x.notes, LIMITS.notes)
     }));
   }
   return out;
@@ -59,4 +67,8 @@ function sanitizeProgramExtras(input) {
 const expensesTotal = (expenses) =>
   Math.round((expenses || []).reduce((sum, e) => sum + (Number(e.amount) || 0), 0) * 100) / 100;
 
-module.exports = { sanitizeProgramExtras, expensesTotal, PROGRAM_EXTRA_KEYS: ['reciters', 'volunteers', 'expenses'] };
+module.exports = {
+  sanitizeProgramExtras,
+  expensesTotal,
+  PROGRAM_EXTRA_KEYS: ['reciters', 'volunteers', 'expenses']
+};

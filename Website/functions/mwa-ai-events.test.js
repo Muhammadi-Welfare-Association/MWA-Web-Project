@@ -1,12 +1,127 @@
-const test=require('node:test'),assert=require('node:assert/strict');
-const {eventAnswer,matches,startDescription}=require('./mwa-ai-events');
-function database(events=[],keyDates=[],overrides=[],full=false){return {doc:p=>{assert.equal(p,'calendarSettings/hijri');return {get:async()=>({exists:true,data:()=>({overrides})})};},collection:name=>{const rows=name==='events'?events:keyDates;const q={where(){return q},orderBy(){return q},select(...fields){assert(!fields.includes('notes')&&!fields.includes('email'));return q},limit(){return q},get:async()=>({docs:rows.map(r=>({data:()=>r})),size:full?501:rows.length})};return q;}};}
-const now=new Date('2026-11-13T00:00:00Z'),event={title:'Wiladat Bibi Fatima Zahra (sa)',startAt:'2026-11-29T09:07:00Z',startPrayer:{key:'maghreb',offset:0},status:'confirmed',departmentName:'MWA Programs',visibility:'public'};
-test('Milad alias finds actual title and corrects an unambiguous nearby wrong date',async()=>{const result=await eventAnswer(database([event]),{eventKind:'programme',eventQuery:'Milad',eventDate:'2026-11-30'},now);assert.match(result.answer,/29 November 2026, rather than 30 November 2026/);assert.match(result.answer,/Maghrebain/);assert.match(result.answer,/8:07 pm/);assert.doesNotMatch(result.answer,/fixed start/);});
-test('fixed times and prayer offsets remain distinct',()=>{assert.match(startDescription({...event,startPrayer:null}),/fixed start time/);assert.match(startDescription({...event,startPrayer:{key:'maghreb',offset:30}}),/30 minutes after Maghrebain/);});
-test('private, pending and masked bookings never appear or trigger corrections',async()=>{for(const e of [{...event,visibility:'private'},{...event,status:'pending'},{...event,masked:true},{...event,departmentName:'Venue Hire'}]){const result=await eventAnswer(database([e]),{eventKind:'programme',eventQuery:'Milad',eventDate:'2026-11-30'},now);assert.doesNotMatch(result.answer,/Fatima/);assert.match(result.answer,/could not find/);}});
-test('ambiguous or truncated searches never assert a corrected date',async()=>{const query={eventKind:'programme',eventQuery:'Milad',eventDate:'2026-11-30'};const many=await eventAnswer(database([event,{...event,title:'Milad gathering',startAt:'2026-11-28T09:00:00Z'}]),query,now);assert.match(many.answer,/Which programme/);assert.doesNotMatch(many.answer,/rather than/);const limited=await eventAnswer(database([event],[],[],true),query,now);assert.doesNotMatch(limited.answer,/rather than/);assert.match(limited.answer,/too many/);});
-test('exact Imam Ali observance wins over Imam Ali al-Hadi; disabled entries excluded and overrides used',async()=>{const dates=[{name:'Wiladat Imam Ali (as)',category:'Wiladat',month:7,day:13},{name:'Wiladat Imam Ali al-Hadi (as)',category:'Wiladat',month:12,day:15},{name:'Wiladat Imam Ali (as)',month:7,day:13,enabled:false}];const result=await eventAnswer(database([],dates,[{hYear:1448,hMonth:7,gDate:'2026-12-12'}]),{eventKind:'islamic',eventQuery:'birth imam ali',eventYear:1448},now);assert.match(result.answer,/13 Rajab 1448 AH/);assert.match(result.answer,/24 December 2026/);assert.doesNotMatch(result.answer,/al-Hadi/);assert.match(result.answer,/moon sighting/);});
-test('unavailable reads give no guessed date or time',async()=>{const result=await eventAnswer({collection(){throw Error('offline')}},{eventKind:'programme',eventQuery:'milad'},now);assert.match(result.answer,/could not refresh/);});
+const test = require('node:test'),
+  assert = require('node:assert/strict');
+const { eventAnswer, matches, startDescription } = require('./mwa-ai-events');
+function database(events = [], keyDates = [], overrides = [], full = false) {
+  return {
+    doc: (p) => {
+      assert.equal(p, 'calendarSettings/hijri');
+      return { get: async () => ({ exists: true, data: () => ({ overrides }) }) };
+    },
+    collection: (name) => {
+      const rows = name === 'events' ? events : keyDates;
+      const q = {
+        where() {
+          return q;
+        },
+        orderBy() {
+          return q;
+        },
+        select(...fields) {
+          assert(!fields.includes('notes') && !fields.includes('email'));
+          return q;
+        },
+        limit() {
+          return q;
+        },
+        get: async () => ({
+          docs: rows.map((r) => ({ data: () => r })),
+          size: full ? 501 : rows.length
+        })
+      };
+      return q;
+    }
+  };
+}
+const now = new Date('2026-11-13T00:00:00Z'),
+  event = {
+    title: 'Wiladat Bibi Fatima Zahra (sa)',
+    startAt: '2026-11-29T09:07:00Z',
+    startPrayer: { key: 'maghreb', offset: 0 },
+    status: 'confirmed',
+    departmentName: 'MWA Programs',
+    visibility: 'public'
+  };
+test('Milad alias finds actual title and corrects an unambiguous nearby wrong date', async () => {
+  const result = await eventAnswer(
+    database([event]),
+    { eventKind: 'programme', eventQuery: 'Milad', eventDate: '2026-11-30' },
+    now
+  );
+  assert.match(result.answer, /29 November 2026, rather than 30 November 2026/);
+  assert.match(result.answer, /Maghrebain/);
+  assert.match(result.answer, /8:07 pm/);
+  assert.doesNotMatch(result.answer, /fixed start/);
+});
+test('fixed times and prayer offsets remain distinct', () => {
+  assert.match(startDescription({ ...event, startPrayer: null }), /fixed start time/);
+  assert.match(
+    startDescription({ ...event, startPrayer: { key: 'maghreb', offset: 30 } }),
+    /30 minutes after Maghrebain/
+  );
+});
+test('private, pending and masked bookings never appear or trigger corrections', async () => {
+  for (const e of [
+    { ...event, visibility: 'private' },
+    { ...event, status: 'pending' },
+    { ...event, masked: true },
+    { ...event, departmentName: 'Venue Hire' }
+  ]) {
+    const result = await eventAnswer(
+      database([e]),
+      { eventKind: 'programme', eventQuery: 'Milad', eventDate: '2026-11-30' },
+      now
+    );
+    assert.doesNotMatch(result.answer, /Fatima/);
+    assert.match(result.answer, /could not find/);
+  }
+});
+test('ambiguous or truncated searches never assert a corrected date', async () => {
+  const query = { eventKind: 'programme', eventQuery: 'Milad', eventDate: '2026-11-30' };
+  const many = await eventAnswer(
+    database([event, { ...event, title: 'Milad gathering', startAt: '2026-11-28T09:00:00Z' }]),
+    query,
+    now
+  );
+  assert.match(many.answer, /Which programme/);
+  assert.doesNotMatch(many.answer, /rather than/);
+  const limited = await eventAnswer(database([event], [], [], true), query, now);
+  assert.doesNotMatch(limited.answer, /rather than/);
+  assert.match(limited.answer, /too many/);
+});
+test('exact Imam Ali observance wins over Imam Ali al-Hadi; disabled entries excluded and overrides used', async () => {
+  const dates = [
+    { name: 'Wiladat Imam Ali (as)', category: 'Wiladat', month: 7, day: 13 },
+    { name: 'Wiladat Imam Ali al-Hadi (as)', category: 'Wiladat', month: 12, day: 15 },
+    { name: 'Wiladat Imam Ali (as)', month: 7, day: 13, enabled: false }
+  ];
+  const result = await eventAnswer(
+    database([], dates, [{ hYear: 1448, hMonth: 7, gDate: '2026-12-12' }]),
+    { eventKind: 'islamic', eventQuery: 'birth imam ali', eventYear: 1448 },
+    now
+  );
+  assert.match(result.answer, /13 Rajab 1448 AH/);
+  assert.match(result.answer, /24 December 2026/);
+  assert.doesNotMatch(result.answer, /al-Hadi/);
+  assert.match(result.answer, /moon sighting/);
+});
+test('unavailable reads give no guessed date or time', async () => {
+  const result = await eventAnswer(
+    {
+      collection() {
+        throw Error('offline');
+      }
+    },
+    { eventKind: 'programme', eventQuery: 'milad' },
+    now
+  );
+  assert.match(result.answer, /could not refresh/);
+});
 
-test('Gregorian year searches include both occurrences when it spans three Hijri years',async()=>{const result=await eventAnswer(database([],[{name:'Islamic New Year',category:'Event',month:1,day:1}]),{eventKind:'islamic',eventQuery:'Islamic New Year',eventYear:2008},now);assert.equal((result.answer.match(/Muharram/g)||[]).length,2);});
+test('Gregorian year searches include both occurrences when it spans three Hijri years', async () => {
+  const result = await eventAnswer(
+    database([], [{ name: 'Islamic New Year', category: 'Event', month: 1, day: 1 }]),
+    { eventKind: 'islamic', eventQuery: 'Islamic New Year', eventYear: 2008 },
+    now
+  );
+  assert.equal((result.answer.match(/Muharram/g) || []).length, 2);
+});

@@ -26,7 +26,8 @@ test('Admin Team renders owner edit controls and a read-only member view', async
       if (id === '\0admin-team-services-mock') {
         return 'export const watchAdminTeam=()=>()=>{};export const addAdminEmail=async()=>{};export const removeAdminEmail=async()=>{};export const setAdminModules=async()=>{};';
       }
-      if (id === '\0admin-team-editor-mock') return 'export default function AdminAccessEditor(){return null}';
+      if (id === '\0admin-team-editor-mock')
+        return 'export default function AdminAccessEditor(){return null}';
       return null;
     }
   };
@@ -45,12 +46,16 @@ test('Admin Team renders owner edit controls and a read-only member view', async
   try {
     const { default: TeamTab } = await server.ssrLoadModule('/src/components/AdminTeam.jsx');
     globalThis.__adminTeamRenderOwner = true;
-    const ownerMarkup = renderToStaticMarkup(React.createElement(TeamTab, { currentEmail: '', canManage: true }));
+    const ownerMarkup = renderToStaticMarkup(
+      React.createElement(TeamTab, { currentEmail: '', canManage: true })
+    );
     assert.match(ownerMarkup, /Add team member/);
     assert.match(ownerMarkup, /<th>Actions<\/th>/);
 
     globalThis.__adminTeamRenderOwner = false;
-    const readOnlyMarkup = renderToStaticMarkup(React.createElement(TeamTab, { currentEmail: '', canManage: true }));
+    const readOnlyMarkup = renderToStaticMarkup(
+      React.createElement(TeamTab, { currentEmail: '', canManage: true })
+    );
     assert.doesNotMatch(readOnlyMarkup, /Add team member/);
     assert.doesNotMatch(readOnlyMarkup, /<th>Actions<\/th>/);
   } finally {

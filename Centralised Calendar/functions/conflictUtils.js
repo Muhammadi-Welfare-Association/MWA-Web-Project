@@ -33,7 +33,10 @@ function rangesOverlap(aStart, aEnd, bStart, bEnd) {
 function rangesOverlapBuffered(candidateStart, candidateEnd, otherStart, otherEnd, bufferHours) {
   const bufferMs = (Number(bufferHours) || 0) * 60 * 60 * 1000;
   const bufferedOtherEnd = new Date(otherEnd).getTime() + bufferMs;
-  return new Date(candidateStart).getTime() < bufferedOtherEnd && new Date(candidateEnd).getTime() > new Date(otherStart).getTime();
+  return (
+    new Date(candidateStart).getTime() < bufferedOtherEnd &&
+    new Date(candidateEnd).getTime() > new Date(otherStart).getTime()
+  );
 }
 
 /**
@@ -47,8 +50,10 @@ function rangesConflict(a, b, bufferHours) {
   // is compared against a booking at a single hall.
   const ba = a._buf !== undefined ? a._buf : bufferHours;
   const bb = b._buf !== undefined ? b._buf : bufferHours;
-  return rangesOverlapBuffered(a.startAt, a.endAt, b.startAt, b.endAt, bb)
-    || rangesOverlapBuffered(b.startAt, b.endAt, a.startAt, a.endAt, ba);
+  return (
+    rangesOverlapBuffered(a.startAt, a.endAt, b.startAt, b.endAt, bb) ||
+    rangesOverlapBuffered(b.startAt, b.endAt, a.startAt, a.endAt, ba)
+  );
 }
 
 /** A venue that occupies the whole site (e.g. "Entire MWA Precinct") conflicts with every other
@@ -66,14 +71,19 @@ function isWholeSiteVenue(venue) {
  */
 function computeConflictMap(events, bufferHours) {
   const sorted = [...events].sort((x, y) => String(x.startAt).localeCompare(String(y.startAt)));
-  const map = new Map(sorted.map(e => [e.id, []]));
+  const map = new Map(sorted.map((e) => [e.id, []]));
   let maxReach = -Infinity;
   for (let i = 0; i < sorted.length; i += 1) {
     const b = sorted[i];
     const bStart = new Date(b.startAt).getTime();
     // Nothing earlier in start order can reach this booking: skip the scan entirely.
-    const reach = (e) => new Date(e.endAt).getTime() + (Number(e._buf !== undefined ? e._buf : bufferHours) || 0) * 3600000;
-    if (bStart >= maxReach) { maxReach = Math.max(maxReach, reach(b)); continue; }
+    const reach = (e) =>
+      new Date(e.endAt).getTime() +
+      (Number(e._buf !== undefined ? e._buf : bufferHours) || 0) * 3600000;
+    if (bStart >= maxReach) {
+      maxReach = Math.max(maxReach, reach(b));
+      continue;
+    }
     for (let j = 0; j < i; j += 1) {
       const a = sorted[j];
       if (rangesConflict(a, b, bufferHours)) {
@@ -91,15 +101,39 @@ function computeConflictMap(events, bufferHours) {
  * using its own venue's buffer. Returns Map<id, string[]> over active (pending/confirmed) bookings.
  */
 function computeAllConflicts(events, venues) {
- const vById=new Map(venues.map(v=>[v.id,v]));
- const active=events.filter(e=>e.venueId&&e.startAt&&e.endAt&&['pending','confirmed'].includes(e.status)).map(e=>({...e,_buf:resolveBufferHours(vById.get(e.venueId))})).sort((a,b)=>Date.parse(a.startAt)-Date.parse(b.startAt));
- const out=new Map(active.map(e=>[e.id,[]]));
- for(let i=0;i<active.length;i++)for(let j=i+1;j<active.length;j++){
-  const a=active[i],b=active[j];
-  if(Date.parse(b.startAt)>=Date.parse(a.endAt)+Math.max(0,a._buf)*3600000)break;
-  if(require('./venuePolicy').venueConflictReason(a,b,vById.get(a.venueId),vById.get(b.venueId))&&rangesConflict(a,b,0)){out.get(a.id).push(b.id);out.get(b.id).push(a.id);}
- }
- return out;
+  const vById = new Map(venues.map((v) => [v.id, v]));
+  const active = events
+    .filter((e) => e.venueId && e.startAt && e.endAt && ['pending', 'confirmed'].includes(e.status))
+    .map((e) => ({ ...e, _buf: resolveBufferHours(vById.get(e.venueId)) }))
+    .sort((a, b) => Date.parse(a.startAt) - Date.parse(b.startAt));
+  const out = new Map(active.map((e) => [e.id, []]));
+  for (let i = 0; i < active.length; i++)
+    for (let j = i + 1; j < active.length; j++) {
+      const a = active[i],
+        b = active[j];
+      if (Date.parse(b.startAt) >= Date.parse(a.endAt) + Math.max(0, a._buf) * 3600000) break;
+      if (
+        require('./venuePolicy').venueConflictReason(
+          a,
+          b,
+          vById.get(a.venueId),
+          vById.get(b.venueId)
+        ) &&
+        rangesConflict(a, b, 0)
+      ) {
+        out.get(a.id).push(b.id);
+        out.get(b.id).push(a.id);
+      }
+    }
+  return out;
 }
 
-module.exports = { isWholeSiteVenue, computeAllConflicts, resolveBufferHours, rangesOverlap, rangesOverlapBuffered, rangesConflict, computeConflictMap };
+module.exports = {
+  isWholeSiteVenue,
+  computeAllConflicts,
+  resolveBufferHours,
+  rangesOverlap,
+  rangesOverlapBuffered,
+  rangesConflict,
+  computeConflictMap
+};

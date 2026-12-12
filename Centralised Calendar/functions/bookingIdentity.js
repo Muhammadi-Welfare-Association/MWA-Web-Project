@@ -24,9 +24,11 @@ function resolveAuthenticatedBookingIdentity(
     const phone = token.phone_number.trim();
     const authTime = Number(token.auth_time);
     const nowSec = nowMs / 1000;
-    const fresh = Number.isFinite(authTime) && authTime > 0 &&
-      (nowSec - authTime) <= maxPhoneAuthAgeSec &&
-      authTime <= (nowSec + MAX_CLOCK_SKEW_SEC);
+    const fresh =
+      Number.isFinite(authTime) &&
+      authTime > 0 &&
+      nowSec - authTime <= maxPhoneAuthAgeSec &&
+      authTime <= nowSec + MAX_CLOCK_SKEW_SEC;
     if (phone && fresh) {
       return { authenticated: true, method: 'phone', uid: auth.uid, email: '', phone };
     }

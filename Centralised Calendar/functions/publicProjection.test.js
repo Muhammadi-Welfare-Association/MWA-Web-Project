@@ -3,17 +3,42 @@ const assert = require('node:assert/strict');
 const { projectPublicEvent, MASKED_TITLES } = require('./publicProjection');
 
 const raw = (over) => ({
-  title: 'SECRET-TITLE', departmentId: 'dept-secret', departmentName: 'DEPT-SECRET',
-  venueId: 'v1', venueName: 'Main Hall',
-  startAt: '2026-10-10T01:00:00.000Z', endAt: '2026-10-10T05:00:00.000Z',
-  status: 'confirmed', visibility: 'public', dateBasis: 'gregorian',
-  contactName: 'CONTACT-NAME', contactEmail: 'secret@example.com', contactPhone: '0400-SECRET',
-  notes: 'NOTES-SECRET', hasConflict: true, conflictWith: ['other-id'], requestedVisibility: 'public',
-  createdByUid: 'uid-secret', decisionNote: 'DECISION-SECRET', seriesId: 'series-secret',
+  title: 'SECRET-TITLE',
+  departmentId: 'dept-secret',
+  departmentName: 'DEPT-SECRET',
+  venueId: 'v1',
+  venueName: 'Main Hall',
+  startAt: '2026-10-10T01:00:00.000Z',
+  endAt: '2026-10-10T05:00:00.000Z',
+  status: 'confirmed',
+  visibility: 'public',
+  dateBasis: 'gregorian',
+  contactName: 'CONTACT-NAME',
+  contactEmail: 'secret@example.com',
+  contactPhone: '0400-SECRET',
+  notes: 'NOTES-SECRET',
+  hasConflict: true,
+  conflictWith: ['other-id'],
+  requestedVisibility: 'public',
+  createdByUid: 'uid-secret',
+  decisionNote: 'DECISION-SECRET',
+  seriesId: 'series-secret',
   ...over
 });
-const LEAK = ['CONTACT-NAME', 'secret@example.com', '0400-SECRET', 'NOTES-SECRET', 'other-id', 'uid-secret', 'DECISION-SECRET', 'series-secret'];
-const noLeak = (p) => { const s = JSON.stringify(p); for (const t of LEAK) assert.ok(!s.includes(t), `leaked ${t}`); };
+const LEAK = [
+  'CONTACT-NAME',
+  'secret@example.com',
+  '0400-SECRET',
+  'NOTES-SECRET',
+  'other-id',
+  'uid-secret',
+  'DECISION-SECRET',
+  'series-secret'
+];
+const noLeak = (p) => {
+  const s = JSON.stringify(p);
+  for (const t of LEAK) assert.ok(!s.includes(t), `leaked ${t}`);
+};
 
 test('confirmed + public exposes full public fields only', () => {
   const p = projectPublicEvent(raw(), 'e1', { day: 1, month: 1, year: 1448 });
@@ -21,7 +46,8 @@ test('confirmed + public exposes full public fields only', () => {
   assert.equal(p.masked, false);
   assert.equal(p.departmentName, 'DEPT-SECRET');
   noLeak(p);
-  for (const k of ['contactName', 'contactEmail', 'notes', 'hasConflict', 'conflictWith']) assert.ok(!(k in p));
+  for (const k of ['contactName', 'contactEmail', 'notes', 'hasConflict', 'conflictWith'])
+    assert.ok(!(k in p));
 });
 
 test('confirmed + private is masked as "Private" with no title/department/contact', () => {
@@ -31,11 +57,17 @@ test('confirmed + private is masked as "Private" with no title/department/contac
   assert.equal(p.venueName, 'Main Hall');
   noLeak(p);
   const s = JSON.stringify(p);
-  assert.ok(!s.includes('SECRET-TITLE') && !s.includes('DEPT-SECRET') && !s.includes('dept-secret'));
+  assert.ok(
+    !s.includes('SECRET-TITLE') && !s.includes('DEPT-SECRET') && !s.includes('dept-secret')
+  );
 });
 
 test('confirmed MWA Programs is public even if stored private', () => {
-  const p = projectPublicEvent(raw({ visibility: 'private', departmentName: 'MWA Programs' }), 'e1', null);
+  const p = projectPublicEvent(
+    raw({ visibility: 'private', departmentName: 'MWA Programs' }),
+    'e1',
+    null
+  );
   assert.equal(p.masked, false);
   assert.equal(p.visibility, 'public');
 });

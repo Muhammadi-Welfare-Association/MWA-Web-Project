@@ -84,7 +84,9 @@ export function parseArgs(argv = []) {
     if (arg.startsWith('--env=')) {
       options.env = arg.slice('--env='.length).trim().toLowerCase();
     } else if (arg === '--env' && argv[i + 1]) {
-      options.env = String(argv[i + 1]).trim().toLowerCase();
+      options.env = String(argv[i + 1])
+        .trim()
+        .toLowerCase();
       i += 1;
     } else if (arg === '--force') {
       options.force = true;
@@ -191,11 +193,19 @@ export function validateEnvValues(values, mode) {
     if (isPlaceholderOrEmpty(val)) {
       errors.push(`${key} is missing or uses an unconfigured placeholder.`);
     } else if (isSyntheticDemoValue(key, val)) {
-      errors.push(`${key} contains a synthetic demo-mwa test value, which is not valid for --env=${mode}.`);
+      errors.push(
+        `${key} contains a synthetic demo-mwa test value, which is not valid for --env=${mode}.`
+      );
     }
   }
-  if ((mode === 'local' || mode === 'prod') && values.VITE_FIREBASE_PROJECT_ID && values.VITE_FIREBASE_PROJECT_ID.trim() !== CANONICAL_PROJECT_ID) {
-    errors.push(`VITE_FIREBASE_PROJECT_ID does not match canonical project (${CANONICAL_PROJECT_ID}).`);
+  if (
+    (mode === 'local' || mode === 'prod') &&
+    values.VITE_FIREBASE_PROJECT_ID &&
+    values.VITE_FIREBASE_PROJECT_ID.trim() !== CANONICAL_PROJECT_ID
+  ) {
+    errors.push(
+      `VITE_FIREBASE_PROJECT_ID does not match canonical project (${CANONICAL_PROJECT_ID}).`
+    );
   }
   return errors;
 }
@@ -218,19 +228,28 @@ function commandOnPath(cmd, env = process.env) {
   if (process.platform === 'win32') {
     const res = spawnSync('where.exe', [`${cmd}.cmd`], { encoding: 'utf8', env });
     if (res.status === 0) {
-      const firstCmd = (res.stdout || '').split(/\r?\n/).map(s => s.trim()).find(Boolean);
+      const firstCmd = (res.stdout || '')
+        .split(/\r?\n/)
+        .map((s) => s.trim())
+        .find(Boolean);
       if (firstCmd) return firstCmd;
     }
     const resExe = spawnSync('where.exe', [`${cmd}.exe`], { encoding: 'utf8', env });
     if (resExe.status === 0) {
-      const firstExe = (resExe.stdout || '').split(/\r?\n/).map(s => s.trim()).find(Boolean);
+      const firstExe = (resExe.stdout || '')
+        .split(/\r?\n/)
+        .map((s) => s.trim())
+        .find(Boolean);
       if (firstExe) return firstExe;
     }
     return null;
   }
   const res = spawnSync('which', [cmd], { encoding: 'utf8', env });
   if (res.status !== 0) return null;
-  const first = (res.stdout || '').split(/\r?\n/).map(s => s.trim()).find(Boolean);
+  const first = (res.stdout || '')
+    .split(/\r?\n/)
+    .map((s) => s.trim())
+    .find(Boolean);
   return first || null;
 }
 
@@ -279,7 +298,9 @@ export async function ensureStandaloneFirebaseCli({
 
   if (!verified) {
     const url = `https://github.com/firebase/firebase-tools/releases/download/${FIREBASE_TOOLS_VERSION}/${spec.asset}`;
-    log(`[firebase-cli] Downloading standalone firebase-tools ${FIREBASE_TOOLS_VERSION} (${spec.asset})...`);
+    log(
+      `[firebase-cli] Downloading standalone firebase-tools ${FIREBASE_TOOLS_VERSION} (${spec.asset})...`
+    );
     const response = await fetcher(url, { redirect: 'follow' });
     if (!response.ok || !response.body) {
       throw new Error(`Failed to download standalone firebase-tools (HTTP ${response.status}).`);
@@ -305,7 +326,7 @@ export async function ensureStandaloneFirebaseCli({
     `const rawBin = ${JSON.stringify(rawBinPath)};`,
     'const args = process.argv.slice(2);',
     "const rewritten = args[0] === 'emulators:exec'",
-    "  ? args.map(a => a.startsWith('node ') ? `\"${process.execPath}\" ${a.slice(5)}` : a)",
+    '  ? args.map(a => a.startsWith(\'node \') ? `"${process.execPath}" ${a.slice(5)}` : a)',
     '  : args;',
     "const res = spawnSync(rawBin, rewritten, { stdio: 'inherit' });",
     'if (res.error) { console.error(res.error.message); process.exit(1); }',
@@ -343,7 +364,9 @@ export async function ensureStandaloneFirebaseCli({
     process.env.PATH = `${binDir}${pathSep}${process.env.PATH || ''}`;
   }
 
-  log(`[firebase-cli] Verified standalone firebase-tools ${FIREBASE_TOOLS_VERSION} (SHA-256 OK) at ${cliEntry}`);
+  log(
+    `[firebase-cli] Verified standalone firebase-tools ${FIREBASE_TOOLS_VERSION} (SHA-256 OK) at ${cliEntry}`
+  );
   return rawBinPath;
 }
 
@@ -362,7 +385,12 @@ function runFirebaseJsonCommand(firebaseBinary, args) {
   } else if (process.platform === 'win32') {
     res = spawnSync(
       process.env.ComSpec || 'cmd.exe',
-      ['/d', '/s', '/c', `npx firebase-tools@${FIREBASE_TOOLS_VERSION.slice(1)} ${args.join(' ')} --json --non-interactive`],
+      [
+        '/d',
+        '/s',
+        '/c',
+        `npx firebase-tools@${FIREBASE_TOOLS_VERSION.slice(1)} ${args.join(' ')} --json --non-interactive`
+      ],
       { encoding: 'utf8' }
     );
   } else {
@@ -431,8 +459,7 @@ export async function fetchCanonicalFirebaseWebConfig({
   if (!Array.isArray(apps) || !apps.length) {
     throw new Error(`No Firebase Web Apps found in project ${CANONICAL_PROJECT_ID}.`);
   }
-  const targetApp =
-    apps.find(app => app.displayName === CANONICAL_WEB_APP_NAME) || apps[0];
+  const targetApp = apps.find((app) => app.displayName === CANONICAL_WEB_APP_NAME) || apps[0];
 
   const sdkResult = runFirebaseJsonCommand(firebaseBinary, [
     'apps:sdkconfig',
@@ -463,7 +490,9 @@ export async function fetchCanonicalFirebaseWebConfig({
 
   return {
     VITE_FIREBASE_API_KEY: String(sdk.apiKey).trim(),
-    VITE_FIREBASE_AUTH_DOMAIN: String(sdk.authDomain || `${CANONICAL_PROJECT_ID}.firebaseapp.com`).trim(),
+    VITE_FIREBASE_AUTH_DOMAIN: String(
+      sdk.authDomain || `${CANONICAL_PROJECT_ID}.firebaseapp.com`
+    ).trim(),
     VITE_FIREBASE_PROJECT_ID: String(sdk.projectId || CANONICAL_PROJECT_ID).trim(),
     VITE_FIREBASE_STORAGE_BUCKET: String(sdk.storageBucket || '').trim(),
     VITE_FIREBASE_MESSAGING_SENDER_ID: String(sdk.messagingSenderId || '').trim(),
@@ -484,7 +513,7 @@ function checkRuntimeVersions({ repoRoot, log }) {
   if (currentMajor !== expectedMajor) {
     log(
       `[warn] Running Node v${process.versions.node}, whereas .nvmrc / Cloud Functions target Node ${expectedMajor}. ` +
-      `To align locally, run: nvm install ${expectedMajor} && nvm use ${expectedMajor}`
+        `To align locally, run: nvm install ${expectedMajor} && nvm use ${expectedMajor}`
     );
   } else {
     log(`[runtime] Node v${process.versions.node} matches target Node ${expectedMajor}.`);
@@ -494,13 +523,17 @@ function checkRuntimeVersions({ repoRoot, log }) {
   const javaOut = `${javaCheck.stdout || ''}\n${javaCheck.stderr || ''}`;
   const versionMatch = javaOut.match(/version "(\d+)/i);
   if (javaCheck.status !== 0 || !versionMatch) {
-    log(`[warn] Java runtime not detected on PATH (Java ${MIN_JAVA_MAJOR}+ is required only for local Firebase Firestore/Auth emulators).`);
+    log(
+      `[warn] Java runtime not detected on PATH (Java ${MIN_JAVA_MAJOR}+ is required only for local Firebase Firestore/Auth emulators).`
+    );
   } else {
     const javaMajor = Number.parseInt(versionMatch[1], 10);
     if (javaMajor < MIN_JAVA_MAJOR) {
       log(`[warn] Java ${javaMajor} detected; Firebase Emulators require Java ${MIN_JAVA_MAJOR}+.`);
     } else {
-      log(`[runtime] Java ${javaMajor} detected (satisfies Java ${MIN_JAVA_MAJOR}+ emulator requirement).`);
+      log(
+        `[runtime] Java ${javaMajor} detected (satisfies Java ${MIN_JAVA_MAJOR}+ emulator requirement).`
+      );
     }
   }
 }
@@ -519,18 +552,36 @@ function ensurePackagesAndGeneratedRuntime({ repoRoot, skipInstall, log }) {
     }
     log(`[deps] Installing missing dependencies in ${relDir} via npm ci...`);
     const npmCmd = process.platform === 'win32' ? 'npm.cmd' : 'npm';
-    const res = spawnSync(npmCmd, ['ci'], { cwd: pkgDir, stdio: 'inherit', shell: process.platform === 'win32' });
+    const res = spawnSync(npmCmd, ['ci'], {
+      cwd: pkgDir,
+      stdio: 'inherit',
+      shell: process.platform === 'win32'
+    });
     if (res.status !== 0) {
       throw new Error(`npm ci failed in ${relDir} (exit ${res.status ?? 1}).`);
     }
   }
 
-  const generatedRuntime = path.join(repoRoot, 'Website', 'functions', 'generated', 'calendar-runtime.cjs');
+  const generatedRuntime = path.join(
+    repoRoot,
+    'Website',
+    'functions',
+    'generated',
+    'calendar-runtime.cjs'
+  );
   const syncScript = path.join(repoRoot, 'Website', 'sync-ai-calendar.mjs');
   const websiteNm = path.join(repoRoot, 'Website', 'node_modules');
-  if (!fs.existsSync(generatedRuntime) && fs.existsSync(syncScript) && fs.existsSync(websiteNm) && !skipInstall) {
+  if (
+    !fs.existsSync(generatedRuntime) &&
+    fs.existsSync(syncScript) &&
+    fs.existsSync(websiteNm) &&
+    !skipInstall
+  ) {
     log('[deps] Generating Website/functions/generated/calendar-runtime.cjs...');
-    const res = spawnSync(process.execPath, [syncScript], { cwd: path.join(repoRoot, 'Website'), stdio: 'inherit' });
+    const res = spawnSync(process.execPath, [syncScript], {
+      cwd: path.join(repoRoot, 'Website'),
+      stdio: 'inherit'
+    });
     if (res.status !== 0) {
       throw new Error('Failed to generate Website/functions/generated/calendar-runtime.cjs.');
     }
@@ -569,7 +620,9 @@ export async function runSetupEnv({
 } = {}) {
   const options = parseArgs(argv);
   if (options.help) {
-    log('Usage: npm run setup-env -- [--env=local|test|prod] [--force] [--check-only] [--skip-install] [--with-firebase-cli|--skip-firebase-cli]');
+    log(
+      'Usage: npm run setup-env -- [--env=local|test|prod] [--force] [--check-only] [--skip-install] [--with-firebase-cli|--skip-firebase-cli]'
+    );
     return { mode: 'help' };
   }
 
@@ -589,11 +642,16 @@ export async function runSetupEnv({
   const existingFirebasePath = commandOnPath('firebase', env);
   const shouldEnsureFirebase =
     options.withFirebaseCli === true ||
-    (options.withFirebaseCli === null && mode === 'local' && !options.skipInstall && !options.checkOnly && !existingFirebasePath);
+    (options.withFirebaseCli === null &&
+      mode === 'local' &&
+      !options.skipInstall &&
+      !options.checkOnly &&
+      !existingFirebasePath);
 
   if (existingFirebasePath) {
     log(`[firebase-cli] Found firebase on PATH (${existingFirebasePath}).`);
-    firebaseBinary = cachedRawBin && fs.existsSync(cachedRawBin) ? cachedRawBin : existingFirebasePath;
+    firebaseBinary =
+      cachedRawBin && fs.existsSync(cachedRawBin) ? cachedRawBin : existingFirebasePath;
   } else if (shouldEnsureFirebase) {
     firebaseBinary = await installFirebaseCli({ platform, homeDir, log });
   }
@@ -611,23 +669,36 @@ export async function runSetupEnv({
 
   for (const key of REQUIRED_VITE_KEYS) {
     const fromEnv = typeof env[key] === 'string' ? env[key].trim() : '';
-    if (!isPlaceholderOrEmpty(fromEnv) && !(mode !== 'test' && isSyntheticDemoValue(key, fromEnv))) {
+    if (
+      !isPlaceholderOrEmpty(fromEnv) &&
+      !(mode !== 'test' && isSyntheticDemoValue(key, fromEnv))
+    ) {
       resolved[key] = fromEnv;
       continue;
     }
-    const fromFile = typeof existingFileValues[key] === 'string' ? existingFileValues[key].trim() : '';
-    if (!isPlaceholderOrEmpty(fromFile) && !(mode !== 'test' && isSyntheticDemoValue(key, fromFile))) {
+    const fromFile =
+      typeof existingFileValues[key] === 'string' ? existingFileValues[key].trim() : '';
+    if (
+      !isPlaceholderOrEmpty(fromFile) &&
+      !(mode !== 'test' && isSyntheticDemoValue(key, fromFile))
+    ) {
       resolved[key] = fromFile;
     }
   }
 
-  const missingKeysBeforeFetch = REQUIRED_VITE_KEYS.filter(key => {
+  const missingKeysBeforeFetch = REQUIRED_VITE_KEYS.filter((key) => {
     if (mode === 'test' && key === 'VITE_FIREBASE_APPCHECK_SITE_KEY') return false;
     return isPlaceholderOrEmpty(resolved[key]);
   });
 
-  if (missingKeysBeforeFetch.length > 0 && (mode === 'local' || mode === 'prod') && !options.checkOnly) {
-    log(`[setup-env] Fetching missing public Firebase Web SDK & App Check keys for "${CANONICAL_WEB_APP_NAME}" (${CANONICAL_PROJECT_ID})...`);
+  if (
+    missingKeysBeforeFetch.length > 0 &&
+    (mode === 'local' || mode === 'prod') &&
+    !options.checkOnly
+  ) {
+    log(
+      `[setup-env] Fetching missing public Firebase Web SDK & App Check keys for "${CANONICAL_WEB_APP_NAME}" (${CANONICAL_PROJECT_ID})...`
+    );
     const remote = await fetchRemoteConfig({ firebaseBinary, homeDir, env });
     for (const key of REQUIRED_VITE_KEYS) {
       if (isPlaceholderOrEmpty(resolved[key]) && !isPlaceholderOrEmpty(remote[key])) {
@@ -636,7 +707,10 @@ export async function runSetupEnv({
     }
   } else if (mode === 'test') {
     for (const key of REQUIRED_VITE_KEYS) {
-      if (resolved[key] === undefined || (key !== 'VITE_FIREBASE_APPCHECK_SITE_KEY' && isPlaceholderOrEmpty(resolved[key]))) {
+      if (
+        resolved[key] === undefined ||
+        (key !== 'VITE_FIREBASE_APPCHECK_SITE_KEY' && isPlaceholderOrEmpty(resolved[key]))
+      ) {
         resolved[key] = SYNTHETIC_TEST_ENV[key];
       }
     }
@@ -650,7 +724,9 @@ export async function runSetupEnv({
         : mode === 'prod'
           ? 'Production builds require all real VITE_FIREBASE_* and VITE_FIREBASE_APPCHECK_SITE_KEY variables.'
           : 'Check your test environment variables.';
-    throw new Error(`Environment validation failed (--env=${mode}):\n  - ${validationErrors.join('\n  - ')}\n  ${hint}`);
+    throw new Error(
+      `Environment validation failed (--env=${mode}):\n  - ${validationErrors.join('\n  - ')}\n  ${hint}`
+    );
   }
 
   const targets = [
@@ -672,7 +748,13 @@ export async function runSetupEnv({
     log(`  ${key}=${redactStatus(key, resolved[key])}`);
   }
 
-  return { mode, targets, redactedSummary: Object.fromEntries(REQUIRED_VITE_KEYS.map(k => [k, redactStatus(k, resolved[k])])) };
+  return {
+    mode,
+    targets,
+    redactedSummary: Object.fromEntries(
+      REQUIRED_VITE_KEYS.map((k) => [k, redactStatus(k, resolved[k])])
+    )
+  };
 }
 
 const isDirectExecution = (() => {
@@ -685,7 +767,7 @@ const isDirectExecution = (() => {
 })();
 
 if (isDirectExecution) {
-  runSetupEnv().catch(err => {
+  runSetupEnv().catch((err) => {
     console.error(`[setup-env] ERROR: ${err.message}`);
     process.exit(1);
   });

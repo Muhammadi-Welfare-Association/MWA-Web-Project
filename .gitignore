@@ -1,7 +1,11 @@
 /*
 !/.gitignore
 !/.nvmrc
+!/.editorconfig
+!/.prettierrc.json
+!/.prettierignore
 !/package.json
+!/package-lock.json
 !/README.md
 !/scripts/
 !/scripts/**

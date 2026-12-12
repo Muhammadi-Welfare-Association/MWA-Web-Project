@@ -1,2 +1,44 @@
-const form=document.querySelector('#contact-form');
-if(form){let requestId='',signature='';form.onsubmit=async event=>{event.preventDefault();const button=form.querySelector('button[type="submit"],button'),status=document.querySelector('#contact-status');const value={name:form.querySelector('#name').value,email:form.querySelector('#email').value,topic:form.querySelector('#topic').value,message:form.querySelector('#message').value,website:form.querySelector('[name="website"]')?.value||''};const next=JSON.stringify(value);if(next!==signature){signature=next;requestId=crypto.randomUUID()}button.disabled=true;status.textContent='Sending your enquiry…';try{const response=await fetch('/api/enquiries/submit',{method:'POST',headers:{'Content-Type':'application/json'},body:JSON.stringify({...value,requestId})});const data=await response.json();if(!response.ok)throw Error(data.error||'Your enquiry could not be sent. Please try again.');status.textContent=`Thank you. Your enquiry has been received. Reference: ${data.reference}. Our team will respond by email.`;form.reset();requestId='';signature='';}catch(error){status.textContent=error.message||'Could not connect. Please try again or email info@muhammadiwelfare.org.au.'}finally{button.disabled=false}};}
+const form = document.querySelector('#contact-form');
+if (form) {
+  let requestId = '',
+    signature = '';
+  form.onsubmit = async (event) => {
+    event.preventDefault();
+    const button = form.querySelector('button[type="submit"],button'),
+      status = document.querySelector('#contact-status');
+    const value = {
+      name: form.querySelector('#name').value,
+      email: form.querySelector('#email').value,
+      topic: form.querySelector('#topic').value,
+      message: form.querySelector('#message').value,
+      website: form.querySelector('[name="website"]')?.value || ''
+    };
+    const next = JSON.stringify(value);
+    if (next !== signature) {
+      signature = next;
+      requestId = crypto.randomUUID();
+    }
+    button.disabled = true;
+    status.textContent = 'Sending your enquiry…';
+    try {
+      const response = await fetch('/api/enquiries/submit', {
+        method: 'POST',
+        headers: { 'Content-Type': 'application/json' },
+        body: JSON.stringify({ ...value, requestId })
+      });
+      const data = await response.json();
+      if (!response.ok)
+        throw Error(data.error || 'Your enquiry could not be sent. Please try again.');
+      status.textContent = `Thank you. Your enquiry has been received. Reference: ${data.reference}. Our team will respond by email.`;
+      form.reset();
+      requestId = '';
+      signature = '';
+    } catch (error) {
+      status.textContent =
+        error.message ||
+        'Could not connect. Please try again or email info@muhammadiwelfare.org.au.';
+    } finally {
+      button.disabled = false;
+    }
+  };
+}

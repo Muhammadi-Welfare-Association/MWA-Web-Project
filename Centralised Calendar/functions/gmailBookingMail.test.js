@@ -1,6 +1,12 @@
 const test = require('node:test');
 const assert = require('node:assert/strict');
-const { DEFAULT_MAILBOX, mailboxAddress, gmailSecrets, resetTokenCache, sendBookingGmail } = require('./gmailBookingMail');
+const {
+  DEFAULT_MAILBOX,
+  mailboxAddress,
+  gmailSecrets,
+  resetTokenCache,
+  sendBookingGmail
+} = require('./gmailBookingMail');
 
 const SYNTHETIC_CREDS = {
   clientId: 'synthetic.apps.googleusercontent.com',
@@ -10,7 +16,7 @@ const SYNTHETIC_CREDS = {
 
 test('booking Gmail defines Secret Manager OAuth params and fails closed when unconfigured without network', async () => {
   assert.deepEqual(
-    gmailSecrets.map(s => s.name),
+    gmailSecrets.map((s) => s.name),
     ['GMAIL_OAUTH_CLIENT_ID', 'GMAIL_OAUTH_CLIENT_SECRET', 'GMAIL_OAUTH_REFRESH_TOKEN']
   );
   resetTokenCache();
@@ -21,7 +27,12 @@ test('booking Gmail defines Secret Manager OAuth params and fails closed when un
   ]) {
     const result = await sendBookingGmail(
       { to: 'fixture@example.invalid' },
-      { creds, fetcher: () => { throw Error('must not call'); } }
+      {
+        creds,
+        fetcher: () => {
+          throw Error('must not call');
+        }
+      }
     );
     assert.deepEqual(result, { sent: false, reason: 'not-configured' });
   }
@@ -29,11 +40,15 @@ test('booking Gmail defines Secret Manager OAuth params and fails closed when un
 
 test('booking Gmail sends from dedicated service mailbox, preserves reply-to/HTML/ICS and caches access token in memory', async () => {
   resetTokenCache();
-  let tokenCalls = 0, sendCalls = 0;
+  let tokenCalls = 0,
+    sendCalls = 0;
   const fetcher = async (url, options) => {
     if (String(url) === 'https://oauth2.googleapis.com/token') {
       tokenCalls++;
-      return { ok: true, json: async () => ({ access_token: 'synthetic-access', expires_in: 3600 }) };
+      return {
+        ok: true,
+        json: async () => ({ access_token: 'synthetic-access', expires_in: 3600 })
+      };
     }
     sendCalls++;
     assert.match(String(url), /messages\/send$/);
@@ -50,7 +65,13 @@ test('booking Gmail sends from dedicated service mailbox, preserves reply-to/HTM
     subject: 'Booking Confirmed',
     text: 'Fixture',
     html: '<p>Fixture</p>',
-    attachments: [{ filename: 'event.ics', content: 'BEGIN:VCALENDAR\r\nEND:VCALENDAR', contentType: 'text/calendar' }]
+    attachments: [
+      {
+        filename: 'event.ics',
+        content: 'BEGIN:VCALENDAR\r\nEND:VCALENDAR',
+        contentType: 'text/calendar'
+      }
+    ]
   };
   const first = await sendBookingGmail(msg, { creds: SYNTHETIC_CREDS, fetcher, now: 1000 });
   const second = await sendBookingGmail(msg, { creds: SYNTHETIC_CREDS, fetcher, now: 2000 });
@@ -102,7 +123,10 @@ test('expired send windows stop before OAuth or Gmail sends', async () => {
     {
       creds: SYNTHETIC_CREDS,
       notAfter: Date.now() - 1,
-      fetcher: async () => { calls++; throw Error('must not call'); }
+      fetcher: async () => {
+        calls++;
+        throw Error('must not call');
+      }
     }
   );
   assert.equal(result.reason, 'send-window-expired');
@@ -113,10 +137,10 @@ test('expired send windows stop before OAuth or Gmail sends', async () => {
     {
       creds: SYNTHETIC_CREDS,
       notAfter: Date.now() + 20,
-      fetcher: async url => {
+      fetcher: async (url) => {
         calls++;
         assert.match(String(url), /oauth2\.googleapis\.com/);
-        await new Promise(resolve => setTimeout(resolve, 35));
+        await new Promise((resolve) => setTimeout(resolve, 35));
         return { ok: true, json: async () => ({ access_token: 'synthetic', expires_in: 3600 }) };
       }
     }

@@ -1,31 +1,39 @@
-import {permittedModules,accessActive} from '@mwa/access';
-import {recordActivity} from '../services/auditService.js';
+import { permittedModules, accessActive } from '@mwa/access';
+import { recordActivity } from '../services/auditService.js';
 import { createContext, useContext, useEffect, useRef, useState } from 'react';
 import {
-  GoogleAuthProvider, linkWithCredential, onAuthStateChanged, signInWithCredential,
-  signInWithEmailAndPassword, signInWithPopup, signInWithRedirect, signOut
+  GoogleAuthProvider,
+  linkWithCredential,
+  onAuthStateChanged,
+  signInWithCredential,
+  signInWithEmailAndPassword,
+  signInWithPopup,
+  signInWithRedirect,
+  signOut
 } from 'firebase/auth';
 import { doc, onSnapshot } from 'firebase/firestore';
 import { auth, db, firebaseConfigured } from '../firebase/firebase';
 import { syncAdminAccess } from '../services/adminTeamService';
-import {createAdminSessionCheck,sessionIdentity} from '../utils/adminSessionCheck.mjs';
+import { createAdminSessionCheck, sessionIdentity } from '../utils/adminSessionCheck.mjs';
 
 const AuthContext = createContext(null);
 
 export const OWNER_EMAIL = 'admin@muhammadiwelfare.org.au';
 
 const DENIED_MESSAGES = {
-  'not-listed': 'This account is not on the MWA admin team list. Ask the Super Admin to add your email.',
-  'unverified-email': 'This account’s email address is not verified. Use Sign in with Google instead.',
+  'not-listed':
+    'This account is not on the MWA admin team list. Ask the Super Admin to add your email.',
+  'unverified-email':
+    'This account’s email address is not verified. Use Sign in with Google instead.',
   'no-email': 'This account has no email address, so it cannot be checked against the admin list.',
   'password-disabled': 'Email/password sign-in has been turned off. Use Sign in with Google.'
 };
 
 export function AuthProvider({ children }) {
   const [user, setUser] = useState(null);
-  const [isResponseViewer,setResponseViewer]=useState(false);
-  const [teamState,setTeamState]=useState({email:'',entry:null});
-  const [clock,setClock]=useState(Date.now());
+  const [isResponseViewer, setResponseViewer] = useState(false);
+  const [teamState, setTeamState] = useState({ email: '', entry: null });
+  const [clock, setClock] = useState(Date.now());
   const [profile, setProfile] = useState(null); // users/{uid} doc, has .role
   const [loading, setLoading] = useState(true);
   const [syncing, setSyncing] = useState(false);
@@ -38,13 +46,16 @@ export function AuthProvider({ children }) {
   const hadSession = useRef(false);
   const sessionGeneration = useRef(0);
   const bootstrapCheck = useRef(null);
-  if (!bootstrapCheck.current) bootstrapCheck.current = createAdminSessionCheck(() => auth.currentUser, syncAdminAccess);
+  if (!bootstrapCheck.current)
+    bootstrapCheck.current = createAdminSessionCheck(() => auth.currentUser, syncAdminAccess);
 
   useEffect(() => {
     if (window.self !== window.top) return;
-    const check = user => bootstrapCheck.current(user);
+    const check = (user) => bootstrapCheck.current(user);
     window.mwaAdminAccessCheck = check;
-    return () => { if (window.mwaAdminAccessCheck === check) delete window.mwaAdminAccessCheck; };
+    return () => {
+      if (window.mwaAdminAccessCheck === check) delete window.mwaAdminAccessCheck;
+    };
   }, []);
 
   useEffect(() => {
@@ -55,8 +66,18 @@ export function AuthProvider({ children }) {
     const unsubAuth = onAuthStateChanged(auth, (u) => {
       sessionGeneration.current++;
       const signedOut = hadSession.current && !u;
-      setUser(u);setResponseViewer(false);setProfile(null);setLoading(!!u);setSyncing(false);
-      if(signedOut){hadSession.current=false;setAuthError(current=>current||'Your session has ended. Sign in again to continue in this workspace.');}
+      setUser(u);
+      setResponseViewer(false);
+      setProfile(null);
+      setLoading(!!u);
+      setSyncing(false);
+      if (signedOut) {
+        hadSession.current = false;
+        setAuthError(
+          (current) =>
+            current || 'Your session has ended. Sign in again to continue in this workspace.'
+        );
+      }
       if (!u) {
         bootstrapCheck.current.reset();
         syncedUid.current = null;
@@ -64,46 +85,71 @@ export function AuthProvider({ children }) {
         setLoading(false);
       }
     });
-    return () => {sessionGeneration.current++;syncedUid.current=null;unsubAuth();};
+    return () => {
+      sessionGeneration.current++;
+      syncedUid.current = null;
+      unsubAuth();
+    };
   }, []);
 
   // Public flag: hides the email/password form once the owner has signed in with Google.
   useEffect(() => {
     if (!firebaseConfigured) return undefined;
-    const onAdminLoginRoute = typeof window !== 'undefined' && (
-      window.location.pathname.startsWith('/admin') ||
-      window.location.search.includes('admin')
-    );
+    const onAdminLoginRoute =
+      typeof window !== 'undefined' &&
+      (window.location.pathname.startsWith('/admin') || window.location.search.includes('admin'));
     if (!user && !onAdminLoginRoute) return undefined;
-    return onSnapshot(doc(db, 'calendarSettings', 'auth'),
-      snap => setPasswordLoginDisabled(snap.exists() && snap.data().passwordLoginDisabled === true),
-      () => setPasswordLoginDisabled(false));
+    return onSnapshot(
+      doc(db, 'calendarSettings', 'auth'),
+      (snap) =>
+        setPasswordLoginDisabled(snap.exists() && snap.data().passwordLoginDisabled === true),
+      () => setPasswordLoginDisabled(false)
+    );
   }, [user]);
 
-  async function runSync(quiet=false) {
-    const checkedUser=auth.currentUser,generation=sessionGeneration.current,identity=sessionIdentity(checkedUser);
-    const current=()=>sessionGeneration.current===generation&&sessionIdentity(auth.currentUser)===identity;
-    if(!checkedUser)return;
-    if(!quiet)setSyncing(true);
+  async function runSync(quiet = false) {
+    const checkedUser = auth.currentUser,
+      generation = sessionGeneration.current,
+      identity = sessionIdentity(checkedUser);
+    const current = () =>
+      sessionGeneration.current === generation && sessionIdentity(auth.currentUser) === identity;
+    if (!checkedUser) return;
+    if (!quiet) setSyncing(true);
     try {
       let parentCheck;
-      if(!quiet&&window.self!==window.top){
-        try{parentCheck=window.parent.mwaAdminAccessCheck;}catch{/* A separately hosted frame must check its own session. */}
+      if (!quiet && window.self !== window.top) {
+        try {
+          parentCheck = window.parent.mwaAdminAccessCheck;
+        } catch {
+          /* A separately hosted frame must check its own session. */
+        }
       }
-      const res = await (quiet?syncAdminAccess():parentCheck?parentCheck(checkedUser):bootstrapCheck.current(checkedUser));
-      if(!current())return;
-      if(res?.viewer){setResponseViewer(true);setAuthError('');hadSession.current=true;}
-      else if (res && res.admin === false) {
+      const res = await (quiet
+        ? syncAdminAccess()
+        : parentCheck
+          ? parentCheck(checkedUser)
+          : bootstrapCheck.current(checkedUser));
+      if (!current()) return;
+      if (res?.viewer) {
+        setResponseViewer(true);
+        setAuthError('');
+        hadSession.current = true;
+      } else if (res && res.admin === false) {
         setAuthError(DENIED_MESSAGES[res.reason] || DENIED_MESSAGES['not-listed']);
         await signOut(auth);
       } else {
-        setResponseViewer(false);setAuthError('');
+        setResponseViewer(false);
+        setAuthError('');
       }
     } catch (error) {
       // If the check itself fails (e.g. offline), fall back to the stored role; rules still enforce it.
-      if(current())console.error('Admin session check failed; current stored access remains subject to rules.',error);
+      if (current())
+        console.error(
+          'Admin session check failed; current stored access remains subject to rules.',
+          error
+        );
     } finally {
-      if(current())setSyncing(false);
+      if (current()) setSyncing(false);
     }
   }
 
@@ -116,28 +162,43 @@ export function AuthProvider({ children }) {
 
   useEffect(() => {
     if (!user) return undefined;
-    const unsub = onSnapshot(doc(db, 'users', user.uid), (snap) => {
-      if(auth.currentUser?.uid!==user.uid)return;
-      setProfile(snap.exists() ? snap.data() : null);
-      setLoading(false);
-    }, () => setLoading(false));
+    const unsub = onSnapshot(
+      doc(db, 'users', user.uid),
+      (snap) => {
+        if (auth.currentUser?.uid !== user.uid) return;
+        setProfile(snap.exists() ? snap.data() : null);
+        setLoading(false);
+      },
+      () => setLoading(false)
+    );
     return unsub;
   }, [user]);
 
-  useEffect(()=>{if(!isResponseViewer)return;const timer=setInterval(()=>runSync(true),30000);return()=>clearInterval(timer);},[isResponseViewer,user?.uid]);
-  const email=(user?.email||'').toLowerCase();
-  useEffect(()=>{
-    if(!user||!email)return;
-    return onSnapshot(doc(db,'adminAllowlist',email),snap=>setTeamState({email,entry:snap.exists()?snap.data():null}),()=>setTeamState({email,entry:null}));
-  },[user?.uid,email]);
-  const teamEntry=teamState.email===email?teamState.entry:null;
-  useEffect(()=>{
-    const raw=teamEntry?.accessExpiresAt;
-    const until=raw?.toMillis?raw.toMillis():new Date(raw).getTime();
-    if(!raw||!Number.isFinite(until)||until<=Date.now())return;
-    const timer=setTimeout(()=>setClock(Date.now()),Math.min(2147483647,until-Date.now()+20));
-    return()=>clearTimeout(timer);
-  },[teamEntry,clock]);
+  useEffect(() => {
+    if (!isResponseViewer) return;
+    const timer = setInterval(() => runSync(true), 30000);
+    return () => clearInterval(timer);
+  }, [isResponseViewer, user?.uid]);
+  const email = (user?.email || '').toLowerCase();
+  useEffect(() => {
+    if (!user || !email) return;
+    return onSnapshot(
+      doc(db, 'adminAllowlist', email),
+      (snap) => setTeamState({ email, entry: snap.exists() ? snap.data() : null }),
+      () => setTeamState({ email, entry: null })
+    );
+  }, [user?.uid, email]);
+  const teamEntry = teamState.email === email ? teamState.entry : null;
+  useEffect(() => {
+    const raw = teamEntry?.accessExpiresAt;
+    const until = raw?.toMillis ? raw.toMillis() : new Date(raw).getTime();
+    if (!raw || !Number.isFinite(until) || until <= Date.now()) return;
+    const timer = setTimeout(
+      () => setClock(Date.now()),
+      Math.min(2147483647, until - Date.now() + 20)
+    );
+    return () => clearTimeout(timer);
+  }, [teamEntry, clock]);
   const login = (email, password) => {
     setAuthError('');
     return signInWithEmailAndPassword(auth, email, password);
@@ -151,7 +212,10 @@ export function AuthProvider({ children }) {
     try {
       return await signInWithPopup(auth, provider);
     } catch (err) {
-      if (err?.code === 'auth/popup-blocked' || err?.code === 'auth/operation-not-supported-in-this-environment') {
+      if (
+        err?.code === 'auth/popup-blocked' ||
+        err?.code === 'auth/operation-not-supported-in-this-environment'
+      ) {
         return signInWithRedirect(auth, provider);
       }
       if (err?.code === 'auth/account-exists-with-different-credential') {
@@ -193,35 +257,79 @@ export function AuthProvider({ children }) {
   };
 
   const cancelGoogleLink = () => setPendingLink(null);
-  const clearAdminWorkspace=()=>{sessionGeneration.current++;bootstrapCheck.current.reset();setUser(null);setResponseViewer(false);setProfile(null);setTeamState({email:'',entry:null});setPendingLink(null);setLoading(false);setSyncing(false);};
-  useEffect(()=>{
-    const receiveSignOut=event=>{if(event.key!=='mwa-admin-signout'||!event.newValue)return;clearAdminWorkspace();signOut(auth).then(()=>window.top.location.replace('/')).catch(()=>window.top.location.replace('/'));};
-    window.addEventListener('storage',receiveSignOut);
-    return()=>window.removeEventListener('storage',receiveSignOut);
-  },[]);
+  const clearAdminWorkspace = () => {
+    sessionGeneration.current++;
+    bootstrapCheck.current.reset();
+    setUser(null);
+    setResponseViewer(false);
+    setProfile(null);
+    setTeamState({ email: '', entry: null });
+    setPendingLink(null);
+    setLoading(false);
+    setSyncing(false);
+  };
+  useEffect(() => {
+    const receiveSignOut = (event) => {
+      if (event.key !== 'mwa-admin-signout' || !event.newValue) return;
+      clearAdminWorkspace();
+      signOut(auth)
+        .then(() => window.top.location.replace('/'))
+        .catch(() => window.top.location.replace('/'));
+    };
+    window.addEventListener('storage', receiveSignOut);
+    return () => window.removeEventListener('storage', receiveSignOut);
+  }, []);
   const logout = async () => {
     // Audit delivery must never delay or prevent ending the session.
-    void recordActivity('tools-automation','session.signout').catch(()=>{});
+    void recordActivity('tools-automation', 'session.signout').catch(() => {});
     clearAdminWorkspace();
-    try{localStorage.setItem('mwa-admin-signout',Date.now()+'-'+Math.random());}catch{}
+    try {
+      localStorage.setItem('mwa-admin-signout', Date.now() + '-' + Math.random());
+    } catch {}
     await signOut(auth);
     window.top.location.replace('/');
   };
-  const ownerIdentity=!!user?.emailVerified&&email===OWNER_EMAIL&&profile?.email?.toLowerCase()===email;
-  const provider=user?.providerData?.some(p=>p.providerId==='google.com')?'google.com':'password';
-  const boundTeamIdentity=!!teamEntry&&teamEntry.uid===user?.uid&&profile?.email?.toLowerCase()===email;
-  const isAdmin=user?.emailVerified===true && profile?.role==='admin' && (ownerIdentity||boundTeamIdentity) && !(passwordLoginDisabled&&provider==='password');
-  if(isAdmin)hadSession.current=true;
-  const isOwner=isAdmin&&ownerIdentity;
-  const accessExpired=!isOwner&&!accessActive(teamEntry);
-  const modules=permittedModules(email,teamEntry,isAdmin);
-  const canAccess=id=>modules.includes(id);
+  const ownerIdentity =
+    !!user?.emailVerified && email === OWNER_EMAIL && profile?.email?.toLowerCase() === email;
+  const provider = user?.providerData?.some((p) => p.providerId === 'google.com')
+    ? 'google.com'
+    : 'password';
+  const boundTeamIdentity =
+    !!teamEntry && teamEntry.uid === user?.uid && profile?.email?.toLowerCase() === email;
+  const isAdmin =
+    user?.emailVerified === true &&
+    profile?.role === 'admin' &&
+    (ownerIdentity || boundTeamIdentity) &&
+    !(passwordLoginDisabled && provider === 'password');
+  if (isAdmin) hadSession.current = true;
+  const isOwner = isAdmin && ownerIdentity;
+  const accessExpired = !isOwner && !accessActive(teamEntry);
+  const modules = permittedModules(email, teamEntry, isAdmin);
+  const canAccess = (id) => modules.includes(id);
 
   return (
-    <AuthContext.Provider value={{
-      user, profile, isAdmin, isResponseViewer, isOwner, modules, canAccess, accessExpired, accessExpiryDate:teamEntry?.accessExpiryDate||null, loading: loading || syncing || (!!user&&teamState.email!==email), login, loginWithGoogle, logout, authError,
-      passwordLoginDisabled, pendingLink, completeGoogleLink, cancelGoogleLink
-    }}>
+    <AuthContext.Provider
+      value={{
+        user,
+        profile,
+        isAdmin,
+        isResponseViewer,
+        isOwner,
+        modules,
+        canAccess,
+        accessExpired,
+        accessExpiryDate: teamEntry?.accessExpiryDate || null,
+        loading: loading || syncing || (!!user && teamState.email !== email),
+        login,
+        loginWithGoogle,
+        logout,
+        authError,
+        passwordLoginDisabled,
+        pendingLink,
+        completeGoogleLink,
+        cancelGoogleLink
+      }}
+    >
       {children}
     </AuthContext.Provider>
   );
@@ -234,4 +342,6 @@ export function useAuth() {
 }
 
 // Some shared booking views are also rendered outside the provider in isolated previews.
-export function useOptionalAuth(){return useContext(AuthContext);}
+export function useOptionalAuth() {
+  return useContext(AuthContext);
+}

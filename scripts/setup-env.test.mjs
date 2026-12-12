@@ -16,11 +16,20 @@ import {
 function makeTempRepo() {
   const root = fs.mkdtempSync(path.join(os.tmpdir(), 'mwa-setup-env-test-'));
   fs.writeFileSync(path.join(root, '.nvmrc'), '22\n', 'utf8');
-  for (const rel of ['Website', 'Website/functions', 'Centralised Calendar', 'Centralised Calendar/functions']) {
+  for (const rel of [
+    'Website',
+    'Website/functions',
+    'Centralised Calendar',
+    'Centralised Calendar/functions'
+  ]) {
     fs.mkdirSync(path.join(root, rel, 'node_modules'), { recursive: true });
   }
   fs.mkdirSync(path.join(root, 'Website', 'functions', 'generated'), { recursive: true });
-  fs.writeFileSync(path.join(root, 'Website', 'functions', 'generated', 'calendar-runtime.cjs'), '// stub\n', 'utf8');
+  fs.writeFileSync(
+    path.join(root, 'Website', 'functions', 'generated', 'calendar-runtime.cjs'),
+    '// stub\n',
+    'utf8'
+  );
   return root;
 }
 
@@ -76,7 +85,7 @@ test('runSetupEnv --env=test writes synthetic demo-mwa .env.local files with zer
         cliInstalled = true;
         return null;
       },
-      log: msg => logs.push(msg)
+      log: (msg) => logs.push(msg)
     });
 
     assert.equal(result.mode, 'test');
@@ -120,15 +129,25 @@ test('runSetupEnv --env=local populates .env.local from remote config, redacts l
           VITE_FUNCTIONS_REGION: 'australia-southeast1'
         };
       },
-      log: msg => logs.push(msg)
+      log: (msg) => logs.push(msg)
     });
 
     assert.equal(fetchCalls, 1);
     const joinedLogs = logs.join('\n');
-    assert.equal(joinedLogs.includes(sentinelApiKey), false, 'Logs must never contain API key value');
-    assert.equal(joinedLogs.includes(sentinelAppCheck), false, 'Logs must never contain App Check site key value');
+    assert.equal(
+      joinedLogs.includes(sentinelApiKey),
+      false,
+      'Logs must never contain API key value'
+    );
+    assert.equal(
+      joinedLogs.includes(sentinelAppCheck),
+      false,
+      'Logs must never contain App Check site key value'
+    );
 
-    const websiteEnv = parseEnvFile(fs.readFileSync(path.join(repoRoot, 'Website/.env.local'), 'utf8'));
+    const websiteEnv = parseEnvFile(
+      fs.readFileSync(path.join(repoRoot, 'Website/.env.local'), 'utf8')
+    );
     assert.equal(websiteEnv.VITE_FIREBASE_API_KEY, sentinelApiKey);
     assert.equal(websiteEnv.VITE_FIREBASE_APPCHECK_SITE_KEY, sentinelAppCheck);
 
@@ -187,7 +206,7 @@ test('runSetupEnv --env=prod fails closed on demo-mwa or missing App Check key a
       'prod'
     );
     assert.equal(
-      missingAppCheckErrors.some(e => e.includes('VITE_FIREBASE_APPCHECK_SITE_KEY')),
+      missingAppCheckErrors.some((e) => e.includes('VITE_FIREBASE_APPCHECK_SITE_KEY')),
       true
     );
 

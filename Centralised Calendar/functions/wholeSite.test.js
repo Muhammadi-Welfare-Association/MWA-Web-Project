@@ -8,8 +8,20 @@ const venues = [
   { id: 'G7Kxfjo7wDdERofCq85Z', name: 'Entire MWA Precinct', bufferMinutes: 300 },
   { id: 'c69SydJSMkqGkFcshr3o', name: 'Hall 2', bufferHours: 3 }
 ];
-const cricket = { id: 'c', status: 'confirmed', venueId: 'G7Kxfjo7wDdERofCq85Z', startAt: '2026-10-04T23:30:00.000Z', endAt: '2026-10-05T04:00:00.000Z' };
-const seminar = { id: 's', status: 'pending', venueId: 'MfpAG9IHIIeYxVyAIAvm', startAt: '2026-10-05T05:00:00.000Z', endAt: '2026-10-05T09:00:00.000Z' };
+const cricket = {
+  id: 'c',
+  status: 'confirmed',
+  venueId: 'G7Kxfjo7wDdERofCq85Z',
+  startAt: '2026-10-04T23:30:00.000Z',
+  endAt: '2026-10-05T04:00:00.000Z'
+};
+const seminar = {
+  id: 's',
+  status: 'pending',
+  venueId: 'MfpAG9IHIIeYxVyAIAvm',
+  startAt: '2026-10-05T05:00:00.000Z',
+  endAt: '2026-10-05T09:00:00.000Z'
+};
 
 test('legacy bufferMinutes falls back to hours; whole-site detection', () => {
   assert.equal(resolveBufferHours(venues[1]), 5);
@@ -25,9 +37,19 @@ test('screenshot scenario: Precinct booking conflicts with Main Hall seminar aft
 });
 
 test('same venue, 3h buffer: 10:30-15:00 vs 16:00-20:00 conflicts; 18:30 start does not', () => {
-  const a = { id: 'a', status: 'confirmed', venueId: 'MfpAG9IHIIeYxVyAIAvm', startAt: cricket.startAt, endAt: cricket.endAt };
+  const a = {
+    id: 'a',
+    status: 'confirmed',
+    venueId: 'MfpAG9IHIIeYxVyAIAvm',
+    startAt: cricket.startAt,
+    endAt: cricket.endAt
+  };
   assert.deepEqual(computeAllConflicts([a, seminar], venues).get('s'), ['a']);
-  const late = { ...seminar, startAt: '2026-10-05T07:00:00.000Z', endAt: '2026-10-05T09:00:00.000Z' };
+  const late = {
+    ...seminar,
+    startAt: '2026-10-05T07:00:00.000Z',
+    endAt: '2026-10-05T09:00:00.000Z'
+  };
   assert.deepEqual(computeAllConflicts([a, late], venues).get('s'), []);
 });
 
