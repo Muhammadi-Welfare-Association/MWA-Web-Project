@@ -33,6 +33,12 @@ updates:
         update-types:
           - "minor"
           - "patch"
+    # Hold ESLint 10 major bumps until eslint-plugin-react supports ESLint 10 peer dependency.
+    ignore:
+      - dependency-name: "eslint"
+        versions: [">= 10.0.0"]
+      - dependency-name: "@eslint/js"
+        versions: [">= 10.0.0"]
 
   - package-ecosystem: "npm"
     directory: "/Website"
