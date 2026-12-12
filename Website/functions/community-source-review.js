@@ -89,6 +89,20 @@ function sourceContact(kind, source, sponsor) {
     kind === 'niaz-eoi' ? sponsor : source
   );
 }
+function identitySeal(kind, source, parent) {
+  const info = sourceContact(kind, source, parent);
+  return M.hash([
+    kind,
+    source.personId || null,
+    source.createdByUid || null,
+    source.sponsorId || null,
+    parent?.personId || null,
+    M.normalName(source.applicantName) || null,
+    M.normalName(info.name),
+    info.email,
+    info.mobile
+  ]);
+}
 async function context(db, tx, actor, v) {
   const config = input(v);
   await Store.requireAccess(db, actor, ['membership-community', ...config.grants], tx);
@@ -310,6 +324,10 @@ async function save(
         role: c.config.role,
         status: ev.action === 'link' ? 'reviewed' : 'revoked',
         sourceVersion: c.sourceVersion,
+        identitySeal:
+          ev.action === 'link'
+            ? identitySeal(v.kind, c.source, c.parent)
+            : c.link.identitySeal || null,
         revision: (c.link?.revision || 0) + 1,
         reviewedBy: actor.uid,
         reviewedAt: timestamp,
@@ -350,4 +368,14 @@ async function save(
     return result;
   });
 }
-module.exports = { kinds, input, evidence, contact, sourceContact, preview, save };
+module.exports = {
+  kinds,
+  input,
+  evidence,
+  contact,
+  sourceContact,
+  identitySeal,
+  assess,
+  preview,
+  save
+};

@@ -4,7 +4,7 @@ const M = require('./community-identity'),
   Fees = require('./membership-fees-model');
 async function context(db, tx, who) {
   if (!who?.passwordAuthenticated || !M.validId(who.uid))
-    M.fail(403, 'Sign in with your account password to view payment history.');
+    M.fail(403, 'Sign in with your account password to view private account records.');
   const link = (await tx.get(db.doc('_communityAccountLinks/' + who.uid))).data();
   if (
     link?.status !== 'active' ||
@@ -12,7 +12,10 @@ async function context(db, tx, who) {
     link.passwordSetupRequired ||
     link.identityAssistancePending
   )
-    M.fail(403, 'Your linked identity needs assistance before payment history is available.');
+    M.fail(
+      403,
+      'Your linked identity needs assistance before private account records are available.'
+    );
   const person = (await tx.get(db.doc('communityPeople/' + link.personId))).data(),
     owner = (await tx.get(db.doc('_communityPersonAccounts/' + link.personId))).data();
   if (
@@ -28,7 +31,7 @@ async function context(db, tx, who) {
         who.mobile === M.mobile(person.profile?.mobile))
     )
   )
-    M.fail(403, 'Refresh your verified linked account before viewing payment history.');
+    M.fail(403, 'Refresh your verified linked account before viewing private account records.');
   return { personId: link.personId };
 }
 function validAmount(n) {

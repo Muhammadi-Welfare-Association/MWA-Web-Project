@@ -158,6 +158,8 @@ async function handle(
       );
     if (path === '/card' && req.method === 'POST')
       return res.json(await require('./membership-card').issue(db, who, req.body || {}));
+    if (path === '/activity' && req.method === 'GET')
+      return res.json(await require('./my-mwa-activity').list(db, who, req.query || {}));
     if (path === '/history' && req.method === 'GET')
       return res.json(await require('./my-mwa-history').list(db, who, req.query || {}));
     if (path === '/session' && req.method === 'GET') return res.json(await Store.session(db, who));

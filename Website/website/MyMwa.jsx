@@ -30,6 +30,7 @@ import MembershipRenewalPayment from './MembershipRenewalPayment.jsx';
 import CommunityMobileEntry from './CommunityMobileEntry.jsx';
 import CommunityEmailContact from './CommunityEmailContact.jsx';
 import MembershipOwnHistory from './MembershipOwnHistory.jsx';
+import MembershipOwnActivity from './MembershipOwnActivity.jsx';
 import { MembershipCard, MembershipCardVerification } from './MembershipCard.jsx';
 const empty = () => ({ firstName: '', lastName: '', preferredName: '', suburb: '' });
 export function MembershipStatus({ data, uid, onSubmitted }) {
@@ -728,6 +729,7 @@ function MyMwaAccount() {
                       <MembershipCard key={user.uid} uid={user.uid} />
                     )}
                   <MembershipOwnHistory key={user.uid} uid={user.uid} />
+                  <MembershipOwnActivity key={user.uid} uid={user.uid} />
                   <MembershipStatus
                     data={data}
                     uid={user.uid}

@@ -36,3 +36,47 @@ test('source adapters use fixed native paths/roles, original sandbox contact and
   ])
     assert.throws(() => S.evidence({ ...value, ...patch }), { status: 400 });
 });
+
+test('reviewed identity seals survive payment/status changes while binding native owner, parent, name and original contacts', () => {
+  const original = {
+    name: 'Synthetic Person',
+    originalEmail: 'own@example.invalid',
+    email: 'sandbox@example.invalid',
+    mobile: '0412345000',
+    amount: 14000,
+    status: 'pending'
+  };
+  const seal = S.identitySeal('sandbox-donation', original, null);
+  assert.equal(
+    S.identitySeal(
+      'sandbox-donation',
+      {
+        ...original,
+        amount: 15000,
+        status: 'paid',
+        email: 'new-sandbox-recipient@example.invalid'
+      },
+      null
+    ),
+    seal
+  );
+  for (const change of [
+    { name: 'Different Person' },
+    { originalEmail: 'foreign@example.invalid' },
+    { mobile: '0412345099' },
+    { personId: 'another-person' },
+    { createdByUid: 'another-account' }
+  ])
+    assert.notEqual(S.identitySeal('sandbox-donation', { ...original, ...change }, null), seal);
+  const eoi = { sponsorId: 'sponsor', applicantName: 'Synthetic Person' },
+    sponsor = { name: 'Synthetic Person', email: 'own@example.invalid' };
+  assert.throws(() => S.identitySeal('niaz-eoi', eoi, null), { status: 404 });
+  assert.throws(
+    () => S.identitySeal('niaz-eoi', { ...eoi, applicantName: 'Different Person' }, sponsor),
+    { status: 409 }
+  );
+  assert.notEqual(
+    S.identitySeal('niaz-eoi', eoi, sponsor),
+    S.identitySeal('niaz-eoi', { ...eoi, sponsorId: 'different-parent' }, sponsor)
+  );
+});
