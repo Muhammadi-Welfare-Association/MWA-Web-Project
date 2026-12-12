@@ -3,6 +3,14 @@
 
 # MWA Web Project — Codex / Copilot handover
 
+## Indefinite suspension request — constitutional clarification pending
+
+User requested keeping unpaid memberships suspended rather than ceasing, and confirmed recorded outstanding dues plus the current-year fee for multi-year restoration without inventing intervening-year charges. User then explicitly asked to hear what the constitution says FIRST. Implementation is paused for that explanation; do not treat the preferred operating policy as an amendment to the source constitution or as settled authority to override it.
+
+Rechecked original canonical Project Documentation/MWA-New-Constitution-2026.pdf SHA-256 37f22ad08398df743eeafd0de27606e469d1a5176b2ee989e8c04a89027108b5, extracted clauses on printed pages 7–8 and visually reviewed full page 8. Clause 10.2(a) makes existing annual fees payable before the financial year; 10.3 suspends unpaid members after 31 July but expressly ends membership if unpaid three months from the original due date, with clause 6(d) repeating cessation. Thus indefinite suspension differs from the supplied constitution. Clause 7(b) ends membership entitlements on cessation; 8(b)/9.1 require recording the cessation date. No explicit automatic post-cessation restoration or annual fees for every subsequent ceased year was found. The user-confirmed dues formula is an operating choice, not an express constitutional formula. No late fee amount is supplied. Do not silently restore positive voting/office rights by payment.
+
+Documentation-only review: this same handover records the user instructions, source check and pause in the accompanying local documentation commit after 8b3c14e. No runtime/config/rules change, tests/build needed, push, deployment, live status/payment/fee or outgoing message. Existing renewal date guards remain unchanged; no suspension/cessation automation has been added. Next explain the conflict clearly and resolve the policy before changing the lifecycle.
+
 ## Renewal settlement and 1 July rollover — locally verified, not deployed
 
 - Implemented the already approved Stripe plus protected cash/EFTPOS payment workflow for issued Ordinary annual renewal bills following automatic-billing commit 6d8caad. New membership-renewal-payments.js and membership-renewal-stripe.js bind payment to the canonical member/year bill, immutable approved annual fee (zero joining fee), original admission and verified predecessor period. All permanent person/account/number bindings and recorded dues are rechecked transactionally; duplicate membership identities are held consistently during billing, payment and reminder delivery. MWA_MEMBERSHIP_RENEWAL_PAYMENTS_ENABLED remains default-off, in addition to the existing payment-method release gates. No fee/principal waiver or late fee is invented.
