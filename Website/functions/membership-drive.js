@@ -4,7 +4,8 @@ const M = require('./community-identity'),
   Store = require('./community-store'),
   Dates = require('./membership-eligibility-model'),
   Fee = require('./membership-fees-model'),
-  Member = require('./my-mwa-model');
+  Member = require('./my-mwa-model'),
+  { OWNER_EMAIL } = require('./adminAccess');
 const { stages } = require('./membership-drive-catalog.json');
 function clean(input, { now = Date.now() } = {}) {
   if (
@@ -88,7 +89,28 @@ function contactAllowed(record, person, { converted = false, identityHold = fals
     return false;
   }
 }
-async function identity(db, reader, personId) {
+// A complete transactional canonical view catches shared contacts with no recruitment case/index.
+async function canonicalContacts(db, tx) {
+  const page = await tx.get(db.collection('communityPeople').orderBy('__name__').limit(5001));
+  if (page.size > 5000)
+    M.fail(
+      422,
+      'Recruitment contact review supports up to 5,000 community people; no incomplete contact list was returned.'
+    );
+  const contacts = new Map();
+  for (const doc of page.docs) {
+    const person = doc.data();
+    if (person.mergedInto) continue;
+    for (const [kind, value] of Object.entries(M.keys(person.profile || {}))) {
+      if (!['email', 'mobile'].includes(kind) || !value) continue;
+      const key = kind + ':' + value;
+      if (!contacts.has(key)) contacts.set(key, new Set());
+      contacts.get(key).add(doc.id);
+    }
+  }
+  return contacts;
+}
+async function identity(db, reader, personId, contacts) {
   const person = (await reader.get(db.doc('communityPeople/' + personId))).data();
   if (!person || person.mergedInto)
     M.fail(409, 'Use the retained community identity after resolving duplicates.');
@@ -117,6 +139,28 @@ async function identity(db, reader, personId) {
       account.status !== 'active' ||
       account.personId !== personId ||
       account.identityAssistancePending === true
+    )
+      identityHold = true;
+  }
+  for (const [kind, value] of Object.entries(M.keys(person.profile || {}))) {
+    if (!['email', 'mobile'].includes(kind) || !value) continue;
+    const hash = M.hash([kind, value]),
+      index = (await reader.get(db.doc('_communityContactIndex/' + hash))).data(),
+      login = (await reader.get(db.doc('_communityLoginIdentifiers/' + hash))).data(),
+      protectedAdmin =
+        kind === 'email' &&
+        (value === OWNER_EMAIL || (await reader.get(db.doc('adminAllowlist/' + value))).exists),
+      people = contacts?.get(kind + ':' + value);
+    if (
+      !people ||
+      people.size !== 1 ||
+      !people.has(personId) ||
+      protectedAdmin ||
+      (index &&
+        (!Array.isArray(index.personIds) ||
+          index.personIds.length !== 1 ||
+          index.personIds[0] !== personId)) ||
+      (login && (!M.validId(owner?.uid) || login.uid !== owner.uid || login.personId !== personId))
     )
       identityHold = true;
   }
@@ -163,7 +207,11 @@ async function save(
       return { ...oldEvent.result, replayed: true };
     }
     const before = (await tx.get(ref)).data() || { revision: 0, stage: 'prospect' },
-      identityState = await identity(db, tx, value.personId);
+      contacts =
+        value.action === 'consent' && value.consentStatus !== 'consented'
+          ? null
+          : await canonicalContacts(db, tx),
+      identityState = await identity(db, tx, value.personId, contacts);
     if (before.revision > 0 && !(await sealed(db, tx, value.personId, before, now)))
       M.fail(409, 'Recruitment consent history needs assisted review.');
     if ((before.revision || 0) !== value.revision)
@@ -240,12 +288,13 @@ async function list(db, actor, after = '', { now = Date.now() } = {}) {
     let q = db.collection('membershipRecruitment').orderBy('__name__');
     if (after) q = q.startAfter(after);
     const rows = await tx.get(q.limit(51)),
+      contacts = await canonicalContacts(db, tx),
       items = [];
     for (const d of rows.docs.slice(0, 50)) {
       const v = d.data();
       let state;
       try {
-        state = await identity(db, tx, d.id);
+        state = await identity(db, tx, d.id, contacts);
       } catch (e) {
         if (e.status !== 409) throw e;
         state = { person: {}, converted: false, identityHold: true };
@@ -346,6 +395,7 @@ async function report(db, actor, { now = Date.now() } = {}) {
     );
     if (rows.size > 2000)
       M.fail(422, 'A paginated recruitment report is required; no partial totals returned.');
+    const contacts = await canonicalContacts(db, tx);
     let consentedProspects = 0,
       converted = 0,
       contactAllowedCount = 0,
@@ -355,7 +405,7 @@ async function report(db, actor, { now = Date.now() } = {}) {
       const v = d.data();
       let state;
       try {
-        state = await identity(db, tx, d.id);
+        state = await identity(db, tx, d.id, contacts);
       } catch (e) {
         if (e.status !== 409) throw e;
         reviewRequired++;
@@ -395,53 +445,63 @@ async function report(db, actor, { now = Date.now() } = {}) {
     };
   });
 }
-async function outreach(db, actor, { now = Date.now() } = {}) {
-  return db.runTransaction(async (tx) => {
-    await Store.requireAccess(db, actor, ['membership-export', 'membership-drive'], tx);
-    const rows = await tx.get(
-      db.collection('membershipRecruitment').orderBy('__name__').limit(2001)
-    );
-    if (rows.size > 2000)
-      M.fail(422, 'A paginated outreach export is required; no partial contacts returned.');
-    const items = [],
-      candidates = [],
-      frequency = new Map();
-    for (const d of rows.docs) {
-      const v = d.data();
-      let state;
-      try {
-        state = await identity(db, tx, d.id);
-      } catch (e) {
-        if (e.status === 409) continue;
-        throw e;
+async function outreachInTransaction(db, tx, actor, { now = Date.now() } = {}) {
+  await Store.requireAccess(db, actor, ['membership-export', 'membership-drive'], tx);
+  const rows = await tx.get(db.collection('membershipRecruitment').orderBy('__name__').limit(2001));
+  if (rows.size > 2000)
+    M.fail(422, 'A paginated outreach export is required; no partial contacts returned.');
+  const contacts = await canonicalContacts(db, tx),
+    items = [],
+    candidates = [],
+    frequency = new Map();
+  for (const d of rows.docs) {
+    const v = d.data();
+    let state;
+    try {
+      state = await identity(db, tx, d.id, contacts);
+    } catch (e) {
+      if (e.status === 409) continue;
+      throw e;
+    }
+    const profile = state.person.profile || {},
+      allKeys = [M.email(profile.email), M.mobile(profile.mobile)].filter(Boolean);
+    allKeys.forEach((k) => frequency.set(k, (frequency.get(k) || 0) + 1));
+    if (!(await sealed(db, tx, d.id, v, now)) || !contactAllowed(v, state.person, state)) continue;
+    const email = v.channels.includes('email') ? M.email(profile.email) : '',
+      mobile = v.channels.includes('phone') ? M.mobile(profile.mobile) : '';
+    candidates.push({
+      id: d.id,
+      data: {
+        personId: d.id,
+        firstName: profile.firstName || '',
+        lastName: profile.lastName || '',
+        email: email || '',
+        mobile: mobile || '',
+        consentOn: v.consentOn,
+        stage: v.stage,
+        followUpOn: v.followUpOn || ''
       }
-      const profile = state.person.profile || {},
-        allKeys = [M.email(profile.email), M.mobile(profile.mobile)].filter(Boolean);
-      allKeys.forEach((k) => frequency.set(k, (frequency.get(k) || 0) + 1));
-      if (!(await sealed(db, tx, d.id, v, now)) || !contactAllowed(v, state.person, state))
-        continue;
-      const email = v.channels.includes('email') ? M.email(profile.email) : '',
-        mobile = v.channels.includes('phone') ? M.mobile(profile.mobile) : '';
-      candidates.push({
-        id: d.id,
-        data: {
-          personId: d.id,
-          firstName: profile.firstName || '',
-          lastName: profile.lastName || '',
-          email: email || '',
-          mobile: mobile || '',
-          consentOn: v.consentOn,
-          stage: v.stage,
-          followUpOn: v.followUpOn || ''
-        }
-      });
-    }
-    for (const item of candidates) {
-      if ([item.data.email, item.data.mobile].filter(Boolean).some((k) => frequency.get(k) > 1))
-        continue;
-      items.push(item);
-    }
-    return { items, asOf: rows.readTime?.toDate?.().toISOString() || new Date(now).toISOString() };
-  });
+    });
+  }
+  for (const item of candidates) {
+    if ([item.data.email, item.data.mobile].filter(Boolean).some((k) => frequency.get(k) > 1))
+      continue;
+    items.push(item);
+  }
+  return { items, asOf: rows.readTime?.toDate?.().toISOString() || new Date(now).toISOString() };
 }
-module.exports = { outreach, report, stages, clean, contactAllowed, save, list, history };
+async function outreach(db, actor, options = {}) {
+  return db.runTransaction((tx) => outreachInTransaction(db, tx, actor, options));
+}
+
+module.exports = {
+  outreachInTransaction,
+  outreach,
+  report,
+  stages,
+  clean,
+  contactAllowed,
+  save,
+  list,
+  history
+};

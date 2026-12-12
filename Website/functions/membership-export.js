@@ -1,6 +1,7 @@
 'use strict';
 const M = require('./community-identity'),
   Store = require('./community-store'),
+  E = require('./membership-payment-evidence'),
   Dates = require('./membership-eligibility-model'),
   { randomUUID } = require('node:crypto');
 const schema = 'mwa-membership-export-v1';
@@ -497,15 +498,29 @@ async function generate(
   db,
   actor,
   value,
-  { now = Date.now(), enabled = process.env.MWA_MEMBERSHIP_EXPORT_ENABLED === 'true' } = {}
+  {
+    now = Date.now(),
+    enabled = process.env.MWA_MEMBERSHIP_EXPORT_ENABLED === 'true',
+    encode = workbook
+  } = {}
 ) {
   const v = input(value);
   await Store.requireAccess(db, actor, permissions(v.scope));
   if (!enabled) M.fail(503, 'Membership export is not enabled.');
   const snap = await collect(db, actor, v, { now }),
-    output = await workbook(snap, v, { now });
+    output = await encode(snap, v, { now });
   await db.runTransaction(async (tx) => {
     await Store.requireAccess(db, actor, permissions(v.scope), tx);
+    if (v.scope === 'outreach') {
+      const current = await require('./membership-drive').outreachInTransaction(db, tx, actor, {
+        now
+      });
+      if (E.hash(current.items) !== E.hash(snap.result.Outreach.rows))
+        M.fail(
+          409,
+          'Recruitment consent, identity or contacts changed during export. Generate a fresh private workbook.'
+        );
+    }
     tx.create(db.collection('auditLog').doc(), {
       module: 'membership',
       action: 'membership.export_generated',
