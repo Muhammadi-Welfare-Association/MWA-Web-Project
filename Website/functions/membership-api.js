@@ -21,6 +21,7 @@ async function handle(req,res,{db,getAuth,origins,allowImportUpload=false,allowP
   if(path==='/reinstatements/approve'&&req.method==='POST')return res.json(await require('./membership-reinstatement').approve(db,actor,req.body||{}));
   if(path==='/reinstatements/verify-manual'&&req.method==='POST'){if(!req.body?.applicationId?.startsWith('ri_'))fail(400,'Choose a reinstatement request.');return res.json(await require('./membership-payment-store').verifyManual(db,actor,req.body));}
   if(path==='/reinstatements/close-stripe'&&req.method==='POST'){if(!stripe||!req.body?.applicationId?.startsWith('ri_'))fail(409,'Choose a configured reinstatement checkout.');return res.json(await require('./membership-stripe').closeUnpaid(db,actor,stripe,req.body.applicationId,paymentOptions));}
+  if(path==='/payments/renewal-reviews'&&req.method==='GET')return res.json(await require('./membership-renewal-automation').reviews(db,actor,req.query?.after));
   if(path==='/payments/renewals'&&req.method==='GET')return res.json(await require('./membership-renewal-billing').list(db,actor,req.query?.after));
   if(path==='/payments/renewal-preview'&&req.method==='POST')return res.json(await require('./membership-renewal-billing').preview(db,actor,req.body||{}));
   if(path==='/payments/renewal-issue'&&req.method==='POST')return res.json(await require('./membership-renewal-billing').issue(db,actor,req.body||{}));
