@@ -3,6 +3,30 @@
 
 # MWA Web Project — Codex / Copilot handover
 
+## Frontend Major Framework & SDK Upgrades — React 19, Vite 8 (Rolldown), Firebase 13 & Lucide 1 (Issue #46 — PR 2 of 2) — 13 December 2026 (02:50 AEDT)
+
+User-approved after the 5-decision `/grill-me` session on branch `chore/upgrade-frontend-react19-vite8-firebase13` (from synced `main` `80487da` after PR `#129` merged). Completed the frontend half of Issue `#46` across `Website` and `Centralised Calendar` with zero live Firebase deployments.
+
+**Affected files:**
+- **Frontend Dependencies (`Website` & `Centralised Calendar`):**
+  - `Website/package.json` & `Website/package-lock.json`: Upgraded `react`/`react-dom` `^18.3.0` -> `^19.3.1`, `firebase` `^10.12.0` -> `^13.5.0`, `lucide-react` `^0.575.0` -> `^1.91.0`, `vite` `^5.3.0` -> `^8.4.2`, `@vitejs/plugin-react` `^4.3.0` -> `^6.3.1`, and `esbuild` `^0.21.5` -> `^0.28.2`.
+  - `Centralised Calendar/package.json` & `Centralised Calendar/package-lock.json`: Upgraded `react`/`react-dom` `^18.3.0` -> `^19.3.1`, `firebase` `^10.12.0` -> `^13.5.0`, `lucide-react` `^0.575.0` -> `^1.91.0`, `vite` `^5.3.0` -> `^8.4.2`, and `@vitejs/plugin-react` `^4.3.0` -> `^6.3.1`.
+  - `npm audit` cleared 100% of `undici`, `esbuild`, and Firebase/Vite advisories (only the known upstream `exceljs@4.4.0` transitive advisories remain, which have no upstream patched release).
+- **Vite 8 / Rolldown Compatibility:**
+  - `Website/calendar.vite.config.js` & `Centralised Calendar/vite.config.js`: Converted `build.rollupOptions.output.manualChunks` from legacy Rollup object syntax to Rolldown-compatible function syntax (normalized for `/` and `\` paths).
+
+**Verification:**
+- `npm run format:check`, `npm run lint` (`eslint .`, **0 errors**), `npm run lint:syntax`: passed.
+- `npm --prefix Website test`: **84 tests, 82 passed, 0 failed** (2 emulator-only skipped), incl. Admin Team owner/read-only React 19 SSR render checks.
+- `npm --prefix "Centralised Calendar" test`: **89 tests, 89 passed, 0 failed**, incl. Admin Team React 19 SSR render check.
+- `npm --prefix Website/functions test`: **253 tests, 224 passed, 0 failed** (29 emulator-only skipped).
+- `npm --prefix "Centralised Calendar/functions" test`: **229 tests, 195 passed, 0 failed** (34 emulator-only skipped).
+- `npm --prefix Website run build` (Vite 8.4.2 / Rolldown): passed (`index-ClX1H0Ph.js` `63.80 kB` / `22.22 kB` gzip in `~7.3s`; embedded Calendar `index-B_vYD9jK.js` `200.20 kB` / `61.22 kB` gzip in `4.06s`; `node --check` passed on all emitted chunks).
+- `npm --prefix "Centralised Calendar" run build`: passed (`4.18s`).
+- **Git & PR status:** Ready to commit, push `chore/upgrade-frontend-react19-vite8-firebase13`, open PR 2 of 2 closing `#46` with matching labels, and squash-merge once all CI/CodeQL checks pass.
+- **Not deployed:** Zero live Firebase Hosting or Cloud Functions deployments executed.
+- **Next step:** Squash-merge `#46` PR 2 after green CI/CodeQL; live Firebase deployments remain gated on explicit user approval.
+
 ## Cloud Functions SDKs (`firebase-admin` 14, `firebase-functions` 7), Express 5 & CI Actions Upgrades (Issue #46 — PR 1 of 2) — 13 December 2026 (02:25 AEDT)
 
 User-approved after the 5-decision `/grill-me` session on branch `chore/upgrade-functions-sdks-express5-ci` (from synced `main` `36acd02`). Decisions: keep Cloud Functions `engines.node` and GitHub Actions CI on Node 22 LTS for zero runtime-cutover risk during major SDK/framework upgrades; stage `#46` as PR 1 (Cloud Functions SDKs + Express 5 + CI Actions) followed by PR 2 (Frontend React 19 + Vite 8 + Firebase 13 + Lucide 1); zero live Firebase deployments.
@@ -23,7 +47,7 @@ User-approved after the 5-decision `/grill-me` session on branch `chore/upgrade-
 - `npm --prefix Website test`: **84 tests, 82 passed, 0 failed** (2 emulator-only skipped), incl. Admin Team owner/read-only render checks.
 - `npm --prefix "Centralised Calendar" test`: **89 tests, 89 passed, 0 failed**, incl. Admin Team render check.
 - `npm --prefix Website run build`: passed (`index-ThZ3bFcK.js` `65.16 kB` / `22.99 kB` gzip; embedded Calendar `index-BBTi-ZJi.js` `223.90 kB` / `68.46 kB` gzip).
-- **Git & PR status:** Ready to commit, push `chore/upgrade-functions-sdks-express5-ci`, open PR 1 of 2 for `#46` with matching labels, and squash-merge once all CI/CodeQL checks pass.
+- **Git & PR status:** All 5 GitHub Actions & CodeQL checks passed green on PR `#129` (`Hygiene & Production Build`, `Frontend Unit & SSR Render Tests`, `Cloud Functions & Firestore Emulator Tests`, `CodeQL (JavaScript)`, and `CodeQL`). PR `#129` (labeled with Issue `#46`'s exact labels) squash-merged into `main` as `80487da`, and remote/local `chore/upgrade-functions-sdks-express5-ci` deleted.
 - **Not deployed:** Zero live Firebase Hosting or Cloud Functions deployments executed.
 - **Next step:** Squash-merge `#46` PR 1 after green CI/CodeQL, then proceed to `#46` PR 2 (Frontend React 19, Vite 8, Firebase 13, Lucide 1, closing `#46`).
 
