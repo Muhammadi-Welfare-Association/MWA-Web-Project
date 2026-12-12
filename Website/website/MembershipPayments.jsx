@@ -1,5 +1,6 @@
 import React,{useEffect,useRef,useState} from 'react';
 import MembershipFeeReview from './MembershipFeeReview.jsx';
+import MembershipRenewals from './MembershipRenewals.jsx';
 const money=c=>new Intl.NumberFormat('en-AU',{style:'currency',currency:'AUD'}).format(c/100);
 const receipt=amount=>({method:'cash',reference:'',receivedDate:'',sourceTotal:amount,allocation:amount});
 export function ManualPayment({item,request,onSaved,enabled,feeReviewEnabled,path='/payments'}){
@@ -15,5 +16,5 @@ export default function MembershipPayments({request}){
  const [data,setData]=useState(null),[error,setError]=useState(''),[reload,setReload]=useState(0);
  useEffect(()=>{let active=true;const abort=new AbortController();setData(null);setError('');request('/payments',null,abort.signal).then(v=>{if(active)setData(v);}).catch(e=>{if(active&&e.name!=='AbortError')setError(e.message);});return()=>{active=false;abort.abort();};},[request,reload]);
  async function more(){try{const value=await request('/payments?after='+encodeURIComponent(data.next));setData(old=>({...value,items:[...old.items,...value.items]}));}catch(e){setError(e.message);}}
- return <section><h2>Membership payments</h2><p>The President, Secretary and Treasurer can verify received payments and activate approved memberships. Super Admin also has access. EC approval must be recorded first.</p>{error&&<p role="alert">{error}</p>}{!data&&!error&&<p>Loading payments…</p>}{data&&<><button type="button" onClick={()=>setReload(n=>n+1)}>Refresh payments</button>{!data.items.length&&<p>No approved applications awaiting payment.</p>}{data.items.map(item=><ManualPayment key={item.applicationId+':'+item.revision+':'+item.stripeStatus} item={item} request={request} enabled={data.manualEnabled} feeReviewEnabled={data.feeReviewEnabled} onSaved={()=>setReload(n=>n+1)}/>)}{data.next&&<button type="button" onClick={more}>Load more payments</button>}</>}</section>;
+ return <section><h2>Membership payments</h2><p>The President, Secretary and Treasurer can verify received payments and activate approved memberships. Super Admin also has access. EC approval must be recorded first.</p>{error&&<p role="alert">{error}</p>}{!data&&!error&&<p>Loading payments…</p>}{data&&<><button type="button" onClick={()=>setReload(n=>n+1)}>Refresh payments</button>{!data.items.length&&<p>No approved applications awaiting payment.</p>}{data.items.map(item=><ManualPayment key={item.applicationId+':'+item.revision+':'+item.stripeStatus} item={item} request={request} enabled={data.manualEnabled} feeReviewEnabled={data.feeReviewEnabled} onSaved={()=>setReload(n=>n+1)}/>)}{data.next&&<button type="button" onClick={more}>Load more payments</button>}</>}<MembershipRenewals request={request}/></section>;
 }

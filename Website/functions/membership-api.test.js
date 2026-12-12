@@ -28,7 +28,7 @@ test('large workbook upload is isolated, bounded and default-off',async()=>{
 });
 
 test('CMS cannot broker membership payment actions',async()=>{
- for(const path of ['/payments','/payments/verify-manual','/payments/close-stripe','/payments/fee-review-preview','/payments/fee-review','/reinstatements','/reinstatements/preview','/reinstatements/issue','/reinstatements/verify-manual','/reinstatements/approve']){const e=env(['membership-finance']);e.docs['adminAllowlist/test@example.invalid'].membershipOffice='treasurer';e.req.path='/api/membership'+path;await handle(e.req,e.res,e.options);assert.equal(e.res.code,404);}
+ for(const path of ['/payments/renewals','/payments/renewal-preview','/payments/renewal-issue','/payments','/payments/verify-manual','/payments/close-stripe','/payments/fee-review-preview','/payments/fee-review','/reinstatements','/reinstatements/preview','/reinstatements/issue','/reinstatements/verify-manual','/reinstatements/approve']){const e=env(['membership-finance']);e.docs['adminAllowlist/test@example.invalid'].membershipOffice='treasurer';e.req.path='/api/membership'+path;await handle(e.req,e.res,e.options);assert.equal(e.res.code,404);}
 });
 
 test('CMS cannot broker resource-isolated reviewed import actions',async()=>{for(const path of['row-preview','row-commit','batch-preview','batch-commit']){const e=env(['membership-community','membership-admin']);e.req.path='/api/membership/import-staging/'+path;e.req.method='POST';e.req.body={};await handle(e.req,e.res,e.options);assert.equal(e.res.code,404);}});
