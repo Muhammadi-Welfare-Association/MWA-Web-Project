@@ -525,7 +525,8 @@ export default function MembershipAdmin() {
           )}
           {tab === 'migration' && community && register && (
             <MembershipImportStaging
-              key={[session.user?.uid, finance].join(':')}
+              canExport={exporter}
+              key={[session.user?.uid, finance, exporter].join(':')}
               request={api}
               onTemplate={template}
             />

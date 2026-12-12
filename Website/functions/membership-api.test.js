@@ -277,3 +277,12 @@ test('report scopes require the corresponding grant and never inherit Tools or o
       assert.equal(e.res.code, 403);
     }
 });
+
+test('CMS cannot broker staged review XLSX downloads', async () => {
+  const e = env(['membership-community', 'membership-admin']);
+  e.req.path = '/api/membership/import-staging/error-workbook';
+  e.req.method = 'POST';
+  e.req.body = { jobId: 'j', confirmed: true, purpose: 'Review' };
+  await handle(e.req, e.res, e.options);
+  assert.equal(e.res.code, 404);
+});

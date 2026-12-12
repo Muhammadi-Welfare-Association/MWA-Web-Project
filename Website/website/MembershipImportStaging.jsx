@@ -1,9 +1,10 @@
 import React, { useEffect, useRef, useState } from 'react';
 import MembershipHistoricalRows from './MembershipHistoricalRows.jsx';
 import MembershipHistoricalBatch from './MembershipHistoricalBatch.jsx';
+import MembershipImportReviewDownload from './MembershipImportReviewDownload.jsx';
 const display = (value) =>
   new Date(value).toLocaleString('en-AU', { timeZone: 'Australia/Sydney' });
-export default function MembershipImportStaging({ request, onTemplate }) {
+export default function MembershipImportStaging({ request, onTemplate, canExport = false }) {
   const [items, setItems] = useState([]),
     [next, setNext] = useState(null),
     [mode, setMode] = useState('upsert'),
@@ -237,6 +238,13 @@ export default function MembershipImportStaging({ request, onTemplate }) {
               </li>
             ))}
           </ul>
+          <MembershipImportReviewDownload
+            key={job.jobId}
+            jobId={job.jobId}
+            expiresAt={job.expiresAt}
+            canExport={canExport}
+            request={request}
+          />
           <div className="membership-table">
             <table className="membership-staging-preview">
               <caption>Identity reconciliation preview</caption>

@@ -40,7 +40,9 @@ async function handle(
     const actor = { ...current, token },
       path = req.path.replace(/^\/api\/membership/, '').replace(/\/$/, '') || '/';
     if (
-      /^\/import-staging\/(row-preview|row-commit|batch-preview|batch-commit)$/.test(path) &&
+      /^\/import-staging\/(row-preview|row-commit|batch-preview|batch-commit|error-workbook)$/.test(
+        path
+      ) &&
       !allowImportUpload
     )
       fail(404, 'Use the dedicated membership import service.');
@@ -183,6 +185,8 @@ async function handle(
       return res.json(await require('./membership-fees').read(db, actor));
     if (path === '/fee-settings' && req.method === 'POST')
       return res.json(await require('./membership-fees').save(db, actor, req.body || {}));
+    if (path === '/import-staging/error-workbook' && req.method === 'POST')
+      return res.json(await require('./import-review-export').generate(db, actor, req.body || {}));
     if (path === '/import-staging/upload' && req.method === 'POST') {
       if (!allowImportUpload) fail(404, 'Use the dedicated workbook upload route.');
       return res

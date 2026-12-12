@@ -60,6 +60,13 @@
           }
         },
         {
+          "source": "/api/membership/import-staging/error-workbook",
+          "function": {
+            "functionId": "membershipImportApi",
+            "region": "australia-southeast1"
+          }
+        },
+        {
           "source": "/api/membership/import-staging/upload",
           "function": {
             "functionId": "membershipImportApi",
