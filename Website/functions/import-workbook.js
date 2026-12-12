@@ -2,7 +2,8 @@
 const { createHash } = require('node:crypto'),
   yauzl = require('yauzl');
 const M = require('./community-identity'),
-  Schema = require('./membership-import-schema.json');
+  Schema = require('./membership-import-schema.json'),
+  Corrections = require('./membership-correction-schema.json');
 const MAX_FILE = 2 * 1024 * 1024,
   MAX_EXPANDED = 16 * 1024 * 1024;
 const HEADERS = [
@@ -119,7 +120,11 @@ function inspectZip(bytes) {
     );
   });
 }
-async function parse(bytes) {
+async function parse(bytes, { purpose = 'membership' } = {}) {
+  if (!['membership', 'profile-corrections'].includes(purpose))
+    M.fail(400, 'Choose a supported workbook purpose.');
+  const correcting = purpose === 'profile-corrections',
+    sheetName = correcting ? Corrections.sheetName : 'Membership Import';
   await inspectZip(bytes);
   const ExcelJS = require('exceljs'),
     book = new ExcelJS.Workbook();
@@ -128,19 +133,22 @@ async function parse(bytes) {
   } catch {
     M.fail(400, 'The XLSX workbook could not be read. Use the preview template.');
   }
-  if (book.worksheets.some((sheet) => !['Instructions', 'Membership Import'].includes(sheet.name)))
-    M.fail(400, 'Use only the Instructions and Membership Import worksheets.');
+  if (book.worksheets.some((sheet) => !['Instructions', sheetName].includes(sheet.name)))
+    M.fail(400, 'Use only the Instructions and selected template worksheets.');
   const instructions = book.getWorksheet('Instructions'),
-    sheet = book.getWorksheet('Membership Import');
+    sheet = book.getWorksheet(sheetName);
   const templateVersion = instructions?.getCell('B1').value,
-    headers =
-      templateVersion === Schema.version
+    headers = correcting
+      ? templateVersion === Corrections.version
+        ? Corrections.headers
+        : null
+      : templateVersion === Schema.version
         ? Schema.headers
         : templateVersion === 'membership-preview-v1'
           ? HEADERS
           : null;
   if (!sheet || !headers)
-    M.fail(400, 'Use a versioned membership-historical-v2 or membership-preview-v1 template.');
+    M.fail(400, 'Use the versioned template matching the selected import/correction mode.');
   if (
     sheet.rowCount > 501 ||
     sheet.columnCount > headers.length ||
@@ -157,7 +165,11 @@ async function parse(bytes) {
           400,
           `Worksheet row ${i}: every value must be text. Formulas, links, dates and numeric cells are not accepted; preserve identifiers as text.`
         );
-      if (typeof value === 'string' && value.length > (headers[j] === 'notes' ? 1200 : 254))
+      if (
+        typeof value === 'string' &&
+        value.length >
+          (correcting ? Corrections.limits[headers[j]] || 254 : headers[j] === 'notes' ? 1200 : 254)
+      )
         M.fail(400, `Worksheet row ${i}: a value exceeds the template field limit.`);
       row[headers[j]] = value || '';
     }

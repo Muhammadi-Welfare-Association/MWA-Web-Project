@@ -2,18 +2,7 @@
 const M = require('./community-identity'),
   E = require('./membership-payment-evidence'),
   Store = require('./community-store');
-const fields = [
-  'firstName',
-  'lastName',
-  'preferredName',
-  'email',
-  'mobile',
-  'suburb',
-  'alternatePhone',
-  'address',
-  'state',
-  'postcode'
-];
+const { fields } = require('./membership-correction-schema.json');
 function clean(v) {
   if (
     !M.validId(v?.personId) ||
@@ -173,6 +162,82 @@ async function preview(db, actor, v) {
     return projection(c, process.env.MWA_COMMUNITY_PROFILE_CORRECTIONS_ENABLED === 'true');
   });
 }
+function prepare(actor, v) {
+  const evidence = reason(v),
+    changes = clean(v),
+    fingerprint = E.hash({
+      personId: v.personId,
+      changes,
+      ...evidence,
+      proposalHash: v.proposalHash
+    }),
+    id = M.hash(['profile-correction', actor.uid, v.operationId]);
+  return { evidence, changes, id, fingerprint };
+}
+// Internal write-only primitive. Callers must validate current authority, context,
+// proposal hashes and all reads before invoking it inside their transaction.
+function apply(
+  db,
+  tx,
+  actor,
+  v,
+  c,
+  prepared,
+  { now = Date.now(), writeGeneration = true, bulkSource = null } = {}
+) {
+  const { evidence, changes, id, fingerprint } = prepared,
+    op = db.doc('_communityRequests/' + id);
+  const at = new Date(now).toISOString(),
+    revision = (c.person.revision || 0) + 1,
+    result = { personId: v.personId, revision, correctionId: id };
+  tx.create(op, {
+    kind: 'profile-correction',
+    fingerprint,
+    personId: v.personId,
+    actorUid: actor.uid,
+    before: c.before,
+    after: c.after,
+    changes: c.diff,
+    ...evidence,
+    result,
+    createdAt: at,
+    ...(bulkSource
+      ? { bulkSource: { jobId: bulkSource.jobId, referenceHash: bulkSource.referenceHash } }
+      : {})
+  });
+  tx.update(c.ref, {
+    profile: c.after,
+    revision,
+    updatedAt: at,
+    ...(c.contacts.length
+      ? {
+          contactVerification: {
+            ...c.person.contactVerification,
+            ...Object.fromEntries(
+              changes
+                .filter((c) => ['email', 'mobile'].includes(c.field))
+                .map((c) => [c.field, false])
+            )
+          }
+        }
+      : {})
+  });
+  for (const bucket of c.contacts) {
+    if (bucket.after) tx.set(bucket.ref, bucket.after);
+    else tx.delete(bucket.ref);
+  }
+  if (writeGeneration) tx.set(db.doc('_communityState/identity'), { generation: c.generation + 1 });
+  tx.create(db.collection('auditLog').doc(), {
+    module: 'membership',
+    action: 'membership.profile_corrected',
+    userId: actor.uid,
+    personId: v.personId,
+    correctionId: id,
+    fields: c.diff.map((d) => d.field),
+    timestamp: at
+  });
+  return result;
+}
 async function commit(
   db,
   actor,
@@ -186,15 +251,8 @@ async function commit(
   if (!enabled) M.fail(503, 'Profile corrections are not enabled.');
   if (!M.validId(v.operationId) || v.confirmed !== true)
     M.fail(400, 'Confirm the reviewed correction and operation.');
-  const evidence = reason(v),
-    changes = clean(v),
-    fingerprint = E.hash({
-      personId: v.personId,
-      changes,
-      ...evidence,
-      proposalHash: v.proposalHash
-    }),
-    id = M.hash(['profile-correction', actor.uid, v.operationId]);
+  const prepared = prepare(actor, v),
+    { id, fingerprint } = prepared;
   return db.runTransaction(async (tx) => {
     await Store.requireAccess(db, actor, ['membership-community'], tx);
     const op = db.doc('_communityRequests/' + id),
@@ -207,53 +265,7 @@ async function commit(
     const c = await context(db, tx, v);
     if (c.proposalHash !== v.proposalHash || !c.diff.length)
       M.fail(409, 'Profile or related identity records changed. Preview again.');
-    const at = new Date(now).toISOString(),
-      revision = (c.person.revision || 0) + 1,
-      result = { personId: v.personId, revision, correctionId: id };
-    tx.create(op, {
-      kind: 'profile-correction',
-      fingerprint,
-      personId: v.personId,
-      actorUid: actor.uid,
-      before: c.before,
-      after: c.after,
-      changes: c.diff,
-      ...evidence,
-      result,
-      createdAt: at
-    });
-    tx.update(c.ref, {
-      profile: c.after,
-      revision,
-      updatedAt: at,
-      ...(c.contacts.length
-        ? {
-            contactVerification: {
-              ...c.person.contactVerification,
-              ...Object.fromEntries(
-                changes
-                  .filter((c) => ['email', 'mobile'].includes(c.field))
-                  .map((c) => [c.field, false])
-              )
-            }
-          }
-        : {})
-    });
-    for (const bucket of c.contacts) {
-      if (bucket.after) tx.set(bucket.ref, bucket.after);
-      else tx.delete(bucket.ref);
-    }
-    tx.set(db.doc('_communityState/identity'), { generation: c.generation + 1 });
-    tx.create(db.collection('auditLog').doc(), {
-      module: 'membership',
-      action: 'membership.profile_corrected',
-      userId: actor.uid,
-      personId: v.personId,
-      correctionId: id,
-      fields: c.diff.map((d) => d.field),
-      timestamp: at
-    });
-    return result;
+    return apply(db, tx, actor, v, c, prepared, { now });
   });
 }
-module.exports = { fields, clean, preview, commit };
+module.exports = { fields, clean, reason, context, prepare, apply, preview, commit };

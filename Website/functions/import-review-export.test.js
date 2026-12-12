@@ -63,3 +63,26 @@ test('review workbook preserves actual worksheet rows and literal text, excludes
     status: 400
   });
 });
+
+test('correction group diagnostics retain every physical row without raw reference or values', () => {
+  const rows = R.rows({
+    items: [
+      {
+        worksheetRow: 2,
+        worksheetRows: [2, 7],
+        status: 'review-required',
+        proposedAction: 'review',
+        issues: ['Expected revision changed.'],
+        candidates: [],
+        correctionReference: 'PRIVATE REFERENCE',
+        changes: [{ field: 'email', value: 'PRIVATE@example.invalid' }]
+      }
+    ]
+  });
+  assert.deepEqual(
+    rows.map((r) => r.worksheetRow),
+    [2, 7]
+  );
+  assert.ok(rows.every((r) => r.field === 'expectedRevision'));
+  assert.equal(JSON.stringify(rows).includes('PRIVATE'), false);
+});

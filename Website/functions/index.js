@@ -95,7 +95,7 @@ exports.membershipImportApi = onRequest(
   },
   async (req, res) => {
     if (
-      !/^\/api\/membership\/import-staging\/(upload|row-preview|row-commit|batch-preview|batch-commit|error-workbook)$/.test(
+      !/^\/api\/membership\/import-staging\/(upload|row-preview|row-commit|batch-preview|batch-commit|error-workbook|corrections-preview|corrections-commit)$/.test(
         req.path
       )
     )

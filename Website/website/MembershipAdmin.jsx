@@ -7,6 +7,7 @@ import MembershipApplications from './MembershipApplications.jsx';
 import MembershipClaims from './MembershipClaims.jsx';
 import MembershipDuplicates from './MembershipDuplicates.jsx';
 import MembershipImportStaging from './MembershipImportStaging.jsx';
+import { downloadProfileCorrectionTemplate } from './profile-correction-template.js';
 import MembershipHistoricalAdmissions from './MembershipHistoricalAdmissions.jsx';
 import importSchema from '../functions/membership-import-schema.json';
 import MembershipFees from './MembershipFees.jsx';
@@ -182,7 +183,11 @@ export default function MembershipAdmin() {
       }
     });
   }
-  async function template() {
+  async function template(mode) {
+    if (mode === 'correct') {
+      await action(() => downloadProfileCorrectionTemplate());
+      return;
+    }
     await action(async () => {
       const { default: ExcelJS } = await import('exceljs'),
         book = new ExcelJS.Workbook();
@@ -418,6 +423,7 @@ export default function MembershipAdmin() {
                         <td>{p.profile?.suburb || '—'}</td>
                         <td>
                           {p.personId}
+                          <p>Profile revision: {p.revision ?? 0}</p>
                           {session.canAccess('form-insights-people') && (
                             <MembershipRespondentBridge
                               key={(session.user?.uid || '') + p.personId + ':' + p.revision}

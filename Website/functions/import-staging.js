@@ -4,7 +4,9 @@ const M = require('./community-identity'),
   Store = require('./community-store'),
   Workbook = require('./import-workbook'),
   Historical = require('./import-historical-model'),
-  Schema = require('./membership-import-schema.json');
+  Schema = require('./membership-import-schema.json'),
+  Correction = require('./profile-correction-model'),
+  CorrectionSchema = require('./membership-correction-schema.json');
 const RETENTION_MS = 7 * 86400000,
   CHUNK = 128 * 1024,
   grants = ['membership-community', 'membership-admin'];
@@ -16,13 +18,19 @@ const parts = (bytes) =>
   );
 function assertJob(job, actor, now) {
   if (!job || job.actorUid !== actor.uid) M.fail(404, 'Import staging job not found.');
+  if ((job.mode === 'correct') !== (job.templateVersion === CorrectionSchema.version))
+    M.fail(409, 'Staging mode and template need source review.');
   if (job.status !== 'staged' || job.expiresAt.toMillis() <= now)
     M.fail(
       410,
       'This staging job expired or was discarded. Upload the workbook again with a new request.'
     );
 }
-function preview(rows, snapshot, mode, templateVersion) {
+function preview(rows, snapshot, mode, templateVersion, job = {}) {
+  if (templateVersion === CorrectionSchema.version) {
+    if (mode !== 'correct') M.fail(409, 'Use correction mode for the correction template.');
+    return Correction.preview(rows, snapshot, job);
+  }
   let candidates = 0;
   for (const row of rows) {
     const matches = M.candidateMatches(row, snapshot.people, snapshot.memberships);
@@ -83,7 +91,8 @@ function metadata(id, j, now) {
     status: j.status === 'staged' && j.expiresAt.toMillis() <= now ? 'expired' : j.status,
     counts: j.counts,
     fileHash: j.fileHash,
-    committedRows: j.committedRows || 0
+    committedRows: j.committedRows || 0,
+    committedCorrections: j.committedCorrections || 0
   };
 }
 async function stage(
@@ -95,8 +104,8 @@ async function stage(
   if (!enabled) M.fail(503, 'Membership import staging is not configured.');
   await Store.requireAccess(db, actor, grants);
   valid(input.requestId);
-  if (!['create', 'update', 'upsert'].includes(input.mode))
-    M.fail(400, 'Choose create, update or upsert mode.');
+  if (!['create', 'update', 'upsert', 'correct'].includes(input.mode))
+    M.fail(400, 'Choose create, update, upsert or reviewed profile correction mode.');
   const bytes = Workbook.decode(input.workbookBase64),
     fileHash = Workbook.digest(bytes),
     jobId = M.hash([actor.uid, input.requestId]),
@@ -111,8 +120,10 @@ async function stage(
   const rate = await db.doc('_membershipImportLimits/' + actor.uid).get();
   if (rate.exists && now - rate.data().windowStart < 86400000 && rate.data().count >= 10)
     M.fail(429, 'The daily workbook staging limit has been reached.');
-  const parsed = await Workbook.parse(bytes),
-    requiresFinance = Historical.financial(parsed.rows);
+  const parsed = await Workbook.parse(bytes, {
+      purpose: input.mode === 'correct' ? 'profile-corrections' : 'membership'
+    }),
+    requiresFinance = input.mode === 'correct' ? false : Historical.financial(parsed.rows);
   if (requiresFinance) await Store.requireAccess(db, actor, ['membership-finance']);
   const snapshot = await Store.inventory(db),
     result = preview(parsed.rows, snapshot, input.mode, parsed.templateVersion);
@@ -225,7 +236,7 @@ async function get(db, actor, jobId, { now = Date.now() } = {}) {
     M.fail(409, 'Staged rows failed their integrity check. Upload the workbook again.');
   const rows = JSON.parse(bytes.toString('utf8')),
     snapshot = await Store.inventory(db),
-    result = preview(rows, snapshot, job.mode, job.templateVersion);
+    result = preview(rows, snapshot, job.mode, job.templateVersion, job);
   await Store.requireAccess(db, actor, [
     ...grants,
     ...(job.requiresFinance ? ['membership-finance'] : [])
@@ -244,7 +255,9 @@ async function get(db, actor, jobId, { now = Date.now() } = {}) {
     ...metadata(jobId, job, now),
     preview: result,
     notice:
-      'Staged personal rows expire after seven days. Identity import confirmation, historical admission and financial verification are separate actions.'
+      job.mode === 'correct'
+        ? 'Staged personal rows expire after seven days. Review actual profile differences and source evidence before confirming any correction batch. Permanent identifiers, accounts, membership and financial records are separate.'
+        : 'Staged personal rows expire after seven days. Identity import confirmation, historical admission and financial verification are separate actions.'
   };
 }
 async function list(db, actor, after = '', { now = Date.now() } = {}) {

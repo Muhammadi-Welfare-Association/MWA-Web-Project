@@ -286,3 +286,25 @@ test('CMS cannot broker staged review XLSX downloads', async () => {
   await handle(e.req, e.res, e.options);
   assert.equal(e.res.code, 404);
 });
+
+test('bulk profile correction routes stay isolated from CMS and share the dedicated private import service', async () => {
+  for (const path of ['corrections-preview', 'corrections-commit']) {
+    const e = env(['membership-community', 'membership-admin']);
+    e.req.path = '/api/membership/import-staging/' + path;
+    e.req.method = 'POST';
+    e.req.body = { jobId: 'job', references: ['ref'] };
+    await handle(e.req, e.res, e.options);
+    assert.equal(e.res.code, 404);
+  }
+  const fs = require('node:fs'),
+    hosting = JSON.parse(
+      fs.readFileSync(require('node:path').join(__dirname, '../firebase.json'), 'utf8')
+    ),
+    web = hosting.hosting.find((h) => h.target === 'website') || hosting.hosting[0];
+  for (const path of ['corrections-preview', 'corrections-commit'])
+    assert.equal(
+      web.rewrites.find((r) => r.source === '/api/membership/import-staging/' + path).function
+        .functionId,
+      'membershipImportApi'
+    );
+});

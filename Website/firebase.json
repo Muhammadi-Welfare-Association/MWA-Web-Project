@@ -60,6 +60,20 @@
           }
         },
         {
+          "source": "/api/membership/import-staging/corrections-preview",
+          "function": {
+            "functionId": "membershipImportApi",
+            "region": "australia-southeast1"
+          }
+        },
+        {
+          "source": "/api/membership/import-staging/corrections-commit",
+          "function": {
+            "functionId": "membershipImportApi",
+            "region": "australia-southeast1"
+          }
+        },
+        {
           "source": "/api/membership/import-staging/error-workbook",
           "function": {
             "functionId": "membershipImportApi",

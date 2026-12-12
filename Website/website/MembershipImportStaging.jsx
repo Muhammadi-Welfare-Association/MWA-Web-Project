@@ -2,6 +2,8 @@ import React, { useEffect, useRef, useState } from 'react';
 import MembershipHistoricalRows from './MembershipHistoricalRows.jsx';
 import MembershipHistoricalBatch from './MembershipHistoricalBatch.jsx';
 import MembershipImportReviewDownload from './MembershipImportReviewDownload.jsx';
+import MembershipBulkProfileCorrections from './MembershipBulkProfileCorrections.jsx';
+import correctionSchema from '../functions/membership-correction-schema.json';
 const display = (value) =>
   new Date(value).toLocaleString('en-AU', { timeZone: 'Australia/Sydney' });
 export default function MembershipImportStaging({ request, onTemplate, canExport = false }) {
@@ -107,12 +109,22 @@ export default function MembershipImportStaging({ request, onTemplate, canExport
       }
     });
   }
-  async function open(id) {
-    setJob(null);
+  async function open(id, { keepJob = false } = {}) {
+    if (!keepJob) setJob(null);
     setConfirm(false);
     await run(async (stamp) => {
-      const result = await request('/import-staging/preview', { jobId: id });
-      if (live.current && stamp === epoch.current) setJob(result);
+      let result;
+      try {
+        result = await request('/import-staging/preview', { jobId: id });
+      } catch (e) {
+        if (live.current && stamp === epoch.current && [401, 403, 410].includes(e.status))
+          setJob(null);
+        throw e;
+      }
+      if (live.current && stamp === epoch.current) {
+        setJob(result);
+        if (['create', 'update', 'upsert', 'correct'].includes(result.mode)) setMode(result.mode);
+      }
     });
   }
   async function discard() {
@@ -153,8 +165,10 @@ export default function MembershipImportStaging({ request, onTemplate, canExport
       {notice && <p role="status">{notice}</p>}
       {busy && <p role="status">Checking import staging…</p>}
       <div className="membership-actions">
-        <button type="button" disabled={busy} onClick={onTemplate}>
-          Download historical import template
+        <button type="button" disabled={busy} onClick={() => onTemplate(mode)}>
+          {mode === 'correct'
+            ? 'Download profile correction template'
+            : 'Download historical import template'}
         </button>
         <label>
           Proposed import mode
@@ -169,6 +183,7 @@ export default function MembershipImportStaging({ request, onTemplate, canExport
             <option value="create">Create only — skip existing matches</option>
             <option value="update">Update only — skip unmatched rows</option>
             <option value="upsert">Upsert — propose creates and updates</option>
+            <option value="correct">Reviewed profile corrections — existing person IDs only</option>
           </select>
         </label>
         <label>
@@ -223,10 +238,14 @@ export default function MembershipImportStaging({ request, onTemplate, canExport
         <section aria-label="Staged workbook review">
           <h3>Staged workbook review</h3>
           <p role="status">{job.notice}</p>
-          <p>
-            Confirmed identity rows: {job.committedRows || 0}. Historical admission remains a
-            separate review.
-          </p>
+          {job.templateVersion === correctionSchema.version ? (
+            <p>Applied profile corrections: {job.committedCorrections || 0}.</p>
+          ) : (
+            <p>
+              Confirmed identity rows: {job.committedRows || 0}. Historical admission remains a
+              separate review.
+            </p>
+          )}
           <p>
             Expires {display(job.expiresAt)}. Compared with {job.preview.scope.people} people and{' '}
             {job.preview.scope.memberships} membership records.
@@ -245,40 +264,51 @@ export default function MembershipImportStaging({ request, onTemplate, canExport
             canExport={canExport}
             request={request}
           />
-          <div className="membership-table">
-            <table className="membership-staging-preview">
-              <caption>Identity reconciliation preview</caption>
-              <thead>
-                <tr>
-                  <th>Worksheet row</th>
-                  <th>Result</th>
-                  <th>Proposed action</th>
-                  <th>Candidate person IDs</th>
-                  <th>Issues</th>
-                  <th>Proposed differences</th>
-                </tr>
-              </thead>
-              <tbody>
-                {job.preview.items.map((row) => (
-                  <tr key={row.row}>
-                    <td>{row.worksheetRow}</td>
-                    <td>{row.status}</td>
-                    <td>{row.proposedAction}</td>
-                    <td>{row.candidates.map((c) => c.personId).join(', ') || '—'}</td>
-                    <td>
-                      {[...row.issues, ...row.candidates.flatMap((c) => c.conflicts)].join(', ') ||
-                        '—'}
-                    </td>
-                    <td>
-                      {row.differences
-                        .map((d) => `${d.field}: ${d.existing || 'blank'} → ${d.proposed}`)
-                        .join('; ') || '—'}
-                    </td>
+          {job.templateVersion !== correctionSchema.version && (
+            <div className="membership-table">
+              <table className="membership-staging-preview">
+                <caption>Identity reconciliation preview</caption>
+                <thead>
+                  <tr>
+                    <th>Worksheet row</th>
+                    <th>Result</th>
+                    <th>Proposed action</th>
+                    <th>Candidate person IDs</th>
+                    <th>Issues</th>
+                    <th>Proposed differences</th>
                   </tr>
-                ))}
-              </tbody>
-            </table>
-          </div>
+                </thead>
+                <tbody>
+                  {job.preview.items.map((row) => (
+                    <tr key={row.row}>
+                      <td>{row.worksheetRow}</td>
+                      <td>{row.status}</td>
+                      <td>{row.proposedAction}</td>
+                      <td>{row.candidates.map((c) => c.personId).join(', ') || '—'}</td>
+                      <td>
+                        {[...row.issues, ...row.candidates.flatMap((c) => c.conflicts)].join(
+                          ', '
+                        ) || '—'}
+                      </td>
+                      <td>
+                        {row.differences
+                          .map((d) => `${d.field}: ${d.existing || 'blank'} → ${d.proposed}`)
+                          .join('; ') || '—'}
+                      </td>
+                    </tr>
+                  ))}
+                </tbody>
+              </table>
+            </div>
+          )}
+          {job.templateVersion === correctionSchema.version && (
+            <MembershipBulkProfileCorrections
+              key={job.jobId}
+              job={job}
+              request={request}
+              onApplied={() => open(job.jobId, { keepJob: true })}
+            />
+          )}
           {job.templateVersion === 'membership-historical-v2' && (
             <>
               <MembershipHistoricalBatch
@@ -308,10 +338,14 @@ export default function MembershipImportStaging({ request, onTemplate, canExport
           <button type="button" disabled={busy || !confirm} onClick={discard}>
             Discard staged workbook
           </button>
-          <p>
-            Historical admission and financial evidence are separate from identity import
-            confirmation.
-          </p>
+          {job.templateVersion === correctionSchema.version ? (
+            <p>Applied corrections remain in profile history when staged data is discarded.</p>
+          ) : (
+            <p>
+              Historical admission and financial evidence are separate from identity import
+              confirmation.
+            </p>
+          )}
         </section>
       )}
     </section>

@@ -1,0 +1,33 @@
+{
+  "version": "membership-profile-corrections-v1",
+  "sheetName": "Profile Corrections",
+  "maxRows": 500,
+  "batchSize": 20,
+  "headers": [
+    "correctionReference",
+    "personId",
+    "expectedRevision",
+    "field",
+    "action",
+    "value",
+    "reason",
+    "sourceReference"
+  ],
+  "fields": [
+    "firstName",
+    "lastName",
+    "preferredName",
+    "email",
+    "mobile",
+    "suburb",
+    "alternatePhone",
+    "address",
+    "state",
+    "postcode"
+  ],
+  "limits": {
+    "value": 300,
+    "reason": 1000,
+    "sourceReference": 500
+  }
+}

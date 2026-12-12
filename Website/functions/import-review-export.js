@@ -18,7 +18,12 @@ function field(issue) {
     [/migration.*reference/i, 'migrationReference'],
     [/membership category.*status/i, 'membershipCategory, membershipStatus, paymentStatus'],
     [/YYYY-MM-DD|period range/i, 'joinDate, periodStart, periodEnd'],
-    [/historical notes/i, 'notes']
+    [/historical notes/i, 'notes'],
+    [/correction reference/i, 'correctionReference'],
+    [/expected.*revision/i, 'expectedRevision'],
+    [/set\/clear|clear action|supported.*action/i, 'field, action, value'],
+    [/correction group|field row/i, 'correction group'],
+    [/correction.*evidence|reason.*source/i, 'reason, sourceReference']
   ])
     if (pattern.test(issue)) groups.push(name);
   return [...new Set(groups)].join('; ') || 'row / identity';
@@ -36,18 +41,26 @@ function rows(preview) {
     ];
     if (!issues.length && (row.status === 'review-required' || row.status === 'invalid'))
       issues.push('Independent identity/source review is required before any import decision.');
-    if (row.proposedAction?.startsWith('skip'))
+    if (row.proposedAction === 'skip-applied')
+      issues.push('This correction group was already applied. No changes will be repeated.');
+    else if (row.proposedAction === 'skip-no-change')
+      issues.push('The proposed values already match. No correction is required.');
+    else if (row.proposedAction?.startsWith('skip'))
       issues.push('This import mode skips the row. No master record is created or updated.');
     for (const issue of [...new Set(issues)]) {
       if (typeof issue !== 'string' || issue.length > 1500)
         M.fail(409, 'The row diagnostic needs source review.');
-      output.push({
-        worksheetRow: row.worksheetRow,
-        field: field(issue),
-        status: row.status,
-        action: row.proposedAction,
-        reason: issue
-      });
+      for (const worksheetRow of row.worksheetRows || [row.worksheetRow]) {
+        if (!Number.isSafeInteger(worksheetRow) || worksheetRow < 2 || worksheetRow > 501)
+          M.fail(409, 'Original correction worksheet rows need source review.');
+        output.push({
+          worksheetRow,
+          field: field(issue),
+          status: row.status,
+          action: row.proposedAction,
+          reason: issue
+        });
+      }
     }
   }
   if (output.length > 5000)
@@ -139,7 +152,7 @@ async function generate(
       jobId: value.jobId,
       templateVersion: current.templateVersion,
       mode: current.mode,
-      sourceRows: current.preview.items.length,
+      sourceRows: current.preview.sourceRows || current.preview.items.length,
       rows: rows(current.preview),
       generatedAt: new Date().toISOString(),
       expiresAt: current.expiresAt

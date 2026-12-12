@@ -40,7 +40,7 @@ async function handle(
     const actor = { ...current, token },
       path = req.path.replace(/^\/api\/membership/, '').replace(/\/$/, '') || '/';
     if (
-      /^\/import-staging\/(row-preview|row-commit|batch-preview|batch-commit|error-workbook)$/.test(
+      /^\/import-staging\/(row-preview|row-commit|batch-preview|batch-commit|error-workbook|corrections-preview|corrections-commit)$/.test(
         path
       ) &&
       !allowImportUpload
@@ -185,6 +185,14 @@ async function handle(
       return res.json(await require('./membership-fees').read(db, actor));
     if (path === '/fee-settings' && req.method === 'POST')
       return res.json(await require('./membership-fees').save(db, actor, req.body || {}));
+    if (path === '/import-staging/corrections-preview' && req.method === 'POST')
+      return res.json(
+        await require('./bulk-profile-corrections').preview(db, actor, req.body || {})
+      );
+    if (path === '/import-staging/corrections-commit' && req.method === 'POST')
+      return res.json(
+        await require('./bulk-profile-corrections').commit(db, actor, req.body || {})
+      );
     if (path === '/import-staging/error-workbook' && req.method === 'POST')
       return res.json(await require('./import-review-export').generate(db, actor, req.body || {}));
     if (path === '/import-staging/upload' && req.method === 'POST') {

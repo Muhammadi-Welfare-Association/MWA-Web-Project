@@ -51,3 +51,5 @@
 .membership-source-inventory :is(p,summary,h3,h4){overflow-wrap:anywhere}
 
 .membership-own-activity :is(p,h4){overflow-wrap:anywhere}
+
+.membership-bulk-corrections :is(p,h4){overflow-wrap:anywhere}
