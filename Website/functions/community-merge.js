@@ -3,7 +3,8 @@ const { randomUUID } = require('node:crypto');
 const M = require('./community-identity'),
   Store = require('./community-store'),
   E = require('./membership-payment-evidence'),
-  SourcePermissions = require('./community-source-permissions');
+  SourcePermissions = require('./community-source-permissions'),
+  Bindings = require('./community-merge-bindings');
 const grants = ['membership-community', 'membership-admin'],
   MAX_LINKS = 200;
 const id = (v) => (M.validId(v) ? v : M.fail(400, 'Choose two valid community people.'));
@@ -17,7 +18,7 @@ function ids(input) {
   if (sourceId === targetId) M.fail(400, 'Choose two different people.');
   return { sourceId, targetId };
 }
-function identity(person, personId) {
+function identity(person, personId, allowVerified = false) {
   if (
     !person ||
     person.personId !== personId ||
@@ -28,10 +29,11 @@ function identity(person, personId) {
     M.fail(409, 'Choose current, unmerged community profiles.');
   M.cleanProfile(person.profile);
   if (
-    person.contactVerification?.email ||
-    person.contactVerification?.mobile ||
-    person.contactVerifiedAt?.email ||
-    person.contactVerifiedAt?.mobile
+    !allowVerified &&
+    (person.contactVerification?.email ||
+      person.contactVerification?.mobile ||
+      person.contactVerifiedAt?.email ||
+      person.contactVerifiedAt?.mobile)
   )
     M.fail(409, 'Verified contacts require the account/identity recovery workflow.');
 }
@@ -44,32 +46,11 @@ async function context(db, tx, input, actor, { recoveryId } = {}) {
     target = people[1].data();
   if (!recoveryId) {
     identity(source, sourceId);
-    identity(target, targetId);
+    identity(target, targetId, true);
   } else if (!source || !target)
     M.fail(409, 'A merged profile is missing. Recovery needs assistance.');
-  const checks = [];
-  for (const p of [sourceId, targetId]) {
-    checks.push(
-      tx.get(db.doc('_communityPersonAccounts/' + p)),
-      tx.get(db.doc('_communityMembershipIndex/' + p)),
-      tx.get(db.doc('_membershipApplicantIndex/' + p))
-    );
-    for (const [collection, field] of [
-      ['memberships', 'personId'],
-      ['membershipPeriods', 'personId'],
-      ['membershipApplications', 'applicantPersonId'],
-      ['_communityAccountLinks', 'personId'],
-      ['_communityLoginIdentifiers', 'personId'],
-      ['_communityClaimReviews', 'personId']
-    ])
-      checks.push(tx.get(db.collection(collection).where(field, '==', p).limit(1)));
-  }
-  const linked = await Promise.all(checks);
-  if (linked.some((s) => ('size' in s ? s.size > 0 : s.exists)))
-    M.fail(
-      409,
-      'Accounts, memberships, applications or identity claims require assisted resolution; no records changed.'
-    );
+  const boundTarget = await Bindings.context(db, tx, sourceId, targetId, source, target);
+  if (!recoveryId && !boundTarget) identity(target, targetId);
   const aliases = await Promise.all(
     [sourceId, targetId].map((p) =>
       tx.get(db.collection('_communityAliases').where('canonicalPersonId', '==', p).limit(2))
@@ -132,7 +113,13 @@ async function context(db, tx, input, actor, { recoveryId } = {}) {
   const loginContacts = await Promise.all(
     contactKeys.map((k) => tx.get(db.doc('_communityLoginIdentifiers/' + k)))
   );
-  if (loginContacts.some((d) => d.exists))
+  if (
+    loginContacts.some(
+      (d) =>
+        d.exists &&
+        (!boundTarget || d.data().uid !== boundTarget.owner.uid || d.data().personId !== targetId)
+    )
+  )
     M.fail(409, 'A login identifier is already assigned. Use assisted identity recovery.');
   const contacts = buckets.map((b, i) => ({
     path: '_communityContactIndex/' + contactKeys[i],
@@ -149,10 +136,22 @@ async function context(db, tx, input, actor, { recoveryId } = {}) {
     )
       M.fail(409, 'A shared or inconsistent contact needs assisted review.');
   }
+  if (boundTarget) {
+    const verifiedKeys = M.contactHashes(boundTarget.account.data.verifiedContacts);
+    if (
+      contacts.some(
+        (c) =>
+          verifiedKeys.includes(c.path.split('/').at(-1)) &&
+          (!c.exists || !c.data.personIds.includes(targetId))
+      )
+    )
+      M.fail(409, 'Retained verified contact indexes need identity review.');
+  }
   const state = await tx.get(stateRef(db));
   return {
     sourceId,
     targetId,
+    boundTarget,
     source,
     target,
     sourceLinks: docs(sourceLinks),
@@ -162,6 +161,14 @@ async function context(db, tx, input, actor, { recoveryId } = {}) {
   };
 }
 function plan(c) {
+  if (c.boundTarget)
+    return {
+      profile: { ...c.target.profile },
+      filled: [],
+      retained: Object.entries(M.cleanProfile(c.source.profile))
+        .filter(([field, value]) => value && value !== (c.target.profile[field] || ''))
+        .map(([field]) => field)
+    };
   const profile = { ...c.target.profile },
     filled = [],
     retained = [];
@@ -186,6 +193,7 @@ const fingerprint = (c) => hash(c);
 const summary = (c) => ({
   sourceId: c.sourceId,
   targetId: c.targetId,
+  ownedCommunityTarget: !!c.boundTarget,
   sourceProfile: c.source.profile,
   targetProfile: c.target.profile,
   sourceRevision: c.source.revision,
@@ -379,6 +387,7 @@ async function recoverable(db, tx, h, actor) {
     ),
     actual = [...c.targetLinks].sort((a, b) => a.path.localeCompare(b.path));
   if (
+    hash(c.boundTarget || null) !== hash(h.before.boundTarget || null) ||
     hash(c.source) !== hash(h.after.source) ||
     hash(c.target) !== hash(h.after.target) ||
     c.sourceLinks.length ||

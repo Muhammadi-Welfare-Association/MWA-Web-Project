@@ -131,9 +131,10 @@ export default function MembershipDuplicates({ request }) {
         records stay intact.
       </p>
       <p>
-        Only unowned community profiles without memberships, applications or identity conflicts can
-        use this workflow. Account/member cases and conflicting contacts need assisted resolution. A
-        merge is never automatic.
+        The duplicate must be unowned and have no membership, application or identity conflict. A
+        retained verified community-only account is supported only when that controlled workflow is
+        enabled. Its profile, UID, verified contacts and password stay unchanged. Member-bound,
+        protected or conflicting accounts require assisted resolution. A merge is never automatic.
       </p>
       {error && <p role="alert">{error}</p>}
       {notice && <p role="status">{notice}</p>}
@@ -172,6 +173,14 @@ export default function MembershipDuplicates({ request }) {
       {preview && (
         <section aria-label="Duplicate merge preview">
           <h3>Review merge</h3>
+          {preview.ownedCommunityTarget && (
+            <p>
+              The retained community account is unchanged. No blank profile values are copied into
+              it, no login identifier is linked and no membership or financial permission is
+              granted. Moved sources require fresh identity review before private portal details are
+              available.
+            </p>
+          )}
           <div className="membership-table">
             <table>
               <caption>Profiles and proposed retained values</caption>
