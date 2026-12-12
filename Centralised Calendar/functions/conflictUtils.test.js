@@ -24,9 +24,21 @@ test('zero buffer: back-to-back bookings do not conflict, true overlap still doe
   const otherStart = '2026-01-01T10:00:00.000Z';
   const otherEnd = '2026-01-01T12:00:00.000Z';
   // Candidate starts exactly when the other ends -> no overlap at zero buffer.
-  assert.equal(rangesOverlapBuffered(otherEnd, '2026-01-01T13:00:00.000Z', otherStart, otherEnd, 0), false);
+  assert.equal(
+    rangesOverlapBuffered(otherEnd, '2026-01-01T13:00:00.000Z', otherStart, otherEnd, 0),
+    false
+  );
   // Candidate genuinely overlaps the existing booking.
-  assert.equal(rangesOverlapBuffered('2026-01-01T11:00:00.000Z', '2026-01-01T13:00:00.000Z', otherStart, otherEnd, 0), true);
+  assert.equal(
+    rangesOverlapBuffered(
+      '2026-01-01T11:00:00.000Z',
+      '2026-01-01T13:00:00.000Z',
+      otherStart,
+      otherEnd,
+      0
+    ),
+    true
+  );
 });
 
 test('post-booking buffer extends the existing booking end, flags a candidate starting within it', () => {
@@ -34,17 +46,35 @@ test('post-booking buffer extends the existing booking end, flags a candidate st
   const otherEnd = '2026-01-01T12:00:00.000Z'; // + 1hr buffer -> effectively busy until 13:00
   // Candidate starts at 12:30, inside the 1hr buffer window after the existing booking ends.
   assert.equal(
-    rangesOverlapBuffered('2026-01-01T12:30:00.000Z', '2026-01-01T14:00:00.000Z', otherStart, otherEnd, 1),
+    rangesOverlapBuffered(
+      '2026-01-01T12:30:00.000Z',
+      '2026-01-01T14:00:00.000Z',
+      otherStart,
+      otherEnd,
+      1
+    ),
     true
   );
   // Candidate starts exactly at the buffer boundary (13:00) -> not a conflict (strict <).
   assert.equal(
-    rangesOverlapBuffered('2026-01-01T13:00:00.000Z', '2026-01-01T14:00:00.000Z', otherStart, otherEnd, 1),
+    rangesOverlapBuffered(
+      '2026-01-01T13:00:00.000Z',
+      '2026-01-01T14:00:00.000Z',
+      otherStart,
+      otherEnd,
+      1
+    ),
     false
   );
   // Candidate starts just after the buffer boundary -> not a conflict.
   assert.equal(
-    rangesOverlapBuffered('2026-01-01T13:01:00.000Z', '2026-01-01T14:00:00.000Z', otherStart, otherEnd, 1),
+    rangesOverlapBuffered(
+      '2026-01-01T13:01:00.000Z',
+      '2026-01-01T14:00:00.000Z',
+      otherStart,
+      otherEnd,
+      1
+    ),
     false
   );
 });
@@ -54,12 +84,24 @@ test('buffer supports fractional hours (e.g. 0.5h = 30 minutes)', () => {
   const otherEnd = '2026-01-01T12:00:00.000Z';
   // 20 minutes after end, within a 30-minute (0.5h) buffer -> conflict.
   assert.equal(
-    rangesOverlapBuffered('2026-01-01T12:20:00.000Z', '2026-01-01T13:00:00.000Z', otherStart, otherEnd, 0.5),
+    rangesOverlapBuffered(
+      '2026-01-01T12:20:00.000Z',
+      '2026-01-01T13:00:00.000Z',
+      otherStart,
+      otherEnd,
+      0.5
+    ),
     true
   );
   // 40 minutes after end, outside a 30-minute buffer -> no conflict.
   assert.equal(
-    rangesOverlapBuffered('2026-01-01T12:40:00.000Z', '2026-01-01T13:00:00.000Z', otherStart, otherEnd, 0.5),
+    rangesOverlapBuffered(
+      '2026-01-01T12:40:00.000Z',
+      '2026-01-01T13:00:00.000Z',
+      otherStart,
+      otherEnd,
+      0.5
+    ),
     false
   );
 });

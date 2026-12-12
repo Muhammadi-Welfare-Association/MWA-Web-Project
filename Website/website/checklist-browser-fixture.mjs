@@ -1,10 +1,10 @@
-import {build} from 'esbuild';
+import { build } from 'esbuild';
 import http from 'node:http';
 import fs from 'node:fs';
 import path from 'node:path';
 
-const root=process.cwd();
-const entry=`
+const root = process.cwd();
+const entry = `
 import React from 'react';
 import {createRoot} from 'react-dom/client';
 import FormBuilder from './website/FormBuilder.jsx';
@@ -27,17 +27,55 @@ window.fetch=async url=>{
 };
 if(view!=='youtube')createRoot(document.getElementById('root')).render(view==='insights'?<Insights/>:<FormBuilder/>);
 `;
-const bundle=await build({stdin:{contents:entry,resolveDir:root,loader:'jsx'},bundle:true,write:false,format:'iife',loader:{'.png':'dataurl'},plugins:[{name:'fixture',setup(b){
- b.onResolve({filter:/^@calendar\/(contexts|firebase)\//},a=>({path:a.path,namespace:'fixture'}));
- b.onResolve({filter:/^@calendar\//},a=>({path:path.resolve(root,'../Centralised Calendar/src',a.path.replace('@calendar/',''))}));
- b.onResolve({filter:/^@mwa\/appearance$/},()=>({path:path.resolve(root,'shared/appearance.js')}));
- b.onLoad({filter:/.*/,namespace:'fixture'},a=>({contents:a.path.includes('AuthContext')?`export const useAuth=()=>({isResponseViewer:new URLSearchParams(location.search).get('view')!=='insights',isAdmin:new URLSearchParams(location.search).get('view')==='insights',loading:false,isOwner:false,canAccess:id=>['form-insights','form-insights-people','form-insights-export','events-bookings'].includes(id),logout:()=>{document.getElementById('root').textContent='Signed out';},user:{uid:'fixture'}});`:`export const auth={currentUser:{uid:'fixture',getIdToken:async()=>'fixture-only'}};`,loader:'js'}));
- b.onLoad({filter:/\.css$/},()=>({contents:'',loader:'js'}));
-}}]});
-const css=['website/registrations.css','website/youtube-panel.css','website/website-polish.css'].map(p=>fs.readFileSync(p,'utf8')).join('\n');
-http.createServer((req,res)=>{
- if(req.url==='/bundle.js'){res.setHeader('Content-Type','text/javascript');res.end(bundle.outputFiles[0].text);return;}
- const youtube=req.url.includes('view=youtube');
- res.setHeader('Content-Type','text/html');
- res.end('<!doctype html><meta name="viewport" content="width=device-width,initial-scale=1"><title>MWA synthetic verification</title><style>:root{--ink:#19392e;--muted:#53645a;--surface:white;--paper:#f6f8f5;--line:#cad6cf;--soft:#eaf1eb;--accent:#176446}body{margin:20px;font:16px Segoe UI,Arial;background:var(--paper);color:var(--ink)}button,input,select{font:inherit;padding:10px}button{cursor:pointer}label{display:block;margin:12px 0}input,select{display:block}table{width:100%;text-align:left}td,th{padding:10px}'+css+'</style><p>SYNTHETIC TEST DATA ONLY</p><div id="'+(youtube?'youtube-panel-root':'root')+'"></div><script src="/bundle.js"></script>');
-}).listen(5178,'127.0.0.1',()=>console.log('Checklist UI fixture http://127.0.0.1:5178'));
+const bundle = await build({
+  stdin: { contents: entry, resolveDir: root, loader: 'jsx' },
+  bundle: true,
+  write: false,
+  format: 'iife',
+  loader: { '.png': 'dataurl' },
+  plugins: [
+    {
+      name: 'fixture',
+      setup(b) {
+        b.onResolve({ filter: /^@calendar\/(contexts|firebase)\// }, (a) => ({
+          path: a.path,
+          namespace: 'fixture'
+        }));
+        b.onResolve({ filter: /^@calendar\// }, (a) => ({
+          path: path.resolve(root, '../Centralised Calendar/src', a.path.replace('@calendar/', ''))
+        }));
+        b.onResolve({ filter: /^@mwa\/appearance$/ }, () => ({
+          path: path.resolve(root, 'shared/appearance.js')
+        }));
+        b.onLoad({ filter: /.*/, namespace: 'fixture' }, (a) => ({
+          contents: a.path.includes('AuthContext')
+            ? `export const useAuth=()=>({isResponseViewer:new URLSearchParams(location.search).get('view')!=='insights',isAdmin:new URLSearchParams(location.search).get('view')==='insights',loading:false,isOwner:false,canAccess:id=>['form-insights','form-insights-people','form-insights-export','events-bookings'].includes(id),logout:()=>{document.getElementById('root').textContent='Signed out';},user:{uid:'fixture'}});`
+            : `export const auth={currentUser:{uid:'fixture',getIdToken:async()=>'fixture-only'}};`,
+          loader: 'js'
+        }));
+        b.onLoad({ filter: /\.css$/ }, () => ({ contents: '', loader: 'js' }));
+      }
+    }
+  ]
+});
+const css = ['website/registrations.css', 'website/youtube-panel.css', 'website/website-polish.css']
+  .map((p) => fs.readFileSync(p, 'utf8'))
+  .join('\n');
+http
+  .createServer((req, res) => {
+    if (req.url === '/bundle.js') {
+      res.setHeader('Content-Type', 'text/javascript');
+      res.end(bundle.outputFiles[0].text);
+      return;
+    }
+    const youtube = req.url.includes('view=youtube');
+    res.setHeader('Content-Type', 'text/html');
+    res.end(
+      '<!doctype html><meta name="viewport" content="width=device-width,initial-scale=1"><title>MWA synthetic verification</title><style>:root{--ink:#19392e;--muted:#53645a;--surface:white;--paper:#f6f8f5;--line:#cad6cf;--soft:#eaf1eb;--accent:#176446}body{margin:20px;font:16px Segoe UI,Arial;background:var(--paper);color:var(--ink)}button,input,select{font:inherit;padding:10px}button{cursor:pointer}label{display:block;margin:12px 0}input,select{display:block}table{width:100%;text-align:left}td,th{padding:10px}' +
+        css +
+        '</style><p>SYNTHETIC TEST DATA ONLY</p><div id="' +
+        (youtube ? 'youtube-panel-root' : 'root') +
+        '"></div><script src="/bundle.js"></script>'
+    );
+  })
+  .listen(5178, '127.0.0.1', () => console.log('Checklist UI fixture http://127.0.0.1:5178'));

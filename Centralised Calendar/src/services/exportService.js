@@ -2,22 +2,30 @@
 // (A public, always-current .ics feed is also served server-side at
 // /ical — see functions/icalFeed.js — for subscribing in Google/Outlook.)
 
-function pad(n) { return String(n).padStart(2, '0'); }
+function pad(n) {
+  return String(n).padStart(2, '0');
+}
 
 function toIcsDate(isoString) {
   const d = new Date(isoString);
   return (
     d.getUTCFullYear() +
     pad(d.getUTCMonth() + 1) +
-    pad(d.getUTCDate()) + 'T' +
+    pad(d.getUTCDate()) +
+    'T' +
     pad(d.getUTCHours()) +
     pad(d.getUTCMinutes()) +
-    pad(d.getUTCSeconds()) + 'Z'
+    pad(d.getUTCSeconds()) +
+    'Z'
   );
 }
 
 function escapeIcs(text = '') {
-  return String(text).replace(/\\/g, '\\\\').replace(/;/g, '\\;').replace(/,/g, '\\,').replace(/\n/g, '\\n');
+  return String(text)
+    .replace(/\\/g, '\\\\')
+    .replace(/;/g, '\\;')
+    .replace(/,/g, '\\,')
+    .replace(/\n/g, '\\n');
 }
 
 export function buildIcs(events, { calendarName = 'MWA Central Calendar' } = {}) {
@@ -60,13 +68,31 @@ function csvEscape(v) {
 }
 
 export function buildCsv(events) {
-  const headers = ['title', 'bookingType', 'venue', 'start', 'end', 'status', 'visibility', 'hasConflict', 'contactName', 'contactEmail'];
-  const rows = events.map(e => [
-    e.title, e.departmentName || e.departmentId, e.venueName || e.venueId,
-    e.startAt, e.endAt, e.status, e.visibility, e.hasConflict ? 'yes' : 'no',
-    e.contactName || '', e.contactEmail || ''
+  const headers = [
+    'title',
+    'bookingType',
+    'venue',
+    'start',
+    'end',
+    'status',
+    'visibility',
+    'hasConflict',
+    'contactName',
+    'contactEmail'
+  ];
+  const rows = events.map((e) => [
+    e.title,
+    e.departmentName || e.departmentId,
+    e.venueName || e.venueId,
+    e.startAt,
+    e.endAt,
+    e.status,
+    e.visibility,
+    e.hasConflict ? 'yes' : 'no',
+    e.contactName || '',
+    e.contactEmail || ''
   ]);
-  return [headers, ...rows].map(r => r.map(csvEscape).join(',')).join('\r\n');
+  return [headers, ...rows].map((r) => r.map(csvEscape).join(',')).join('\r\n');
 }
 
 export function downloadCsv(events, filename = 'bookings.csv') {

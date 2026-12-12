@@ -1,5 +1,5 @@
-const {normalizeAudience,AUDIENCES}=require('./audience');
-const {audienceError}=require('./venuePolicy');
+const { normalizeAudience, AUDIENCES } = require('./audience');
+const { audienceError } = require('./venuePolicy');
 // Pure validation/normalisation for the admin Excel (.xlsx) booking import.
 // The workbook is parsed in the (admin-only) browser into plain row objects; this module
 // validates them server-side so the rules cannot be bypassed by a modified client.
@@ -14,13 +14,36 @@ const VISIBILITIES = ['public', 'private'];
 const EMAIL_RE = /^[^\s@]+@[^\s@]+\.[^\s@]+$/;
 
 const HEADER_ALIASES = {
-  audience:'audience', programmeaudience:'audience', id: 'id', title: 'title', department: 'department', bookingtype: 'department', venue: 'venue',
-  date: 'date', datebasis: 'dateBasis', basis: 'dateBasis', start: 'start', starttime: 'start', end: 'end', endtime: 'end',
-  starttype: 'startType', startprayer: 'startPrayer', startoffset: 'startOffset', startoffsetmins: 'startOffset',
-  endtype: 'endType', endprayer: 'endPrayer', endoffset: 'endOffset', endoffsetmins: 'endOffset',
-  speaker: 'speakerName', speakername: 'speakerName', programdetails: 'programDetails',
-  status: 'status', visibility: 'visibility',
-  contactname: 'contactName', contactemail: 'contactEmail', contactphone: 'contactPhone',
+  audience: 'audience',
+  programmeaudience: 'audience',
+  id: 'id',
+  title: 'title',
+  department: 'department',
+  bookingtype: 'department',
+  venue: 'venue',
+  date: 'date',
+  datebasis: 'dateBasis',
+  basis: 'dateBasis',
+  start: 'start',
+  starttime: 'start',
+  end: 'end',
+  endtime: 'end',
+  starttype: 'startType',
+  startprayer: 'startPrayer',
+  startoffset: 'startOffset',
+  startoffsetmins: 'startOffset',
+  endtype: 'endType',
+  endprayer: 'endPrayer',
+  endoffset: 'endOffset',
+  endoffsetmins: 'endOffset',
+  speaker: 'speakerName',
+  speakername: 'speakerName',
+  programdetails: 'programDetails',
+  status: 'status',
+  visibility: 'visibility',
+  contactname: 'contactName',
+  contactemail: 'contactEmail',
+  contactphone: 'contactPhone',
   notes: 'notes'
 };
 
@@ -29,7 +52,10 @@ const pad2 = (n) => String(n).padStart(2, '0');
 /** Remove control characters; drop the apostrophe the exporter adds to neutralise formulas. */
 function cleanText(value, max) {
   if (value === undefined || value === null) return '';
-  let s = String(value).replace(/[\u0000-\u0008\u000B\u000C\u000E-\u001F\u007F]/g, '').trim();
+  let s = String(value)
+    // eslint-disable-next-line no-control-regex
+    .replace(/[\u0000-\u0008\u000B\u000C\u000E-\u001F\u007F]/g, '')
+    .trim();
   if (/^'[=+\-@]/.test(s)) s = s.slice(1);
   return s.slice(0, max);
 }
@@ -37,16 +63,25 @@ function cleanText(value, max) {
 function normaliseHeaders(row) {
   const out = {};
   for (const [k, v] of Object.entries(row || {})) {
-    const key = HEADER_ALIASES[String(k).toLowerCase().replace(/[\s_\-]/g, '')];
+    const key =
+      HEADER_ALIASES[
+        String(k)
+          .toLowerCase()
+          .replace(/[\s_-]/g, '')
+      ];
     if (key) out[key] = v;
   }
   return out;
 }
 
 function importIds(rawRows) {
-  return [...new Set((Array.isArray(rawRows) ? rawRows : [])
-    .map(row => cleanText(normaliseHeaders(row).id, 40))
-    .filter(id => /^[A-Za-z0-9_-]{1,40}$/.test(id)))];
+  return [
+    ...new Set(
+      (Array.isArray(rawRows) ? rawRows : [])
+        .map((row) => cleanText(normaliseHeaders(row).id, 40))
+        .filter((id) => /^[A-Za-z0-9_-]{1,40}$/.test(id))
+    )
+  ];
 }
 
 /**
@@ -75,7 +110,8 @@ function normaliseDate(value) {
   if (!p) return null;
   const { y, m, d } = p;
   const probe = new Date(Date.UTC(y, m - 1, d));
-  if (probe.getUTCFullYear() !== y || probe.getUTCMonth() !== m - 1 || probe.getUTCDate() !== d) return null;
+  if (probe.getUTCFullYear() !== y || probe.getUTCMonth() !== m - 1 || probe.getUTCDate() !== d)
+    return null;
   return `${y}-${pad2(m)}-${pad2(d)}`;
 }
 
@@ -86,13 +122,19 @@ function normaliseDate(value) {
 function resolveHijriDate(value, overrides = []) {
   const p = parseDateParts(value, { allowSerial: false });
   if (!p) {
-    return { error: typeof value === 'number' ? 'Hijri dates must be typed as text DD/MM/YYYY (AH), not an Excel date.' : 'Hijri date must be DD/MM/YYYY (AH).' };
+    return {
+      error:
+        typeof value === 'number'
+          ? 'Hijri dates must be typed as text DD/MM/YYYY (AH), not an Excel date.'
+          : 'Hijri date must be DD/MM/YYYY (AH).'
+    };
   }
   const { y, m, d } = p;
   if (y < 1300 || y > 1600) return { error: `Hijri year ${y} is out of range (1300-1600).` };
   if (m < 1 || m > 12) return { error: `Hijri month ${m} is invalid (1-12).` };
   const len = getHijriMonthLength(y, m, overrides);
-  if (d < 1 || d > len) return { error: `Hijri month ${m}/${y} has ${len} days; day ${d} is invalid.` };
+  if (d < 1 || d > len)
+    return { error: `Hijri month ${m}/${y} has ${len} days; day ${d} is invalid.` };
   const g = adjustedIslamicToGregorian(y, m, d, overrides);
   if (!g || !g.year) return { error: 'Could not resolve the Hijri date.' };
   return { day: d, month: m, year: y, gregorian: `${g.year}-${pad2(g.month)}-${pad2(g.day)}` };
@@ -107,7 +149,8 @@ function normaliseTime(value) {
   }
   const match = /^(\d{1,2}):(\d{2})(?::\d{2})?$/.exec(String(value).trim());
   if (!match) return null;
-  const h = +match[1]; const mi = +match[2];
+  const h = +match[1];
+  const mi = +match[2];
   if (h > 23 || mi > 59) return null;
   return `${pad2(h)}:${pad2(mi)}`;
 }
@@ -130,7 +173,10 @@ function parseTimeSide(label, timeValue, typeValue, prayerValue, offsetValue, pr
   }
   if (!variable) {
     const time = normaliseTime(timeValue);
-    if (!time) problems.push(`${label} must be a time like ${label === 'Start' ? '09:00' : '17:00'} (or set ${label} Type to Variable and choose a prayer).`);
+    if (!time)
+      problems.push(
+        `${label} must be a time like ${label === 'Start' ? '09:00' : '17:00'} (or set ${label} Type to Variable and choose a prayer).`
+      );
     return { time, prayer: null };
   }
   const offsetText = cleanText(offsetValue, 10);
@@ -140,7 +186,10 @@ function parseTimeSide(label, timeValue, typeValue, prayerValue, offsetValue, pr
     return { time: null, prayer: null };
   }
   const prayer = sanitizePrayer({ key: cleanText(prayerValue, 20), offset });
-  if (!prayer) problems.push(`${label} Prayer must be one of ${PRAYER_OPTIONS.map(o => o.label).join(', ')} when ${label} Type is Variable.`);
+  if (!prayer)
+    problems.push(
+      `${label} Prayer must be one of ${PRAYER_OPTIONS.map((o) => o.label).join(', ')} when ${label} Type is Variable.`
+    );
   return { time: null, prayer };
 }
 
@@ -153,13 +202,26 @@ function validateImportRows(rawRows, ctx) {
   const errors = [];
   const rows = [];
   if (!Array.isArray(rawRows) || !rawRows.length) {
-    return { rows, errors: [{ row: 0, message: 'The file has no data rows.' }], counts: { create: 0, update: 0, skip: 0, errors: 1 } };
+    return {
+      rows,
+      errors: [{ row: 0, message: 'The file has no data rows.' }],
+      counts: { create: 0, update: 0, skip: 0, errors: 1 }
+    };
   }
   if (rawRows.length > MAX_IMPORT_ROWS) {
-    return { rows, errors: [{ row: 0, message: `Too many rows (${rawRows.length}). The limit is ${MAX_IMPORT_ROWS} per import.` }], counts: { create: 0, update: 0, skip: 0, errors: 1 } };
+    return {
+      rows,
+      errors: [
+        {
+          row: 0,
+          message: `Too many rows (${rawRows.length}). The limit is ${MAX_IMPORT_ROWS} per import.`
+        }
+      ],
+      counts: { create: 0, update: 0, skip: 0, errors: 1 }
+    };
   }
-  const deptByName = new Map(ctx.departments.map(d => [d.name.trim().toLowerCase(), d]));
-  const venueByName = new Map(ctx.venues.map(v => [v.name.trim().toLowerCase(), v]));
+  const deptByName = new Map(ctx.departments.map((d) => [d.name.trim().toLowerCase(), d]));
+  const venueByName = new Map(ctx.venues.map((v) => [v.name.trim().toLowerCase(), v]));
   const seenKeys = new Set();
   const seenIds = new Set();
   const counts = { create: 0, update: 0, skip: 0, errors: 0 };
@@ -176,26 +238,46 @@ function validateImportRows(rawRows, ctx) {
     const deptName = cleanText(r.department, 200);
     const dept = deptByName.get(deptName.toLowerCase());
     if (!deptName) problems.push('Booking Type is required.');
-    else if (!dept) problems.push(`Unknown booking type "${deptName}" (add it under Admin > Booking Types first).`);
+    else if (!dept)
+      problems.push(
+        `Unknown booking type "${deptName}" (add it under Admin > Booking Types first).`
+      );
 
     const venueName = cleanText(r.venue, 200);
     const venue = venueByName.get(venueName.toLowerCase());
     if (!venueName) problems.push('Venue is required.');
-    else if (!venue) problems.push(`Unknown venue "${venueName}" (add it under Admin > Venues first).`);
+    else if (!venue)
+      problems.push(`Unknown venue "${venueName}" (add it under Admin > Venues first).`);
 
     const basisRaw = cleanText(r.dateBasis, 20).toLowerCase();
-    const dateBasis = !basisRaw || basisRaw.startsWith('g') ? 'gregorian' : basisRaw.startsWith('h') ? 'hijri' : null;
+    const dateBasis =
+      !basisRaw || basisRaw.startsWith('g')
+        ? 'gregorian'
+        : basisRaw.startsWith('h')
+          ? 'hijri'
+          : null;
     if (!dateBasis) problems.push('Date Basis must be Gregorian or Hijri.');
-    let date = null; let hijriDate = null;
+    let date = null;
+    let hijriDate = null;
     if (dateBasis === 'hijri') {
       const h = resolveHijriDate(r.date, ctx.hijriOverrides || []);
       if (h.error) problems.push(h.error);
-      else { date = h.gregorian; hijriDate = { day: h.day, month: h.month, year: h.year }; }
+      else {
+        date = h.gregorian;
+        hijriDate = { day: h.day, month: h.month, year: h.year };
+      }
     } else if (dateBasis === 'gregorian') {
       date = normaliseDate(r.date);
       if (!date) problems.push('Date must be a valid Gregorian date as DD/MM/YYYY.');
     }
-    const startSide = parseTimeSide('Start', r.start, r.startType, r.startPrayer, r.startOffset, problems);
+    const startSide = parseTimeSide(
+      'Start',
+      r.start,
+      r.startType,
+      r.startPrayer,
+      r.startOffset,
+      problems
+    );
     const endSide = parseTimeSide('End', r.end, r.endType, r.endPrayer, r.endOffset, problems);
     const start = startSide.time;
     const end = endSide.time;
@@ -208,27 +290,57 @@ function validateImportRows(rawRows, ctx) {
     if (!VISIBILITIES.includes(visibility)) problems.push('Visibility must be public or private.');
 
     const contactEmail = cleanText(r.contactEmail, 200);
-    if (contactEmail && !EMAIL_RE.test(contactEmail)) problems.push('Contact email is not a valid email address.');
+    if (contactEmail && !EMAIL_RE.test(contactEmail))
+      problems.push('Contact email is not a valid email address.');
 
-    let startAt = null; let endAt = null;
-    if (date && (startSide.prayer || endSide.prayer) && (start || startSide.prayer) && (end || endSide.prayer)) {
-      const r2 = resolvePrayerInstants(date, { start, end, startPrayer: startSide.prayer, endPrayer: endSide.prayer });
+    let startAt = null;
+    let endAt = null;
+    if (
+      date &&
+      (startSide.prayer || endSide.prayer) &&
+      (start || startSide.prayer) &&
+      (end || endSide.prayer)
+    ) {
+      const r2 = resolvePrayerInstants(date, {
+        start,
+        end,
+        startPrayer: startSide.prayer,
+        endPrayer: endSide.prayer
+      });
       if (r2) {
-        startAt = r2.startAt; endAt = r2.endAt;
+        startAt = r2.startAt;
+        endAt = r2.endAt;
         if (toOrgTimeParts(endAt).dateStr !== date) warnings.push('Ends the next day (overnight).');
       } else problems.push('Could not calculate the prayer time for this date.');
     } else if (date && start && end) {
       startAt = localToUtcIso(date, start);
       let endDate = date;
-      if (end <= start) { endDate = nextDayKey(date); warnings.push('End is not after start: treated as ending the next day (overnight).'); }
+      if (end <= start) {
+        endDate = nextDayKey(date);
+        warnings.push('End is not after start: treated as ending the next day (overnight).');
+      }
       endAt = localToUtcIso(endDate, end);
     }
 
     const id = cleanText(r.id, 40);
     let audience;
-    try{const raw=cleanText(r.audience,40);const value=Object.entries(AUDIENCES).find(([key,label])=>key===raw.toLowerCase()||label.toLowerCase()===raw.toLowerCase())?.[0]||raw||ctx.existingById[id]?.audience;audience=normalizeAudience(value);const invalid=audienceError(venue,audience);if(invalid)problems.push(invalid);}catch(error){problems.push(error.message);}
+    try {
+      const raw = cleanText(r.audience, 40);
+      const value =
+        Object.entries(AUDIENCES).find(
+          ([key, label]) => key === raw.toLowerCase() || label.toLowerCase() === raw.toLowerCase()
+        )?.[0] ||
+        raw ||
+        ctx.existingById[id]?.audience;
+      audience = normalizeAudience(value);
+      const invalid = audienceError(venue, audience);
+      if (invalid) problems.push(invalid);
+    } catch (error) {
+      problems.push(error.message);
+    }
 
-    if (id && !/^[A-Za-z0-9_-]{1,40}$/.test(id)) problems.push('Id may only contain letters, numbers, - and _.');
+    if (id && !/^[A-Za-z0-9_-]{1,40}$/.test(id))
+      problems.push('Id may only contain letters, numbers, - and _.');
     if (id && seenIds.has(id)) problems.push(`Id "${id}" appears more than once in the file.`);
 
     if (problems.length) {
@@ -252,15 +364,26 @@ function validateImportRows(rawRows, ctx) {
     }
     counts[action] += 1;
     rows.push({
-      row: rowNumber, action, warnings,
+      row: rowNumber,
+      action,
+      warnings,
       id: action === 'update' ? id : null,
       data: {
-        title, audience, departmentId: dept.id, departmentName: dept.name,
-        venueId: venue.id, venueName: venue.name,
-        startAt, endAt, status, visibility,
-        dateBasis: dateBasis || 'gregorian', hijriDate,
+        title,
+        audience,
+        departmentId: dept.id,
+        departmentName: dept.name,
+        venueId: venue.id,
+        venueName: venue.name,
+        startAt,
+        endAt,
+        status,
+        visibility,
+        dateBasis: dateBasis || 'gregorian',
+        hijriDate,
         timeMode: 'custom',
-        startPrayer: startSide.prayer, endPrayer: endSide.prayer,
+        startPrayer: startSide.prayer,
+        endPrayer: endSide.prayer,
         speakerName: cleanText(r.speakerName, 200),
         programDetails: cleanText(r.programDetails, 2000),
         contactName: cleanText(r.contactName, 200),
@@ -283,15 +406,31 @@ async function completeImport({ commit, refresh, audit, logError }) {
     stage = 'summary-audit';
     await audit();
   } catch (error) {
-    const code = typeof error?.code === 'number' && Number.isFinite(error.code)
-      ? error.code
-      : typeof error?.code === 'string' && /^[a-z0-9._/-]{1,64}$/i.test(error.code) ? error.code : null;
-    const type = typeof error?.name === 'string' && /^[a-z0-9._-]{1,64}$/i.test(error.name) ? error.name : 'Error';
+    const code =
+      typeof error?.code === 'number' && Number.isFinite(error.code)
+        ? error.code
+        : typeof error?.code === 'string' && /^[a-z0-9._/-]{1,64}$/i.test(error.code)
+          ? error.code
+          : null;
+    const type =
+      typeof error?.name === 'string' && /^[a-z0-9._-]{1,64}$/i.test(error.name)
+        ? error.name
+        : 'Error';
     logError({ stage, code, type });
-    throw new HttpsError('internal', 'Import could not be confirmed. Some or all bookings may already have been saved. Check Bookings before importing this file again.');
+    throw new HttpsError(
+      'internal',
+      'Import could not be confirmed. Some or all bookings may already have been saved. Check Bookings before importing this file again.'
+    );
   }
 }
 
 module.exports = {
-  validateImportRows, normaliseDate, resolveHijriDate, normaliseTime, cleanText, importIds, MAX_IMPORT_ROWS, completeImport
+  validateImportRows,
+  normaliseDate,
+  resolveHijriDate,
+  normaliseTime,
+  cleanText,
+  importIds,
+  MAX_IMPORT_ROWS,
+  completeImport
 };

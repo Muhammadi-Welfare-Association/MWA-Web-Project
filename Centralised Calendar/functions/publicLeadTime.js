@@ -10,4 +10,9 @@ function validateBookingLeadTime(startAt, isAdmin, now = Date.now()) {
   return isAdmin || isPublicStartAllowed(startAt, now);
 }
 
-module.exports = { MIN_PUBLIC_LEAD_HOURS, MIN_PUBLIC_LEAD_MS, isPublicStartAllowed, validateBookingLeadTime };
+module.exports = {
+  MIN_PUBLIC_LEAD_HOURS,
+  MIN_PUBLIC_LEAD_MS,
+  isPublicStartAllowed,
+  validateBookingLeadTime
+};

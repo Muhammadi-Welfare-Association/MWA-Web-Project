@@ -13,8 +13,15 @@ export function earliestAllowedPublicStart(nowMs = Date.now()) {
  * Date conversion functions are injected so the policy can be tested without a browser/runtime zone.
  */
 export function adjustPublicBookingStart({
-  date, start, end, endNextDay, timeMode, nowMs = Date.now(),
-  localToUtcIso, toOrgTimeParts, addDays
+  date,
+  start,
+  end,
+  endNextDay,
+  timeMode,
+  nowMs = Date.now(),
+  localToUtcIso,
+  toOrgTimeParts,
+  addDays
 }) {
   if (!date || !start) return null;
   const startAt = localToUtcIso(date, start);

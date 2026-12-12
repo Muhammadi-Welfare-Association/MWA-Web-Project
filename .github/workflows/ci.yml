@@ -50,11 +50,13 @@ jobs:
           node-version: 22
           cache: npm
           cache-dependency-path: |
+            package-lock.json
             Website/package-lock.json
             Centralised Calendar/package-lock.json
 
-      - name: Install frontend dependencies
+      - name: Install root tooling & frontend dependencies
         run: |
+          npm ci
           npm --prefix Website ci
           npm --prefix "Centralised Calendar" ci
 
@@ -63,6 +65,11 @@ jobs:
           node --check scripts/setup-env.mjs
           node --test scripts/setup-env.test.mjs
           npm run setup-env -- --env=test --skip-install
+
+      - name: Prettier format check & ESLint static analysis
+        run: |
+          npm run format:check
+          npm run lint
 
       - name: Frontend syntax checks
         run: |

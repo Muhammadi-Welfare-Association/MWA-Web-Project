@@ -1,7 +1,13 @@
-const {audienceError,venueConflictReason}=require('./venuePolicy');
-const {normalizeAudience:normalizeAudienceValue}=require('./audience');
-function normalizeAudience(value){try{return normalizeAudienceValue(value);}catch(e){throw new HttpsError('invalid-argument',e.message);}}
-const {resolveAdmin}=require('./moduleAccess');
+const { audienceError, venueConflictReason } = require('./venuePolicy');
+const { normalizeAudience: normalizeAudienceValue } = require('./audience');
+function normalizeAudience(value) {
+  try {
+    return normalizeAudienceValue(value);
+  } catch (e) {
+    throw new HttpsError('invalid-argument', e.message);
+  }
+}
+const { resolveAdmin } = require('./moduleAccess');
 const { initializeApp } = require('firebase-admin/app');
 const { getFirestore, FieldPath, FieldValue, Timestamp } = require('firebase-admin/firestore');
 const { getAuth } = require('firebase-admin/auth');
@@ -28,8 +34,18 @@ const { adjustedGregorianToIslamic, HIJRI_MONTHS } = require('./hijriService');
 const { onSchedule } = require('firebase-functions/v2/scheduler');
 const { sendAll, sendMail, emailSecrets } = require('./mailer');
 const notify = require('./notifications');
-const { resolveBufferHours, rangesConflict, computeAllConflicts, isWholeSiteVenue } = require('./conflictUtils');
-const { validateImportRows, importIds, MAX_IMPORT_ROWS, completeImport } = require('./bookingImport');
+const {
+  resolveBufferHours,
+  rangesConflict,
+  computeAllConflicts,
+  isWholeSiteVenue
+} = require('./conflictUtils');
+const {
+  validateImportRows,
+  importIds,
+  MAX_IMPORT_ROWS,
+  completeImport
+} = require('./bookingImport');
 const { MIN_PUBLIC_LEAD_HOURS, validateBookingLeadTime } = require('./publicLeadTime');
 const { canSubmitBookingType } = require('./bookingTypePolicy');
 const { buildConflictResponse } = require('./conflictResponse');
@@ -42,10 +58,23 @@ const { normalizeScope, selectSeriesTargets, retimeOccurrence } = require('./ser
 const { toOrgTimeParts } = require('./dateUtils');
 const { sanitizePrayer, resolvePrayerInstants } = require('./prayerTimes');
 const { sanitizeProgramExtras, expensesTotal } = require('./programExtras');
-const { OWNER_EMAIL, normalizeEmail, isValidEmail, decideSignIn, checkRemoval, checkAddition, sessionAllowed, shouldDisablePasswordLogin, shouldAuditSignIn } = require('./adminAccess');
+const {
+  OWNER_EMAIL,
+  normalizeEmail,
+  isValidEmail,
+  decideSignIn,
+  checkRemoval,
+  checkAddition,
+  sessionAllowed,
+  shouldDisablePasswordLogin,
+  shouldAuditSignIn
+} = require('./adminAccess');
 const bookingVerification = require('./bookingVerification');
 const { createBookingSubmissionService } = require('./bookingSubmission');
-const { createConflictNeighborhoodRefresher, conflictScopeQuery } = require('./conflictNeighborhood');
+const {
+  createConflictNeighborhoodRefresher,
+  conflictScopeQuery
+} = require('./conflictNeighborhood');
 const publicQuery = require('./publicQuery');
 
 initializeApp();
@@ -68,7 +97,8 @@ function boundedEventQuery(query, range, cursor) {
   let page = query
     .where('startAt', '<', range.to)
     .where('endAt', '>', range.from)
-    .orderBy('startAt').orderBy('endAt')
+    .orderBy('startAt')
+    .orderBy('endAt')
     .orderBy(FieldPath.documentId());
   if (cursor) page = page.startAfter(cursor.startAt, cursor.endAt, cursor.id);
   return page.limit(publicQuery.PAGE_SIZE + 1);
@@ -78,9 +108,14 @@ function pageData(snapshot) {
   const docs = snapshot.docs.slice(0, publicQuery.PAGE_SIZE);
   const last = docs[docs.length - 1];
   const rawStart = last?.get('startAt');
-  const nextPageCursor = snapshot.docs.length > publicQuery.PAGE_SIZE
-    ? publicQuery.encodeCursor(rawStart?.toDate ? rawStart.toDate().toISOString() : rawStart, last.get('endAt'), last.id)
-    : null;
+  const nextPageCursor =
+    snapshot.docs.length > publicQuery.PAGE_SIZE
+      ? publicQuery.encodeCursor(
+          rawStart?.toDate ? rawStart.toDate().toISOString() : rawStart,
+          last.get('endAt'),
+          last.id
+        )
+      : null;
   return { docs, nextPageCursor };
 }
 
@@ -89,12 +124,14 @@ function boundedAdminEventQuery(query, range, cursor) {
 }
 
 function parseEventRange(from, to) {
-  try { return publicQuery.resolveEventRange(from, to); }
-  catch (error) { throw new HttpsError('invalid-argument', error.message); }
+  try {
+    return publicQuery.resolveEventRange(from, to);
+  } catch (error) {
+    throw new HttpsError('invalid-argument', error.message);
+  }
 }
 
 // â”€â”€ Helpers â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€
-
 
 const AUTH_SETTINGS_DOC = () => db.collection('calendarSettings').doc('auth');
 
@@ -109,13 +146,16 @@ async function sessionPermitted(token) {
   return sessionAllowed({ provider, passwordLoginDisabled: await isPasswordLoginDisabled() });
 }
 
-async function requireAdmin(auth,moduleId='events-bookings') {
- if(!auth)throw new HttpsError('unauthenticated','Sign in as an admin to perform this action.');
- const actor=await resolveAdmin(db,auth.uid,auth.token,moduleId);
- if(!actor)throw new HttpsError('permission-denied','You do not have access to this admin module.');
- return actor;
+async function requireAdmin(auth, moduleId = 'events-bookings') {
+  if (!auth) throw new HttpsError('unauthenticated', 'Sign in as an admin to perform this action.');
+  const actor = await resolveAdmin(db, auth.uid, auth.token, moduleId);
+  if (!actor)
+    throw new HttpsError('permission-denied', 'You do not have access to this admin module.');
+  return actor;
 }
-async function isSubmitterAdmin(auth){return !!(auth&&await resolveAdmin(db,auth.uid,auth.token,'events-bookings'));}
+async function isSubmitterAdmin(auth) {
+  return !!(auth && (await resolveAdmin(db, auth.uid, auth.token, 'events-bookings')));
+}
 
 function sanitizeTimeMode(value) {
   return value === 'allDay' || value === 'allNight' ? value : 'custom';
@@ -142,8 +182,10 @@ function applyPrayerTimes(dates, fields) {
   if (!fields.startPrayer && !fields.endPrayer) return dates;
   const start = toOrgTimeParts(dates.startAt);
   const r = resolvePrayerInstants(start.dateStr, {
-    start: start.timeStr, end: toOrgTimeParts(dates.endAt).timeStr,
-    startPrayer: fields.startPrayer, endPrayer: fields.endPrayer
+    start: start.timeStr,
+    end: toOrgTimeParts(dates.endAt).timeStr,
+    startPrayer: fields.startPrayer,
+    endPrayer: fields.endPrayer
   });
   return r && r.startAt && r.endAt ? { ...dates, startAt: r.startAt, endAt: r.endAt } : dates;
 }
@@ -160,25 +202,41 @@ async function getActiveDoc(collectionName, id, label) {
  * own venue buffer as _buf. Read-only; safe inside or outside a transaction. */
 async function loadConflictScope(venueId, tx, startAt, endAt, bufferOverride, cachedVenues) {
   const get = (q) => (tx ? tx.get(q) : q.get());
-  const venueSnap = cachedVenues ? null : await get(db.collection('venues').limit(MAX_VENUES_FOR_CONFLICTS + 1));
-  const venues = cachedVenues || venueSnap.docs.map(d => ({ id: d.id, ...d.data() }));
+  const venueSnap = cachedVenues
+    ? null
+    : await get(db.collection('venues').limit(MAX_VENUES_FOR_CONFLICTS + 1));
+  const venues = cachedVenues || venueSnap.docs.map((d) => ({ id: d.id, ...d.data() }));
   if (venues.length > MAX_VENUES_FOR_CONFLICTS) {
-    throw new HttpsError('resource-exhausted', 'There are too many configured venues to check this request safely.');
+    throw new HttpsError(
+      'resource-exhausted',
+      'There are too many configured venues to check this request safely.'
+    );
   }
-  const vById = new Map(venues.map(v => [v.id, v]));
+  const vById = new Map(venues.map((v) => [v.id, v]));
   const cand = vById.get(venueId);
   if (!cand) throw new HttpsError('not-found', 'Venue not found.');
   const candBuf = bufferOverride !== undefined ? bufferOverride : resolveBufferHours(cand);
   // Audience-dependent rules can connect distinct halls; read every venue in the bounded time window.
-  const ids = venues.map(v => v.id);
+  const ids = venues.map((v) => v.id);
   const scopedIds = [...new Set(ids)];
-  const maxExistingBuffer = Math.max(0, ...scopedIds.map(id => resolveBufferHours(vById.get(id))));
-  const startMs = new Date(startAt).getTime(), endMs = new Date(endAt).getTime();
+  const maxExistingBuffer = Math.max(
+    0,
+    ...scopedIds.map((id) => resolveBufferHours(vById.get(id)))
+  );
+  const startMs = new Date(startAt).getTime(),
+    endMs = new Date(endAt).getTime();
   const lowerMs = startMs - maxExistingBuffer * 60 * 60 * 1000;
   const upperMs = endMs + Math.max(0, candBuf) * 60 * 60 * 1000;
-  if (!Number.isFinite(lowerMs) || !Number.isFinite(upperMs) || upperMs <= lowerMs ||
-      upperMs - lowerMs > MAX_BOOKING_DURATION_MS) {
-    throw new HttpsError('invalid-argument', 'The requested booking window is too long to check safely.');
+  if (
+    !Number.isFinite(lowerMs) ||
+    !Number.isFinite(upperMs) ||
+    upperMs <= lowerMs ||
+    upperMs - lowerMs > MAX_BOOKING_DURATION_MS
+  ) {
+    throw new HttpsError(
+      'invalid-argument',
+      'The requested booking window is too long to check safely.'
+    );
   }
   const range = { from: new Date(lowerMs).toISOString(), to: new Date(upperMs).toISOString() };
   const events = [];
@@ -187,38 +245,76 @@ async function loadConflictScope(venueId, tx, startAt, endAt, bufferOverride, ca
     const query = conflictScopeQuery(db, id, ACTIVE_FOR_CONFLICTS, range, remaining + 1);
     const snapshot = await get(query);
     if (snapshot.size > remaining) {
-      throw new HttpsError('resource-exhausted', 'Too many bookings overlap this time window to check safely. Choose a narrower time or contact the MWA team.');
+      throw new HttpsError(
+        'resource-exhausted',
+        'Too many bookings overlap this time window to check safely. Choose a narrower time or contact the MWA team.'
+      );
     }
-    snapshot.forEach(doc => events.push({
-      id: doc.id,
-      ...doc.data(),
-      _buf: resolveBufferHours(vById.get(doc.data().venueId))
-    }));
+    snapshot.forEach((doc) =>
+      events.push({
+        id: doc.id,
+        ...doc.data(),
+        _buf: resolveBufferHours(vById.get(doc.data().venueId))
+      })
+    );
   }
   return { candBuf, events, vById };
 }
 
 /** Find other pending/confirmed bookings that conflict with a candidate slot: same venue or a whole-site
  * venue, symmetric, each booking occupying [start, end + its venue's buffer]. */
-async function findOverlaps(venueId, startAt, endAt, excludeId, tx, bufferHours, cachedVenues, audience) {
-  const { candBuf, events, vById } = await loadConflictScope(venueId, tx, startAt, endAt, bufferHours, cachedVenues);
-  if(audience===undefined&&excludeId){const ref=db.collection('events').doc(excludeId);const snap=await (tx?tx.get(ref):ref.get());audience=snap.exists?snap.data().audience:undefined;}
-  const cand = { venueId, audience:normalizeAudience(audience), startAt, endAt, _buf: candBuf };
-  const invalid=audienceError(vById.get(venueId),cand.audience);if(invalid)throw new HttpsError('failed-precondition',invalid);
+async function findOverlaps(
+  venueId,
+  startAt,
+  endAt,
+  excludeId,
+  tx,
+  bufferHours,
+  cachedVenues,
+  audience
+) {
+  const { candBuf, events, vById } = await loadConflictScope(
+    venueId,
+    tx,
+    startAt,
+    endAt,
+    bufferHours,
+    cachedVenues
+  );
+  if (audience === undefined && excludeId) {
+    const ref = db.collection('events').doc(excludeId);
+    const snap = await (tx ? tx.get(ref) : ref.get());
+    audience = snap.exists ? snap.data().audience : undefined;
+  }
+  const cand = { venueId, audience: normalizeAudience(audience), startAt, endAt, _buf: candBuf };
+  const invalid = audienceError(vById.get(venueId), cand.audience);
+  if (invalid) throw new HttpsError('failed-precondition', invalid);
   return events
-    .filter(d => d.id !== excludeId && venueConflictReason(cand,d,vById.get(venueId),vById.get(d.venueId)) && rangesConflict(cand, d, 0))
-    .map(d => ({
-      id: d.id, title: d.title, status: d.status, venueId: d.venueId, startAt: d.startAt, endAt: d.endAt,
-      reason:venueConflictReason(cand,d,vById.get(venueId),vById.get(d.venueId)),
-      departmentName: d.departmentName, contactName: d.contactName, visibility: d.visibility,
+    .filter(
+      (d) =>
+        d.id !== excludeId &&
+        venueConflictReason(cand, d, vById.get(venueId), vById.get(d.venueId)) &&
+        rangesConflict(cand, d, 0)
+    )
+    .map((d) => ({
+      id: d.id,
+      title: d.title,
+      status: d.status,
+      venueId: d.venueId,
+      startAt: d.startAt,
+      endAt: d.endAt,
+      reason: venueConflictReason(cand, d, vById.get(venueId), vById.get(d.venueId)),
+      departmentName: d.departmentName,
+      contactName: d.contactName,
+      visibility: d.visibility,
       venueName: d.venueName || (vById.get(d.venueId) || {}).name || ''
     }));
 }
 
 /** Same rule for many candidate ranges at one venue with a single read. `excludeIds` are ignored as "existing". */
 async function bulkOverlaps(venueId, items, excludeIds, bufferHours) {
-  const starts = items.map(item => new Date(item.startAt).getTime());
-  const ends = items.map(item => new Date(item.endAt).getTime());
+  const starts = items.map((item) => new Date(item.startAt).getTime());
+  const ends = items.map((item) => new Date(item.endAt).getTime());
   const { candBuf, events, vById } = await loadConflictScope(
     venueId,
     undefined,
@@ -227,24 +323,53 @@ async function bulkOverlaps(venueId, items, excludeIds, bufferHours) {
     bufferHours
   );
   const skip = new Set(excludeIds || []);
-  const existing = events.filter(d => !skip.has(d.id));
+  const existing = events.filter((d) => !skip.has(d.id));
   const result = new Map();
   const details = new Map();
   for (const item of items) {
-    const invalid=audienceError(vById.get(venueId),item.audience||'family');if(invalid)throw new HttpsError('failed-precondition',invalid);
-    const hits = existing.filter(o => venueConflictReason({...item,venueId},o,vById.get(venueId),vById.get(o.venueId)) && rangesConflict({ ...item, _buf: candBuf }, o, 0));
-    result.set(item.id, hits.map(o => o.id));
-    details.set(item.id, hits.map(o => ({ id: o.id, title: o.title || '', status: o.status, startAt: o.startAt, endAt: o.endAt, venueId: o.venueId, departmentName: o.departmentName, reason:venueConflictReason({...item,venueId},o,vById.get(venueId),vById.get(o.venueId)) })));
+    const invalid = audienceError(vById.get(venueId), item.audience || 'family');
+    if (invalid) throw new HttpsError('failed-precondition', invalid);
+    const hits = existing.filter(
+      (o) =>
+        venueConflictReason({ ...item, venueId }, o, vById.get(venueId), vById.get(o.venueId)) &&
+        rangesConflict({ ...item, _buf: candBuf }, o, 0)
+    );
+    result.set(
+      item.id,
+      hits.map((o) => o.id)
+    );
+    details.set(
+      item.id,
+      hits.map((o) => ({
+        id: o.id,
+        title: o.title || '',
+        status: o.status,
+        startAt: o.startAt,
+        endAt: o.endAt,
+        venueId: o.venueId,
+        departmentName: o.departmentName,
+        reason: venueConflictReason(
+          { ...item, venueId },
+          o,
+          vById.get(venueId),
+          vById.get(o.venueId)
+        )
+      }))
+    );
   }
   result.details = details;
   return result;
 }
 
 const refreshConflictNeighborhood = createConflictNeighborhoodRefresher({
-  db, HttpsError, activeStatuses: ACTIVE_FOR_CONFLICTS,
+  db,
+  HttpsError,
+  activeStatuses: ACTIVE_FOR_CONFLICTS,
   maxCandidates: MAX_CONFLICT_CANDIDATES,
   maxVenues: MAX_VENUES_FOR_CONFLICTS,
-  findOverlaps, resolveBufferHours, rangesConflict
+  findOverlaps,
+  resolveBufferHours,
+  rangesConflict
 });
 
 /** Recompute stored hasConflict/conflictWith for EVERY active booking (same-venue + whole-site, buffer-aware,
@@ -255,8 +380,8 @@ async function recomputeVenueConflicts() {
     db.collection('venues').get(),
     db.collection('events').where('status', 'in', ACTIVE_FOR_CONFLICTS).get()
   ]);
-  const venues = venueSnap.docs.map(d => ({ id: d.id, ...d.data() }));
-  const docs = evSnap.docs.map(d => ({ id: d.id, ...d.data() }));
+  const venues = venueSnap.docs.map((d) => ({ id: d.id, ...d.data() }));
+  const docs = evSnap.docs.map((d) => ({ id: d.id, ...d.data() }));
   const map = computeAllConflicts(docs, venues);
   const writes = [];
   for (const d of docs) {
@@ -265,7 +390,9 @@ async function recomputeVenueConflicts() {
     const prev = (d.conflictWith || []).slice().sort();
     const has = ids.length > 0;
     if (Boolean(d.hasConflict) !== has || ids.join(',') !== prev.join(',')) {
-      writes.push((batch) => batch.update(db.collection('events').doc(d.id), { hasConflict: has, conflictWith: ids }));
+      writes.push((batch) =>
+        batch.update(db.collection('events').doc(d.id), { hasConflict: has, conflictWith: ids })
+      );
     }
   }
   await commitInChunks(writes);
@@ -282,14 +409,14 @@ async function writeAudit(entry) {
 
 async function getHijriOverrides() {
   const snap = await db.collection('calendarSettings').doc('hijri').get();
-  return snap.exists ? (snap.data().overrides || []) : [];
+  return snap.exists ? snap.data().overrides || [] : [];
 }
 
 function hijriInfoFor(dateKey, overrides) {
   const [y, m, d] = dateKey.split('-').map(Number);
   const h = adjustedGregorianToIslamic(y, m, d, overrides);
   if (!h.year) return null;
-  const monthName = (HIJRI_MONTHS.find(x => x.value === h.month) || {}).name || '';
+  const monthName = (HIJRI_MONTHS.find((x) => x.value === h.month) || {}).name || '';
   return { day: h.day, month: h.month, monthName, year: h.year };
 }
 
@@ -299,26 +426,40 @@ function dateKeyOf(iso) {
 }
 
 function requireAllowedBookingType(department, isAdmin) {
-  if (!canSubmitBookingType(department, isAdmin)) throw new HttpsError('permission-denied', 'Public users may only submit Events Booking requests. Sign in as an admin to use another booking type.');
+  if (!canSubmitBookingType(department, isAdmin))
+    throw new HttpsError(
+      'permission-denied',
+      'Public users may only submit Events Booking requests. Sign in as an admin to use another booking type.'
+    );
 }
 
 function validateBookingPayload(data) {
-  try { return bookingVerification.canonicalBookingPayload(data); }
-  catch (error) { throw new HttpsError('invalid-argument', error.message); }
+  try {
+    return bookingVerification.canonicalBookingPayload(data);
+  } catch (error) {
+    throw new HttpsError('invalid-argument', error.message);
+  }
 }
 
 async function prepareBookingPayload(data, submitterIsAdmin) {
   const canonical = validateBookingPayload(data);
   if (submitterIsAdmin && !canonical.contactEmail) {
-    throw new HttpsError('invalid-argument', 'Contact email is required for admin-entered bookings.');
+    throw new HttpsError(
+      'invalid-argument',
+      'Contact email is required for admin-entered bookings.'
+    );
   }
   const venue = await getActiveDoc('venues', canonical.venueId, 'Venue');
-  const invalid=audienceError(venue,canonical.audience);if(invalid)throw new HttpsError('failed-precondition',invalid);
+  const invalid = audienceError(venue, canonical.audience);
+  if (invalid) throw new HttpsError('failed-precondition', invalid);
   const department = await getActiveDoc('departments', canonical.departmentId, 'Booking type');
   requireAllowedBookingType(department, submitterIsAdmin);
   const overrides = await getHijriOverrides();
   const program = programFields({ ...data, ...canonical });
-  const resolvedDates = applyPrayerTimes(resolveBookingDates({ ...data, ...canonical }, overrides), program);
+  const resolvedDates = applyPrayerTimes(
+    resolveBookingDates({ ...data, ...canonical }, overrides),
+    program
+  );
   if (!(new Date(resolvedDates.startAt) < new Date(resolvedDates.endAt))) {
     throw new HttpsError('invalid-argument', 'End time must be after start time.');
   }
@@ -329,25 +470,45 @@ async function prepareBookingPayload(data, submitterIsAdmin) {
     );
   }
   const prepared = validateBookingPayload({ ...canonical, ...resolvedDates, ...program });
-  if(!submitterIsAdmin&&(Date.parse(prepared.endAt)-Date.parse(prepared.startAt)>7*86400000||Date.parse(prepared.startAt)>Date.now()+2*366*86400000))throw new HttpsError('invalid-argument','Public bookings must be within two years and last no more than seven days.');
+  if (
+    !submitterIsAdmin &&
+    (Date.parse(prepared.endAt) - Date.parse(prepared.startAt) > 7 * 86400000 ||
+      Date.parse(prepared.startAt) > Date.now() + 2 * 366 * 86400000)
+  )
+    throw new HttpsError(
+      'invalid-argument',
+      'Public bookings must be within two years and last no more than seven days.'
+    );
   return { prepared, venue, department, overrides, program };
 }
 
 function requireCallableAppCheck(request) {
   if (!request.app?.appId) {
-    throw new HttpsError('failed-precondition', 'Refresh the page and try again with the MWA security check enabled.');
+    throw new HttpsError(
+      'failed-precondition',
+      'Refresh the page and try again with the MWA security check enabled.'
+    );
   }
 }
 
 async function requireRestAppCheck(req) {
   const token = req.get('X-Firebase-AppCheck') || '';
-  if (!token) throw new HttpsError('failed-precondition', 'Refresh the page and try again with the MWA security check enabled.');
-  try { await getAppCheck().verifyToken(token); }
-  catch { throw new HttpsError('permission-denied', 'The MWA security check could not be verified.'); }
+  if (!token)
+    throw new HttpsError(
+      'failed-precondition',
+      'Refresh the page and try again with the MWA security check enabled.'
+    );
+  try {
+    await getAppCheck().verifyToken(token);
+  } catch {
+    throw new HttpsError('permission-denied', 'The MWA security check could not be verified.');
+  }
 }
 
 function requestIp(request) {
-  return request.rawRequest?.ip || request.ip || request.rawRequest?.socket?.remoteAddress || 'unknown';
+  return (
+    request.rawRequest?.ip || request.ip || request.rawRequest?.socket?.remoteAddress || 'unknown'
+  );
 }
 
 async function takeVerificationRateLimit(contact, ip) {
@@ -355,15 +516,31 @@ async function takeVerificationRateLimit(contact, ip) {
   if (typeof secret !== 'string' || secret.length < 32) {
     throw new HttpsError('failed-precondition', 'Booking verification is not configured.');
   }
-  const now = Date.now(), windowMs = 15 * 60 * 1000;
+  const now = Date.now(),
+    windowMs = 15 * 60 * 1000;
   const limits = [
-    { ref: db.collection('_bookingVerificationRateLimits').doc(bookingVerification.rateLimitId(secret, 'contact', contact)), max: 3 },
-    { ref: db.collection('_bookingVerificationRateLimits').doc(bookingVerification.rateLimitId(secret, 'ip', ip)), max: 10 },
-    { ref: db.collection('_bookingVerificationRateLimits').doc(bookingVerification.rateLimitId(secret, 'global', 'all')), max: 100 }
+    {
+      ref: db
+        .collection('_bookingVerificationRateLimits')
+        .doc(bookingVerification.rateLimitId(secret, 'contact', contact)),
+      max: 3
+    },
+    {
+      ref: db
+        .collection('_bookingVerificationRateLimits')
+        .doc(bookingVerification.rateLimitId(secret, 'ip', ip)),
+      max: 10
+    },
+    {
+      ref: db
+        .collection('_bookingVerificationRateLimits')
+        .doc(bookingVerification.rateLimitId(secret, 'global', 'all')),
+      max: 100
+    }
   ];
   let blocked = false;
-  await db.runTransaction(async tx => {
-    const snapshots = await Promise.all(limits.map(limit => tx.get(limit.ref)));
+  await db.runTransaction(async (tx) => {
+    const snapshots = await Promise.all(limits.map((limit) => tx.get(limit.ref)));
     const windows = snapshots.map((snapshot, index) => {
       const current = snapshot.exists ? snapshot.data() : {};
       const active = Number(current.windowStartedAt) > now - windowMs;
@@ -373,7 +550,7 @@ async function takeVerificationRateLimit(contact, ip) {
         startedAt: active ? current.windowStartedAt : now
       };
     });
-    if (windows.some(window => window.count >= window.limit.max)) {
+    if (windows.some((window) => window.count >= window.limit.max)) {
       blocked = true;
       return;
     }
@@ -385,7 +562,11 @@ async function takeVerificationRateLimit(contact, ip) {
       });
     }
   });
-  if (blocked) throw new HttpsError('resource-exhausted', 'Too many verification attempts. Please wait before trying again.');
+  if (blocked)
+    throw new HttpsError(
+      'resource-exhausted',
+      'Too many verification attempts. Please wait before trying again.'
+    );
 }
 
 function sessionHash(sessionId) {
@@ -397,175 +578,269 @@ function sessionHash(sessionId) {
 
 const createBookingSubmission = createBookingSubmissionService({
   deliverSubmission,
-  db, FieldValue, Timestamp, HttpsError, bookingVerification, prepareBookingPayload,
-  findOverlaps, resolveBufferHours, refreshConflictNeighborhood,
-  sessionHash, sanitizeVisibility,
-  getRateLimitSecret: () => { try { return BOOKING_OTP_HMAC_KEY.value(); } catch { return ''; } },
+  db,
+  FieldValue,
+  Timestamp,
+  HttpsError,
+  bookingVerification,
+  prepareBookingPayload,
+  findOverlaps,
+  resolveBufferHours,
+  refreshConflictNeighborhood,
+  sessionHash,
+  sanitizeVisibility,
+  getRateLimitSecret: () => {
+    try {
+      return BOOKING_OTP_HMAC_KEY.value();
+    } catch {
+      return '';
+    }
+  },
   auditEntry: require('./auditModel').auditEntry,
   issueLink: require('./emailBookingLink').issueLink,
-  sendAll, notify, hijriInfoFor, dateKeyOf, logger
+  sendAll,
+  notify,
+  hijriInfoFor,
+  dateKeyOf,
+  logger
 });
 
 const BOOKING_CHALLENGE_TTL_MS = 10 * 60 * 1000;
 const MAX_BOOKING_CODE_ATTEMPTS = 5;
-const timestampMillis = value => value?.toMillis ? value.toMillis() : Number(value);
+const timestampMillis = (value) => (value?.toMillis ? value.toMillis() : Number(value));
 
-exports.startBookingVerification = onCall({ cors: true, secrets: [...emailSecrets, BOOKING_OTP_HMAC_KEY] }, async request => {
-  requireCallableAppCheck(request);
-  const { method, sessionId, booking, contactEmail, contactPhone } = request.data || {};
-  if (!bookingVerification.METHODS.has(method)) throw new HttpsError('invalid-argument', 'Choose email or mobile verification.');
-  const currentSessionHash = sessionHash(sessionId);
-  // New visitors verify contact before entering booking details; retain old-client compatibility.
-  const prepared = booking ? (await prepareBookingPayload(booking, false)).prepared : {contactEmail,contactPhone};
-  let contact;
-  try {
-    contact = bookingVerification.selectedContact(method, prepared);
-  } catch (error) {
-    throw new HttpsError('invalid-argument', error.message);
-  }
-  const proofPayload = method === 'mobile' ? { ...prepared, contactPhone: contact } : prepared;
-  const key = BOOKING_OTP_HMAC_KEY.value();
-  if (typeof key !== 'string' || key.length < 32) throw new HttpsError('failed-precondition', 'Booking verification is not configured.');
+exports.startBookingVerification = onCall(
+  { cors: true, secrets: [...emailSecrets, BOOKING_OTP_HMAC_KEY] },
+  async (request) => {
+    requireCallableAppCheck(request);
+    const { method, sessionId, booking, contactEmail, contactPhone } = request.data || {};
+    if (!bookingVerification.METHODS.has(method))
+      throw new HttpsError('invalid-argument', 'Choose email or mobile verification.');
+    const currentSessionHash = sessionHash(sessionId);
+    // New visitors verify contact before entering booking details; retain old-client compatibility.
+    const prepared = booking
+      ? (await prepareBookingPayload(booking, false)).prepared
+      : { contactEmail, contactPhone };
+    let contact;
+    try {
+      contact = bookingVerification.selectedContact(method, prepared);
+    } catch (error) {
+      throw new HttpsError('invalid-argument', error.message);
+    }
+    const proofPayload = method === 'mobile' ? { ...prepared, contactPhone: contact } : prepared;
+    const key = BOOKING_OTP_HMAC_KEY.value();
+    if (typeof key !== 'string' || key.length < 32)
+      throw new HttpsError('failed-precondition', 'Booking verification is not configured.');
 
-  await takeVerificationRateLimit(contact, requestIp(request));
-  const challengeId = bookingVerification.newChallengeId();
-  const challengeRef = db.collection('_bookingVerificationChallenges').doc(challengeId);
-  const sessionRef = db.collection('_bookingVerificationSessions').doc(currentSessionHash);
-  const code = method === 'email' ? bookingVerification.newEmailCode() : null;
-  const expiresAt = Date.now() + BOOKING_CHALLENGE_TTL_MS;
-  await db.runTransaction(async tx => {
-    const sessionSnapshot = await tx.get(sessionRef);
-    const previousId = sessionSnapshot.exists ? sessionSnapshot.data().challengeId : null;
-    const previousRef = typeof previousId === 'string' && /^[A-Za-z0-9_-]{40,50}$/.test(previousId)
-      ? db.collection('_bookingVerificationChallenges').doc(previousId) : null;
-    const previousSnapshot = previousRef ? await tx.get(previousRef) : null;
-    if (previousSnapshot?.exists && !['consumed', 'superseded'].includes(previousSnapshot.data().status)) {
-      tx.update(previousRef, { status: 'superseded', supersededAt: FieldValue.serverTimestamp() });
-    }
-    tx.create(challengeRef, {
-      purpose: 'public-booking',
-      method,
-      contact,
-      ...(booking ? {payloadDigest: bookingVerification.payloadDigest(proofPayload)} : {scope:'contact'}),
-      sessionIdHash: currentSessionHash,
-      status: method === 'email' ? 'sending' : 'awaiting-phone',
-      attempts: 0,
-      expiresAt: Timestamp.fromMillis(expiresAt),
-      createdAt: FieldValue.serverTimestamp(),
-      ...(code ? { codeVerifier: bookingVerification.codeVerifier(key, challengeId, code) } : {})
-    });
-    tx.set(sessionRef, {
-      challengeId,
-      expiresAt: Timestamp.fromMillis(expiresAt),
-      updatedAt: FieldValue.serverTimestamp()
-    });
-  });
-
-  if (method === 'email') {
-    const result = await sendAll([notify.verificationCode(contact,code)]);
-    if (result[0]?.sent !== true) {
-      await challengeRef.update({ status: 'delivery-failed', codeVerifier: FieldValue.delete() });
-      throw new HttpsError('unavailable', 'We could not send the verification code. Try again later or choose mobile verification.');
-    }
-    await challengeRef.update({ status: 'active' });
-  }
-  return {
-    challengeId,
-    expiresAt,
-    resendAfterMs: 60_000,
-    method,
-    maskedContact: bookingVerification.maskContact(method, contact)
-  };
-});
-
-exports.verifyBookingEmailCode = onCall({ cors: true, secrets: [BOOKING_OTP_HMAC_KEY] }, async request => {
-  requireCallableAppCheck(request);
-  const { challengeId, code, sessionId } = request.data || {};
-  if (typeof challengeId !== 'string' || !/^[A-Za-z0-9_-]{40,50}$/.test(challengeId) ||
-      typeof code !== 'string' || !/^\d{6}$/.test(code)) {
-    throw new HttpsError('invalid-argument', 'Enter the six-digit verification code.');
-  }
-  const currentSessionHash = sessionHash(sessionId);
-  const challengeRef = db.collection('_bookingVerificationChallenges').doc(challengeId);
-  const sessionRef = db.collection('_bookingVerificationSessions').doc(currentSessionHash);
-  let outcome = '';
-  await db.runTransaction(async tx => {
-    const [challengeSnapshot, sessionSnapshot] = await Promise.all([tx.get(challengeRef), tx.get(sessionRef)]);
-    const challenge = challengeSnapshot.exists ? challengeSnapshot.data() : null;
-    if (!challenge || !sessionSnapshot.exists || sessionSnapshot.data().challengeId !== challengeId ||
-        challenge.sessionIdHash !== currentSessionHash || challenge.purpose !== 'public-booking' ||
-        challenge.method !== 'email' || timestampMillis(challenge.expiresAt) <= Date.now() ||
-        !['active', 'verified'].includes(challenge.status)) {
-      outcome = 'expired';
-      return;
-    }
-    if (challenge.status === 'verified') {
-      outcome = 'verified';
-      return;
-    }
-    const expected = bookingVerification.codeVerifier(BOOKING_OTP_HMAC_KEY.value(), challengeId, code);
-    if (!bookingVerification.equalVerifier(challenge.codeVerifier, expected)) {
-      const attempts = (Number(challenge.attempts) || 0) + 1;
-      tx.update(challengeRef, {
-        attempts,
-        ...(attempts >= MAX_BOOKING_CODE_ATTEMPTS
-          ? { status: 'locked', codeVerifier: FieldValue.delete() }
-          : {})
+    await takeVerificationRateLimit(contact, requestIp(request));
+    const challengeId = bookingVerification.newChallengeId();
+    const challengeRef = db.collection('_bookingVerificationChallenges').doc(challengeId);
+    const sessionRef = db.collection('_bookingVerificationSessions').doc(currentSessionHash);
+    const code = method === 'email' ? bookingVerification.newEmailCode() : null;
+    const expiresAt = Date.now() + BOOKING_CHALLENGE_TTL_MS;
+    await db.runTransaction(async (tx) => {
+      const sessionSnapshot = await tx.get(sessionRef);
+      const previousId = sessionSnapshot.exists ? sessionSnapshot.data().challengeId : null;
+      const previousRef =
+        typeof previousId === 'string' && /^[A-Za-z0-9_-]{40,50}$/.test(previousId)
+          ? db.collection('_bookingVerificationChallenges').doc(previousId)
+          : null;
+      const previousSnapshot = previousRef ? await tx.get(previousRef) : null;
+      if (
+        previousSnapshot?.exists &&
+        !['consumed', 'superseded'].includes(previousSnapshot.data().status)
+      ) {
+        tx.update(previousRef, {
+          status: 'superseded',
+          supersededAt: FieldValue.serverTimestamp()
+        });
+      }
+      tx.create(challengeRef, {
+        purpose: 'public-booking',
+        method,
+        contact,
+        ...(booking
+          ? { payloadDigest: bookingVerification.payloadDigest(proofPayload) }
+          : { scope: 'contact' }),
+        sessionIdHash: currentSessionHash,
+        status: method === 'email' ? 'sending' : 'awaiting-phone',
+        attempts: 0,
+        expiresAt: Timestamp.fromMillis(expiresAt),
+        createdAt: FieldValue.serverTimestamp(),
+        ...(code ? { codeVerifier: bookingVerification.codeVerifier(key, challengeId, code) } : {})
       });
-      outcome = attempts >= MAX_BOOKING_CODE_ATTEMPTS ? 'locked' : 'invalid';
-      return;
-    }
-    tx.update(challengeRef, {
-      status: 'verified',
-      verifiedAt: FieldValue.serverTimestamp(),
-      codeVerifier: FieldValue.delete()
+      tx.set(sessionRef, {
+        challengeId,
+        expiresAt: Timestamp.fromMillis(expiresAt),
+        updatedAt: FieldValue.serverTimestamp()
+      });
     });
-    outcome = 'verified';
-  });
-  if (outcome !== 'verified') {
-    const message = outcome === 'expired'
-      ? 'This verification code expired. Start verification again.'
-      : outcome === 'locked' ? 'Too many incorrect codes. Start verification again.' : 'That code is not correct. Check it and try again.';
-    throw new HttpsError(outcome === 'expired' ? 'deadline-exceeded' : 'invalid-argument', message);
-  }
-  return { verified: true };
-});
 
-exports.verifyBookingMobile = onCall({ cors: true }, async request => {
+    if (method === 'email') {
+      const result = await sendAll([notify.verificationCode(contact, code)]);
+      if (result[0]?.sent !== true) {
+        await challengeRef.update({ status: 'delivery-failed', codeVerifier: FieldValue.delete() });
+        throw new HttpsError(
+          'unavailable',
+          'We could not send the verification code. Try again later or choose mobile verification.'
+        );
+      }
+      await challengeRef.update({ status: 'active' });
+    }
+    return {
+      challengeId,
+      expiresAt,
+      resendAfterMs: 60_000,
+      method,
+      maskedContact: bookingVerification.maskContact(method, contact)
+    };
+  }
+);
+
+exports.verifyBookingEmailCode = onCall(
+  { cors: true, secrets: [BOOKING_OTP_HMAC_KEY] },
+  async (request) => {
+    requireCallableAppCheck(request);
+    const { challengeId, code, sessionId } = request.data || {};
+    if (
+      typeof challengeId !== 'string' ||
+      !/^[A-Za-z0-9_-]{40,50}$/.test(challengeId) ||
+      typeof code !== 'string' ||
+      !/^\d{6}$/.test(code)
+    ) {
+      throw new HttpsError('invalid-argument', 'Enter the six-digit verification code.');
+    }
+    const currentSessionHash = sessionHash(sessionId);
+    const challengeRef = db.collection('_bookingVerificationChallenges').doc(challengeId);
+    const sessionRef = db.collection('_bookingVerificationSessions').doc(currentSessionHash);
+    let outcome = '';
+    await db.runTransaction(async (tx) => {
+      const [challengeSnapshot, sessionSnapshot] = await Promise.all([
+        tx.get(challengeRef),
+        tx.get(sessionRef)
+      ]);
+      const challenge = challengeSnapshot.exists ? challengeSnapshot.data() : null;
+      if (
+        !challenge ||
+        !sessionSnapshot.exists ||
+        sessionSnapshot.data().challengeId !== challengeId ||
+        challenge.sessionIdHash !== currentSessionHash ||
+        challenge.purpose !== 'public-booking' ||
+        challenge.method !== 'email' ||
+        timestampMillis(challenge.expiresAt) <= Date.now() ||
+        !['active', 'verified'].includes(challenge.status)
+      ) {
+        outcome = 'expired';
+        return;
+      }
+      if (challenge.status === 'verified') {
+        outcome = 'verified';
+        return;
+      }
+      const expected = bookingVerification.codeVerifier(
+        BOOKING_OTP_HMAC_KEY.value(),
+        challengeId,
+        code
+      );
+      if (!bookingVerification.equalVerifier(challenge.codeVerifier, expected)) {
+        const attempts = (Number(challenge.attempts) || 0) + 1;
+        tx.update(challengeRef, {
+          attempts,
+          ...(attempts >= MAX_BOOKING_CODE_ATTEMPTS
+            ? { status: 'locked', codeVerifier: FieldValue.delete() }
+            : {})
+        });
+        outcome = attempts >= MAX_BOOKING_CODE_ATTEMPTS ? 'locked' : 'invalid';
+        return;
+      }
+      tx.update(challengeRef, {
+        status: 'verified',
+        verifiedAt: FieldValue.serverTimestamp(),
+        codeVerifier: FieldValue.delete()
+      });
+      outcome = 'verified';
+    });
+    if (outcome !== 'verified') {
+      const message =
+        outcome === 'expired'
+          ? 'This verification code expired. Start verification again.'
+          : outcome === 'locked'
+            ? 'Too many incorrect codes. Start verification again.'
+            : 'That code is not correct. Check it and try again.';
+      throw new HttpsError(
+        outcome === 'expired' ? 'deadline-exceeded' : 'invalid-argument',
+        message
+      );
+    }
+    return { verified: true };
+  }
+);
+
+exports.verifyBookingMobile = onCall({ cors: true }, async (request) => {
   requireCallableAppCheck(request);
   const { challengeId, idToken, sessionId } = request.data || {};
-  if (typeof challengeId !== 'string' || !/^[A-Za-z0-9_-]{40,50}$/.test(challengeId) ||
-      typeof idToken !== 'string' || idToken.length > 12_000) {
+  if (
+    typeof challengeId !== 'string' ||
+    !/^[A-Za-z0-9_-]{40,50}$/.test(challengeId) ||
+    typeof idToken !== 'string' ||
+    idToken.length > 12_000
+  ) {
     throw new HttpsError('invalid-argument', 'Complete mobile verification again.');
   }
   const currentSessionHash = sessionHash(sessionId);
   let decoded;
-  try { decoded = await getAuth().verifyIdToken(idToken, true); }
-  catch { throw new HttpsError('permission-denied', 'The mobile verification could not be confirmed. Try again or choose email.'); }
+  try {
+    decoded = await getAuth().verifyIdToken(idToken, true);
+  } catch {
+    throw new HttpsError(
+      'permission-denied',
+      'The mobile verification could not be confirmed. Try again or choose email.'
+    );
+  }
   const phone = decoded.phone_number;
   const signedInAt = Number(decoded.auth_time) * 1000;
-  if (decoded.firebase?.sign_in_provider !== 'phone' || !phone ||
-      !Number.isFinite(signedInAt) || Date.now() - signedInAt > BOOKING_CHALLENGE_TTL_MS ||
-      signedInAt > Date.now() + 60_000) {
-    throw new HttpsError('permission-denied', 'Use a fresh Firebase Phone Auth verification for this booking.');
+  if (
+    decoded.firebase?.sign_in_provider !== 'phone' ||
+    !phone ||
+    !Number.isFinite(signedInAt) ||
+    Date.now() - signedInAt > BOOKING_CHALLENGE_TTL_MS ||
+    signedInAt > Date.now() + 60_000
+  ) {
+    throw new HttpsError(
+      'permission-denied',
+      'Use a fresh Firebase Phone Auth verification for this booking.'
+    );
   }
 
   const challengeRef = db.collection('_bookingVerificationChallenges').doc(challengeId);
   const sessionRef = db.collection('_bookingVerificationSessions').doc(currentSessionHash);
   let outcome = '';
-  await db.runTransaction(async tx => {
-    const [challengeSnapshot, sessionSnapshot] = await Promise.all([tx.get(challengeRef), tx.get(sessionRef)]);
+  await db.runTransaction(async (tx) => {
+    const [challengeSnapshot, sessionSnapshot] = await Promise.all([
+      tx.get(challengeRef),
+      tx.get(sessionRef)
+    ]);
     const challenge = challengeSnapshot.exists ? challengeSnapshot.data() : null;
-    if (!challenge || !sessionSnapshot.exists || sessionSnapshot.data().challengeId !== challengeId ||
-        challenge.sessionIdHash !== currentSessionHash || challenge.purpose !== 'public-booking' ||
-        challenge.method !== 'mobile' || timestampMillis(challenge.expiresAt) <= Date.now() ||
-        !['awaiting-phone', 'verified'].includes(challenge.status)) {
+    if (
+      !challenge ||
+      !sessionSnapshot.exists ||
+      sessionSnapshot.data().challengeId !== challengeId ||
+      challenge.sessionIdHash !== currentSessionHash ||
+      challenge.purpose !== 'public-booking' ||
+      challenge.method !== 'mobile' ||
+      timestampMillis(challenge.expiresAt) <= Date.now() ||
+      !['awaiting-phone', 'verified'].includes(challenge.status)
+    ) {
       outcome = 'expired';
       return;
     }
     let normalizedPhone;
-    try { normalizedPhone = bookingVerification.normalizePhone(phone); }
-    catch { outcome = 'mismatch'; return; }
+    try {
+      normalizedPhone = bookingVerification.normalizePhone(phone);
+    } catch {
+      outcome = 'mismatch';
+      return;
+    }
     if (normalizedPhone !== challenge.contact) {
       outcome = 'mismatch';
       return;
@@ -594,24 +869,28 @@ function sanitizePublicEvent(d, id, overrides) {
 
 const PUBLIC_STATUSES = ['pending', 'confirmed'];
 // â”€â”€ Callable: public booking submission â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€
-exports.submitBooking = onCall({ cors: true, secrets: [...emailSecrets, BOOKING_OTP_HMAC_KEY] }, async request => {
-  const isAdmin = await isSubmitterAdmin(request.auth);
-  const identity = require('./bookingIdentity').resolveAuthenticatedBookingIdentity(request.auth);
-  if (!isAdmin) requireCallableAppCheck(request);
-  return createBookingSubmission(request.data || {}, {
-    isAdmin,
-    authenticated: identity.authenticated,
-    authMethod: identity.method,
-    uid: isAdmin ? (request.auth?.uid || null) : identity.uid,
-    email: isAdmin ? normalizeEmail(request.auth?.token?.email) : identity.email,
-    phone: identity.phone
-  });
-});
+exports.submitBooking = onCall(
+  { cors: true, secrets: [...emailSecrets, BOOKING_OTP_HMAC_KEY] },
+  async (request) => {
+    const isAdmin = await isSubmitterAdmin(request.auth);
+    const identity = require('./bookingIdentity').resolveAuthenticatedBookingIdentity(request.auth);
+    if (!isAdmin) requireCallableAppCheck(request);
+    return createBookingSubmission(request.data || {}, {
+      isAdmin,
+      authenticated: identity.authenticated,
+      authMethod: identity.method,
+      uid: isAdmin ? request.auth?.uid || null : identity.uid,
+      email: isAdmin ? normalizeEmail(request.auth?.token?.email) : identity.email,
+      phone: identity.phone
+    });
+  }
+);
 
 // â”€â”€ Callable: admin confirm/reject/cancel â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€
 exports.decideBooking = onCall({ cors: true, secrets: emailSecrets }, async (request) => {
   const admin = await requireAdmin(request.auth);
-  const { eventId, status, visibility, note, expectedStatus, requireNoConflict, bufferOverride } = request.data || {};
+  const { eventId, status, visibility, note, expectedStatus, requireNoConflict, bufferOverride } =
+    request.data || {};
   const bulkPolicy = require('./bookingBulkDecisionPolicy');
   if (!eventId || !STATUSES.includes(status) || status === 'pending') {
     throw new HttpsError('invalid-argument', 'eventId and a valid target status are required.');
@@ -629,25 +908,51 @@ exports.decideBooking = onCall({ cors: true, secrets: emailSecrets }, async (req
   let waivedBuffer = [];
   if (status === 'confirmed') {
     const overlaps = await findOverlaps(before.venueId, before.startAt, before.endAt, eventId);
-    waivedBuffer = bulkPolicy.checkApprovalConflicts({ venueId: before.venueId, startAt: before.startAt, endAt: before.endAt, overlaps, requireNoConflict, bufferOverride, note, HttpsError });
-    if(overlaps.some(o=>o.reason!=='Existing booking at this venue' && !waivedBuffer.some(waived=>waived.id===o.id)))throw new HttpsError('failed-precondition','This booking conflicts with the venue availability policy. Change the venue, audience or time before confirming.');
+    waivedBuffer = bulkPolicy.checkApprovalConflicts({
+      venueId: before.venueId,
+      startAt: before.startAt,
+      endAt: before.endAt,
+      overlaps,
+      requireNoConflict,
+      bufferOverride,
+      note,
+      HttpsError
+    });
+    if (
+      overlaps.some(
+        (o) =>
+          o.reason !== 'Existing booking at this venue' &&
+          !waivedBuffer.some((waived) => waived.id === o.id)
+      )
+    )
+      throw new HttpsError(
+        'failed-precondition',
+        'This booking conflicts with the venue availability policy. Change the venue, audience or time before confirming.'
+      );
     hasConflict = overlaps.length > 0;
-    conflictWith = overlaps.map(o => o.id);
+    conflictWith = overlaps.map((o) => o.id);
   }
 
   const patch = {
     status,
-    hasConflict, conflictWith,
-    decidedBy: admin.uid, decidedByEmail: admin.email,
+    hasConflict,
+    conflictWith,
+    decidedBy: admin.uid,
+    decidedByEmail: admin.email,
     decidedAt: FieldValue.serverTimestamp(),
     decisionNote: note || '',
     updatedAt: FieldValue.serverTimestamp()
   };
-  if (waivedBuffer.length) patch.bufferOverride = {
-    reason: String(note).trim(), by: admin.uid, at: FieldValue.serverTimestamp(),
-    venueId: before.venueId, startAt: before.startAt, endAt: before.endAt,
-    conflictIds: waivedBuffer.map(row => row.id)
-  };
+  if (waivedBuffer.length)
+    patch.bufferOverride = {
+      reason: String(note).trim(),
+      by: admin.uid,
+      at: FieldValue.serverTimestamp(),
+      venueId: before.venueId,
+      startAt: before.startAt,
+      endAt: before.endAt,
+      conflictIds: waivedBuffer.map((row) => row.id)
+    };
   // Visibility is now set at submission time and editable by an admin at any
   // point (see updateBooking); a decision only overrides it if the admin
   // explicitly picks one here, otherwise the booking's existing visibility is
@@ -656,7 +961,7 @@ exports.decideBooking = onCall({ cors: true, secrets: emailSecrets }, async (req
   if (explicitVisibility) patch.visibility = explicitVisibility;
 
   if (expectedStatus) {
-    await db.runTransaction(async tx => {
+    await db.runTransaction(async (tx) => {
       const latest = (await tx.get(ref)).data();
       bulkPolicy.checkUnchanged(latest, before, expectedStatus, HttpsError);
       tx.update(ref, patch);
@@ -664,31 +969,53 @@ exports.decideBooking = onCall({ cors: true, secrets: emailSecrets }, async (req
   } else await ref.update(patch);
   await refreshConflictNeighborhood([{ id: eventId, before, after: { ...before, ...patch } }]);
   await writeAudit({
-    entityType: 'event', entityId: eventId, action: `status_${status}`,
-    userId: admin.uid, userEmail: admin.email, note: note || '',
-    diff: { from: before.status, to: status, bufferWaived: waivedBuffer.length > 0, waivedConflictIds: waivedBuffer.map(row => row.id) }
+    entityType: 'event',
+    entityId: eventId,
+    action: `status_${status}`,
+    userId: admin.uid,
+    userEmail: admin.email,
+    note: note || '',
+    diff: {
+      from: before.status,
+      to: status,
+      bufferWaived: waivedBuffer.length > 0,
+      waivedConflictIds: waivedBuffer.map((row) => row.id)
+    }
   });
 
   // Rows 3-5: requester always; cancellations also go to the admin inbox. Confirmations carry an .ics.
   const decided = { ...before, ...patch };
   const dHijri = hijriInfoFor(dateKeyOf(before.startAt), await getHijriOverrides());
   const reqMail = notify.decisionRequester(decided, dHijri, status, note);
-  if (reqMail && status === 'confirmed') reqMail.attachments = [notify.icsAttachment(decided, eventId)];
-  await sendAll([reqMail, status === 'cancelled' ? notify.cancellationAdmin(decided, dHijri, admin.email, note) : null]);
+  if (reqMail && status === 'confirmed')
+    reqMail.attachments = [notify.icsAttachment(decided, eventId)];
+  await sendAll([
+    reqMail,
+    status === 'cancelled' ? notify.cancellationAdmin(decided, dHijri, admin.email, note) : null
+  ]);
 
   return { id: eventId, status, hasConflict, bufferWaived: waivedBuffer.length > 0 };
 });
 
 // â”€â”€ Callable: admin edit of an existing booking's core fields â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€
-exports.previewEventMerge = onCall({ cors: true, timeoutSeconds: 120 }, async request => {
+exports.previewEventMerge = onCall({ cors: true, timeoutSeconds: 120 }, async (request) => {
   const admin = await requireAdmin(request.auth, 'events-bookings');
-  return require('./eventMergeService').preview(db, admin, request.data?.keepId, request.data?.removeId, HttpsError);
+  return require('./eventMergeService').preview(
+    db,
+    admin,
+    request.data?.keepId,
+    request.data?.removeId,
+    HttpsError
+  );
 });
 
-exports.mergeEvents = onCall({ cors: true, timeoutSeconds: 120 }, async request => {
+exports.mergeEvents = onCall({ cors: true, timeoutSeconds: 120 }, async (request) => {
   const admin = await requireAdmin(request.auth, 'events-bookings');
   return require('./eventMergeService').execute(db, admin, request.data || {}, HttpsError, {
-    findOverlaps, refreshConflicts: refreshConflictNeighborhood, dateKey: dateKeyOf, logError: logger.error
+    findOverlaps,
+    refreshConflicts: refreshConflictNeighborhood,
+    dateKey: dateKeyOf,
+    logError: logger.error
   });
 });
 
@@ -696,7 +1023,8 @@ exports.updateBooking = onCall({ cors: true, secrets: emailSecrets }, async (req
   const admin = await requireAdmin(request.auth);
   const { eventId, patch } = request.data || {};
   const scope = normalizeScope((request.data || {}).scope);
-  if (!eventId || !patch) throw new HttpsError('invalid-argument', 'eventId and patch are required.');
+  if (!eventId || !patch)
+    throw new HttpsError('invalid-argument', 'eventId and patch are required.');
 
   const ref = db.collection('events').doc(eventId);
   const snap = await ref.get();
@@ -717,10 +1045,17 @@ exports.updateBooking = onCall({ cors: true, secrets: emailSecrets }, async (req
     updatedAt: FieldValue.serverTimestamp()
   };
   if (patch.timeMode !== undefined) update.timeMode = sanitizeTimeMode(patch.timeMode);
-  const program = programFields({ ...before, ...patch }, update.timeMode !== undefined ? update.timeMode : before.timeMode);
+  const program = programFields(
+    { ...before, ...patch },
+    update.timeMode !== undefined ? update.timeMode : before.timeMode
+  );
   Object.assign(update, program);
-  Object.assign(update, applyPrayerTimes({ startAt: update.startAt, endAt: update.endAt }, program));
-  if (!(new Date(update.startAt) < new Date(update.endAt))) throw new HttpsError('invalid-argument', 'End time must be after start time.');
+  Object.assign(
+    update,
+    applyPrayerTimes({ startAt: update.startAt, endAt: update.endAt }, program)
+  );
+  if (!(new Date(update.startAt) < new Date(update.endAt)))
+    throw new HttpsError('invalid-argument', 'End time must be after start time.');
   const nowIso = new Date().toISOString();
 
   // Admins can change a booking's public/private visibility at any point,
@@ -740,16 +1075,40 @@ exports.updateBooking = onCall({ cors: true, secrets: emailSecrets }, async (req
   // The editor sends its chosen calendar explicitly. Keep Hijri edits anchored;
   // older callers without a basis still use the previous detach-on-move rule.
   try {
-    Object.assign(update, sourceDateUpdate(before, patch, update.startAt, await getHijriOverrides(), scope, dateKeyOf));
+    Object.assign(
+      update,
+      sourceDateUpdate(before, patch, update.startAt, await getHijriOverrides(), scope, dateKeyOf)
+    );
   } catch (error) {
     throw new HttpsError('invalid-argument', error.message);
   }
 
-  if (update.venueId !== before.venueId || update.startAt !== before.startAt || update.endAt !== before.endAt || update.audience !== before.audience) {
-    const overlaps = await findOverlaps(update.venueId, update.startAt, update.endAt, eventId, undefined, undefined, undefined, update.audience);
-    if(before.status==='confirmed'&&overlaps.some(o=>o.reason!=='Existing booking at this venue'))throw new HttpsError('failed-precondition','This edit conflicts with the venue availability policy.');
+  if (
+    update.venueId !== before.venueId ||
+    update.startAt !== before.startAt ||
+    update.endAt !== before.endAt ||
+    update.audience !== before.audience
+  ) {
+    const overlaps = await findOverlaps(
+      update.venueId,
+      update.startAt,
+      update.endAt,
+      eventId,
+      undefined,
+      undefined,
+      undefined,
+      update.audience
+    );
+    if (
+      before.status === 'confirmed' &&
+      overlaps.some((o) => o.reason !== 'Existing booking at this venue')
+    )
+      throw new HttpsError(
+        'failed-precondition',
+        'This edit conflicts with the venue availability policy.'
+      );
     update.hasConflict = overlaps.length > 0;
-    update.conflictWith = overlaps.map(o => o.id);
+    update.conflictWith = overlaps.map((o) => o.id);
   }
 
   // Scoped edits of a recurring series ('future' / 'all'): shared fields and the
@@ -759,78 +1118,146 @@ exports.updateBooking = onCall({ cors: true, secrets: emailSecrets }, async (req
   let seriesConflictChanges = [];
   if (scope !== 'single' && before.seriesId) {
     if (dateKeyOf(update.startAt) !== dateKeyOf(before.startAt)) {
-      throw new HttpsError('invalid-argument', 'Dates can only be changed for a single occurrence. Choose "This occurrence only", or delete and recreate the series.');
+      throw new HttpsError(
+        'invalid-argument',
+        'Dates can only be changed for a single occurrence. Choose "This occurrence only", or delete and recreate the series.'
+      );
     }
-    const seriesSnap = await db.collection('events').where('seriesId', '==', before.seriesId)
-      .limit(MAX_SERIES_OCCURRENCES + 1).get();
+    const seriesSnap = await db
+      .collection('events')
+      .where('seriesId', '==', before.seriesId)
+      .limit(MAX_SERIES_OCCURRENCES + 1)
+      .get();
     if (seriesSnap.size > MAX_SERIES_OCCURRENCES) {
-      throw new HttpsError('resource-exhausted', 'This booking series is too large to update safely in one request.');
+      throw new HttpsError(
+        'resource-exhausted',
+        'This booking series is too large to update safely in one request.'
+      );
     }
-    const docs = seriesSnap.docs.map(d => ({ id: d.id, ...d.data() }));
+    const docs = seriesSnap.docs.map((d) => ({ id: d.id, ...d.data() }));
     // Past occurrences (already started) are history: never touched by multi-occurrence scopes.
-    seriesTargets = selectSeriesTargets(docs, { id: eventId, ...before }, scope, nowIso).filter(t => t.id !== eventId);
+    seriesTargets = selectSeriesTargets(docs, { id: eventId, ...before }, scope, nowIso).filter(
+      (t) => t.id !== eventId
+    );
   }
 
   const anchorLocked = scope !== 'single' && Boolean(before.seriesId) && before.startAt <= nowIso;
   if (anchorLocked && !seriesTargets.length) {
-    throw new HttpsError('failed-precondition', 'No upcoming occurrences to change. Past occurrences are kept as records.');
+    throw new HttpsError(
+      'failed-precondition',
+      'No upcoming occurrences to change. Past occurrences are kept as records.'
+    );
   }
   if (!anchorLocked) await ref.update(update);
 
   let seriesUpdated = 0;
   if (seriesTargets.length) {
     const shared = {};
-    for (const k of ['title', 'departmentId', 'departmentName', 'venueId', 'venueName', 'contactName', 'contactEmail', 'contactPhone', 'notes', 'visibility', 'audience', 'speakerName', 'programDetails', 'startPrayer', 'endPrayer']) {
+    for (const k of [
+      'title',
+      'departmentId',
+      'departmentName',
+      'venueId',
+      'venueName',
+      'contactName',
+      'contactEmail',
+      'contactPhone',
+      'notes',
+      'visibility',
+      'audience',
+      'speakerName',
+      'programDetails',
+      'startPrayer',
+      'endPrayer'
+    ]) {
       if (update[k] !== undefined) shared[k] = update[k];
     }
     const newStart = toOrgTimeParts(update.startAt).timeStr;
     const newEnd = toOrgTimeParts(update.endAt).timeStr;
     const endNextDay = dateKeyOf(update.endAt) !== dateKeyOf(update.startAt);
     const prayerTimed = Boolean(program.startPrayer || program.endPrayer);
-    const timeChanged = prayerTimed || newStart !== toOrgTimeParts(before.startAt).timeStr || newEnd !== toOrgTimeParts(before.endAt).timeStr;
-    const retimed = seriesTargets.map(t => {
-      const times = timeChanged ? applyPrayerTimes(retimeOccurrence(t, newStart, newEnd, endNextDay), program) : { startAt: t.startAt, endAt: t.endAt };
-      return { id: t.id, audience:update.audience, startAt: times.startAt, endAt: times.endAt };
+    const timeChanged =
+      prayerTimed ||
+      newStart !== toOrgTimeParts(before.startAt).timeStr ||
+      newEnd !== toOrgTimeParts(before.endAt).timeStr;
+    const retimed = seriesTargets.map((t) => {
+      const times = timeChanged
+        ? applyPrayerTimes(retimeOccurrence(t, newStart, newEnd, endNextDay), program)
+        : { startAt: t.startAt, endAt: t.endAt };
+      return { id: t.id, audience: update.audience, startAt: times.startAt, endAt: times.endAt };
     });
-    const targetById = new Map(seriesTargets.map(target => [target.id, target]));
-    seriesConflictChanges = retimed.map(item => {
+    const targetById = new Map(seriesTargets.map((target) => [target.id, target]));
+    seriesConflictChanges = retimed.map((item) => {
       const target = targetById.get(item.id);
       return {
         id: item.id,
         before: target,
         after: {
-          ...target, ...shared,
+          ...target,
+          ...shared,
           ...(timeChanged ? { startAt: item.startAt, endAt: item.endAt } : {}),
           ...(update.timeMode ? { timeMode: update.timeMode } : {})
         }
       };
     });
     const venueSnap = await db.collection('venues').doc(update.venueId).get();
-    const overlapMap = await bulkOverlaps(update.venueId, retimed, [eventId, ...retimed.map(r => r.id)], resolveBufferHours(venueSnap.exists ? venueSnap.data() : null));
-    if([...overlapMap.details.values()].flat().some(o=>o.reason!=='Existing booking at this venue'))throw new HttpsError('failed-precondition','A series occurrence conflicts with the venue availability policy.');
+    const overlapMap = await bulkOverlaps(
+      update.venueId,
+      retimed,
+      [eventId, ...retimed.map((r) => r.id)],
+      resolveBufferHours(venueSnap.exists ? venueSnap.data() : null)
+    );
+    if (
+      [...overlapMap.details.values()]
+        .flat()
+        .some((o) => o.reason !== 'Existing booking at this venue')
+    )
+      throw new HttpsError(
+        'failed-precondition',
+        'A series occurrence conflicts with the venue availability policy.'
+      );
     let batch = db.batch();
     let ops = 0;
     for (const r of retimed) {
       const ids = overlapMap.get(r.id) || [];
-      const patchDoc = { ...shared, ...(timeChanged ? { startAt: r.startAt, endAt: r.endAt } : {}), ...(update.timeMode ? { timeMode: update.timeMode } : {}), hasConflict: ids.length > 0, conflictWith: ids, updatedAt: FieldValue.serverTimestamp() };
+      const patchDoc = {
+        ...shared,
+        ...(timeChanged ? { startAt: r.startAt, endAt: r.endAt } : {}),
+        ...(update.timeMode ? { timeMode: update.timeMode } : {}),
+        hasConflict: ids.length > 0,
+        conflictWith: ids,
+        updatedAt: FieldValue.serverTimestamp()
+      };
       batch.update(db.collection('events').doc(r.id), patchDoc);
-      ops += 1; seriesUpdated += 1;
-      if (ops >= 400) { await batch.commit(); batch = db.batch(); ops = 0; }
+      ops += 1;
+      seriesUpdated += 1;
+      if (ops >= 400) {
+        await batch.commit();
+        batch = db.batch();
+        ops = 0;
+      }
     }
     if (ops) await batch.commit();
     await writeAudit({
-      entityType: 'series', entityId: before.seriesId, action: 'series_updated',
-      userId: admin.uid, userEmail: admin.email,
+      entityType: 'series',
+      entityId: before.seriesId,
+      action: 'series_updated',
+      userId: admin.uid,
+      userEmail: admin.email,
       note: `Scope "${scope}": applied edit to ${seriesUpdated + (anchorLocked ? 0 : 1)} upcoming occurrence(s) (anchor ${eventId}); past occurrences unchanged.`
     });
   }
 
   await writeAudit({
-    entityType: 'event', entityId: eventId, action: 'updated',
-    userId: admin.uid, userEmail: admin.email,
-    diff: update.visibility && update.visibility !== before.visibility
-      ? { visibility: { from: before.visibility || 'private', to: update.visibility } }
-      : null
+    entityType: 'event',
+    entityId: eventId,
+    action: 'updated',
+    userId: admin.uid,
+    userEmail: admin.email,
+    diff:
+      update.visibility && update.visibility !== before.visibility
+        ? { visibility: { from: before.visibility || 'private', to: update.visibility } }
+        : null
   });
 
   let fresh = await ref.get();
@@ -840,15 +1267,26 @@ exports.updateBooking = onCall({ cors: true, secrets: emailSecrets }, async (req
     ? seriesConflictChanges
     : [...seriesConflictChanges, { id: eventId, before, after }];
   for (let offset = 0; offset < conflictChanges.length; offset += CONFLICT_REFRESH_BATCH_SIZE) {
-    await refreshConflictNeighborhood(conflictChanges.slice(offset, offset + CONFLICT_REFRESH_BATCH_SIZE));
+    await refreshConflictNeighborhood(
+      conflictChanges.slice(offset, offset + CONFLICT_REFRESH_BATCH_SIZE)
+    );
   }
   fresh = await ref.get();
   after = fresh.exists ? fresh.data() : after;
   if (before.status === 'confirmed' && notify.scheduleChanged(before, after)) {
     const uHijri = hijriInfoFor(dateKeyOf(after.startAt), await getHijriOverrides());
-    await sendAll([notify.updateRequester(after, uHijri, { previous: before, occurrences: seriesUpdated + (anchorLocked ? 0 : 1) })]);
+    await sendAll([
+      notify.updateRequester(after, uHijri, {
+        previous: before,
+        occurrences: seriesUpdated + (anchorLocked ? 0 : 1)
+      })
+    ]);
   }
-  return { id: eventId, hasConflict: fresh.exists ? Boolean(fresh.data().hasConflict) : false, seriesUpdated };
+  return {
+    id: eventId,
+    hasConflict: fresh.exists ? Boolean(fresh.data().hasConflict) : false,
+    seriesUpdated
+  };
 });
 
 // â”€â”€ Callable: admin-only recurring booking creation â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€
@@ -871,12 +1309,21 @@ async function expandSeries(data) {
   }
   // Prayer-timed series: each occurrence follows the prayer on its own date.
   const program = programFields(data);
-  occurrences = occurrences.map(o => ({ ...o, ...applyPrayerTimes({ startAt: o.startAt, endAt: o.endAt }, program) }));
+  occurrences = occurrences.map((o) => ({
+    ...o,
+    ...applyPrayerTimes({ startAt: o.startAt, endAt: o.endAt }, program)
+  }));
   const refs = occurrences.map(() => db.collection('events').doc());
   const overlapMap = await bulkOverlaps(
     data.venueId,
-    occurrences.map((o, i) => ({ id: refs[i].id, audience:normalizeAudience(data.audience), startAt: o.startAt, endAt: o.endAt })),
-    [], resolveBufferHours(venue)
+    occurrences.map((o, i) => ({
+      id: refs[i].id,
+      audience: normalizeAudience(data.audience),
+      startAt: o.startAt,
+      endAt: o.endAt
+    })),
+    [],
+    resolveBufferHours(venue)
   );
   return { venue, department, occurrences, refs, overlapMap };
 }
@@ -884,16 +1331,28 @@ async function expandSeries(data) {
 // â”€â”€ Callable: admin-only preview of a series (exact count, dates, per-occurrence conflicts) â”€â”€
 exports.previewRecurringBooking = onCall({ cors: true }, async (request) => {
   await requireAdmin(request.auth);
-  const { occurrences, refs, overlapMap, venue, department } = await expandSeries(request.data || {});
+  const { occurrences, refs, overlapMap, venue, department } = await expandSeries(
+    request.data || {}
+  );
   const items = occurrences.map((o, i) => {
-    const conflicts = (overlapMap.details.get(refs[i].id) || []).map(conflict => ({ ...conflict, canMerge: canMergeOccurrence(o, conflict, venue.id, department.name) }));
+    const conflicts = (overlapMap.details.get(refs[i].id) || []).map((conflict) => ({
+      ...conflict,
+      canMerge: canMergeOccurrence(o, conflict, venue.id, department.name)
+    }));
     return {
-      index: o.index, startAt: o.startAt, endAt: o.endAt,
+      index: o.index,
+      startAt: o.startAt,
+      endAt: o.endAt,
       hijri: o.hijriDisplay || o.hijriDate || null,
-      hasConflict: conflicts.length > 0, conflicts
+      hasConflict: conflicts.length > 0,
+      conflicts
     };
   });
-  return { count: items.length, conflicts: items.filter(i => i.hasConflict).length, occurrences: items };
+  return {
+    count: items.length,
+    conflicts: items.filter((i) => i.hasConflict).length,
+    occurrences: items
+  };
 });
 
 exports.createRecurringBooking = onCall({ cors: true, secrets: emailSecrets }, async (request) => {
@@ -902,11 +1361,21 @@ exports.createRecurringBooking = onCall({ cors: true, secrets: emailSecrets }, a
   const { venue, department, occurrences, refs, overlapMap } = await expandSeries(data);
 
   let plan;
-  try { plan = planRecurringConflicts(occurrences, refs, overlapMap, data.conflictDecisions || [], venue.id, department.name); }
-  catch (error) { throw new HttpsError('failed-precondition', error.message); }
-  const createdPlan = plan.filter(item => item.action !== 'skip');
-  const pendingMerges = createdPlan.filter(item => item.action === 'merge').length;
-  const pendingReviews = createdPlan.filter(item => item.action === 'review').length;
+  try {
+    plan = planRecurringConflicts(
+      occurrences,
+      refs,
+      overlapMap,
+      data.conflictDecisions || [],
+      venue.id,
+      department.name
+    );
+  } catch (error) {
+    throw new HttpsError('failed-precondition', error.message);
+  }
+  const createdPlan = plan.filter((item) => item.action !== 'skip');
+  const pendingMerges = createdPlan.filter((item) => item.action === 'merge').length;
+  const pendingReviews = createdPlan.filter((item) => item.action === 'review').length;
   const skipped = plan.length - createdPlan.length;
   const status = pendingMerges || pendingReviews ? 'pending' : 'confirmed';
   const visibility = sanitizeVisibility(data.visibility) || 'public';
@@ -914,43 +1383,59 @@ exports.createRecurringBooking = onCall({ cors: true, secrets: emailSecrets }, a
   const seriesId = db.collection('events').doc().id;
   const recurrence = {
     basis: rule.basis === 'hijri' ? 'hijri' : 'gregorian',
-    frequency: rule.frequency, repeatEvery: Number(rule.repeatEvery),
+    frequency: rule.frequency,
+    repeatEvery: Number(rule.repeatEvery),
     endMode: rule.endMode,
     endDate: rule.endMode === 'date' ? rule.endDate : null,
     count: rule.endMode === 'count' ? Number(rule.count) : null,
-    startTime: rule.startTime, endTime: rule.endTime,
+    startTime: rule.startTime,
+    endTime: rule.endTime,
     endNextDay: rule.endNextDay === true,
     timeMode: sanitizeTimeMode(data.timeMode)
   };
 
   let conflicts = 0;
-  const writes = createdPlan.map(({occurrence:o,position:i,action,existingId}) => {
+  const writes = createdPlan.map(({ occurrence: o, position: i, action, existingId }) => {
     const ids = overlapMap.get(refs[i].id) || [];
     if (ids.length) conflicts += 1;
-    return (batch) => batch.set(refs[i], {
-      title: String(data.title).slice(0, 200),
-      departmentId: data.departmentId, departmentName: department.name,
-      venueId: data.venueId, venueName: venue.name,
-      startAt: o.startAt, endAt: o.endAt,
-      status: action === 'merge' || action === 'review' ? 'pending' : 'confirmed', visibility: action === 'merge' || action === 'review' ? 'private' : visibility, requestedVisibility: visibility,
-      dateBasis: recurrence.basis, hijriDate: o.hijriDate, timeMode: recurrence.timeMode,
-      ...programFields(data),
-      contactName: String(data.contactName).slice(0, 200),
-      contactEmail: String(data.contactEmail).slice(0, 200),
-      contactPhone: data.contactPhone ? String(data.contactPhone).slice(0, 50) : '',
-      notes: data.notes ? String(data.notes).slice(0, 2000) : '',
-      hasConflict: ids.length > 0, conflictWith: ids,
-      seriesId, seriesIndex: o.index, seriesCount: occurrences.length, recurrence,
-      ...(action === 'merge' ? { mergeCandidateId: existingId } : {}),
-      createdByUid: admin.uid,
-      createdAt: FieldValue.serverTimestamp(), updatedAt: FieldValue.serverTimestamp()
-    });
+    return (batch) =>
+      batch.set(refs[i], {
+        title: String(data.title).slice(0, 200),
+        departmentId: data.departmentId,
+        departmentName: department.name,
+        venueId: data.venueId,
+        venueName: venue.name,
+        startAt: o.startAt,
+        endAt: o.endAt,
+        status: action === 'merge' || action === 'review' ? 'pending' : 'confirmed',
+        visibility: action === 'merge' || action === 'review' ? 'private' : visibility,
+        requestedVisibility: visibility,
+        dateBasis: recurrence.basis,
+        hijriDate: o.hijriDate,
+        timeMode: recurrence.timeMode,
+        ...programFields(data),
+        contactName: String(data.contactName).slice(0, 200),
+        contactEmail: String(data.contactEmail).slice(0, 200),
+        contactPhone: data.contactPhone ? String(data.contactPhone).slice(0, 50) : '',
+        notes: data.notes ? String(data.notes).slice(0, 2000) : '',
+        hasConflict: ids.length > 0,
+        conflictWith: ids,
+        seriesId,
+        seriesIndex: o.index,
+        seriesCount: occurrences.length,
+        recurrence,
+        ...(action === 'merge' ? { mergeCandidateId: existingId } : {}),
+        createdByUid: admin.uid,
+        createdAt: FieldValue.serverTimestamp(),
+        updatedAt: FieldValue.serverTimestamp()
+      });
   });
   await commitInChunks(writes);
-  const conflictChanges = createdPlan.map(({occurrence,position,action}) => ({
+  const conflictChanges = createdPlan.map(({ occurrence, position, action }) => ({
     id: refs[position].id,
     after: {
-      venueId: data.venueId, audience:normalizeAudience(data.audience),
+      venueId: data.venueId,
+      audience: normalizeAudience(data.audience),
       startAt: occurrence.startAt,
       endAt: occurrence.endAt,
       status: action === 'merge' || action === 'review' ? 'pending' : 'confirmed',
@@ -958,23 +1443,58 @@ exports.createRecurringBooking = onCall({ cors: true, secrets: emailSecrets }, a
     }
   }));
   for (let offset = 0; offset < conflictChanges.length; offset += CONFLICT_REFRESH_BATCH_SIZE) {
-    await refreshConflictNeighborhood(conflictChanges.slice(offset, offset + CONFLICT_REFRESH_BATCH_SIZE));
+    await refreshConflictNeighborhood(
+      conflictChanges.slice(offset, offset + CONFLICT_REFRESH_BATCH_SIZE)
+    );
   }
-  conflicts = (await db.getAll(...createdPlan.map(item => refs[item.position]))).filter(doc => doc.exists && doc.data().hasConflict).length;
+  conflicts = (await db.getAll(...createdPlan.map((item) => refs[item.position]))).filter(
+    (doc) => doc.exists && doc.data().hasConflict
+  ).length;
   await writeAudit({
-    entityType: 'series', entityId: seriesId, action: 'series_created',
-    userId: admin.uid, userEmail: admin.email,
+    entityType: 'series',
+    entityId: seriesId,
+    action: 'series_created',
+    userId: admin.uid,
+    userEmail: admin.email,
     note: `Created ${createdPlan.length} recurring occurrence(s); ${skipped} existing programme date(s) kept, ${pendingMerges} awaiting merge review, ${pendingReviews} awaiting schedule review.`,
     diff: { recurrence, skipped, pendingMerges, pendingReviews }
   });
   // Row 8: one summary email per series (not per occurrence), only when a contact email was entered.
   if (createdPlan.length) {
     const firstOccurrence = createdPlan[0].occurrence;
-    const first = { ...data, venueName: venue.name, departmentName: department.name, ...programFields(data), startAt: firstOccurrence.startAt, endAt: firstOccurrence.endAt, timeMode: recurrence.timeMode };
+    const first = {
+      ...data,
+      venueName: venue.name,
+      departmentName: department.name,
+      ...programFields(data),
+      startAt: firstOccurrence.startAt,
+      endAt: firstOccurrence.endAt,
+      timeMode: recurrence.timeMode
+    };
     const sHijri = hijriInfoFor(dateKeyOf(first.startAt), await getHijriOverrides());
-    await sendAll([notify.seriesCreatedRequester(first, sHijri, { count: createdPlan.length, lastStartAt: createdPlan[createdPlan.length - 1].occurrence.startAt, status, pendingMerges, pendingReviews, skipped })]);
+    await sendAll([
+      notify.seriesCreatedRequester(first, sHijri, {
+        count: createdPlan.length,
+        lastStartAt: createdPlan[createdPlan.length - 1].occurrence.startAt,
+        status,
+        pendingMerges,
+        pendingReviews,
+        skipped
+      })
+    ]);
   }
-  return { seriesId, created: createdPlan.length, skipped, pendingMerges, pendingReviews, conflicts, status, mergePairs: createdPlan.filter(item => item.action === 'merge').map(item => ({ newId: refs[item.position].id, existingId: item.existingId })) };
+  return {
+    seriesId,
+    created: createdPlan.length,
+    skipped,
+    pendingMerges,
+    pendingReviews,
+    conflicts,
+    status,
+    mergePairs: createdPlan
+      .filter((item) => item.action === 'merge')
+      .map((item) => ({ newId: refs[item.position].id, existingId: item.existingId }))
+  };
 });
 
 // Callable: admin-only programme extras (reciters, volunteers, expenses).
@@ -982,9 +1502,14 @@ exports.createRecurringBooking = onCall({ cors: true, secrets: emailSecrets }, a
 exports.updateProgramExtras = onCall({ cors: true }, async (request) => {
   const admin = await requireAdmin(request.auth);
   const { eventId } = request.data || {};
-  if (!eventId || typeof eventId !== 'string') throw new HttpsError('invalid-argument', 'eventId is required.');
+  if (!eventId || typeof eventId !== 'string')
+    throw new HttpsError('invalid-argument', 'eventId is required.');
   let patch;
-  try { patch = sanitizeProgramExtras(request.data); } catch (e) { throw new HttpsError('invalid-argument', e.message); }
+  try {
+    patch = sanitizeProgramExtras(request.data);
+  } catch (e) {
+    throw new HttpsError('invalid-argument', e.message);
+  }
   if (!Object.keys(patch).length) throw new HttpsError('invalid-argument', 'Nothing to update.');
   const ref = db.collection('events').doc(eventId);
   const snap = await ref.get();
@@ -993,10 +1518,17 @@ exports.updateProgramExtras = onCall({ cors: true }, async (request) => {
   const parts = [];
   if ('reciters' in patch) parts.push(`${patch.reciters.length} reciter(s)`);
   if ('volunteers' in patch) parts.push(`${patch.volunteers.length} volunteer(s)`);
-  if ('expenses' in patch) parts.push(`${patch.expenses.length} expense(s), total $${expensesTotal(patch.expenses).toFixed(2)}`);
+  if ('expenses' in patch)
+    parts.push(
+      `${patch.expenses.length} expense(s), total $${expensesTotal(patch.expenses).toFixed(2)}`
+    );
   await writeAudit({
-    entityType: 'event', entityId: eventId, action: 'program_extras_updated',
-    userId: admin.uid, userEmail: admin.email, note: parts.join('; ')
+    entityType: 'event',
+    entityId: eventId,
+    action: 'program_extras_updated',
+    userId: admin.uid,
+    userEmail: admin.email,
+    note: parts.join('; ')
   });
   return { ok: true, ...patch };
 });
@@ -1016,38 +1548,65 @@ exports.deleteBooking = onCall({ cors: true, secrets: emailSecrets }, async (req
   let targets = [anchor];
   let kept = 0;
   if (scope !== 'single' && anchor.seriesId) {
-    const seriesSnap = await db.collection('events').where('seriesId', '==', anchor.seriesId)
-      .limit(MAX_SERIES_OCCURRENCES + 1).get();
+    const seriesSnap = await db
+      .collection('events')
+      .where('seriesId', '==', anchor.seriesId)
+      .limit(MAX_SERIES_OCCURRENCES + 1)
+      .get();
     if (seriesSnap.size > MAX_SERIES_OCCURRENCES) {
-      throw new HttpsError('resource-exhausted', 'This booking series is too large to delete safely in one request.');
+      throw new HttpsError(
+        'resource-exhausted',
+        'This booking series is too large to delete safely in one request.'
+      );
     }
-    const docs = seriesSnap.docs.map(d => ({ id: d.id, ...d.data() }));
+    const docs = seriesSnap.docs.map((d) => ({ id: d.id, ...d.data() }));
     const all = selectSeriesTargets(docs, anchor, scope);
     targets = selectSeriesTargets(docs, anchor, scope, nowIso);
     kept = all.length - targets.length;
-    if (!targets.length) throw new HttpsError('failed-precondition', 'All matching occurrences are in the past and are kept as records.');
+    if (!targets.length)
+      throw new HttpsError(
+        'failed-precondition',
+        'All matching occurrences are in the past and are kept as records.'
+      );
   } else if (anchor.startAt <= nowIso) {
-    throw new HttpsError('failed-precondition', 'Past bookings are kept as records and cannot be deleted. Cancel it instead.');
+    throw new HttpsError(
+      'failed-precondition',
+      'Past bookings are kept as records and cannot be deleted. Cancel it instead.'
+    );
   }
 
   const writes = [];
   for (const t of targets) {
-    if (Array.isArray(t.mergedFrom) && t.mergedFrom.length) throw new HttpsError('failed-precondition', 'This combined programme has linked merge history. Cancel it instead of deleting its booking record.');
+    if (Array.isArray(t.mergedFrom) && t.mergedFrom.length)
+      throw new HttpsError(
+        'failed-precondition',
+        'This combined programme has linked merge history. Cancel it instead of deleting its booking record.'
+      );
     writes.push((batch) => batch.delete(db.collection('events').doc(t.id)));
-    writes.push((batch) => batch.set(db.collection('auditLog').doc(), {
-      entityType: 'event', entityId: t.id, action: 'deleted',
-      userId: admin.uid, userEmail: admin.email,
-      note: `Deleted "${String(t.title || '').slice(0, 80)}" (${t.startAt}, was ${t.status})${anchor.seriesId ? `, series ${anchor.seriesId}, scope ${scope}` : ''}.`,
-      diff: null, timestamp: new Date().toISOString()
-    }));
+    writes.push((batch) =>
+      batch.set(db.collection('auditLog').doc(), {
+        entityType: 'event',
+        entityId: t.id,
+        action: 'deleted',
+        userId: admin.uid,
+        userEmail: admin.email,
+        note: `Deleted "${String(t.title || '').slice(0, 80)}" (${t.startAt}, was ${t.status})${anchor.seriesId ? `, series ${anchor.seriesId}, scope ${scope}` : ''}.`,
+        diff: null,
+        timestamp: new Date().toISOString()
+      })
+    );
   }
   await commitInChunks(writes, 400);
-  const conflictChanges = targets.map(target => ({ id: target.id, before: target }));
+  const conflictChanges = targets.map((target) => ({ id: target.id, before: target }));
   for (let offset = 0; offset < conflictChanges.length; offset += CONFLICT_REFRESH_BATCH_SIZE) {
-    await refreshConflictNeighborhood(conflictChanges.slice(offset, offset + CONFLICT_REFRESH_BATCH_SIZE));
+    await refreshConflictNeighborhood(
+      conflictChanges.slice(offset, offset + CONFLICT_REFRESH_BATCH_SIZE)
+    );
   }
   // Row 7: deleting confirmed bookings is treated like a cancellation; pending/decided-negative ones send nothing.
-  const confirmedGone = targets.filter(t => t.status === 'confirmed').sort((a, b) => String(a.startAt).localeCompare(String(b.startAt)));
+  const confirmedGone = targets
+    .filter((t) => t.status === 'confirmed')
+    .sort((a, b) => String(a.startAt).localeCompare(String(b.startAt)));
   if (confirmedGone.length) {
     const dHijri = hijriInfoFor(dateKeyOf(confirmedGone[0].startAt), await getHijriOverrides());
     await sendAll([notify.deletionRequester(confirmedGone[0], dHijri, confirmedGone.length)]);
@@ -1064,30 +1623,69 @@ exports.checkSlotConflicts = onCall({ cors: true }, async (request) => {
   }
   const s = Date.parse(startAt);
   const e = Date.parse(endAt);
-  if (Number.isNaN(s) || Number.isNaN(e) || e <= s) throw new HttpsError('invalid-argument', 'Invalid time range.');
+  if (Number.isNaN(s) || Number.isNaN(e) || e <= s)
+    throw new HttpsError('invalid-argument', 'Invalid time range.');
   const venueSnap = await db.collection('venues').doc(venueId).get();
   if (!venueSnap.exists) throw new HttpsError('not-found', 'Venue not found.');
   const isAdmin = await isSubmitterAdmin(request.auth);
-  const overlaps = await findOverlaps(venueId, new Date(s).toISOString(), new Date(e).toISOString(), isAdmin ? excludeId : null, undefined, resolveBufferHours(venueSnap.data()), undefined, normalizeAudience(audience));
+  const overlaps = await findOverlaps(
+    venueId,
+    new Date(s).toISOString(),
+    new Date(e).toISOString(),
+    isAdmin ? excludeId : null,
+    undefined,
+    resolveBufferHours(venueSnap.data()),
+    undefined,
+    normalizeAudience(audience)
+  );
   return buildConflictResponse(overlaps, isAdmin);
 });
 
 // â”€â”€ Callable: admin recompute of every stored conflict flag â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€
-async function readVenueAvailability(date,audience){
- let range;try{range=publicQuery.civilDayRange(date);audience=normalizeAudience(audience);}catch(e){throw new HttpsError('invalid-argument',e.message);}
- const snap=await db.collection('venues').limit(MAX_VENUES_FOR_CONFLICTS+1).get();
- const venues=snap.docs.map(d=>({id:d.id,...d.data()}));
- if(!venues.length)return {date,audience,venues:[]};
- const {events}=await loadConflictScope(venues[0].id,undefined,range.from,range.to,0,venues);
- return {date,audience,venues:require('./venueAvailability').venueAvailability(venues,events,audience,range)};
+async function readVenueAvailability(date, audience) {
+  let range;
+  try {
+    range = publicQuery.civilDayRange(date);
+    audience = normalizeAudience(audience);
+  } catch (e) {
+    throw new HttpsError('invalid-argument', e.message);
+  }
+  const snap = await db
+    .collection('venues')
+    .limit(MAX_VENUES_FOR_CONFLICTS + 1)
+    .get();
+  const venues = snap.docs.map((d) => ({ id: d.id, ...d.data() }));
+  if (!venues.length) return { date, audience, venues: [] };
+  const { events } = await loadConflictScope(
+    venues[0].id,
+    undefined,
+    range.from,
+    range.to,
+    0,
+    venues
+  );
+  return {
+    date,
+    audience,
+    venues: require('./venueAvailability').venueAvailability(venues, events, audience, range)
+  };
 }
-exports.getVenueAvailability=onCall({cors:true},async request=>readVenueAvailability(request.data?.date,request.data?.audience));
+exports.getVenueAvailability = onCall({ cors: true }, async (request) =>
+  readVenueAvailability(request.data?.date, request.data?.audience)
+);
 
 exports.recomputeAllConflicts = onCall({ cors: true }, async (request) => {
   const admin = await requireAdmin(request.auth);
   const venues = await db.collection('venues').get();
-  const changed = await recomputeVenueConflicts(venues.docs.map(d => d.id));
-  await writeAudit({ entityType: 'event', entityId: 'all', action: 'conflicts_recomputed', userId: admin.uid, userEmail: admin.email, note: `Recomputed conflicts for ${venues.size} venue(s); ${changed} booking(s) changed.` });
+  const changed = await recomputeVenueConflicts(venues.docs.map((d) => d.id));
+  await writeAudit({
+    entityType: 'event',
+    entityId: 'all',
+    action: 'conflicts_recomputed',
+    userId: admin.uid,
+    userEmail: admin.email,
+    note: `Recomputed conflicts for ${venues.size} venue(s); ${changed} booking(s) changed.`
+  });
   return { venues: venues.size, changed };
 });
 
@@ -1096,26 +1694,44 @@ exports.importBookings = onCall({ cors: true, timeoutSeconds: 120 }, async (requ
   const admin = await requireAdmin(request.auth);
   const { rows, dryRun } = request.data || {};
   if (!Array.isArray(rows)) throw new HttpsError('invalid-argument', 'rows must be an array.');
-  if (rows.length > MAX_IMPORT_ROWS) throw new HttpsError('invalid-argument', `Too many rows (max ${MAX_IMPORT_ROWS}).`);
+  if (rows.length > MAX_IMPORT_ROWS)
+    throw new HttpsError('invalid-argument', `Too many rows (max ${MAX_IMPORT_ROWS}).`);
 
   const [deptSnap, venueSnap] = await Promise.all([
-    db.collection('departments').limit(MAX_IMPORT_ROWS + 1).get(),
-    db.collection('venues').limit(MAX_IMPORT_ROWS + 1).get()
+    db
+      .collection('departments')
+      .limit(MAX_IMPORT_ROWS + 1)
+      .get(),
+    db
+      .collection('venues')
+      .limit(MAX_IMPORT_ROWS + 1)
+      .get()
   ]);
   if (deptSnap.size > MAX_IMPORT_ROWS || venueSnap.size > MAX_IMPORT_ROWS) {
-    throw new HttpsError('resource-exhausted', 'Too many booking types or venues to validate this import safely.');
+    throw new HttpsError(
+      'resource-exhausted',
+      'Too many booking types or venues to validate this import safely.'
+    );
   }
-  const departments = deptSnap.docs.map(d => ({ id: d.id, ...d.data() }));
-  const venues = venueSnap.docs.map(d => ({ id: d.id, ...d.data() }));
+  const departments = deptSnap.docs.map((d) => ({ id: d.id, ...d.data() }));
+  const venues = venueSnap.docs.map((d) => ({ id: d.id, ...d.data() }));
   const existingById = {};
   const ids = importIds(rows);
   if (ids.length) {
-    const existing = await db.getAll(...ids.map(id => db.collection('events').doc(id)));
-    existing.forEach(doc => { if (doc.exists) existingById[doc.id] = doc.data(); });
+    const existing = await db.getAll(...ids.map((id) => db.collection('events').doc(id)));
+    existing.forEach((doc) => {
+      if (doc.exists) existingById[doc.id] = doc.data();
+    });
   }
 
   const hijriOverrides = await getHijriOverrides();
-  const validationContext = { departments, venues, existingById, existingKeys: new Set(), hijriOverrides };
+  const validationContext = {
+    departments,
+    venues,
+    existingById,
+    existingKeys: new Set(),
+    hijriOverrides
+  };
   const firstPass = validateImportRows(rows, validationContext);
   const candidates = new Map();
   for (const row of firstPass.rows) {
@@ -1127,37 +1743,55 @@ exports.importBookings = onCall({ cors: true, timeoutSeconds: 120 }, async (requ
   let duplicateCandidatesRead = 0;
   for (const data of candidates.values()) {
     const remaining = MAX_IMPORT_DUPLICATE_CANDIDATES - duplicateCandidatesRead;
-    const matching = await db.collection('events')
+    const matching = await db
+      .collection('events')
       .where('venueId', '==', data.venueId)
       .where('startAt', '==', data.startAt)
       .where('endAt', '==', data.endAt)
       .limit(Math.min(remaining + 1, MAX_IMPORT_ROWS + 1))
       .get();
     if (matching.size > remaining) {
-      throw new HttpsError('resource-exhausted', 'Too many matching bookings to check this import safely.');
+      throw new HttpsError(
+        'resource-exhausted',
+        'Too many matching bookings to check this import safely.'
+      );
     }
     duplicateCandidatesRead += matching.size;
-    matching.forEach(doc => {
+    matching.forEach((doc) => {
       const event = doc.data();
       validationContext.existingKeys.add(
-        `${event.venueId}|${event.startAt}|${event.endAt}|${String(event.title || '').trim().toLowerCase()}`
+        `${event.venueId}|${event.startAt}|${event.endAt}|${String(event.title || '')
+          .trim()
+          .toLowerCase()}`
       );
     });
   }
   const report = validateImportRows(rows, validationContext);
   const summary = {
-    errors: report.errors, counts: report.counts,
-    rows: report.rows.map(r => ({ row: r.row, action: r.action, id: r.id || null, title: r.data.title, startAt: r.data.startAt, endAt: r.data.endAt, warnings: r.warnings }))
+    errors: report.errors,
+    counts: report.counts,
+    rows: report.rows.map((r) => ({
+      row: r.row,
+      action: r.action,
+      id: r.id || null,
+      title: r.data.title,
+      startAt: r.data.startAt,
+      endAt: r.data.endAt,
+      warnings: r.warnings
+    }))
   };
   if (dryRun) return { dryRun: true, ...summary };
-  if (report.errors.length) throw new HttpsError('failed-precondition', 'Fix the row errors before importing.');
+  if (report.errors.length)
+    throw new HttpsError('failed-precondition', 'Fix the row errors before importing.');
 
   const writes = [];
   const conflictChanges = [];
-  let created = 0; let updated = 0;
+  let created = 0;
+  let updated = 0;
   for (const r of report.rows) {
     if (r.action === 'skip') continue;
-    const ref = r.action === 'update' ? db.collection('events').doc(r.id) : db.collection('events').doc();
+    const ref =
+      r.action === 'update' ? db.collection('events').doc(r.id) : db.collection('events').doc();
     const base = { ...r.data, venueId: r.data.venueId, updatedAt: FieldValue.serverTimestamp() };
     const before = r.action === 'update' ? existingById[r.id] : null;
     if (r.action === 'update') {
@@ -1165,7 +1799,15 @@ exports.importBookings = onCall({ cors: true, timeoutSeconds: 120 }, async (requ
       writes.push((batch) => batch.set(ref, base, { merge: true }));
     } else {
       created += 1;
-      writes.push((batch) => batch.set(ref, { ...base, hasConflict: false, conflictWith: [], createdByUid: admin.uid, createdAt: FieldValue.serverTimestamp() }));
+      writes.push((batch) =>
+        batch.set(ref, {
+          ...base,
+          hasConflict: false,
+          conflictWith: [],
+          createdByUid: admin.uid,
+          createdAt: FieldValue.serverTimestamp()
+        })
+      );
     }
     conflictChanges.push({
       id: ref.id,
@@ -1176,21 +1818,38 @@ exports.importBookings = onCall({ cors: true, timeoutSeconds: 120 }, async (requ
         ...(r.action === 'create' ? { hasConflict: false, conflictWith: [] } : {})
       }
     });
-    writes.push((batch) => batch.set(db.collection('auditLog').doc(), {
-      entityType: 'event', entityId: ref.id, action: r.action === 'update' ? 'import_updated' : 'imported',
-      userId: admin.uid, userEmail: admin.email,
-      note: `Excel import row ${r.row}: ${String(r.data.title).slice(0, 80)}`, diff: null, timestamp: new Date().toISOString()
-    }));
+    writes.push((batch) =>
+      batch.set(db.collection('auditLog').doc(), {
+        entityType: 'event',
+        entityId: ref.id,
+        action: r.action === 'update' ? 'import_updated' : 'imported',
+        userId: admin.uid,
+        userEmail: admin.email,
+        note: `Excel import row ${r.row}: ${String(r.data.title).slice(0, 80)}`,
+        diff: null,
+        timestamp: new Date().toISOString()
+      })
+    );
   }
   await completeImport({
     commit: () => commitInChunks(writes, 400),
     refresh: async () => {
       for (let offset = 0; offset < conflictChanges.length; offset += CONFLICT_REFRESH_BATCH_SIZE) {
-        await refreshConflictNeighborhood(conflictChanges.slice(offset, offset + CONFLICT_REFRESH_BATCH_SIZE));
+        await refreshConflictNeighborhood(
+          conflictChanges.slice(offset, offset + CONFLICT_REFRESH_BATCH_SIZE)
+        );
       }
     },
-    audit: () => writeAudit({ entityType: 'event', entityId: 'import', action: 'import_summary', userId: admin.uid, userEmail: admin.email, note: `Excel import: ${created} created, ${updated} updated, ${report.counts.skip || 0} skipped.` }),
-    logError: details => logger.error('Excel import did not complete', details)
+    audit: () =>
+      writeAudit({
+        entityType: 'event',
+        entityId: 'import',
+        action: 'import_summary',
+        userId: admin.uid,
+        userEmail: admin.email,
+        note: `Excel import: ${created} created, ${updated} updated, ${report.counts.skip || 0} skipped.`
+      }),
+    logError: (details) => logger.error('Excel import did not complete', details)
   });
   return { dryRun: false, created, updated, skipped: report.counts.skip || 0, ...summary };
 });
@@ -1201,7 +1860,10 @@ exports.importBookings = onCall({ cors: true, timeoutSeconds: 120 }, async (requ
 /** Called by the client after every sign-in. Grants, migrates, revokes or denies admin access. */
 exports.syncAdminAccess = onCall({ cors: true }, async (request) => {
   const auth = request.auth;
-  if(auth){const viewer=await require('./responseViewer').resolveViewer(db,auth.uid,auth.token);if(viewer)return {admin:false,viewer:true};}
+  if (auth) {
+    const viewer = await require('./responseViewer').resolveViewer(db, auth.uid, auth.token);
+    if (viewer) return { admin: false, viewer: true };
+  }
   if (!auth) throw new HttpsError('unauthenticated', 'Sign in first.');
   const email = normalizeEmail(auth.token.email);
   const emailVerified = auth.token.email_verified === true;
@@ -1228,20 +1890,85 @@ exports.syncAdminAccess = onCall({ cors: true }, async (request) => {
   const authTime = Number(auth.token.auth_time);
 
   if (decision.action === 'grant' || decision.action === 'migrate') {
-    const listRef=db.collection('adminAllowlist').doc(email);
-    await db.runTransaction(async tx=>{
-      const [freshList,freshUser]=await Promise.all([tx.get(listRef),tx.get(userRef)]);
-      const current=decideSignIn({email,emailVerified,provider,passwordLoginDisabled,allowlisted:freshList.exists,grantUid:freshList.data()?.uid,uid:auth.uid,userDoc:freshUser.exists?freshUser.data():null});
-      if(!['grant','migrate'].includes(current.action))throw new HttpsError('permission-denied','Admin access was removed.');
-      const newSignIn=shouldAuditSignIn(freshUser.data(),authTime);
-      tx.set(userRef,{role:'admin',email,displayName,allowlistManaged:true,...(newSignIn?{lastSignInAt:now,lastSignInProvider:provider,...(Number.isInteger(authTime)&&authTime>0?{lastAuditedAuthTime:authTime}:{})}:{})},{merge:true});
-      if(!freshList.exists)tx.create(listRef,{email,addedBy:current.owner?'account owner':'existing admin (migrated)',addedAt:now,uid:auth.uid,displayName,lastSignInAt:now});
-      else tx.update(listRef,{uid:auth.uid,displayName,...(newSignIn?{lastSignInAt:now}:{})});
-      if(newSignIn)tx.create(db.collection('auditLog').doc(),require('./auditModel').auditEntry({entityType:'admin',entityId:email,action:current.action==='migrate'?'admin.migrated':'admin.signin',userId:auth.uid,userEmail:email,note:`Signed in via ${provider||'unknown'}`},now));
+    const listRef = db.collection('adminAllowlist').doc(email);
+    await db.runTransaction(async (tx) => {
+      const [freshList, freshUser] = await Promise.all([tx.get(listRef), tx.get(userRef)]);
+      const current = decideSignIn({
+        email,
+        emailVerified,
+        provider,
+        passwordLoginDisabled,
+        allowlisted: freshList.exists,
+        grantUid: freshList.data()?.uid,
+        uid: auth.uid,
+        userDoc: freshUser.exists ? freshUser.data() : null
+      });
+      if (!['grant', 'migrate'].includes(current.action))
+        throw new HttpsError('permission-denied', 'Admin access was removed.');
+      const newSignIn = shouldAuditSignIn(freshUser.data(), authTime);
+      tx.set(
+        userRef,
+        {
+          role: 'admin',
+          email,
+          displayName,
+          allowlistManaged: true,
+          ...(newSignIn
+            ? {
+                lastSignInAt: now,
+                lastSignInProvider: provider,
+                ...(Number.isInteger(authTime) && authTime > 0
+                  ? { lastAuditedAuthTime: authTime }
+                  : {})
+              }
+            : {})
+        },
+        { merge: true }
+      );
+      if (!freshList.exists)
+        tx.create(listRef, {
+          email,
+          addedBy: current.owner ? 'account owner' : 'existing admin (migrated)',
+          addedAt: now,
+          uid: auth.uid,
+          displayName,
+          lastSignInAt: now
+        });
+      else
+        tx.update(listRef, {
+          uid: auth.uid,
+          displayName,
+          ...(newSignIn ? { lastSignInAt: now } : {})
+        });
+      if (newSignIn)
+        tx.create(
+          db.collection('auditLog').doc(),
+          require('./auditModel').auditEntry(
+            {
+              entityType: 'admin',
+              entityId: email,
+              action: current.action === 'migrate' ? 'admin.migrated' : 'admin.signin',
+              userId: auth.uid,
+              userEmail: email,
+              note: `Signed in via ${provider || 'unknown'}`
+            },
+            now
+          )
+        );
     });
     if (!passwordLoginDisabled && shouldDisablePasswordLogin({ email, provider })) {
-      await AUTH_SETTINGS_DOC().set({ passwordLoginDisabled: true, disabledAt: now, disabledBy: email }, { merge: true });
-      await writeAudit({ entityType: 'admin', entityId: 'auth', action: 'admin.password_login_disabled', userId: auth.uid, userEmail: email, note: 'Owner signed in with Google; email/password admin sign-in turned off.' });
+      await AUTH_SETTINGS_DOC().set(
+        { passwordLoginDisabled: true, disabledAt: now, disabledBy: email },
+        { merge: true }
+      );
+      await writeAudit({
+        entityType: 'admin',
+        entityId: 'auth',
+        action: 'admin.password_login_disabled',
+        userId: auth.uid,
+        userEmail: email,
+        note: 'Owner signed in with Google; email/password admin sign-in turned off.'
+      });
     }
     return { admin: true, owner: email === OWNER_EMAIL };
   }
@@ -1250,33 +1977,63 @@ exports.syncAdminAccess = onCall({ cors: true }, async (request) => {
     await userRef.set({ role: 'revoked', revokedAt: now }, { merge: true });
   }
   // A disabled password session is only refused, not revoked: the same uid may be linked to Google.
-  await writeAudit({ entityType: 'admin', entityId: email || auth.uid, action: 'admin.signin_denied', userId: auth.uid, userEmail: email, note: decision.reason || decision.action });
+  await writeAudit({
+    entityType: 'admin',
+    entityId: email || auth.uid,
+    action: 'admin.signin_denied',
+    userId: auth.uid,
+    userEmail: email,
+    note: decision.reason || decision.action
+  });
   return { admin: false, reason: decision.reason || 'not-listed' };
 });
 
 exports.removeAdminEmail = onCall({ cors: true }, async (request) => {
-  const admin = await requireAdmin(request.auth,'tools-automation');
+  const admin = await requireAdmin(request.auth, 'tools-automation');
   const email = normalizeEmail(request.data?.email);
   const listSnap = await db.collection('adminAllowlist').get();
-  const listedEmails = listSnap.docs.map(d => d.id);
+  const listedEmails = listSnap.docs.map((d) => d.id);
   const problem = checkRemoval({ target: email, requesterEmail: admin.email, listedEmails });
   if (problem) throw new HttpsError('failed-precondition', problem);
 
-  const entry = listSnap.docs.find(d => d.id === email).data();
+  const entry = listSnap.docs.find((d) => d.id === email).data();
   const uids = new Set();
   if (entry.uid) uids.add(entry.uid);
-  try { uids.add((await getAuth().getUserByEmail(email)).uid); } catch { /* no auth account yet */ }
+  try {
+    uids.add((await getAuth().getUserByEmail(email)).uid);
+  } catch {
+    /* no auth account yet */
+  }
   const byEmail = await db.collection('users').where('email', '==', email).get();
-  byEmail.docs.forEach(d => uids.add(d.id));
+  byEmail.docs.forEach((d) => uids.add(d.id));
 
   const now = new Date().toISOString();
   const batch = db.batch();
   batch.delete(db.collection('adminAllowlist').doc(email));
-  uids.forEach(uid => batch.set(db.collection('users').doc(uid), { role: 'revoked', allowlistManaged: true, revokedAt: now }, { merge: true }));
+  uids.forEach((uid) =>
+    batch.set(
+      db.collection('users').doc(uid),
+      { role: 'revoked', allowlistManaged: true, revokedAt: now },
+      { merge: true }
+    )
+  );
   await batch.commit();
   // Force existing sessions to re-authenticate so revocation is immediate everywhere.
-  await Promise.all([...uids].map(uid => getAuth().revokeRefreshTokens(uid).catch(() => null)));
-  await writeAudit({ entityType: 'admin', entityId: email, action: 'admin.removed', userId: admin.uid, userEmail: admin.email, note: `Removed ${email} from the admin list` });
+  await Promise.all(
+    [...uids].map((uid) =>
+      getAuth()
+        .revokeRefreshTokens(uid)
+        .catch(() => null)
+    )
+  );
+  await writeAudit({
+    entityType: 'admin',
+    entityId: email,
+    action: 'admin.removed',
+    userId: admin.uid,
+    userEmail: admin.email,
+    note: `Removed ${email} from the admin list`
+  });
   return { ok: true, email };
 });
 
@@ -1286,8 +2043,11 @@ exports.getPublicEvents = onCall({ cors: true }, async (request) => {
   const range = parseEventRange(from, to);
   let cursor = null;
   if (rawCursor) {
-    try { cursor = publicQuery.decodeCursor(rawCursor); }
-    catch (error) { throw new HttpsError('invalid-argument', error.message); }
+    try {
+      cursor = publicQuery.decodeCursor(rawCursor);
+    } catch (error) {
+      throw new HttpsError('invalid-argument', error.message);
+    }
   }
   const snap = await boundedEventQuery(
     db.collection('events').where('status', 'in', PUBLIC_STATUSES),
@@ -1296,11 +2056,13 @@ exports.getPublicEvents = onCall({ cors: true }, async (request) => {
   ).get();
   const page = pageData(snap);
   const overrides = await getHijriOverrides();
-  const events = page.docs.map(d => sanitizePublicEvent(d.data(), d.id, overrides)).filter(Boolean);
+  const events = page.docs
+    .map((d) => sanitizePublicEvent(d.data(), d.id, overrides))
+    .filter(Boolean);
   return { events, nextPageCursor: page.nextPageCursor };
 });
 
-exports.getAdminEvents = onCall({ cors: true }, async request => {
+exports.getAdminEvents = onCall({ cors: true }, async (request) => {
   await requireAdmin(request.auth, 'events-bookings');
   const input = request.data || {};
   if (input.allTime !== undefined && typeof input.allTime !== 'boolean') {
@@ -1314,8 +2076,13 @@ exports.getAdminEvents = onCall({ cors: true }, async request => {
   const adminBookingQuery = require('./adminBookingQuery');
   let cursor = null;
   if (input.cursor) {
-    try { cursor = allTime ? adminBookingQuery.decodeBookingCursor(input.cursor) : publicQuery.decodeCursor(input.cursor); }
-    catch (error) { throw new HttpsError('invalid-argument', error.message); }
+    try {
+      cursor = allTime
+        ? adminBookingQuery.decodeBookingCursor(input.cursor)
+        : publicQuery.decodeCursor(input.cursor);
+    } catch (error) {
+      throw new HttpsError('invalid-argument', error.message);
+    }
   }
   const query = allTime
     ? adminBookingQuery.allBookingsPage(db.collection('events'), FieldPath.documentId(), cursor)
@@ -1324,7 +2091,7 @@ exports.getAdminEvents = onCall({ cors: true }, async request => {
   const page = allTime ? adminBookingQuery.allBookingsPageData(snapshot) : pageData(snapshot);
   const overrides = await getHijriOverrides();
   return {
-    events: page.docs.map(doc => ({
+    events: page.docs.map((doc) => ({
       id: doc.id,
       ...doc.data(),
       ...(allTime ? { id: doc.id } : {}),
@@ -1350,12 +2117,20 @@ exports.icalFeed = onRequest({ cors: true }, async (req, res) => {
       const page = pageData(snap);
       events.push(...page.docs);
       if (events.length > publicQuery.MAX_RESULTS) {
-        throw new HttpsError('resource-exhausted', 'The public calendar is too large to export safely.');
+        throw new HttpsError(
+          'resource-exhausted',
+          'The public calendar is too large to export safely.'
+        );
       }
       cursor = page.nextPageCursor ? publicQuery.decodeCursor(page.nextPageCursor) : null;
     } while (cursor);
-    const lines = ['BEGIN:VCALENDAR', 'VERSION:2.0', 'PRODID:-//MWA Central Calendar//EN', 'CALSCALE:GREGORIAN'];
-    events.forEach(doc => {
+    const lines = [
+      'BEGIN:VCALENDAR',
+      'VERSION:2.0',
+      'PRODID:-//MWA Central Calendar//EN',
+      'CALSCALE:GREGORIAN'
+    ];
+    events.forEach((doc) => {
       // Masked projection: private/pending items show only time + venue with a masked title.
       const e = projectPublicEvent(doc.data(), doc.id, null);
       if (!e) return;
@@ -1381,18 +2156,34 @@ exports.icalFeed = onRequest({ cors: true }, async (req, res) => {
     res.send(lines.join('\r\n'));
   } catch (err) {
     logger.error('icalFeed failed', { error: err.message });
-    res.status(err instanceof HttpsError ? 503 : 500).send('Could not build the bounded calendar feed. Please retry later.');
+    res
+      .status(err instanceof HttpsError ? 503 : 500)
+      .send('Could not build the bounded calendar feed. Please retry later.');
   }
 });
 
-function pad(n) { return String(n).padStart(2, '0'); }
+function pad(n) {
+  return String(n).padStart(2, '0');
+}
 function toIcsDate(value) {
   const d = value && value.toDate ? value.toDate() : new Date(value);
-  return d.getUTCFullYear() + pad(d.getUTCMonth() + 1) + pad(d.getUTCDate()) + 'T' +
-    pad(d.getUTCHours()) + pad(d.getUTCMinutes()) + pad(d.getUTCSeconds()) + 'Z';
+  return (
+    d.getUTCFullYear() +
+    pad(d.getUTCMonth() + 1) +
+    pad(d.getUTCDate()) +
+    'T' +
+    pad(d.getUTCHours()) +
+    pad(d.getUTCMinutes()) +
+    pad(d.getUTCSeconds()) +
+    'Z'
+  );
 }
 function icsEscape(text) {
-  return String(text || '').replace(/\\/g, '\\\\').replace(/;/g, '\\;').replace(/,/g, '\\,').replace(/\n/g, '\\n');
+  return String(text || '')
+    .replace(/\\/g, '\\\\')
+    .replace(/;/g, '\\;')
+    .replace(/,/g, '\\,')
+    .replace(/\n/g, '\\n');
 }
 
 // â”€â”€ Versioned REST API (/v1) â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€
@@ -1413,8 +2204,8 @@ async function authenticateAdmin(req) {
   const match = header.match(/^Bearer (.+)$/);
   if (!match) return null;
   try {
-    const decoded = await getAuth().verifyIdToken(match[1],true);
-    return await resolveAdmin(db,decoded.uid,decoded,'events-bookings');
+    const decoded = await getAuth().verifyIdToken(match[1], true);
+    return await resolveAdmin(db, decoded.uid, decoded, 'events-bookings');
   } catch {
     return null;
   }
@@ -1431,7 +2222,8 @@ app.get('/v1/events', v1ReadLimiter, async (req, res) => {
     if (!admin) {
       query = query.where('status', 'in', PUBLIC_STATUSES);
     } else if (status) {
-      if (!STATUSES.includes(status)) throw new HttpsError('invalid-argument', 'Invalid status filter.');
+      if (!STATUSES.includes(status))
+        throw new HttpsError('invalid-argument', 'Invalid status filter.');
       query = query.where('status', '==', status);
     }
     if (venue) query = query.where('venueId', '==', venue);
@@ -1439,12 +2231,17 @@ app.get('/v1/events', v1ReadLimiter, async (req, res) => {
     const snapshot = await boundedEventQuery(query, range, cursor).get();
     const page = pageData(snapshot);
     const overrides = await getHijriOverrides();
-    const events = page.docs.map(d => admin
-      ? { id: d.id, ...d.data(), hijri: hijriInfoFor(dateKeyOf(d.data().startAt), overrides) }
-      : sanitizePublicEvent(d.data(), d.id, overrides)).filter(Boolean);
+    const events = page.docs
+      .map((d) =>
+        admin
+          ? { id: d.id, ...d.data(), hijri: hijriInfoFor(dateKeyOf(d.data().startAt), overrides) }
+          : sanitizePublicEvent(d.data(), d.id, overrides)
+      )
+      .filter(Boolean);
     res.json({ events, nextPageCursor: page.nextPageCursor });
   } catch (error) {
-    if (error instanceof HttpsError) return res.status(mapHttpsErrorCode(error.code)).json({ error: error.message });
+    if (error instanceof HttpsError)
+      return res.status(mapHttpsErrorCode(error.code)).json({ error: error.message });
     logger.error('GET /v1/events failed', { error: error.message });
     res.status(500).json({ error: 'Could not load events.' });
   }
@@ -1454,8 +2251,18 @@ app.post('/v1/events', v1WriteLimiter, async (req, res) => {
   try {
     const admin = await authenticateAdmin(req);
     let identity = { authenticated: false, method: null, uid: null, email: '', phone: '' };
-    const bearer=/^Bearer (.+)$/i.exec(req.headers.authorization||'');
-    if(bearer){try{const token=await getAuth().verifyIdToken(bearer[1],true);identity=require('./bookingIdentity').resolveAuthenticatedBookingIdentity({uid:token.uid,token});}catch{throw new HttpsError('unauthenticated','Your sign-in expired. Sign in again.');}}
+    const bearer = /^Bearer (.+)$/i.exec(req.headers.authorization || '');
+    if (bearer) {
+      try {
+        const token = await getAuth().verifyIdToken(bearer[1], true);
+        identity = require('./bookingIdentity').resolveAuthenticatedBookingIdentity({
+          uid: token.uid,
+          token
+        });
+      } catch {
+        throw new HttpsError('unauthenticated', 'Your sign-in expired. Sign in again.');
+      }
+    }
     if (!admin) await requireRestAppCheck(req);
     const result = await createBookingSubmission(req.body || {}, {
       isAdmin: !!admin,
@@ -1467,7 +2274,8 @@ app.post('/v1/events', v1WriteLimiter, async (req, res) => {
     });
     res.status(result.replayed ? 200 : 201).json(result);
   } catch (err) {
-    if (err instanceof HttpsError) return res.status(mapHttpsErrorCode(err.code)).json({ error: err.message, conflictWith: [] });
+    if (err instanceof HttpsError)
+      return res.status(mapHttpsErrorCode(err.code)).json({ error: err.message, conflictWith: [] });
     logger.error('POST /v1/events failed', err);
     res.status(500).json({ error: 'Internal error' });
   }
@@ -1496,7 +2304,9 @@ app.patch('/v1/events/:id/status', v1WriteLimiter, async (req, res) => {
     return res.json(result);
   } catch (err) {
     if (err instanceof HttpsError) {
-      return res.status(mapRestHttpsErrorCode(err.code, { conflictOnPrecondition: true })).json({ error: err.message });
+      return res
+        .status(mapRestHttpsErrorCode(err.code, { conflictOnPrecondition: true }))
+        .json({ error: err.message });
     }
     logger.error('PATCH /v1/events/:id/status failed', { error: err.message });
     return res.status(500).json({ error: 'Internal error' });
@@ -1505,9 +2315,26 @@ app.patch('/v1/events/:id/status', v1WriteLimiter, async (req, res) => {
 
 // Note: this reports raw (unbuffered) booked windows for day-level display, not the
 // buffered conflict rule used by hasConflict/conflictWith above — see docs/API.md.
-app.get('/v1/availability', v1ReadLimiter, async (req,res)=>{
- try{const result=await readVenueAvailability(req.query.date,req.query.audience);const entry=result.venues.find(v=>v.venueId===req.query.venue);if(!entry)return res.status(404).json({error:'Venue not found'});res.json({venue:entry.venueId,date:result.date,audience:result.audience,restriction:entry.restriction,busy:entry.busy});}
- catch(error){res.status(error.code==='invalid-argument'?400:503).json({error:error.code==='invalid-argument'?error.message:'Availability could not be checked. Please retry.'});}
+app.get('/v1/availability', v1ReadLimiter, async (req, res) => {
+  try {
+    const result = await readVenueAvailability(req.query.date, req.query.audience);
+    const entry = result.venues.find((v) => v.venueId === req.query.venue);
+    if (!entry) return res.status(404).json({ error: 'Venue not found' });
+    res.json({
+      venue: entry.venueId,
+      date: result.date,
+      audience: result.audience,
+      restriction: entry.restriction,
+      busy: entry.busy
+    });
+  } catch (error) {
+    res.status(error.code === 'invalid-argument' ? 400 : 503).json({
+      error:
+        error.code === 'invalid-argument'
+          ? error.message
+          : 'Availability could not be checked. Please retry.'
+    });
+  }
 });
 
 function mapHttpsErrorCode(code) {
@@ -1526,22 +2353,39 @@ exports.api = onRequest({ secrets: [...emailSecrets, BOOKING_OTP_HMAC_KEY] }, ap
 // startAt/endAt is recomputed here so its calendar placement, conflict
 // detection and exports/API all reflect the new adjustment, without ever
 // touching the booking's fixed Hijri day.
-const {createHijriRecovery} = require('./hijriRecovery');
+const { createHijriRecovery } = require('./hijriRecovery');
 const hijriRecovery = createHijriRecovery({
-  db, FieldValue, HttpsError, resolveBookingDates, dateKeyOf, hijriInfoFor, notify, sendMail,
-  activeStatuses: ACTIVE_FOR_CONFLICTS, findOverlaps, resolveBufferHours,
-  maxVenues: MAX_VENUES_FOR_CONFLICTS, auditEntry: require('./auditModel').auditEntry, logger
+  db,
+  FieldValue,
+  HttpsError,
+  resolveBookingDates,
+  dateKeyOf,
+  hijriInfoFor,
+  notify,
+  sendMail,
+  activeStatuses: ACTIVE_FOR_CONFLICTS,
+  findOverlaps,
+  resolveBufferHours,
+  maxVenues: MAX_VENUES_FOR_CONFLICTS,
+  auditEntry: require('./auditModel').auditEntry,
+  logger
 });
-exports.onHijriSettingsChanged = onDocumentWritten({ document: 'calendarSettings/hijri', secrets: emailSecrets, retry: true, timeoutSeconds: 540 }, async event => {
-  const deadline = Date.now() + 7 * 60 * 1000;
-  await hijriRecovery.handleSettingsEvent(event, { deadline });
-});
-exports.retryHijriRecovery = onSchedule({ schedule: 'every 5 minutes', timeoutSeconds: 540, secrets: emailSecrets }, () => hijriRecovery.sweep());
-exports.getHijriRecoveryStatus = onCall({ cors: true }, async request => {
+exports.onHijriSettingsChanged = onDocumentWritten(
+  { document: 'calendarSettings/hijri', secrets: emailSecrets, retry: true, timeoutSeconds: 540 },
+  async (event) => {
+    const deadline = Date.now() + 7 * 60 * 1000;
+    await hijriRecovery.handleSettingsEvent(event, { deadline });
+  }
+);
+exports.retryHijriRecovery = onSchedule(
+  { schedule: 'every 5 minutes', timeoutSeconds: 540, secrets: emailSecrets },
+  () => hijriRecovery.sweep()
+);
+exports.getHijriRecoveryStatus = onCall({ cors: true }, async (request) => {
   await requireAdmin(request.auth, 'calendar-management');
   return hijriRecovery.status();
 });
-exports.resolveHijriNotificationReview = onCall({ cors: true }, async request => {
+exports.resolveHijriNotificationReview = onCall({ cors: true }, async (request) => {
   const admin = await requireAdmin(request.auth, 'calendar-management');
   await hijriRecovery.resolveReview(request.data?.id, admin);
   return { ok: true };
@@ -1550,61 +2394,173 @@ exports.resolveHijriNotificationReview = onCall({ cors: true }, async request =>
 // ── Scheduled: reminder 2 days before each confirmed booking (row 12) ──
 // Runs daily at 9 am Sydney; reminderSentFor guards against duplicates (it records the date reminded for,
 // so a booking that is later moved gets a fresh reminder).
-exports.sendBookingReminders = onSchedule({ schedule: '0 9 * * *', timeZone: 'Australia/Sydney', secrets: emailSecrets }, async () => {
-  if((await require('./notification-runtime-policy').read(db,'booking.reminder')).explicit)return;
-  const target = notify.sydneyDateKey(new Date(), 2);
-  const from = new Date(Date.now() + 86400000).toISOString();
-  const to = new Date(Date.now() + 4 * 86400000).toISOString();
-  const snap = await db.collection('events').where('startAt', '>=', from).where('startAt', '<', to).get();
-  const overrides = await getHijriOverrides();
-  let sent = 0;
-  for (const doc of snap.docs) {
-    const e = doc.data();
-    const key = dateKeyOf(e.startAt);
-    if (e.status !== 'confirmed' || key !== target || !e.contactEmail || e.reminderSentFor === key) continue;
-    const [res] = await sendAll([notify.reminderRequester(e, hijriInfoFor(key, overrides))]);
-    if (res && res.sent) { await doc.ref.update({ reminderSentFor: key }); sent += 1; }
+exports.sendBookingReminders = onSchedule(
+  { schedule: '0 9 * * *', timeZone: 'Australia/Sydney', secrets: emailSecrets },
+  async () => {
+    if ((await require('./notification-runtime-policy').read(db, 'booking.reminder')).explicit)
+      return;
+    const target = notify.sydneyDateKey(new Date(), 2);
+    const from = new Date(Date.now() + 86400000).toISOString();
+    const to = new Date(Date.now() + 4 * 86400000).toISOString();
+    const snap = await db
+      .collection('events')
+      .where('startAt', '>=', from)
+      .where('startAt', '<', to)
+      .get();
+    const overrides = await getHijriOverrides();
+    let sent = 0;
+    for (const doc of snap.docs) {
+      const e = doc.data();
+      const key = dateKeyOf(e.startAt);
+      if (
+        e.status !== 'confirmed' ||
+        key !== target ||
+        !e.contactEmail ||
+        e.reminderSentFor === key
+      )
+        continue;
+      const [res] = await sendAll([notify.reminderRequester(e, hijriInfoFor(key, overrides))]);
+      if (res && res.sent) {
+        await doc.ref.update({ reminderSentFor: key });
+        sent += 1;
+      }
+    }
+    logger.info('[email] reminders', { target, candidates: snap.size, sent });
   }
-  logger.info('[email] reminders', { target, candidates: snap.size, sent });
-});
+);
 
 // ── Scheduled: 8 am Sydney digest of pending requests to the admin inbox (row 13) ──
-exports.sendPendingDigest = onSchedule({ schedule: '0 8 * * *', timeZone: 'Australia/Sydney', secrets: emailSecrets }, async () => {
-  if((await require('./notification-runtime-policy').read(db,'booking.pending-digest')).explicit)return;
-  const snap = await db.collection('events').where('status', '==', 'pending').get();
-  const pending = snap.docs.map(d => d.data());
-  if (!pending.length) return;
-  await sendAll([notify.pendingDigestAdmin(pending)]);
-});
+exports.sendPendingDigest = onSchedule(
+  { schedule: '0 8 * * *', timeZone: 'Australia/Sydney', secrets: emailSecrets },
+  async () => {
+    if (
+      (await require('./notification-runtime-policy').read(db, 'booking.pending-digest')).explicit
+    )
+      return;
+    const snap = await db.collection('events').where('status', '==', 'pending').get();
+    const pending = snap.docs.map((d) => d.data());
+    if (!pending.length) return;
+    await sendAll([notify.pendingDigestAdmin(pending)]);
+  }
+);
 
-exports.sendConfiguredBookingNotices=onSchedule({schedule:'every 15 minutes',timeZone:'Australia/Sydney',secrets:emailSecrets},()=>require('./configuredBookingNotices').run(db,{notify,sendMail:require('./mailer').sendMail,getHijriOverrides,hijriInfoFor}));
+exports.sendConfiguredBookingNotices = onSchedule(
+  { schedule: 'every 15 minutes', timeZone: 'Australia/Sydney', secrets: emailSecrets },
+  () =>
+    require('./configuredBookingNotices').run(db, {
+      notify,
+      sendMail: require('./mailer').sendMail,
+      getHijriOverrides,
+      hijriInfoFor
+    })
+);
 
 // Venue edits (buffer hours, whole-site flag) change who conflicts with whom: refresh stored flags.
-exports.onVenueChanged = onDocumentWritten({ document: 'venues/{venueId}', region: 'australia-southeast1' }, async () => {
-  await recomputeVenueConflicts();
-});
+exports.onVenueChanged = onDocumentWritten(
+  { document: 'venues/{venueId}', region: 'australia-southeast1' },
+  async () => {
+    await recomputeVenueConflicts();
+  }
+);
 
 // Shared administration endpoints: permissions and audit identity are verified server-side.
-Object.assign(exports,require('./auditedAdmin').register({db,onCall,HttpsError,requireAdmin,FieldValue}));
+Object.assign(
+  exports,
+  require('./auditedAdmin').register({ db, onCall, HttpsError, requireAdmin, FieldValue })
+);
 
-Object.assign(exports,require('./teamPermissions').register({db,onCall,HttpsError,requireAdmin}));
+Object.assign(
+  exports,
+  require('./teamPermissions').register({ db, onCall, HttpsError, requireAdmin })
+);
 
-Object.assign(exports,require('./bookingEmailDecision').register({db,onCall,HttpsError,requireAdmin,FieldValue,emailSecrets,findOverlaps,recomputeVenueConflicts,refreshConflictNeighborhood,sendAll,notify,getHijriOverrides,hijriInfoFor,dateKeyOf,logger}));
+Object.assign(
+  exports,
+  require('./bookingEmailDecision').register({
+    db,
+    onCall,
+    HttpsError,
+    requireAdmin,
+    FieldValue,
+    emailSecrets,
+    findOverlaps,
+    recomputeVenueConflicts,
+    refreshConflictNeighborhood,
+    sendAll,
+    notify,
+    getHijriOverrides,
+    hijriInfoFor,
+    dateKeyOf,
+    logger
+  })
+);
 
-Object.assign(exports,require('./emailBookingLink').register({db,onRequest,FieldValue,emailSecrets,findOverlaps,recomputeVenueConflicts,refreshConflictNeighborhood,sendAll,notify,getHijriOverrides,hijriInfoFor,dateKeyOf,logger}));
+Object.assign(
+  exports,
+  require('./emailBookingLink').register({
+    db,
+    onRequest,
+    FieldValue,
+    emailSecrets,
+    findOverlaps,
+    recomputeVenueConflicts,
+    refreshConflictNeighborhood,
+    sendAll,
+    notify,
+    getHijriOverrides,
+    hijriInfoFor,
+    dateKeyOf,
+    logger
+  })
+);
 
-const bookingOutbox=require('./bookingOutbox');
-async function deliverSubmission(id){return bookingOutbox.deliver(db,id,async(job)=>{
- const event=(await db.doc('events/'+id).get()).data();if(!event)return [];
- const hijri=hijriInfoFor(dateKeyOf(event.startAt),await getHijriOverrides());
- const actions=job.submitterIsAdmin||event.status!=='pending'?null:await require('./emailBookingLink').issueLink(db,id,event);
- const requesterMail=job.submitterIsAdmin&&event.status==='confirmed'
-  ?notify.decisionRequester(event,hijri,'confirmed','Created by an authorised admin.')
-  :(event.contactEmailVerified?notify.submissionRequester(event,hijri):null);
- return [requesterMail,job.submitterIsAdmin?null:notify.submissionAdmin({...event,id,emailActions:actions},hijri,job.overlapDetails||[])].filter(Boolean);
-},require('./mailer').sendMail);}
-exports.bookingSubmissionDelivery=onDocumentWritten({document:'_bookingSubmissionJobs/{id}',secrets:emailSecrets},event=>deliverSubmission(event.params.id));
-exports.bookingSubmissionRetry=onSchedule({schedule:'every 5 minutes',secrets:emailSecrets},async()=>{
- const jobs=await db.collection('_bookingSubmissionJobs').where('state','==','pending').where('nextAttempt','<=',Date.now()).orderBy('nextAttempt').limit(30).get();
- for(const job of jobs.docs)await deliverSubmission(job.id);
-});
+const bookingOutbox = require('./bookingOutbox');
+async function deliverSubmission(id) {
+  return bookingOutbox.deliver(
+    db,
+    id,
+    async (job) => {
+      const event = (await db.doc('events/' + id).get()).data();
+      if (!event) return [];
+      const hijri = hijriInfoFor(dateKeyOf(event.startAt), await getHijriOverrides());
+      const actions =
+        job.submitterIsAdmin || event.status !== 'pending'
+          ? null
+          : await require('./emailBookingLink').issueLink(db, id, event);
+      const requesterMail =
+        job.submitterIsAdmin && event.status === 'confirmed'
+          ? notify.decisionRequester(event, hijri, 'confirmed', 'Created by an authorised admin.')
+          : event.contactEmailVerified
+            ? notify.submissionRequester(event, hijri)
+            : null;
+      return [
+        requesterMail,
+        job.submitterIsAdmin
+          ? null
+          : notify.submissionAdmin(
+              { ...event, id, emailActions: actions },
+              hijri,
+              job.overlapDetails || []
+            )
+      ].filter(Boolean);
+    },
+    require('./mailer').sendMail
+  );
+}
+exports.bookingSubmissionDelivery = onDocumentWritten(
+  { document: '_bookingSubmissionJobs/{id}', secrets: emailSecrets },
+  (event) => deliverSubmission(event.params.id)
+);
+exports.bookingSubmissionRetry = onSchedule(
+  { schedule: 'every 5 minutes', secrets: emailSecrets },
+  async () => {
+    const jobs = await db
+      .collection('_bookingSubmissionJobs')
+      .where('state', '==', 'pending')
+      .where('nextAttempt', '<=', Date.now())
+      .orderBy('nextAttempt')
+      .limit(30)
+      .get();
+    for (const job of jobs.docs) await deliverSubmission(job.id);
+  }
+);

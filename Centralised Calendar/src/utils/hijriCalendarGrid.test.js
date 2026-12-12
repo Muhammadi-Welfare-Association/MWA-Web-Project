@@ -14,24 +14,27 @@ test('Gregorian month grid pads to full weeks and marks in-month cells correctly
   const { cells, label } = buildGregorianMonthGrid(2026, 9, []); // October 2026 (31 days)
   assert.equal(cells.length % 7, 0);
   assert.ok(label.includes('October') && label.includes('2026'));
-  const inMonth = cells.filter(c => c.inMonth);
+  const inMonth = cells.filter((c) => c.inMonth);
   assert.equal(inMonth.length, 31);
   assert.equal(inMonth[0].date.getDate(), 1);
   assert.equal(inMonth[inMonth.length - 1].date.getDate(), 31);
   // Every cell carries a resolved Hijri equivalent alongside the Gregorian date.
-  assert.ok(inMonth.every(c => c.hijri && c.hijri.year > 0));
+  assert.ok(inMonth.every((c) => c.hijri && c.hijri.year > 0));
 });
 
 test('Hijri month grid is built from the Hijri calendar outward (not a relabeled Gregorian month)', () => {
   const { cells, label } = buildHijriMonthGrid(1448, 5, []); // Jumada al-Awwal 1448
   assert.equal(cells.length % 7, 0);
   assert.ok(label.includes('Jumada al-Awwal') && label.includes('1448'));
-  const inMonth = cells.filter(c => c.inMonth);
+  const inMonth = cells.filter((c) => c.inMonth);
   // A Hijri month is always 29 or 30 days — never a Gregorian-style 28–31.
   assert.ok(inMonth.length === 29 || inMonth.length === 30);
   // In-month days must be contiguous 1..monthLength with no gaps/duplicates.
-  const days = inMonth.map(c => c.hijri.day).sort((a, b) => a - b);
-  assert.deepEqual(days, Array.from({ length: inMonth.length }, (_, i) => i + 1));
+  const days = inMonth.map((c) => c.hijri.day).sort((a, b) => a - b);
+  assert.deepEqual(
+    days,
+    Array.from({ length: inMonth.length }, (_, i) => i + 1)
+  );
 });
 
 test('a moon-sighting override changes the Hijri grid month length / start, not just labels', () => {
@@ -39,8 +42,8 @@ test('a moon-sighting override changes the Hijri grid month length / start, not 
   const overrides = [{ hYear: 1448, hMonth: 5, gDate: '2026-10-14' }];
   const adjusted = buildHijriMonthGrid(1448, 5, overrides);
   // The first in-month cell's Gregorian key shifts with the override.
-  const firstBase = base.cells.find(c => c.inMonth).key;
-  const firstAdjusted = adjusted.cells.find(c => c.inMonth).key;
+  const firstBase = base.cells.find((c) => c.inMonth).key;
+  const firstAdjusted = adjusted.cells.find((c) => c.inMonth).key;
   assert.notEqual(firstBase, firstAdjusted);
 });
 

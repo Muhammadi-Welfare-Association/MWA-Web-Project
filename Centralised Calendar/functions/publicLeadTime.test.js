@@ -1,6 +1,10 @@
 const test = require('node:test');
 const assert = require('node:assert/strict');
-const { MIN_PUBLIC_LEAD_MS, isPublicStartAllowed, validateBookingLeadTime } = require('./publicLeadTime');
+const {
+  MIN_PUBLIC_LEAD_MS,
+  isPublicStartAllowed,
+  validateBookingLeadTime
+} = require('./publicLeadTime');
 const { localToUtcIso } = require('./dateUtils');
 const { adjustedGregorianToIslamic } = require('./hijriService');
 const { resolveBookingDates } = require('./hijriRecompute');
@@ -8,8 +12,14 @@ const { resolveBookingDates } = require('./hijriRecompute');
 test('public start must be at least six hours ahead; exact boundary is allowed', () => {
   const now = Date.parse('2026-10-03T02:00:00.000Z');
   assert.equal(isPublicStartAllowed(new Date(now + MIN_PUBLIC_LEAD_MS).toISOString(), now), true);
-  assert.equal(isPublicStartAllowed(new Date(now + MIN_PUBLIC_LEAD_MS - 1).toISOString(), now), false);
-  assert.equal(isPublicStartAllowed(new Date(now + MIN_PUBLIC_LEAD_MS + 1).toISOString(), now), true);
+  assert.equal(
+    isPublicStartAllowed(new Date(now + MIN_PUBLIC_LEAD_MS - 1).toISOString(), now),
+    false
+  );
+  assert.equal(
+    isPublicStartAllowed(new Date(now + MIN_PUBLIC_LEAD_MS + 1).toISOString(), now),
+    true
+  );
 });
 
 test('Sydney civil time check remains six elapsed hours across the DST transition', () => {
@@ -42,5 +52,8 @@ test('a resolved past Hijri date is rejected using its Gregorian instant', () =>
   const resolved = resolveBookingDates(data, []);
   assert.equal(resolved.resolved, true);
   assert.equal(resolved.startAt, localToUtcIso('2026-10-02', '10:00'));
-  assert.equal(isPublicStartAllowed(resolved.startAt, Date.parse('2026-10-03T08:01:00.000Z')), false);
+  assert.equal(
+    isPublicStartAllowed(resolved.startAt, Date.parse('2026-10-03T08:01:00.000Z')),
+    false
+  );
 });

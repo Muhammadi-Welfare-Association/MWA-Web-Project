@@ -1,37 +1,107 @@
-import test from 'node:test';import assert from 'node:assert/strict';
-import {build} from 'esbuild';import {createRequire} from 'node:module';
-import path from 'node:path';import {fileURLToPath} from 'node:url';
-import React from 'react';import {renderToStaticMarkup} from 'react-dom/server';
-const directory=path.dirname(fileURLToPath(import.meta.url));
-const bundle=await build({entryPoints:[path.join(directory,'MembershipAdmin.jsx')],bundle:true,write:false,platform:'node',format:'cjs',jsx:'automatic',packages:'external',loader:{'.css':'empty'},plugins:[{name:'membership-fixture',setup(b){
- b.onResolve({filter:/^react$/},()=>({path:'react',external:true}));
- b.onResolve({filter:/^@calendar\//},args=>({path:args.path,namespace:'fixture'}));
- b.onLoad({filter:/.*/,namespace:'fixture'},({path:p})=>({contents:p.includes('AuthContext')?'export const useAuth=()=>globalThis.__membershipSession;':p.includes('AdminBackButton')?"import React from 'react';export default ()=>React.createElement('a',{href:'/admin'},'Back');":'export const auth={currentUser:null};',loader:'js'}));
-}}]});
-const module={exports:{}};new Function('require','module','exports',bundle.outputFiles[0].text)(createRequire(import.meta.url),module,module.exports);
-test('membership screen requires explicit grants; legacy members and finance/export alone see no directory controls',()=>{
- for(const grants of [[],['members'],['membership-export']]){
-  globalThis.__membershipSession={isAdmin:true,canAccess:id=>grants.includes(id)};
-  const html=renderToStaticMarkup(React.createElement(module.exports.default));assert.match(html,/do not have assigned membership access/);assert.doesNotMatch(html,/Save person|Preview workbook/);
- }
+import test from 'node:test';
+import assert from 'node:assert/strict';
+import { build } from 'esbuild';
+import { createRequire } from 'node:module';
+import path from 'node:path';
+import { fileURLToPath } from 'node:url';
+import React from 'react';
+import { renderToStaticMarkup } from 'react-dom/server';
+const directory = path.dirname(fileURLToPath(import.meta.url));
+const bundle = await build({
+  entryPoints: [path.join(directory, 'MembershipAdmin.jsx')],
+  bundle: true,
+  write: false,
+  platform: 'node',
+  format: 'cjs',
+  jsx: 'automatic',
+  packages: 'external',
+  loader: { '.css': 'empty' },
+  plugins: [
+    {
+      name: 'membership-fixture',
+      setup(b) {
+        b.onResolve({ filter: /^react$/ }, () => ({ path: 'react', external: true }));
+        b.onResolve({ filter: /^@calendar\// }, (args) => ({
+          path: args.path,
+          namespace: 'fixture'
+        }));
+        b.onLoad({ filter: /.*/, namespace: 'fixture' }, ({ path: p }) => ({
+          contents: p.includes('AuthContext')
+            ? 'export const useAuth=()=>globalThis.__membershipSession;'
+            : p.includes('AdminBackButton')
+              ? "import React from 'react';export default ()=>React.createElement('a',{href:'/admin'},'Back');"
+              : 'export const auth={currentUser:null};',
+          loader: 'js'
+        }));
+      }
+    }
+  ]
 });
-test('community and register scopes render independently in the existing admin shell',()=>{
- for(const grants of [['membership-community'],['membership-admin'],['membership-community','membership-admin']]){
-  globalThis.__membershipSession={isAdmin:true,canAccess:id=>grants.includes(id)};
-  const html=renderToStaticMarkup(React.createElement(module.exports.default));assert.match(html,/Membership Management/);
-  assert.equal(html.includes('Save person'),grants.includes('membership-community'));
-  assert.equal(html.includes('Import &amp; review'),grants.length===2);
-  assert.equal(html.includes('Duplicate management'),grants.length===2);
- }
- delete globalThis.__membershipSession;
+const module = { exports: {} };
+new Function('require', 'module', 'exports', bundle.outputFiles[0].text)(
+  createRequire(import.meta.url),
+  module,
+  module.exports
+);
+test('membership screen requires explicit grants; legacy members and finance/export alone see no directory controls', () => {
+  for (const grants of [[], ['members'], ['membership-export']]) {
+    globalThis.__membershipSession = { isAdmin: true, canAccess: (id) => grants.includes(id) };
+    const html = renderToStaticMarkup(React.createElement(module.exports.default));
+    assert.match(html, /do not have assigned membership access/);
+    assert.doesNotMatch(html, /Save person|Preview workbook/);
+  }
+});
+test('community and register scopes render independently in the existing admin shell', () => {
+  for (const grants of [
+    ['membership-community'],
+    ['membership-admin'],
+    ['membership-community', 'membership-admin']
+  ]) {
+    globalThis.__membershipSession = { isAdmin: true, canAccess: (id) => grants.includes(id) };
+    const html = renderToStaticMarkup(React.createElement(module.exports.default));
+    assert.match(html, /Membership Management/);
+    assert.equal(html.includes('Save person'), grants.includes('membership-community'));
+    assert.equal(html.includes('Import &amp; review'), grants.length === 2);
+    assert.equal(html.includes('Duplicate management'), grants.length === 2);
+  }
+  delete globalThis.__membershipSession;
 });
 
-test('an authorised financial scope exposes fee settings without community directory controls',()=>{
- globalThis.__membershipSession={isAdmin:true,canAccess:id=>id==='membership-finance'};const html=renderToStaticMarkup(React.createElement(module.exports.default));assert.match(html,/Membership fees/);assert.doesNotMatch(html,/Save person|Community people|Identity assistance requests/);delete globalThis.__membershipSession;
+test('an authorised financial scope exposes fee settings without community directory controls', () => {
+  globalThis.__membershipSession = {
+    isAdmin: true,
+    canAccess: (id) => id === 'membership-finance'
+  };
+  const html = renderToStaticMarkup(React.createElement(module.exports.default));
+  assert.match(html, /Membership fees/);
+  assert.doesNotMatch(html, /Save person|Community people|Identity assistance requests/);
+  delete globalThis.__membershipSession;
 });
 
-test('historical admission queue requires the independent approval grant',()=>{
- for(const grants of [['membership-approval'],['membership-admin','membership-community'],['membership-finance']]){globalThis.__membershipSession={isAdmin:true,canAccess:id=>grants.includes(id)};const html=renderToStaticMarkup(React.createElement(module.exports.default));assert.equal(html.includes('Historical admissions'),grants.includes('membership-approval'));}delete globalThis.__membershipSession;
+test('historical admission queue requires the independent approval grant', () => {
+  for (const grants of [
+    ['membership-approval'],
+    ['membership-admin', 'membership-community'],
+    ['membership-finance']
+  ]) {
+    globalThis.__membershipSession = { isAdmin: true, canAccess: (id) => grants.includes(id) };
+    const html = renderToStaticMarkup(React.createElement(module.exports.default));
+    assert.equal(html.includes('Historical admissions'), grants.includes('membership-approval'));
+  }
+  delete globalThis.__membershipSession;
 });
 
-test('election-only reviewers see standing history without membership finances or directory controls',()=>{globalThis.__membershipSession={isAdmin:true,canAccess:id=>id==='membership-election'};const html=renderToStaticMarkup(React.createElement(module.exports.default));assert.match(html,/Election eligibility &amp; history/);assert.match(html,/Election eligibility and history/);assert.doesNotMatch(html,/Membership fees|Payments &amp; activation|Save person|Community people|Historical admissions/);delete globalThis.__membershipSession;});
+test('election-only reviewers see standing history without membership finances or directory controls', () => {
+  globalThis.__membershipSession = {
+    isAdmin: true,
+    canAccess: (id) => id === 'membership-election'
+  };
+  const html = renderToStaticMarkup(React.createElement(module.exports.default));
+  assert.match(html, /Election eligibility &amp; history/);
+  assert.match(html, /Election eligibility and history/);
+  assert.doesNotMatch(
+    html,
+    /Membership fees|Payments &amp; activation|Save person|Community people|Historical admissions/
+  );
+  delete globalThis.__membershipSession;
+});

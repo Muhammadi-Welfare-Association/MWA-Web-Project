@@ -16,11 +16,11 @@ function normalizeScope(scope) {
 function selectSeriesTargets(seriesDocs, anchor, scope, nowIso) {
   const s = normalizeScope(scope);
   if (s === 'single' || !anchor.seriesId) return [anchor];
-  const sameSeries = seriesDocs.filter(d => d.seriesId === anchor.seriesId);
-  let targets = s === 'all' ? sameSeries : sameSeries.filter(d => d.startAt >= anchor.startAt);
-  if (!targets.some(d => d.id === anchor.id)) targets.push(anchor);
+  const sameSeries = seriesDocs.filter((d) => d.seriesId === anchor.seriesId);
+  let targets = s === 'all' ? sameSeries : sameSeries.filter((d) => d.startAt >= anchor.startAt);
+  if (!targets.some((d) => d.id === anchor.id)) targets.push(anchor);
   // Occurrences that have already started are records: multi-occurrence scopes never touch them.
-  if (nowIso) targets = targets.filter(d => d.startAt > nowIso);
+  if (nowIso) targets = targets.filter((d) => d.startAt > nowIso);
   return targets.sort((a, b) => a.startAt.localeCompare(b.startAt));
 }
 

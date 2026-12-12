@@ -65,7 +65,10 @@ function sunPosition(jd) {
   const l = fixAngle(q + 1.915 * Math.sin(g) + 0.02 * Math.sin(2 * g)) * DEG_TO_RAD;
   const e = (23.439 - 36e-8 * d) * DEG_TO_RAD;
   const ra = Math.atan2(Math.cos(e) * Math.sin(l), Math.cos(l)) * RAD_TO_DEG / 15;
-  return { declination: Math.asin(Math.sin(e) * Math.sin(l)) * RAD_TO_DEG, equation: q / 15 - fixHour(ra) };
+  return {
+    declination: Math.asin(Math.sin(e) * Math.sin(l)) * RAD_TO_DEG,
+    equation: q / 15 - fixHour(ra)
+  };
 }
 function hourAngle(angle, latitude, declination) {
   const lat = latitude * DEG_TO_RAD;
@@ -90,7 +93,9 @@ function timeZoneOffsetHours(dateStr, timeZone) {
     second: "2-digit",
     hourCycle: "h23"
   }).formatToParts(date);
-  const v = Object.fromEntries(parts.filter((p) => p.type !== "literal").map((p) => [p.type, Number(p.value)]));
+  const v = Object.fromEntries(
+    parts.filter((p) => p.type !== "literal").map((p) => [p.type, Number(p.value)])
+  );
   return (Date.UTC(v.year, v.month - 1, v.day, v.hour % 24, v.minute, v.second) - date.getTime()) / 36e5;
 }
 function decimalToTime(value) {
@@ -180,10 +185,9 @@ function sortOverrides(arr) {
     hYear: Number(o?.hYear),
     hMonth: Number(o?.hMonth),
     gDate: String(o?.gDate || "")
-  })).filter((o) => o.hYear && o.hMonth && o.gDate).sort((a, b) => compareHijri(
-    { year: a.hYear, month: a.hMonth },
-    { year: b.hYear, month: b.hMonth }
-  ));
+  })).filter((o) => o.hYear && o.hMonth && o.gDate).sort(
+    (a, b) => compareHijri({ year: a.hYear, month: a.hMonth }, { year: b.hYear, month: b.hMonth })
+  );
   const cleaned = [];
   for (const override of sorted) {
     const [y, m, d] = override.gDate.split("-").map(Number);
@@ -205,10 +209,7 @@ function sortOverrides(arr) {
 function deltaForMonth(hYear, hMonth, overrides = []) {
   let delta = 0;
   for (const ov of sortOverrides(overrides)) {
-    const cmp = compareHijri(
-      { year: hYear, month: hMonth },
-      { year: ov.hYear, month: ov.hMonth }
-    );
+    const cmp = compareHijri({ year: hYear, month: hMonth }, { year: ov.hYear, month: ov.hMonth });
     if (cmp >= 0) {
       const [y, m, d] = ov.gDate.split("-").map(Number);
       delta = gregorianToJdn(y, m, d) - islamicToJdnAstro(ov.hYear, ov.hMonth, 1);

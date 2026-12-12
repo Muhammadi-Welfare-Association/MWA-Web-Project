@@ -16,7 +16,9 @@ const { adjustedIslamicToGregorian } = require('./hijriService');
 const { localToUtcIso, toOrgTimeParts } = require('./dateUtils');
 const { resolvePrayerInstants } = require('./prayerTimes');
 
-function pad2(n) { return String(n).padStart(2, '0'); }
+function pad2(n) {
+  return String(n).padStart(2, '0');
+}
 
 /**
  * Resolve the canonical startAt/endAt for an event-like object given the
@@ -31,14 +33,24 @@ function resolveBookingDates(data, overrides = []) {
   if (!isHijri || !hd || !hd.day || !hd.month || !hd.year) return passthrough;
   if (!data.startAt || !data.endAt) return passthrough;
 
-  const g = adjustedIslamicToGregorian(Number(hd.year), Number(hd.month), Number(hd.day), overrides);
+  const g = adjustedIslamicToGregorian(
+    Number(hd.year),
+    Number(hd.month),
+    Number(hd.day),
+    overrides
+  );
   if (!g || !g.year) return passthrough;
 
   const dateStr = `${g.year}-${pad2(g.month)}-${pad2(g.day)}`;
   const { timeStr: startTime } = toOrgTimeParts(data.startAt);
   const { timeStr: endTime } = toOrgTimeParts(data.endAt);
   // Prayer-timed bookings follow the prayer on the (possibly moved) date.
-  const prayer = resolvePrayerInstants(dateStr, { start: startTime, end: endTime, startPrayer: data.startPrayer, endPrayer: data.endPrayer });
+  const prayer = resolvePrayerInstants(dateStr, {
+    start: startTime,
+    end: endTime,
+    startPrayer: data.startPrayer,
+    endPrayer: data.endPrayer
+  });
   if (prayer && prayer.startAt && prayer.endAt) return { ...prayer, resolved: true };
   const startAt = localToUtcIso(dateStr, startTime);
   const endAt = localToUtcIso(dateStr, endTime);

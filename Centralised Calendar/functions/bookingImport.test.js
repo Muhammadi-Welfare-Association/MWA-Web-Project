@@ -1,41 +1,75 @@
 ﻿const test = require('node:test');
 const assert = require('node:assert/strict');
-const { validateImportRows, normaliseDate, resolveHijriDate, importIds, completeImport } = require('./bookingImport');
+const {
+  validateImportRows,
+  normaliseDate,
+  resolveHijriDate,
+  importIds,
+  completeImport
+} = require('./bookingImport');
 const { adjustedGregorianToIslamic } = require('./hijriService');
 const { toOrgTimeParts } = require('./dateUtils');
 
 const ctx = (extra = {}) => ({
-  departments: [{ id: 'd1', name: 'Youth' }], venues: [{ id: 'v1', name: 'Main Hall' }],
-  existingById: {}, existingKeys: new Set(), hijriOverrides: [], ...extra
+  departments: [{ id: 'd1', name: 'Youth' }],
+  venues: [{ id: 'v1', name: 'Main Hall' }],
+  existingById: {},
+  existingKeys: new Set(),
+  hijriOverrides: [],
+  ...extra
 });
-const row = (o) => ({ Title: 'T', Department: 'Youth', Venue: 'Main Hall', Start: '10:30', End: '15:00', ...o });
+const row = (o) => ({
+  Title: 'T',
+  Department: 'Youth',
+  Venue: 'Main Hall',
+  Start: '10:30',
+  End: '15:00',
+  ...o
+});
 
 test('import completion reports uncertain saves safely at each failing stage', async () => {
   for (const fail of ['commit', 'conflict-refresh', 'summary-audit']) {
-    const calls = [], logs = [];
-    const step = stage => async () => {
+    const calls = [],
+      logs = [];
+    const step = (stage) => async () => {
       calls.push(stage);
       if (stage === fail) throw Object.assign(new Error('private underlying failure'), { code: 3 });
     };
-    await assert.rejects(completeImport({
-      commit: step('commit'), refresh: step('conflict-refresh'), audit: step('summary-audit'),
-      logError: details => logs.push(details)
-    }), error => error.code === 'internal' && /may already have been saved/.test(error.message) && !error.message.includes('private'));
+    await assert.rejects(
+      completeImport({
+        commit: step('commit'),
+        refresh: step('conflict-refresh'),
+        audit: step('summary-audit'),
+        logError: (details) => logs.push(details)
+      }),
+      (error) =>
+        error.code === 'internal' &&
+        /may already have been saved/.test(error.message) &&
+        !error.message.includes('private')
+    );
     assert.deepEqual(logs, [{ stage: fail, code: 3, type: 'Error' }]);
     assert.deepEqual(calls, ['commit', 'conflict-refresh', 'summary-audit'].slice(0, calls.length));
     assert.equal(calls.at(-1), fail);
   }
   const calls = [];
   await completeImport({
-    commit: async () => calls.push('commit'), refresh: async () => calls.push('refresh'),
-    audit: async () => calls.push('audit'), logError: () => assert.fail('unexpected error')
+    commit: async () => calls.push('commit'),
+    refresh: async () => calls.push('refresh'),
+    audit: async () => calls.push('audit'),
+    logError: () => assert.fail('unexpected error')
   });
   assert.deepEqual(calls, ['commit', 'refresh', 'audit']);
   const logs = [];
-  await assert.rejects(completeImport({
-    commit: async () => { throw Object.assign(new Error('private'), { code: 'private value with spaces' }); },
-    refresh: async () => {}, audit: async () => {}, logError: details => logs.push(details)
-  }));
+  await assert.rejects(
+    completeImport({
+      commit: async () => {
+        throw Object.assign(new Error('private'), { code: 'private value with spaces' });
+      },
+      refresh: async () => {},
+      audit: async () => {},
+      logError: (details) => logs.push(details)
+    })
+  );
   assert.deepEqual(logs, [{ stage: 'commit', code: null, type: 'Error' }]);
 });
 
@@ -81,12 +115,16 @@ test('Hijri row follows the moon-sighting adjustment', () => {
 });
 
 test('Hijri validation: month length, month range, numeric serial rejected', () => {
-  const bad = (d) => validateImportRows([row({ 'Date Basis': 'Hijri', Date: d })], ctx()).errors.length;
+  const bad = (d) =>
+    validateImportRows([row({ 'Date Basis': 'Hijri', Date: d })], ctx()).errors.length;
   assert.equal(bad('31/01/1448'), 1);
   assert.equal(bad('01/13/1448'), 1);
-  assert.equal(bad('01/01/1448') , 0);
+  assert.equal(bad('01/01/1448'), 0);
   assert.equal(bad(46300), 1);
-  assert.equal(validateImportRows([row({ 'Date Basis': 'Julian', Date: '01/01/2026' })], ctx()).errors.length, 1);
+  assert.equal(
+    validateImportRows([row({ 'Date Basis': 'Julian', Date: '01/01/2026' })], ctx()).errors.length,
+    1
+  );
 });
 
 test('legacy ISO dates still accepted for Gregorian rows', () => {
@@ -99,5 +137,13 @@ test('error message names the DD/MM/YYYY format', () => {
 });
 
 test('importIds accepts workbook header variants and returns unique bounded IDs', () => {
-  assert.deepEqual(importIds([{ ID: ' event-1 ' }, { booking_id: 'event-1' }, { Id: 'bad/id' }, { Title: 'no id' }]), ['event-1']);
+  assert.deepEqual(
+    importIds([
+      { ID: ' event-1 ' },
+      { booking_id: 'event-1' },
+      { Id: 'bad/id' },
+      { Title: 'no id' }
+    ]),
+    ['event-1']
+  );
 });

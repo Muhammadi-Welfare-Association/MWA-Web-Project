@@ -8,7 +8,7 @@ const { localToUtcIso } = require('./dateUtils');
 const MWA_LOCATION = {
   fullAddress: '81-89 Clifton Avenue, Kemps Creek NSW 2178',
   latitude: -33.8738,
-  longitude: 150.7890,
+  longitude: 150.789,
   timeZone: 'Australia/Sydney'
 };
 
@@ -19,7 +19,7 @@ const PRAYER_OPTIONS = [
   { key: 'maghreb', label: 'Maghreb' },
   { key: 'isha', label: 'Isha' }
 ];
-const PRAYER_KEYS = PRAYER_OPTIONS.map(o => o.key);
+const PRAYER_KEYS = PRAYER_OPTIONS.map((o) => o.key);
 const MAX_OFFSET_MINUTES = 360;
 
 const DEG_TO_RAD = Math.PI / 180;
@@ -29,7 +29,10 @@ const fixHour = (v) => ((v % 24) + 24) % 24;
 const pad2 = (n) => String(n).padStart(2, '0');
 
 function dateToJulian(year, month, day) {
-  if (month <= 2) { year -= 1; month += 12; }
+  if (month <= 2) {
+    year -= 1;
+    month += 12;
+  }
   const a = Math.floor(year / 100);
   const b = 2 - a + Math.floor(a / 4);
   return Math.floor(365.25 * (year + 4716)) + Math.floor(30.6001 * (month + 1)) + day + b - 1524.5;
@@ -39,21 +42,27 @@ function sunPosition(jd) {
   const d = jd - 2451545.0;
   const g = fixAngle(357.529 + 0.98560028 * d) * DEG_TO_RAD;
   const q = fixAngle(280.459 + 0.98564736 * d);
-  const l = fixAngle(q + 1.915 * Math.sin(g) + 0.020 * Math.sin(2 * g)) * DEG_TO_RAD;
+  const l = fixAngle(q + 1.915 * Math.sin(g) + 0.02 * Math.sin(2 * g)) * DEG_TO_RAD;
   const e = (23.439 - 0.00000036 * d) * DEG_TO_RAD;
-  const ra = Math.atan2(Math.cos(e) * Math.sin(l), Math.cos(l)) * RAD_TO_DEG / 15;
-  return { declination: Math.asin(Math.sin(e) * Math.sin(l)) * RAD_TO_DEG, equation: q / 15 - fixHour(ra) };
+  const ra = (Math.atan2(Math.cos(e) * Math.sin(l), Math.cos(l)) * RAD_TO_DEG) / 15;
+  return {
+    declination: Math.asin(Math.sin(e) * Math.sin(l)) * RAD_TO_DEG,
+    equation: q / 15 - fixHour(ra)
+  };
 }
 
 function hourAngle(angle, latitude, declination) {
   const lat = latitude * DEG_TO_RAD;
   const dec = declination * DEG_TO_RAD;
-  const value = (-Math.sin(angle * DEG_TO_RAD) - Math.sin(lat) * Math.sin(dec)) / (Math.cos(lat) * Math.cos(dec));
-  return Math.acos(Math.max(-1, Math.min(1, value))) * RAD_TO_DEG / 15;
+  const value =
+    (-Math.sin(angle * DEG_TO_RAD) - Math.sin(lat) * Math.sin(dec)) /
+    (Math.cos(lat) * Math.cos(dec));
+  return (Math.acos(Math.max(-1, Math.min(1, value))) * RAD_TO_DEG) / 15;
 }
 
 function asrTime(factor, latitude, declination) {
-  const angle = -Math.atan(1 / (factor + Math.tan(Math.abs(latitude - declination) * DEG_TO_RAD))) * RAD_TO_DEG;
+  const angle =
+    -Math.atan(1 / (factor + Math.tan(Math.abs(latitude - declination) * DEG_TO_RAD))) * RAD_TO_DEG;
   return hourAngle(angle, latitude, declination);
 }
 
@@ -61,10 +70,22 @@ function timeZoneOffsetHours(dateStr, timeZone) {
   const date = new Date(`${dateStr}T12:00:00Z`);
   if (!Number.isFinite(date.getTime())) return null;
   const parts = new Intl.DateTimeFormat('en-GB-u-ca-gregory-nu-latn', {
-    timeZone, year: 'numeric', month: '2-digit', day: '2-digit', hour: '2-digit', minute: '2-digit', second: '2-digit', hourCycle: 'h23'
+    timeZone,
+    year: 'numeric',
+    month: '2-digit',
+    day: '2-digit',
+    hour: '2-digit',
+    minute: '2-digit',
+    second: '2-digit',
+    hourCycle: 'h23'
   }).formatToParts(date);
-  const v = Object.fromEntries(parts.filter(p => p.type !== 'literal').map(p => [p.type, Number(p.value)]));
-  return (Date.UTC(v.year, v.month - 1, v.day, v.hour % 24, v.minute, v.second) - date.getTime()) / 3600000;
+  const v = Object.fromEntries(
+    parts.filter((p) => p.type !== 'literal').map((p) => [p.type, Number(p.value)])
+  );
+  return (
+    (Date.UTC(v.year, v.month - 1, v.day, v.hour % 24, v.minute, v.second) - date.getTime()) /
+    3600000
+  );
 }
 
 function decimalToTime(value) {
@@ -97,13 +118,13 @@ function calculatePrayerTimes(dateStr, loc = MWA_LOCATION) {
 }
 
 function prayerLabel(key) {
-  return (PRAYER_OPTIONS.find(o => o.key === key) || {}).label || '';
+  return (PRAYER_OPTIONS.find((o) => o.key === key) || {}).label || '';
 }
 
 function applyPrayerOffset(time, offsetMinutes = 0) {
   if (!/^\d{2}:\d{2}$/.test(String(time || ''))) return time || '';
   const [h, m] = time.split(':').map(Number);
-  const total = ((h * 60 + m + Number(offsetMinutes || 0)) % 1440 + 1440) % 1440;
+  const total = (((h * 60 + m + Number(offsetMinutes || 0)) % 1440) + 1440) % 1440;
   return `${pad2(Math.floor(total / 60))}:${pad2(total % 60)}`;
 }
 
@@ -111,11 +132,15 @@ function applyPrayerOffset(time, offsetMinutes = 0) {
 function sanitizePrayer(value) {
   if (!value) return null;
   const key = typeof value === 'string' ? value : value.key;
-  const k = String(key || '').trim().toLowerCase();
-  const match = PRAYER_OPTIONS.find(o => o.key === k || o.label.toLowerCase() === k);
+  const k = String(key || '')
+    .trim()
+    .toLowerCase();
+  const match = PRAYER_OPTIONS.find((o) => o.key === k || o.label.toLowerCase() === k);
   if (!match) return null;
   const raw = typeof value === 'object' ? Number(value.offset || 0) : 0;
-  const offset = Number.isFinite(raw) ? Math.max(-MAX_OFFSET_MINUTES, Math.min(MAX_OFFSET_MINUTES, Math.round(raw))) : 0;
+  const offset = Number.isFinite(raw)
+    ? Math.max(-MAX_OFFSET_MINUTES, Math.min(MAX_OFFSET_MINUTES, Math.round(raw)))
+    : 0;
   return { key: match.key, offset };
 }
 
@@ -151,10 +176,21 @@ function resolvePrayerSchedule(dateStr, { start, end, startPrayer, endPrayer }) 
 function resolvePrayerInstants(dateStr, spec) {
   const r = resolvePrayerSchedule(dateStr, spec);
   if (!r) return null;
-  return { startAt: localToUtcIso(dateStr, r.start), endAt: localToUtcIso(r.endNextDay ? nextDayKey(dateStr) : dateStr, r.end) };
+  return {
+    startAt: localToUtcIso(dateStr, r.start),
+    endAt: localToUtcIso(r.endNextDay ? nextDayKey(dateStr) : dateStr, r.end)
+  };
 }
 
 module.exports = {
-  MWA_LOCATION, PRAYER_OPTIONS, PRAYER_KEYS, calculatePrayerTimes, prayerLabel, applyPrayerOffset,
-  sanitizePrayer, prayerTimeOn, resolvePrayerSchedule, resolvePrayerInstants
+  MWA_LOCATION,
+  PRAYER_OPTIONS,
+  PRAYER_KEYS,
+  calculatePrayerTimes,
+  prayerLabel,
+  applyPrayerOffset,
+  sanitizePrayer,
+  prayerTimeOn,
+  resolvePrayerSchedule,
+  resolvePrayerInstants
 };

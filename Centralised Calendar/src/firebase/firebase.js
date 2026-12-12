@@ -10,7 +10,10 @@ export const firebaseConfigured = !!firebaseConfig.apiKey && firebaseConfig.apiK
 const app = firebaseConfigured ? initializeApp(firebaseConfig) : null;
 const appCheckKey = import.meta.env.VITE_FIREBASE_APPCHECK_SITE_KEY;
 if (app && appCheckKey) {
-  initializeAppCheck(app, { provider: new ReCaptchaEnterpriseProvider(appCheckKey), isTokenAutoRefreshEnabled: true });
+  initializeAppCheck(app, {
+    provider: new ReCaptchaEnterpriseProvider(appCheckKey),
+    isTokenAutoRefreshEnabled: true
+  });
 }
 
 export const auth = app ? getAuth(app) : { currentUser: null };

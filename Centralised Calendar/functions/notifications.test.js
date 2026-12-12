@@ -3,10 +3,18 @@ const assert = require('node:assert');
 const n = require('./notifications');
 
 const booking = {
-  title: 'Majlis', contactName: 'Ali', contactEmail: 'ali@example.com', contactPhone: '0400',
-  startAt: '2026-11-05T08:00:00.000Z', endAt: '2026-11-05T10:00:00.000Z',
-  venueName: 'Main Hall', departmentName: 'MWA Programs', startPrayer: 'maghreb',
-  speakerName: 'Sheikh A', notes: 'internal note', venueId: 'v1'
+  title: 'Majlis',
+  contactName: 'Ali',
+  contactEmail: 'ali@example.com',
+  contactPhone: '0400',
+  startAt: '2026-11-05T08:00:00.000Z',
+  endAt: '2026-11-05T10:00:00.000Z',
+  venueName: 'Main Hall',
+  departmentName: 'MWA Programs',
+  startPrayer: 'maghreb',
+  speakerName: 'Sheikh A',
+  notes: 'internal note',
+  venueId: 'v1'
 };
 const hijri = { day: 14, month: 5, year: 1448 };
 
@@ -26,7 +34,15 @@ test('submission: admin inbox with CC; overlap prefix and list only when overlap
   assert.equal(plain.cc, n.ADMIN_CC);
   assert.doesNotMatch(plain.subject, /Overlap/);
   assert.match(plain.text, /internal note/);
-  const flagged = n.submissionAdmin(booking, hijri, [{ title: 'Wedding', status: 'confirmed', startAt: booking.startAt, endAt: booking.endAt, venueName: 'Main Hall' }]);
+  const flagged = n.submissionAdmin(booking, hijri, [
+    {
+      title: 'Wedding',
+      status: 'confirmed',
+      startAt: booking.startAt,
+      endAt: booking.endAt,
+      venueName: 'Main Hall'
+    }
+  ]);
   assert.match(flagged.subject, /^\u26A0 Overlap/);
   assert.match(flagged.text, /Wedding/);
 });
@@ -49,7 +65,10 @@ test('scheduleChanged only for date/time/venue', () => {
 
 test('pending digest is skipped when empty and sorted otherwise', () => {
   assert.equal(n.pendingDigestAdmin([]), null);
-  const m = n.pendingDigestAdmin([{ ...booking, title: 'B', startAt: '2026-12-01T00:00:00Z' }, { ...booking, title: 'A' }]);
+  const m = n.pendingDigestAdmin([
+    { ...booking, title: 'B', startAt: '2026-12-01T00:00:00Z' },
+    { ...booking, title: 'A' }
+  ]);
   assert.ok(m.text.indexOf('A \u2013') < m.text.indexOf('B \u2013'));
   assert.match(m.subject, /^2 booking/);
 });
