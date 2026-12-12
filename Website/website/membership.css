@@ -44,3 +44,6 @@
 .membership-historical fieldset{min-inline-size:0}
 
 .membership-card :is(p,h4){overflow-wrap:anywhere}
+
+.membership-admin td details :is(p,h4){overflow-wrap:anywhere}
+.membership-admin td details li{overflow-wrap:anywhere}

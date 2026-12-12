@@ -142,15 +142,33 @@ test(
         personId: created.personId,
         revision: saved.revision,
         respondentId,
+        operationId: 'reviewed-respondent-bridge',
+        action: 'link',
+        confirmed: true,
+        identityVerified: true,
+        notes: 'PRIVATE reviewed identity evidence',
+        sourceReference: 'PRIVATE review reference',
         reviewToken: reviewed.reviewToken
       };
+      await assert.rejects(S.bridgeRespondent(db, actor, input, { enabled: false }), {
+        status: 503
+      });
+      await assert.rejects(
+        S.bridgeRespondent(db, actor, { ...input, confirmed: false }, { enabled: true }),
+        { status: 400 }
+      );
       await db
         .doc(`_insightsState/fieldMappings/forms/${formId}/revisions/1`)
         .update({ version: 2 });
-      await assert.rejects(S.bridgeRespondent(db, actor, input), { status: 409 });
+      await assert.rejects(S.bridgeRespondent(db, actor, input, { enabled: true }), {
+        status: 409
+      });
       await db.doc(`_insightsState/fieldMappings/forms/${formId}/revisions/1`).set(mapping);
-      assert.equal((await S.bridgeRespondent(db, actor, input)).personId, created.personId);
-      assert.equal((await S.bridgeRespondent(db, actor, input)).replayed, true);
+      assert.equal(
+        (await S.bridgeRespondent(db, actor, input, { enabled: true })).personId,
+        created.personId
+      );
+      assert.equal((await S.bridgeRespondent(db, actor, input, { enabled: true })).replayed, true);
       assert.deepEqual((await source.get()).data(), response);
       assert.deepEqual((await db.doc('_respondentLinks/' + linkKey).get()).data(), link);
       const bridge = await db

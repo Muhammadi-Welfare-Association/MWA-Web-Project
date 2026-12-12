@@ -15,6 +15,8 @@ import MembershipBenefits from './MembershipBenefits.jsx';
 import MembershipExport from './MembershipExport.jsx';
 import MembershipReports from './MembershipReports.jsx';
 import MembershipProfileCorrection from './MembershipProfileCorrection.jsx';
+import MembershipSourceReview from './MembershipSourceReview.jsx';
+import MembershipRespondentBridge from './MembershipRespondentBridge.jsx';
 import MembershipPayments from './MembershipPayments.jsx';
 import MembershipReinstatements from './MembershipReinstatements.jsx';
 import MembershipElection from './MembershipElection.jsx';
@@ -53,6 +55,11 @@ export default function MembershipAdmin() {
     election = session.isAdmin && session.canAccess('membership-election'),
     drive = session.isAdmin && session.canAccess('membership-drive'),
     exporter = session.isAdmin && session.canAccess('membership-export');
+  const sourceKinds = [
+    ...(session.canAccess('niaz') ? ['niaz-sponsor', 'niaz-eoi'] : []),
+    ...(finance && session.canAccess('donations') ? ['sandbox-donation'] : []),
+    ...(session.canAccess('events-bookings') ? ['event-contact'] : [])
+  ];
   const [tab, setTab] = useState(
       community
         ? 'community'
@@ -391,6 +398,21 @@ export default function MembershipAdmin() {
                         <td>{p.profile?.suburb || '—'}</td>
                         <td>
                           {p.personId}
+                          {session.canAccess('form-insights-people') && (
+                            <MembershipRespondentBridge
+                              key={(session.user?.uid || '') + p.personId + ':' + p.revision}
+                              person={p}
+                              request={api}
+                              onSaved={() => setReload((n) => n + 1)}
+                            />
+                          )}
+                          <MembershipSourceReview
+                            key={(session.user?.uid || '') + sourceKinds.join(':') + p.personId}
+                            personId={p.personId}
+                            kinds={sourceKinds}
+                            request={api}
+                            onSaved={() => setReload((n) => n + 1)}
+                          />
                           <MembershipProfileCorrection
                             personId={p.personId}
                             request={api}

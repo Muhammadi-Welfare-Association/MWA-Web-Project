@@ -205,22 +205,42 @@ async function respondentPreview(db, actor, respondentId) {
       'Reviewed respondent bridge preview. Existing Form Insights records remain unchanged. Confirm only after independently reviewing the canonical identity.'
   };
 }
-async function bridgeRespondent(db, actor, input) {
+async function bridgeRespondent(
+  db,
+  actor,
+  input,
+  { enabled = process.env.MWA_COMMUNITY_SOURCE_REVIEW_ENABLED === 'true' } = {}
+) {
+  await requireAccess(db, actor, ['membership-community', 'form-insights-people']);
+  if (!enabled) M.fail(503, 'Reviewed source linking is not enabled.');
+  if (input?.action !== 'link') M.fail(400, 'Confirm a reviewed respondent link.');
+  const ev = require('./community-source-review').evidence(input);
   if (!M.validId(input.personId) || !Number.isSafeInteger(input.revision))
     M.fail(400, 'Choose a current community person.');
   const preview = await respondentPreview(db, actor, input.respondentId);
   if (input.reviewToken !== preview.reviewToken)
     M.fail(409, 'Respondent evidence changed. Review again.');
   const key = M.hash(['form-insights', input.respondentId, 'respondent']),
-    ref = db.doc('_communitySourceLinks/' + key);
+    ref = db.doc('_communitySourceLinks/' + key),
+    operation = db.doc(
+      '_communityRequests/' + M.hash(['respondent-bridge', actor.uid, input.operationId])
+    ),
+    fingerprint = M.hash([
+      input.personId,
+      input.revision,
+      input.respondentId,
+      input.reviewToken,
+      ev
+    ]);
   return db.runTransaction(async (tx) => {
     await requireAccess(db, actor, ['membership-community', 'form-insights-people'], tx);
-    const [person, respondent, identity, link, state] = await Promise.all([
+    const [person, respondent, identity, link, state, previous] = await Promise.all([
       tx.get(db.doc('communityPeople/' + input.personId)),
       tx.get(db.doc('_respondents/' + input.respondentId)),
       tx.get(db.doc('_insightsState/respondentVersion')),
       tx.get(ref),
-      tx.get(stateRef(db))
+      tx.get(stateRef(db)),
+      tx.get(operation)
     ]);
     if (
       !person.exists ||
@@ -233,7 +253,11 @@ async function bridgeRespondent(db, actor, input) {
     if (link.exists) {
       if (link.data().personId !== input.personId)
         M.fail(409, 'This respondent is already linked to another community person.');
-      return { personId: input.personId, replayed: true };
+    }
+    if (previous.exists) {
+      if (previous.data().fingerprint !== fingerprint)
+        M.fail(409, 'Use a new operation for changed respondent evidence.');
+      return { ...previous.data().result, replayed: true };
     }
     if (person.data().revision !== input.revision)
       M.fail(409, 'The community person changed. Review again.');
@@ -266,16 +290,38 @@ async function bridgeRespondent(db, actor, input) {
       )
         M.fail(409, 'Reviewed source or mapping changed. Review again.');
     }
+    await requireAccess(db, actor, ['membership-community', 'form-insights-people'], tx);
     const stamp = new Date().toISOString();
-    tx.create(ref, {
+    const after = {
       personId: input.personId,
       module: 'form-insights',
+      sourceType: 'form-insights-respondent',
+      status: 'reviewed',
+      revision: (link.data()?.revision || 0) + 1,
+      linkedAt: link.data()?.linkedAt || stamp,
+      reviewId: operation.id,
+      sourceVersion: preview.personVersion,
       sourceId: input.respondentId,
       role: 'respondent',
       reviewedBy: actor.uid,
       reviewedAt: stamp,
       respondentVersion: preview.personVersion
+    };
+    const result = { personId: input.personId };
+    tx.create(operation, {
+      kind: 'respondent-bridge',
+      fingerprint,
+      personId: input.personId,
+      respondentId: input.respondentId,
+      before: link.data() || null,
+      after,
+      notes: ev.notes,
+      sourceReference: ev.sourceReference,
+      actorUid: actor.uid,
+      recordedAt: stamp,
+      result
     });
+    tx.set(ref, after);
     tx.update(person.ref, { revision: input.revision + 1, updatedAt: stamp });
     tx.set(stateRef(db), { generation: generation(state) + 1 });
     audit(db, tx, actor, 'membership.respondent_bridged', {
