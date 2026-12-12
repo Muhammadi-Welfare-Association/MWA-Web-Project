@@ -5,10 +5,16 @@ function buildConflictResponse(overlaps, isAdmin) {
   if (!isAdmin) return base;
   return {
     ...base,
-    conflicts: overlaps.map(o => ({
-      id: o.id, venueName: o.venueName || '', title: o.title || '', status: o.status || '',
-      startAt: o.startAt, endAt: o.endAt,
-      departmentName: o.departmentName || '', contactName: o.contactName || '', visibility: o.visibility || ''
+    conflicts: overlaps.map((o) => ({
+      id: o.id,
+      venueName: o.venueName || '',
+      title: o.title || '',
+      status: o.status || '',
+      startAt: o.startAt,
+      endAt: o.endAt,
+      departmentName: o.departmentName || '',
+      contactName: o.contactName || '',
+      visibility: o.visibility || ''
     }))
   };
 }

@@ -1,112 +1,413 @@
-const {resolveAdmin}=require('./moduleAccess');
-const {initializeApp}=require('firebase-admin/app');
-const {getFirestore}=require('firebase-admin/firestore');
-const {getAuth}=require('firebase-admin/auth');
-const {onRequest}=require('firebase-functions/v2/https');
-const {defineSecret}=require('firebase-functions/params');
-const {validateContent}=require('./validateContent');
-const model=require('./content-model.json');
-const {sessionAllowed}=require('./adminAccess');
-const {sources,selectedPosts,setVisibility,cleanVisibility}=require('./socialModeration');
-initializeApp();const db=getFirestore();
-const origins=new Set(['https://refreshed.muhammadiwelfare.org.au','https://mwa-community-web.web.app','https://mwa-community-web.firebaseapp.com','http://127.0.0.1:5174','http://localhost:5174']);
-async function editorFor(req,moduleId='website-cms'){try{const match=/^Bearer (.+)$/.exec(req.get('Authorization')||'');if(!match)return null;const token=await getAuth().verifyIdToken(match[1],true);return await resolveAdmin(db,token.uid,token,moduleId)}catch{return null}}
-
-const posterAccessKey=defineSecret('MWA_R2_ACCESS_KEY_ID'),posterSecretKey=defineSecret('MWA_R2_SECRET_ACCESS_KEY');
-const galleryAccessKey=defineSecret('MWA_GALLERY_R2_ACCESS_KEY_ID'),gallerySecretKey=defineSecret('MWA_GALLERY_R2_SECRET_ACCESS_KEY');
-exports.galleryUploadApi=onRequest({region:'australia-southeast1',memory:'1GiB',concurrency:1,maxInstances:2,timeoutSeconds:120,secrets:[galleryAccessKey,gallerySecretKey]},async(req,res)=>{
- res.set('Cache-Control','no-store');res.set('X-Content-Type-Options','nosniff');
- const origin=req.get('Origin');if(origin&&origins.has(origin)){res.set('Access-Control-Allow-Origin',origin);res.set('Vary','Origin');res.set('Access-Control-Allow-Headers','Authorization, Content-Type');res.set('Access-Control-Allow-Methods','POST, OPTIONS')}
- if(req.method==='OPTIONS')return res.status(origin&&origins.has(origin)?204:403).end();
- if(req.path.replace(/\/$/,'')!=='/api/gallery/admin/upload')return res.status(404).json({error:'Gallery upload route not found.'});
- try{return await require('./gallery-api').handle(req,res,{db,editorFor,origins});}
- catch(e){return res.status(e.status||503).json({error:e.status?e.message:'Gallery upload is temporarily unavailable.'});}
-});
-exports.websiteCmsApi=onRequest({region:'australia-southeast1',maxInstances:3,secrets:[posterAccessKey,posterSecretKey,galleryAccessKey,gallerySecretKey]},async(req,res)=>{
- res.set('Cache-Control','no-store');res.set('X-Content-Type-Options','nosniff');
- const origin=req.get('Origin');if(origin&&origins.has(origin)){res.set('Access-Control-Allow-Origin',origin);res.set('Vary','Origin');res.set('Access-Control-Allow-Headers','Authorization, Content-Type');res.set('Access-Control-Allow-Methods','GET, PUT, POST, PATCH, OPTIONS')}
- if(req.method==='OPTIONS')return res.status(origin&&origins.has(origin)?204:403).end();
- try{
-  if(req.path.replace(/\/$/,'')==='/api/gallery/admin/upload')return res.status(404).json({error:'Use the website gallery upload route.'});
-  if(/^\/api\/gallery(?:\/|$)/.test(req.path)){try{return await require('./gallery-api').handle(req,res,{db,editorFor,origins});}catch(e){return res.status(e.status||503).json({error:e.status?e.message:'Gallery is temporarily unavailable.'});}}
-  if(/^\/api\/form-insights(?:\/|$)/.test(req.path))return require('./form-insights').handle(req,res,{db,getAuth,origins});
-  if(/^\/api\/insights-detail(?:\/|$)/.test(req.path))return require('./insights-detail-api').handle(req,res,{db,getAuth,origins});
-  if(/^\/api\/site-images(?:\/|$)/.test(req.path)){try{return await require('./site-images').handle(req,res,{db,editorFor,origins});}catch(e){return res.status(e.status||503).json({error:e.status?e.message:'Photograph storage is temporarily unavailable.'});}}
-  if(req.path==='/api/youtube-feed'&&req.method==='GET')return require('./youtube-feed').serve(db,res);
-  if(/^\/api\/registrations(?:\/|$)/.test(req.path))return require('./registrations-api').handle(req,res,{db,getAuth,origins});
-  if(/^\/api\/competitions(?:\/|$)/.test(req.path))return require('./competitions-api').handle(req,res,{db,getAuth,origins});
-  if(/^\/api\/niaz(?:\/|$)/.test(req.path))return require('./niaz-api').handle(req,res,{db,getAuth,origins});
-  if(/^\/api\/enquiries(?:\/|$)/.test(req.path))return require('./enquiries-api').handle(req,res,{db,getAuth,origins});
-  const socialRoute=req.path.replace(/\/$/,'').endsWith('/social-moderation');
-  if(socialRoute){
-   const actor=await editorFor(req,'tools-automation');if(!actor)return res.status(401).json({error:'Sign in with an approved MWA admin account.'});
-   if(req.method==='GET'){const [content,moderation]=await Promise.all([db.doc('websiteContent/main').get(),db.doc('calendarSettings/socialModeration').get()]);const hidden=moderation.exists?moderation.data().hiddenPostIds||[]:[];const posts=selectedPosts(content.exists?content.data().document?.content:model.defaults.content).map(post=>({...post,hidden:hidden.includes(post.id)}));return res.json({sources,posts});}
-   if(req.method!=='PUT')return res.status(405).json({error:'Method not allowed.'});
-   if(!origin||!origins.has(origin))return res.status(403).json({error:'Request origin is not allowed.'});
-   if(!req.is('application/json'))return res.status(415).json({error:'Use a JSON visibility setting.'});
-   try{cleanVisibility(req.body)}catch{return res.status(400).json({error:'Choose a valid post and visibility.'})}
-   await setVisibility(db,actor,req.body);return res.json({ok:true});
+const { resolveAdmin } = require('./moduleAccess');
+const { initializeApp } = require('firebase-admin/app');
+const { getFirestore } = require('firebase-admin/firestore');
+const { getAuth } = require('firebase-admin/auth');
+const { onRequest } = require('firebase-functions/v2/https');
+const { defineSecret } = require('firebase-functions/params');
+const { validateContent } = require('./validateContent');
+const model = require('./content-model.json');
+const { sessionAllowed } = require('./adminAccess');
+const { sources, selectedPosts, setVisibility, cleanVisibility } = require('./socialModeration');
+initializeApp();
+const db = getFirestore();
+const origins = new Set([
+  'https://refreshed.muhammadiwelfare.org.au',
+  'https://mwa-community-web.web.app',
+  'https://mwa-community-web.firebaseapp.com',
+  'http://127.0.0.1:5174',
+  'http://localhost:5174'
+]);
+async function editorFor(req, moduleId = 'website-cms') {
+  try {
+    const match = /^Bearer (.+)$/.exec(req.get('Authorization') || '');
+    if (!match) return null;
+    const token = await getAuth().verifyIdToken(match[1], true);
+    return await resolveAdmin(db, token.uid, token, moduleId);
+  } catch {
+    return null;
   }
-  const ref=db.doc('websiteContent/main');
-  if(req.method==='GET'){const snapshot=await ref.get();const record=snapshot.exists?snapshot.data():null;const stored=record?.document||model.defaults;const document={...model.defaults,...stored,content:{...model.defaults.content,...stored.content}};return res.json({document,revision:record?.revision||0,updatedAt:record?.updatedAt||null,canEdit:!!await editorFor(req)})}
-  if(req.method!=='PUT')return res.status(405).json({error:'Method not allowed.'});
-  if(!origin||!origins.has(origin))return res.status(403).json({error:'Request origin is not allowed.'});
-  const editor=await editorFor(req);if(!editor)return res.status(401).json({error:'Sign in with an approved MWA admin account.'});
-  if(!req.is('application/json'))return res.status(415).json({error:'Use a JSON content document.'});
-  const input=req.body;if(!input||!Number.isSafeInteger(input.revision)||input.revision<0)return res.status(400).json({error:'A valid content revision is required.'});
-  const previousContent=await ref.get();
-  const document=validateContent({...input.document,content:{...(previousContent.exists?previousContent.data().document?.content:{}),...input.document?.content}});if(!document)return res.status(400).json({error:'Check the content fields, logo and colour settings.'});
-  const timestamp=new Date().toISOString();let revision;
-  try{revision=await db.runTransaction(async transaction=>{const current=await transaction.get(ref);const existing=current.exists?current.data().revision:0;if(existing!==input.revision)throw Object.assign(new Error('revision-conflict'),{conflict:true});const next=existing+1;transaction.set(ref,{document,revision:next,updatedAt:timestamp,updatedBy:editor.uid});transaction.set(db.doc('calendarSettings/websiteAppearance'),{palette:document.palette,mode:document.mode,customPrimary:document.customPrimary,useCustomPrimary:document.useCustomPrimary,logo:document.logo,websiteUrl:'https://mwa-community-web.web.app',revision:next,updatedAt:timestamp});
-const previous=current.exists?current.data().document:model.defaults;
-const changes={};for(const key of ['palette','mode','customPrimary','useCustomPrimary'])if(previous?.[key]!==document[key])changes[key]={before:previous?.[key]??null,after:document[key]};
-if(previous?.logo!==document.logo)changes.logo={before:'Previous logo',after:'Updated logo'};
-for(const [key,value]of Object.entries(document.content))if(previous?.content?.[key]!==value)changes['content.'+key]={before:previous?.content?.[key]??null,after:value};
-transaction.set(db.collection('auditLog').doc(),{module:'website-cms',entityType:'website',entityId:'main',action:'website.published',userId:editor.uid,userEmail:(editor.email||'').toLowerCase(),timestamp,note:'Published website revision '+next,diff:changes});return next})}catch(error){if(error.conflict)return res.status(409).json({error:'Newer content has been published. Export your draft and reload before publishing.'});throw error}
-  return res.json({revision,updatedAt:timestamp});
- }catch{return res.status(503).json({error:'The website content store is unavailable. Your changes have not been published.'})}
-});
+}
 
-const {mailSecrets}=require('./enquiries-gmail');
-exports.enquiriesMailWorker=require('firebase-functions/v2/scheduler').onSchedule({schedule:'every 2 minutes',region:'australia-southeast1',timeoutSeconds:240,maxInstances:1,secrets:mailSecrets},()=>require('./enquiries-gmail').run(db));
+const posterAccessKey = defineSecret('MWA_R2_ACCESS_KEY_ID'),
+  posterSecretKey = defineSecret('MWA_R2_SECRET_ACCESS_KEY');
+const galleryAccessKey = defineSecret('MWA_GALLERY_R2_ACCESS_KEY_ID'),
+  gallerySecretKey = defineSecret('MWA_GALLERY_R2_SECRET_ACCESS_KEY');
+exports.galleryUploadApi = onRequest(
+  {
+    region: 'australia-southeast1',
+    memory: '1GiB',
+    concurrency: 1,
+    maxInstances: 2,
+    timeoutSeconds: 120,
+    secrets: [galleryAccessKey, gallerySecretKey]
+  },
+  async (req, res) => {
+    res.set('Cache-Control', 'no-store');
+    res.set('X-Content-Type-Options', 'nosniff');
+    const origin = req.get('Origin');
+    if (origin && origins.has(origin)) {
+      res.set('Access-Control-Allow-Origin', origin);
+      res.set('Vary', 'Origin');
+      res.set('Access-Control-Allow-Headers', 'Authorization, Content-Type');
+      res.set('Access-Control-Allow-Methods', 'POST, OPTIONS');
+    }
+    if (req.method === 'OPTIONS')
+      return res.status(origin && origins.has(origin) ? 204 : 403).end();
+    if (req.path.replace(/\/$/, '') !== '/api/gallery/admin/upload')
+      return res.status(404).json({ error: 'Gallery upload route not found.' });
+    try {
+      return await require('./gallery-api').handle(req, res, { db, editorFor, origins });
+    } catch (e) {
+      return res
+        .status(e.status || 503)
+        .json({ error: e.status ? e.message : 'Gallery upload is temporarily unavailable.' });
+    }
+  }
+);
+exports.websiteCmsApi = onRequest(
+  {
+    region: 'australia-southeast1',
+    maxInstances: 3,
+    secrets: [posterAccessKey, posterSecretKey, galleryAccessKey, gallerySecretKey]
+  },
+  async (req, res) => {
+    res.set('Cache-Control', 'no-store');
+    res.set('X-Content-Type-Options', 'nosniff');
+    const origin = req.get('Origin');
+    if (origin && origins.has(origin)) {
+      res.set('Access-Control-Allow-Origin', origin);
+      res.set('Vary', 'Origin');
+      res.set('Access-Control-Allow-Headers', 'Authorization, Content-Type');
+      res.set('Access-Control-Allow-Methods', 'GET, PUT, POST, PATCH, OPTIONS');
+    }
+    if (req.method === 'OPTIONS')
+      return res.status(origin && origins.has(origin) ? 204 : 403).end();
+    try {
+      if (req.path.replace(/\/$/, '') === '/api/gallery/admin/upload')
+        return res.status(404).json({ error: 'Use the website gallery upload route.' });
+      if (/^\/api\/gallery(?:\/|$)/.test(req.path)) {
+        try {
+          return await require('./gallery-api').handle(req, res, { db, editorFor, origins });
+        } catch (e) {
+          return res
+            .status(e.status || 503)
+            .json({ error: e.status ? e.message : 'Gallery is temporarily unavailable.' });
+        }
+      }
+      if (/^\/api\/form-insights(?:\/|$)/.test(req.path))
+        return require('./form-insights').handle(req, res, { db, getAuth, origins });
+      if (/^\/api\/insights-detail(?:\/|$)/.test(req.path))
+        return require('./insights-detail-api').handle(req, res, { db, getAuth, origins });
+      if (/^\/api\/site-images(?:\/|$)/.test(req.path)) {
+        try {
+          return await require('./site-images').handle(req, res, { db, editorFor, origins });
+        } catch (e) {
+          return res.status(e.status || 503).json({
+            error: e.status ? e.message : 'Photograph storage is temporarily unavailable.'
+          });
+        }
+      }
+      if (req.path === '/api/youtube-feed' && req.method === 'GET')
+        return require('./youtube-feed').serve(db, res);
+      if (/^\/api\/registrations(?:\/|$)/.test(req.path))
+        return require('./registrations-api').handle(req, res, { db, getAuth, origins });
+      if (/^\/api\/competitions(?:\/|$)/.test(req.path))
+        return require('./competitions-api').handle(req, res, { db, getAuth, origins });
+      if (/^\/api\/niaz(?:\/|$)/.test(req.path))
+        return require('./niaz-api').handle(req, res, { db, getAuth, origins });
+      if (/^\/api\/enquiries(?:\/|$)/.test(req.path))
+        return require('./enquiries-api').handle(req, res, { db, getAuth, origins });
+      const socialRoute = req.path.replace(/\/$/, '').endsWith('/social-moderation');
+      if (socialRoute) {
+        const actor = await editorFor(req, 'tools-automation');
+        if (!actor)
+          return res.status(401).json({ error: 'Sign in with an approved MWA admin account.' });
+        if (req.method === 'GET') {
+          const [content, moderation] = await Promise.all([
+            db.doc('websiteContent/main').get(),
+            db.doc('calendarSettings/socialModeration').get()
+          ]);
+          const hidden = moderation.exists ? moderation.data().hiddenPostIds || [] : [];
+          const posts = selectedPosts(
+            content.exists ? content.data().document?.content : model.defaults.content
+          ).map((post) => ({ ...post, hidden: hidden.includes(post.id) }));
+          return res.json({ sources, posts });
+        }
+        if (req.method !== 'PUT') return res.status(405).json({ error: 'Method not allowed.' });
+        if (!origin || !origins.has(origin))
+          return res.status(403).json({ error: 'Request origin is not allowed.' });
+        if (!req.is('application/json'))
+          return res.status(415).json({ error: 'Use a JSON visibility setting.' });
+        try {
+          cleanVisibility(req.body);
+        } catch {
+          return res.status(400).json({ error: 'Choose a valid post and visibility.' });
+        }
+        await setVisibility(db, actor, req.body);
+        return res.json({ ok: true });
+      }
+      const ref = db.doc('websiteContent/main');
+      if (req.method === 'GET') {
+        const snapshot = await ref.get();
+        const record = snapshot.exists ? snapshot.data() : null;
+        const stored = record?.document || model.defaults;
+        const document = {
+          ...model.defaults,
+          ...stored,
+          content: { ...model.defaults.content, ...stored.content }
+        };
+        return res.json({
+          document,
+          revision: record?.revision || 0,
+          updatedAt: record?.updatedAt || null,
+          canEdit: !!(await editorFor(req))
+        });
+      }
+      if (req.method !== 'PUT') return res.status(405).json({ error: 'Method not allowed.' });
+      if (!origin || !origins.has(origin))
+        return res.status(403).json({ error: 'Request origin is not allowed.' });
+      const editor = await editorFor(req);
+      if (!editor)
+        return res.status(401).json({ error: 'Sign in with an approved MWA admin account.' });
+      if (!req.is('application/json'))
+        return res.status(415).json({ error: 'Use a JSON content document.' });
+      const input = req.body;
+      if (!input || !Number.isSafeInteger(input.revision) || input.revision < 0)
+        return res.status(400).json({ error: 'A valid content revision is required.' });
+      const previousContent = await ref.get();
+      const document = validateContent({
+        ...input.document,
+        content: {
+          ...(previousContent.exists ? previousContent.data().document?.content : {}),
+          ...input.document?.content
+        }
+      });
+      if (!document)
+        return res
+          .status(400)
+          .json({ error: 'Check the content fields, logo and colour settings.' });
+      const timestamp = new Date().toISOString();
+      let revision;
+      try {
+        revision = await db.runTransaction(async (transaction) => {
+          const current = await transaction.get(ref);
+          const existing = current.exists ? current.data().revision : 0;
+          if (existing !== input.revision)
+            throw Object.assign(new Error('revision-conflict'), { conflict: true });
+          const next = existing + 1;
+          transaction.set(ref, {
+            document,
+            revision: next,
+            updatedAt: timestamp,
+            updatedBy: editor.uid
+          });
+          transaction.set(db.doc('calendarSettings/websiteAppearance'), {
+            palette: document.palette,
+            mode: document.mode,
+            customPrimary: document.customPrimary,
+            useCustomPrimary: document.useCustomPrimary,
+            logo: document.logo,
+            websiteUrl: 'https://mwa-community-web.web.app',
+            revision: next,
+            updatedAt: timestamp
+          });
+          const previous = current.exists ? current.data().document : model.defaults;
+          const changes = {};
+          for (const key of ['palette', 'mode', 'customPrimary', 'useCustomPrimary'])
+            if (previous?.[key] !== document[key])
+              changes[key] = { before: previous?.[key] ?? null, after: document[key] };
+          if (previous?.logo !== document.logo)
+            changes.logo = { before: 'Previous logo', after: 'Updated logo' };
+          for (const [key, value] of Object.entries(document.content))
+            if (previous?.content?.[key] !== value)
+              changes['content.' + key] = {
+                before: previous?.content?.[key] ?? null,
+                after: value
+              };
+          transaction.set(db.collection('auditLog').doc(), {
+            module: 'website-cms',
+            entityType: 'website',
+            entityId: 'main',
+            action: 'website.published',
+            userId: editor.uid,
+            userEmail: (editor.email || '').toLowerCase(),
+            timestamp,
+            note: 'Published website revision ' + next,
+            diff: changes
+          });
+          return next;
+        });
+      } catch (error) {
+        if (error.conflict)
+          return res.status(409).json({
+            error:
+              'Newer content has been published. Export your draft and reload before publishing.'
+          });
+        throw error;
+      }
+      return res.json({ revision, updatedAt: timestamp });
+    } catch {
+      return res.status(503).json({
+        error: 'The website content store is unavailable. Your changes have not been published.'
+      });
+    }
+  }
+);
 
-exports.insightsMultiSnapshotCleanup=require('firebase-functions/v2/scheduler').onSchedule({schedule:'every 15 minutes',region:'australia-southeast1',timeoutSeconds:240,maxInstances:1,concurrency:1,retryCount:3},()=>require('./insights-multi-cleanup').run(db,{enabled:process.env.MWA_INSIGHTS_MULTI_CLEANUP_ENABLED==='true'}));
+const { mailSecrets } = require('./enquiries-gmail');
+exports.enquiriesMailWorker = require('firebase-functions/v2/scheduler').onSchedule(
+  {
+    schedule: 'every 2 minutes',
+    region: 'australia-southeast1',
+    timeoutSeconds: 240,
+    maxInstances: 1,
+    secrets: mailSecrets
+  },
+  () => require('./enquiries-gmail').run(db)
+);
 
-exports.stripeSandboxWebhook=require('./stripe-sandbox').stripeSandboxWebhook;
+exports.insightsMultiSnapshotCleanup = require('firebase-functions/v2/scheduler').onSchedule(
+  {
+    schedule: 'every 15 minutes',
+    region: 'australia-southeast1',
+    timeoutSeconds: 240,
+    maxInstances: 1,
+    concurrency: 1,
+    retryCount: 3
+  },
+  () =>
+    require('./insights-multi-cleanup').run(db, {
+      enabled: process.env.MWA_INSIGHTS_MULTI_CLEANUP_ENABLED === 'true'
+    })
+);
 
-Object.assign(exports,require('./donations-runtime'));
+exports.stripeSandboxWebhook = require('./stripe-sandbox').stripeSandboxWebhook;
 
-const youtubeKey=require('firebase-functions/params').defineSecret('YOUTUBE_DATA_API_KEY');
-exports.youtubeFeedRefresh=require('firebase-functions/v2/scheduler').onSchedule({schedule:'every 15 minutes',region:'australia-southeast1',timeoutSeconds:240,maxInstances:1,secrets:[youtubeKey]},()=>require('./youtube-feed').refresh(db,youtubeKey.value()));
+Object.assign(exports, require('./donations-runtime'));
 
-const firestore=require('firebase-functions/v2/firestore');
-exports.onNiazEventChanged=firestore.onDocumentWritten({document:'events/{eventId}',region:'australia-southeast1',retry:true},async event=>{
- const latest=await db.doc('events/'+event.params.eventId).get();
- const lifecycle=require('./niaz-lifecycle');
- await lifecycle.triggerAction(db,'event',event.params.eventId,()=>lifecycle.onEventChanged(db,event.params.eventId,event.data.before.data(),latest.exists?latest.data():undefined));
- if(latest.exists)await lifecycle.triggerAction(db,'annual-carryover',event.params.eventId,()=>require('./niaz-carryover').carryoverForEvent(db,event.params.eventId,latest.data()));
-});
-exports.niazSandboxDonationProjection=firestore.onDocumentWritten({document:'_stripeSandboxDonations/{donationId}',region:'australia-southeast1',retry:true},async event=>{
- if(!event.data.after.exists)return;
- // A delayed delivery re-reads the source to avoid replaying older settlement state.
- const source=await event.data.after.ref.get();
- if(source.exists){const lifecycle=require('./niaz-lifecycle');await lifecycle.triggerAction(db,'sandbox-donation',event.params.donationId,()=>lifecycle.projectSandboxDonation(db,event.params.donationId,source.data()));}
-});
-exports.niazReminderPreparation=require('firebase-functions/v2/scheduler').onSchedule({schedule:'every 60 minutes',region:'australia-southeast1',timeoutSeconds:240,maxInstances:1},()=>require('./niaz-lifecycle').prepareNotices(db));
-exports.niazAnnualCarryoverScan=require('firebase-functions/v2/scheduler').onSchedule({schedule:'every 60 minutes',region:'australia-southeast1',timeoutSeconds:240,maxInstances:1,concurrency:1},()=>require('./niaz-carryover').scanExistingEvents(db));
-exports.niazNotificationWorker=require('firebase-functions/v2/scheduler').onSchedule({schedule:'every 5 minutes',region:'australia-southeast1',timeoutSeconds:240,maxInstances:1,concurrency:1,secrets:mailSecrets},()=>require('./niaz-notifications').run(db));
-exports.registrationInsightsIndex=firestore.onDocumentWritten({document:'registrationForms/{formId}/responses/{responseId}',region:'australia-southeast1',retry:true},async event=>{
- const insights=require('./form-insights'),state=require('./insights-state');
- await state.recordSourceChange(db,event.params.formId);
- if((await db.doc('_insightsState/config').get()).data()?.enabled===true)await insights.indexResponse(db,event.params.formId,event.params.responseId);
-});
-exports.registrationInsightsFormCatalog=firestore.onDocumentWritten({document:'registrationForms/{formId}',region:'australia-southeast1',retry:true},async event=>{
- if(event.data.before.exists===event.data.after.exists)return;
- await require('./insights-state').recordFormCatalogChange(db);
-});
+const youtubeKey = require('firebase-functions/params').defineSecret('YOUTUBE_DATA_API_KEY');
+exports.youtubeFeedRefresh = require('firebase-functions/v2/scheduler').onSchedule(
+  {
+    schedule: 'every 15 minutes',
+    region: 'australia-southeast1',
+    timeoutSeconds: 240,
+    maxInstances: 1,
+    secrets: [youtubeKey]
+  },
+  () => require('./youtube-feed').refresh(db, youtubeKey.value())
+);
+
+const firestore = require('firebase-functions/v2/firestore');
+exports.onNiazEventChanged = firestore.onDocumentWritten(
+  { document: 'events/{eventId}', region: 'australia-southeast1', retry: true },
+  async (event) => {
+    const latest = await db.doc('events/' + event.params.eventId).get();
+    const lifecycle = require('./niaz-lifecycle');
+    await lifecycle.triggerAction(db, 'event', event.params.eventId, () =>
+      lifecycle.onEventChanged(
+        db,
+        event.params.eventId,
+        event.data.before.data(),
+        latest.exists ? latest.data() : undefined
+      )
+    );
+    if (latest.exists)
+      await lifecycle.triggerAction(db, 'annual-carryover', event.params.eventId, () =>
+        require('./niaz-carryover').carryoverForEvent(db, event.params.eventId, latest.data())
+      );
+  }
+);
+exports.niazSandboxDonationProjection = firestore.onDocumentWritten(
+  { document: '_stripeSandboxDonations/{donationId}', region: 'australia-southeast1', retry: true },
+  async (event) => {
+    if (!event.data.after.exists) return;
+    // A delayed delivery re-reads the source to avoid replaying older settlement state.
+    const source = await event.data.after.ref.get();
+    if (source.exists) {
+      const lifecycle = require('./niaz-lifecycle');
+      await lifecycle.triggerAction(db, 'sandbox-donation', event.params.donationId, () =>
+        lifecycle.projectSandboxDonation(db, event.params.donationId, source.data())
+      );
+    }
+  }
+);
+exports.niazReminderPreparation = require('firebase-functions/v2/scheduler').onSchedule(
+  {
+    schedule: 'every 60 minutes',
+    region: 'australia-southeast1',
+    timeoutSeconds: 240,
+    maxInstances: 1
+  },
+  () => require('./niaz-lifecycle').prepareNotices(db)
+);
+exports.niazAnnualCarryoverScan = require('firebase-functions/v2/scheduler').onSchedule(
+  {
+    schedule: 'every 60 minutes',
+    region: 'australia-southeast1',
+    timeoutSeconds: 240,
+    maxInstances: 1,
+    concurrency: 1
+  },
+  () => require('./niaz-carryover').scanExistingEvents(db)
+);
+exports.niazNotificationWorker = require('firebase-functions/v2/scheduler').onSchedule(
+  {
+    schedule: 'every 5 minutes',
+    region: 'australia-southeast1',
+    timeoutSeconds: 240,
+    maxInstances: 1,
+    concurrency: 1,
+    secrets: mailSecrets
+  },
+  () => require('./niaz-notifications').run(db)
+);
+exports.registrationInsightsIndex = firestore.onDocumentWritten(
+  {
+    document: 'registrationForms/{formId}/responses/{responseId}',
+    region: 'australia-southeast1',
+    retry: true
+  },
+  async (event) => {
+    const insights = require('./form-insights'),
+      state = require('./insights-state');
+    await state.recordSourceChange(db, event.params.formId);
+    if ((await db.doc('_insightsState/config').get()).data()?.enabled === true)
+      await insights.indexResponse(db, event.params.formId, event.params.responseId);
+  }
+);
+exports.registrationInsightsFormCatalog = firestore.onDocumentWritten(
+  { document: 'registrationForms/{formId}', region: 'australia-southeast1', retry: true },
+  async (event) => {
+    if (event.data.before.exists === event.data.after.exists) return;
+    await require('./insights-state').recordFormCatalogChange(db);
+  }
+);
 
 // MWA.ai is a read-only website guide. Explicit activation and model configuration required.
-exports.mwaAiChat=require('firebase-functions/v2/https').onCall({region:'australia-southeast1',serviceAccount:'178942309467-compute@developer.gserviceaccount.com',enforceAppCheck:true,maxInstances:2,concurrency:10,timeoutSeconds:40},async request=>{
- try{return await require('./mwa-ai').handle(request,{db,token:async()=>{const credentials=require('firebase-admin/app').applicationDefault();return (await credentials.getAccessToken()).access_token;}});}
- catch(error){if(error instanceof require('firebase-functions/v2/https').HttpsError)throw error;throw new (require('firebase-functions/v2/https').HttpsError)('unavailable','MWA Khadim is temporarily unavailable. Please use the website menu.');}
-});
+exports.mwaAiChat = require('firebase-functions/v2/https').onCall(
+  {
+    region: 'australia-southeast1',
+    serviceAccount: '178942309467-compute@developer.gserviceaccount.com',
+    enforceAppCheck: true,
+    maxInstances: 2,
+    concurrency: 10,
+    timeoutSeconds: 40
+  },
+  async (request) => {
+    try {
+      return await require('./mwa-ai').handle(request, {
+        db,
+        token: async () => {
+          const credentials = require('firebase-admin/app').applicationDefault();
+          return (await credentials.getAccessToken()).access_token;
+        }
+      });
+    } catch (error) {
+      if (error instanceof require('firebase-functions/v2/https').HttpsError) throw error;
+      throw new (require('firebase-functions/v2/https').HttpsError)(
+        'unavailable',
+        'MWA Khadim is temporarily unavailable. Please use the website menu.'
+      );
+    }
+  }
+);

@@ -4,7 +4,7 @@ const mailer = require('./mailer');
 const gmail = require('./gmailBookingMail');
 
 test('emailSecrets binds only Gmail OAuth Secret Manager params and removes all legacy SMTP secrets', () => {
-  const names = mailer.emailSecrets.map(secret => secret.name);
+  const names = mailer.emailSecrets.map((secret) => secret.name);
   assert.deepEqual(names, [
     'GMAIL_OAUTH_CLIENT_ID',
     'GMAIL_OAUTH_CLIENT_SECRET',
@@ -31,13 +31,18 @@ test('sendMail validates recipient, applies default Reply-To, and never throws o
       captured.push({ message, options });
       return { sent: true };
     };
-    const res = await mailer.sendMail({ to: 'user@example.invalid', subject: 'Hello', text: 'Body' }, { notAfter: 999999 });
+    const res = await mailer.sendMail(
+      { to: 'user@example.invalid', subject: 'Hello', text: 'Body' },
+      { notAfter: 999999 }
+    );
     assert.deepEqual(res, { sent: true });
     assert.equal(captured.length, 1);
     assert.equal(captured[0].message.replyTo, mailer.DEFAULT_REPLY_TO);
     assert.equal(captured[0].options.notAfter, 999999);
 
-    gmail.sendBookingGmail = async () => { throw new Error('unexpected provider failure'); };
+    gmail.sendBookingGmail = async () => {
+      throw new Error('unexpected provider failure');
+    };
     assert.deepEqual(await mailer.sendMail({ to: 'user@example.invalid', subject: 'Fail' }), {
       sent: false,
       reason: 'send-error'
@@ -51,9 +56,11 @@ test('sendAll skips null entries and processes remaining messages independently'
   const original = gmail.sendBookingGmail;
   let calls = 0;
   try {
-    gmail.sendBookingGmail = async message => {
+    gmail.sendBookingGmail = async (message) => {
       calls++;
-      return message.to === 'fail@example.invalid' ? { sent: false, reason: 'send-error' } : { sent: true };
+      return message.to === 'fail@example.invalid'
+        ? { sent: false, reason: 'send-error' }
+        : { sent: true };
     };
     const results = await mailer.sendAll([
       null,
@@ -62,10 +69,7 @@ test('sendAll skips null entries and processes remaining messages independently'
       { to: 'ok@example.invalid', subject: 'Second' }
     ]);
     assert.equal(calls, 2);
-    assert.deepEqual(results, [
-      { sent: false, reason: 'send-error' },
-      { sent: true }
-    ]);
+    assert.deepEqual(results, [{ sent: false, reason: 'send-error' }, { sent: true }]);
   } finally {
     gmail.sendBookingGmail = original;
   }

@@ -14,14 +14,18 @@ async function sendAll(messages) {
 }
 
 /** Best-effort send. Resolves to {sent:boolean, reason?} — never throws. */
-async function sendMail({ to, cc, replyTo = DEFAULT_REPLY_TO, subject, text, html, attachments }, { notAfter } = {}) {
+async function sendMail(
+  { to, cc, replyTo = DEFAULT_REPLY_TO, subject, text, html, attachments },
+  { notAfter } = {}
+) {
   if (!to) return { sent: false, reason: 'no-recipient' };
   try {
     const result = await require('./gmailBookingMail').sendBookingGmail(
       { to, cc, replyTo, subject, text, html, attachments },
       { notAfter }
     );
-    if (!result.sent) logger.warn('[email] Booking Gmail delivery unavailable', { reason: result.reason });
+    if (!result.sent)
+      logger.warn('[email] Booking Gmail delivery unavailable', { reason: result.reason });
     return result;
   } catch {
     logger.error('[email] Booking Gmail delivery outcome requires review');

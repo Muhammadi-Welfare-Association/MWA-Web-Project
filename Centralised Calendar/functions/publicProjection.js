@@ -16,7 +16,11 @@ const MASKED_TITLES = { private: 'Private', pending: 'Unconfirmed booking' };
 // MWA Programs events are never private: once confirmed they are always public.
 const ALWAYS_PUBLIC_DEPARTMENT = 'mwa programs';
 function isAlwaysPublicDepartment(name) {
-  return String(name || '').trim().toLowerCase() === ALWAYS_PUBLIC_DEPARTMENT;
+  return (
+    String(name || '')
+      .trim()
+      .toLowerCase() === ALWAYS_PUBLIC_DEPARTMENT
+  );
 }
 
 function projectPublicEvent(d, id, hijri) {
@@ -31,7 +35,10 @@ function projectPublicEvent(d, id, hijri) {
     dateBasis: d.dateBasis || 'gregorian',
     hijri: hijri || null
   };
-  if (d.status === 'confirmed' && (d.visibility === 'public' || isAlwaysPublicDepartment(d.departmentName))) {
+  if (
+    d.status === 'confirmed' &&
+    (d.visibility === 'public' || isAlwaysPublicDepartment(d.departmentName))
+  ) {
     return {
       ...base,
       title: d.title,

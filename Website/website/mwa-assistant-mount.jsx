@@ -1,5 +1,9 @@
 // Lazy-load MWA Khadim assistant only when explicitly enabled via VITE_MWA_AI_ENABLED.
-if (import.meta.env.VITE_MWA_AI_ENABLED === 'true' && typeof window !== 'undefined' && window.top === window.self) {
+if (
+  import.meta.env.VITE_MWA_AI_ENABLED === 'true' &&
+  typeof window !== 'undefined' &&
+  window.top === window.self
+) {
   const mountAssistant = async () => {
     const [
       { default: React },
@@ -20,17 +24,19 @@ if (import.meta.env.VITE_MWA_AI_ENABLED === 'true' && typeof window !== 'undefin
     ]);
     if (!firebaseConfigured || !functions) return;
     const call = httpsCallable(functions, 'mwaAiChat', { timeout: 35000 });
-    const ask = async input => {
+    const ask = async (input) => {
       try {
         return (await call(input)).data;
       } catch (error) {
         if (error.code === 'functions/unauthenticated') {
-          throw Error('Browser verification was not accepted. Refresh the page and try again; check whether your browser is blocking Google verification.');
+          throw Error(
+            'Browser verification was not accepted. Refresh the page and try again; check whether your browser is blocking Google verification.'
+          );
         }
         throw error;
       }
     };
-    const subscribe = clear => {
+    const subscribe = (clear) => {
       const changed = watchAssistantIdentity(() => ({ uid: auth.currentUser?.uid }), clear);
       return onAuthStateChanged(auth, changed);
     };
@@ -39,6 +45,7 @@ if (import.meta.env.VITE_MWA_AI_ENABLED === 'true' && typeof window !== 'undefin
     document.body.append(root);
     createRoot(root).render(React.createElement(MwaAssistant, { ask, subscribe }));
   };
-  if ('requestIdleCallback' in window) window.requestIdleCallback(mountAssistant, { timeout: 2000 });
+  if ('requestIdleCallback' in window)
+    window.requestIdleCallback(mountAssistant, { timeout: 2000 });
   else setTimeout(mountAssistant, 400);
 }

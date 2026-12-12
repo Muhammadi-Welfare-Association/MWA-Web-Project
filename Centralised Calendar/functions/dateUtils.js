@@ -22,14 +22,26 @@ function localToUtcIso(dateStr, timeStr, timeZone = ORG_TIMEZONE) {
   const asUtc = Date.UTC(y, m - 1, d, hh, mm);
   const offsetAt = (instant) => {
     const dtf = new Intl.DateTimeFormat('en-US', {
-      timeZone, hourCycle: 'h23',
-      year: 'numeric', month: '2-digit', day: '2-digit',
-      hour: '2-digit', minute: '2-digit', second: '2-digit'
+      timeZone,
+      hourCycle: 'h23',
+      year: 'numeric',
+      month: '2-digit',
+      day: '2-digit',
+      hour: '2-digit',
+      minute: '2-digit',
+      second: '2-digit'
     });
-    const parts = dtf.formatToParts(new Date(instant)).reduce((acc, p) => { acc[p.type] = p.value; return acc; }, {});
+    const parts = dtf.formatToParts(new Date(instant)).reduce((acc, p) => {
+      acc[p.type] = p.value;
+      return acc;
+    }, {});
     const asZoned = Date.UTC(
-      Number(parts.year), Number(parts.month) - 1, Number(parts.day),
-      Number(parts.hour), Number(parts.minute), Number(parts.second)
+      Number(parts.year),
+      Number(parts.month) - 1,
+      Number(parts.day),
+      Number(parts.hour),
+      Number(parts.minute),
+      Number(parts.second)
     );
     return asZoned - instant; // how far ahead of UTC the target zone's wall clock reads
   };
@@ -42,7 +54,12 @@ function localToUtcIso(dateStr, timeStr, timeZone = ORG_TIMEZONE) {
 function toOrgTimeParts(iso, timeZone = ORG_TIMEZONE) {
   const d = new Date(iso);
   const dateStr = d.toLocaleDateString('en-CA', { timeZone });
-  const timeStr = d.toLocaleTimeString('en-GB', { timeZone, hour: '2-digit', minute: '2-digit', hour12: false });
+  const timeStr = d.toLocaleTimeString('en-GB', {
+    timeZone,
+    hour: '2-digit',
+    minute: '2-digit',
+    hour12: false
+  });
   return { dateStr, timeStr };
 }
 

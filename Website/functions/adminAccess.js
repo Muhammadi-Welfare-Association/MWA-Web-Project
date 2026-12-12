@@ -31,17 +31,28 @@ function isValidEmail(value) {
  *  - previously list-managed admin no longer listed → revoke
  *  - everyone else                          → deny
  */
-function decideSignIn({ email, emailVerified, allowlisted, grantUid, uid, userDoc, provider, passwordLoginDisabled }) {
+function decideSignIn({
+  email,
+  emailVerified,
+  allowlisted,
+  grantUid,
+  uid,
+  userDoc,
+  provider,
+  passwordLoginDisabled
+}) {
   const e = normalizeEmail(email);
   if (!e) return { action: 'deny', reason: 'no-email' };
-  if (provider === 'password' && passwordLoginDisabled) return { action: 'deny', reason: 'password-disabled', email: e };
+  if (provider === 'password' && passwordLoginDisabled)
+    return { action: 'deny', reason: 'password-disabled', email: e };
   const isAdminDoc = !!(userDoc && userDoc.role === 'admin');
   if (isOwner(e) && emailVerified) return { action: 'grant', email: e, owner: true };
-  if (grantUid && grantUid !== uid) return { action: 'deny', reason: 'grant-identity-mismatch', email: e };
+  if (grantUid && grantUid !== uid)
+    return { action: 'deny', reason: 'grant-identity-mismatch', email: e };
   // An unverified legacy session is accepted only for its unchanged stored email and,
   // when a grant already exists, that grant must already be bound to this UID.
-  const legacyIdentity = isAdminDoc && normalizeEmail(userDoc.email) === e
-    && (!allowlisted || grantUid === uid);
+  const legacyIdentity =
+    isAdminDoc && normalizeEmail(userDoc.email) === e && (!allowlisted || grantUid === uid);
   if (!emailVerified) return { action: 'deny', reason: 'unverified-email', email: e };
   if (allowlisted) return { action: 'grant', email: e };
   if (legacyIdentity && !userDoc.allowlistManaged) return { action: 'migrate', email: e };
@@ -56,7 +67,8 @@ function checkRemoval({ target, requesterEmail, listedEmails }) {
   if (!isValidEmail(t)) return 'Enter a valid email address.';
   if (isOwner(t)) return `${OWNER_EMAIL} is the account owner and cannot be removed.`;
   if (!listedEmails.includes(t)) return 'That email is not on the admin list.';
-  if (t === normalizeEmail(requesterEmail)) return 'You cannot remove your own access. Ask another admin.';
+  if (t === normalizeEmail(requesterEmail))
+    return 'You cannot remove your own access. Ask another admin.';
   if (listedEmails.length <= 1) return 'At least one admin must remain.';
   return null;
 }
@@ -80,6 +92,13 @@ function shouldDisablePasswordLogin({ email, provider }) {
 }
 
 module.exports = {
-  OWNER_EMAIL, isOwner, normalizeEmail, isValidEmail, decideSignIn, checkRemoval, checkAddition,
-  sessionAllowed, shouldDisablePasswordLogin
+  OWNER_EMAIL,
+  isOwner,
+  normalizeEmail,
+  isValidEmail,
+  decideSignIn,
+  checkRemoval,
+  checkAddition,
+  sessionAllowed,
+  shouldDisablePasswordLogin
 };

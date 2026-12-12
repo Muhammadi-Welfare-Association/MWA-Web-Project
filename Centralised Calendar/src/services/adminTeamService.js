@@ -11,11 +11,15 @@ export async function syncAdminAccess() {
 
 export function watchAdminTeam(callback, onError) {
   const q = query(collection(db, 'adminAllowlist'), orderBy('email'));
-  return onSnapshot(q, (snap) => callback(snap.docs.map(d => ({ id: d.id, ...d.data() }))), onError);
+  return onSnapshot(
+    q,
+    (snap) => callback(snap.docs.map((d) => ({ id: d.id, ...d.data() }))),
+    onError
+  );
 }
 
-export async function addAdminEmail(email,modules,expiryDate) {
-  const res = await httpsCallable(functions, 'addAdminEmail')({ email,modules,expiryDate });
+export async function addAdminEmail(email, modules, expiryDate) {
+  const res = await httpsCallable(functions, 'addAdminEmail')({ email, modules, expiryDate });
   return res.data;
 }
 
@@ -24,4 +28,8 @@ export async function removeAdminEmail(email) {
   return res.data;
 }
 
-export async function setAdminModules(email,modules,expiryDate,revision){return (await httpsCallable(functions,'setAdminModules')({email,modules,expiryDate,revision})).data;}
+export async function setAdminModules(email, modules, expiryDate, revision) {
+  return (
+    await httpsCallable(functions, 'setAdminModules')({ email, modules, expiryDate, revision })
+  ).data;
+}

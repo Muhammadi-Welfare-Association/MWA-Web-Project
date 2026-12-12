@@ -35,9 +35,27 @@ export async function verifyBookingMobile(payload) {
 }
 
 /** Admin decision: confirm / reject / cancel, with optional visibility + note. */
-export async function decideBooking({ eventId, status, visibility, note, expectedStatus, requireNoConflict, bufferOverride }) {
+export async function decideBooking({
+  eventId,
+  status,
+  visibility,
+  note,
+  expectedStatus,
+  requireNoConflict,
+  bufferOverride
+}) {
   const fn = httpsCallable(functions, 'decideBooking');
-  const res = await fn(bookingDecisionPayload({ eventId, status, visibility, note, expectedStatus, requireNoConflict, bufferOverride }));
+  const res = await fn(
+    bookingDecisionPayload({
+      eventId,
+      status,
+      visibility,
+      note,
+      expectedStatus,
+      requireNoConflict,
+      bufferOverride
+    })
+  );
   return res.data;
 }
 
@@ -61,19 +79,25 @@ export async function fetchPublicEvents(params = {}) {
     cursor = res.data?.nextPageCursor || null;
     if (!cursor) return events;
   }
-  throw new Error('There are too many calendar events in this date range to load safely. Narrow the date range and try again.');
+  throw new Error(
+    'There are too many calendar events in this date range to load safely. Narrow the date range and try again.'
+  );
 }
 
 /** Admin-only event history for a bounded calendar range, loaded in stable cursor pages. */
 export async function fetchAdminEvents({ from, to }) {
   const fn = httpsCallable(functions, 'getAdminEvents');
-  return collectAdminEventPages(async payload => (await fn(payload)).data, { from, to });
+  return collectAdminEventPages(async (payload) => (await fn(payload)).data, { from, to });
 }
 
 /** Admin-only bookings from all years, bounded and never returned partially. */
 export async function fetchAllAdminBookings({ signal } = {}) {
   const fn = httpsCallable(functions, 'getAdminEvents');
-  return collectAdminEventPages(async payload => (await fn(payload)).data, { allTime: true }, { signal });
+  return collectAdminEventPages(
+    async (payload) => (await fn(payload)).data,
+    { allTime: true },
+    { signal }
+  );
 }
 
 /** Admin edit; `scope` ('single' | 'future' | 'all') applies shared fields/time-of-day across a recurring series. */
@@ -115,8 +139,12 @@ export const importBookings = (rows, dryRun) => call('importBookings', { rows, d
 export const recomputeAllConflicts = () => call('recomputeAllConflicts', {});
 
 /** Admin-only: Niaz sponsor / reciters / volunteers / expenses for one MWA Programs booking (partial patch). */
-export const updateProgramExtras = (eventId, patch) => call('updateProgramExtras', { eventId, ...patch });
-export const previewEventMerge = (keepId, removeId) => call('previewEventMerge', { keepId, removeId });
-export const mergeEvents = payload => call('mergeEvents', payload);
+export const updateProgramExtras = (eventId, patch) =>
+  call('updateProgramExtras', { eventId, ...patch });
+export const previewEventMerge = (keepId, removeId) =>
+  call('previewEventMerge', { keepId, removeId });
+export const mergeEvents = (payload) => call('mergeEvents', payload);
 
-export async function getVenueAvailability(date,audience){return (await httpsCallable(functions,'getVenueAvailability')({date,audience})).data;}
+export async function getVenueAvailability(date, audience) {
+  return (await httpsCallable(functions, 'getVenueAvailability')({ date, audience })).data;
+}

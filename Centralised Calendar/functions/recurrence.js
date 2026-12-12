@@ -38,7 +38,8 @@ function parseKey(key) {
   if (!match) return null;
   const [y, m, d] = [Number(match[1]), Number(match[2]), Number(match[3])];
   const probe = new Date(Date.UTC(y, m - 1, d));
-  if (probe.getUTCFullYear() !== y || probe.getUTCMonth() !== m - 1 || probe.getUTCDate() !== d) return null;
+  if (probe.getUTCFullYear() !== y || probe.getUTCMonth() !== m - 1 || probe.getUTCDate() !== d)
+    return null;
   return { y, m, d };
 }
 
@@ -81,16 +82,20 @@ function toHijriParts(dateKey, overrides) {
  */
 function generateOccurrences(rule, overrides = []) {
   const r = rule || {};
-  if (!FREQUENCIES.includes(r.frequency)) throw new RecurrenceError('Please choose a valid recurrence frequency.');
+  if (!FREQUENCIES.includes(r.frequency))
+    throw new RecurrenceError('Please choose a valid recurrence frequency.');
   const step = Number(r.repeatEvery);
   if (!Number.isInteger(step) || step < 1 || step > MAX_REPEAT_EVERY) {
-    throw new RecurrenceError(`Repeat frequency must be a whole number between 1 and ${MAX_REPEAT_EVERY}.`);
+    throw new RecurrenceError(
+      `Repeat frequency must be a whole number between 1 and ${MAX_REPEAT_EVERY}.`
+    );
   }
   validateTime(r.startTime, 'Start time');
   validateTime(r.endTime, 'End time');
   const endNextDay = r.endNextDay === true;
   // An overnight window (e.g. All night 18:00 -> 06:00) ends on the following civil day.
-  if (!endNextDay && r.endTime <= r.startTime) throw new RecurrenceError('End time must be after start time.');
+  if (!endNextDay && r.endTime <= r.startTime)
+    throw new RecurrenceError('End time must be after start time.');
 
   const isHijri = r.basis === 'hijri';
   let startKey;
@@ -98,12 +103,24 @@ function generateOccurrences(rule, overrides = []) {
   if (isHijri) {
     const hs = r.hijriStart || {};
     hijriStart = { day: Number(hs.day), month: Number(hs.month), year: Number(hs.year) };
-    if (!Number.isInteger(hijriStart.day) || hijriStart.day < 1 || hijriStart.day > 30
-      || !Number.isInteger(hijriStart.month) || hijriStart.month < 1 || hijriStart.month > 12
-      || !Number.isInteger(hijriStart.year) || hijriStart.year < 1) {
+    if (
+      !Number.isInteger(hijriStart.day) ||
+      hijriStart.day < 1 ||
+      hijriStart.day > 30 ||
+      !Number.isInteger(hijriStart.month) ||
+      hijriStart.month < 1 ||
+      hijriStart.month > 12 ||
+      !Number.isInteger(hijriStart.year) ||
+      hijriStart.year < 1
+    ) {
       throw new RecurrenceError('Please enter a valid Hijri start date.');
     }
-    const g = adjustedIslamicToGregorian(hijriStart.year, hijriStart.month, hijriStart.day, overrides);
+    const g = adjustedIslamicToGregorian(
+      hijriStart.year,
+      hijriStart.month,
+      hijriStart.day,
+      overrides
+    );
     if (!g || !g.year) throw new RecurrenceError('Could not convert the Hijri start date.');
     startKey = keyOf(g.year, g.month, g.day);
   } else {
@@ -115,26 +132,33 @@ function generateOccurrences(rule, overrides = []) {
   const maxCount = r.frequency === 'year' ? MAX_YEARLY_OCCURRENCES : MAX_OCCURRENCES;
   const byDate = r.endMode === 'date';
   const byCount = r.endMode === 'count';
-  if (!byDate && !byCount) throw new RecurrenceError('Please choose how the recurring booking should end.');
+  if (!byDate && !byCount)
+    throw new RecurrenceError('Please choose how the recurring booking should end.');
 
   let endKey = hardEnd;
   let countLimit = maxCount;
   if (byDate) {
     if (!parseKey(r.endDate)) throw new RecurrenceError('Please select an end date.');
-    if (r.endDate < startKey) throw new RecurrenceError('End date must not be before the first booking date.');
+    if (r.endDate < startKey)
+      throw new RecurrenceError('End date must not be before the first booking date.');
     if (r.endDate > hardEnd) {
-      throw new RecurrenceError(r.frequency === 'year'
-        ? 'Yearly recurring bookings can only generate 5 occurrences.'
-        : 'Daily, weekly and monthly recurring bookings cannot go beyond one year.');
+      throw new RecurrenceError(
+        r.frequency === 'year'
+          ? 'Yearly recurring bookings can only generate 5 occurrences.'
+          : 'Daily, weekly and monthly recurring bookings cannot go beyond one year.'
+      );
     }
     endKey = r.endDate;
   } else {
     countLimit = Number(r.count);
-    if (!Number.isInteger(countLimit) || countLimit < 1) throw new RecurrenceError('Please enter a valid number of occurrences.');
+    if (!Number.isInteger(countLimit) || countLimit < 1)
+      throw new RecurrenceError('Please enter a valid number of occurrences.');
     if (countLimit > maxCount) {
-      throw new RecurrenceError(r.frequency === 'year'
-        ? 'Yearly recurring bookings can have a maximum of 5 occurrences.'
-        : `Recurring bookings can have a maximum of ${MAX_OCCURRENCES} occurrences.`);
+      throw new RecurrenceError(
+        r.frequency === 'year'
+          ? 'Yearly recurring bookings can have a maximum of 5 occurrences.'
+          : `Recurring bookings can have a maximum of ${MAX_OCCURRENCES} occurrences.`
+      );
     }
   }
 
@@ -170,11 +194,14 @@ function generateOccurrences(rule, overrides = []) {
   }
 
   if (byCount && occurrences.length < countLimit) {
-    throw new RecurrenceError(r.frequency === 'year'
-      ? 'Yearly recurring bookings can only generate 5 occurrences.'
-      : 'The requested occurrences go beyond one year. Reduce the occurrence count or increase the repeat interval.');
+    throw new RecurrenceError(
+      r.frequency === 'year'
+        ? 'Yearly recurring bookings can only generate 5 occurrences.'
+        : 'The requested occurrences go beyond one year. Reduce the occurrence count or increase the repeat interval.'
+    );
   }
-  if (!occurrences.length) throw new RecurrenceError('The recurrence rule produced no occurrences.');
+  if (!occurrences.length)
+    throw new RecurrenceError('The recurrence rule produced no occurrences.');
   return occurrences;
 }
 

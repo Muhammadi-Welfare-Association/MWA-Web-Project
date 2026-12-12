@@ -77,7 +77,7 @@ export function buildHijriMonthGrid(hYear, hMonth, overrides = []) {
     });
   }
 
-  const monthName = HIJRI_MONTHS.find(m => m.value === hMonth)?.name || '';
+  const monthName = HIJRI_MONTHS.find((m) => m.value === hMonth)?.name || '';
   return {
     cells,
     label: `${monthName} ${hYear} AH`

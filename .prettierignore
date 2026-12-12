@@ -1,0 +1,12 @@
+node_modules/
+**/node_modules/
+dist/
+**/dist/
+coverage/
+.vite/
+.wrangler/
+Website/cloudflare-preview/
+Website/functions/generated/
+Project Documentation/
+package-lock.json
+**/package-lock.json

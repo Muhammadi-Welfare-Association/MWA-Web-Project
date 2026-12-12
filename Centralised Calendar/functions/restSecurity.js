@@ -41,7 +41,7 @@ function createRestCorsMiddleware({ env = process.env } = {}) {
     const allowedList = [...allowedOriginsForEnv(env)];
     const rawOrigin = req.get('Origin');
     const matchedOrigin = rawOrigin
-      ? allowedList.find(candidate => candidate === rawOrigin) || null
+      ? allowedList.find((candidate) => candidate === rawOrigin) || null
       : null;
 
     if (matchedOrigin) {
@@ -75,15 +75,17 @@ function restRateLimitOptions({ limit, windowMs = REST_RATE_WINDOW_MS } = {}) {
 
 function mapRestHttpsErrorCode(code, { conflictOnPrecondition = false } = {}) {
   if (code === 'failed-precondition') return conflictOnPrecondition ? 409 : 400;
-  return {
-    'invalid-argument': 400,
-    unauthenticated: 401,
-    'permission-denied': 403,
-    'not-found': 404,
-    'already-exists': 409,
-    aborted: 409,
-    'resource-exhausted': 429
-  }[code] || 500;
+  return (
+    {
+      'invalid-argument': 400,
+      unauthenticated: 401,
+      'permission-denied': 403,
+      'not-found': 404,
+      'already-exists': 409,
+      aborted: 409,
+      'resource-exhausted': 429
+    }[code] || 500
+  );
 }
 
 async function applyRestEventStatusDecision({
@@ -125,11 +127,14 @@ async function applyRestEventStatusDecision({
       undefined,
       before.audience
     );
-    if (overlaps.some(overlap => overlap.reason !== 'Existing booking at this venue')) {
-      throw new HttpsError('failed-precondition', 'This booking conflicts with the venue availability policy.');
+    if (overlaps.some((overlap) => overlap.reason !== 'Existing booking at this venue')) {
+      throw new HttpsError(
+        'failed-precondition',
+        'This booking conflicts with the venue availability policy.'
+      );
     }
     hasConflict = overlaps.length > 0;
-    conflictWith = overlaps.map(overlap => overlap.id);
+    conflictWith = overlaps.map((overlap) => overlap.id);
   }
 
   const patch = {

@@ -28,8 +28,15 @@ function gregorianToJdn(year, month, day) {
   const a = Math.floor((14 - month) / 12);
   const y = year + 4800 - a;
   const m = month + 12 * a - 3;
-  return day + Math.floor((153 * m + 2) / 5) + 365 * y
-    + Math.floor(y / 4) - Math.floor(y / 100) + Math.floor(y / 400) - 32045;
+  return (
+    day +
+    Math.floor((153 * m + 2) / 5) +
+    365 * y +
+    Math.floor(y / 4) -
+    Math.floor(y / 100) +
+    Math.floor(y / 400) -
+    32045
+  );
 }
 
 function jdnToGregorian(jdn) {
@@ -47,8 +54,13 @@ function jdnToGregorian(jdn) {
 }
 
 function islamicToJdnAstro(year, month, day) {
-  return day + Math.ceil(29.5 * (month - 1)) + (year - 1) * 354
-    + Math.floor((3 + 11 * year) / 30) + 1948439;
+  return (
+    day +
+    Math.ceil(29.5 * (month - 1)) +
+    (year - 1) * 354 +
+    Math.floor((3 + 11 * year) / 30) +
+    1948439
+  );
 }
 
 function jdnToIslamicAstro(jdn) {
@@ -63,7 +75,7 @@ function monthIndex(year, month) {
 }
 
 function fromMonthIndex(idx) {
-  return { year: Math.floor(idx / 12), month: ((idx % 12) + 12) % 12 + 1 };
+  return { year: Math.floor(idx / 12), month: (((idx % 12) + 12) % 12) + 1 };
 }
 
 export function addHijriMonths(year, month, delta) {
@@ -71,23 +83,24 @@ export function addHijriMonths(year, month, delta) {
 }
 
 function compareHijri(a, b) {
-  return a.year !== b.year ? a.year - b.year
-    : a.month !== b.month ? a.month - b.month
+  return a.year !== b.year
+    ? a.year - b.year
+    : a.month !== b.month
+      ? a.month - b.month
       : (a.day || 1) - (b.day || 1);
 }
 
 function sortOverrides(arr) {
   const sorted = [...(arr || [])]
-    .map(o => ({
+    .map((o) => ({
       hYear: Number(o?.hYear),
       hMonth: Number(o?.hMonth),
       gDate: String(o?.gDate || '')
     }))
-    .filter(o => o.hYear && o.hMonth && o.gDate)
-    .sort((a, b) => compareHijri(
-      { year: a.hYear, month: a.hMonth },
-      { year: b.hYear, month: b.hMonth }
-    ));
+    .filter((o) => o.hYear && o.hMonth && o.gDate)
+    .sort((a, b) =>
+      compareHijri({ year: a.hYear, month: a.hMonth }, { year: b.hYear, month: b.hMonth })
+    );
 
   const cleaned = [];
   for (const override of sorted) {
@@ -97,7 +110,8 @@ function sortOverrides(arr) {
     const prev = cleaned[cleaned.length - 1];
     if (prev) {
       const [py, pm, pd] = prev.gDate.split('-').map(Number);
-      const monthDiff = monthIndex(override.hYear, override.hMonth) - monthIndex(prev.hYear, prev.hMonth);
+      const monthDiff =
+        monthIndex(override.hYear, override.hMonth) - monthIndex(prev.hYear, prev.hMonth);
       const minDays = Math.max(1, monthDiff) * 29;
       const maxDays = Math.max(1, monthDiff) * 30;
       const dayDiff = jdn - gregorianToJdn(py, pm, pd);
@@ -111,10 +125,7 @@ function sortOverrides(arr) {
 function deltaForMonth(hYear, hMonth, overrides = []) {
   let delta = 0;
   for (const ov of sortOverrides(overrides)) {
-    const cmp = compareHijri(
-      { year: hYear, month: hMonth },
-      { year: ov.hYear, month: ov.hMonth }
-    );
+    const cmp = compareHijri({ year: hYear, month: hMonth }, { year: ov.hYear, month: ov.hMonth });
     if (cmp >= 0) {
       const [y, m, d] = ov.gDate.split('-').map(Number);
       delta = gregorianToJdn(y, m, d) - islamicToJdnAstro(ov.hYear, ov.hMonth, 1);
@@ -133,8 +144,10 @@ function monthStartJdn(hYear, hMonth, overrides = []) {
 
 export function getHijriMonthLength(hYear, hMonth, overrides = []) {
   const next = addHijriMonths(Number(hYear), Number(hMonth), 1);
-  return monthStartJdn(next.year, next.month, overrides) -
-    monthStartJdn(Number(hYear), Number(hMonth), overrides);
+  return (
+    monthStartJdn(next.year, next.month, overrides) -
+    monthStartJdn(Number(hYear), Number(hMonth), overrides)
+  );
 }
 
 /** Convert Hijri (y,m,d) to Gregorian {year,month,day}. */
@@ -188,7 +201,7 @@ export function getHijriDisplay(gregorianDate, overrides = []) {
     const [y, m, d] = parts;
     const h = adjustedGregorianToIslamic(y, m, d, overrides);
     if (!h || !h.year || !h.month || !h.day) return '';
-    const monthName = HIJRI_MONTHS.find(x => x.value === h.month)?.name || '';
+    const monthName = HIJRI_MONTHS.find((x) => x.value === h.month)?.name || '';
     return `${h.day} ${monthName} ${h.year} AH`;
   } catch {
     return '';
@@ -198,9 +211,11 @@ export function getHijriDisplay(gregorianDate, overrides = []) {
 /** Gregorian date to Hijri {year,month,day}. */
 export function getHijriParts(gregorianDate, overrides = []) {
   try {
-    const [y, m, d] = (typeof gregorianDate === 'string'
-      ? gregorianDate : gregorianDate.toISOString().slice(0, 10)
-    ).split('-').map(Number);
+    const [y, m, d] = (
+      typeof gregorianDate === 'string' ? gregorianDate : gregorianDate.toISOString().slice(0, 10)
+    )
+      .split('-')
+      .map(Number);
     return adjustedGregorianToIslamic(y, m, d, overrides);
   } catch {
     return { year: 0, month: 0, day: 0 };
@@ -210,13 +225,18 @@ export function getHijriParts(gregorianDate, overrides = []) {
 /** Build display string from numeric components. */
 export function hijriDisplayFromParts(hDay, hMonth, hYear) {
   if (!hDay || !hMonth || !hYear) return '';
-  const monthName = HIJRI_MONTHS.find(m => m.value === Number(hMonth))?.name || '';
+  const monthName = HIJRI_MONTHS.find((m) => m.value === Number(hMonth))?.name || '';
   return `${hDay} ${monthName} ${hYear} AH`;
 }
 
 /** Today's Hijri {year,month,day} using the Australia/Sydney civil date and the active adjustment. */
 export function getTodayHijriParts(overrides = [], now = new Date()) {
-  const key = new Intl.DateTimeFormat('en-CA', { timeZone: 'Australia/Sydney', year: 'numeric', month: '2-digit', day: '2-digit' }).format(now);
+  const key = new Intl.DateTimeFormat('en-CA', {
+    timeZone: 'Australia/Sydney',
+    year: 'numeric',
+    month: '2-digit',
+    day: '2-digit'
+  }).format(now);
   return getHijriParts(key, overrides);
 }
 

@@ -22,8 +22,12 @@ function buildHarness({ env = {} } = {}) {
   app.use(createRestCorsMiddleware({ env }));
   app.use(express.json());
 
-  const readLimiter = rateLimit(restRateLimitOptions({ limit: REST_READ_LIMIT_MAX, windowMs: 60_000 }));
-  const writeLimiter = rateLimit(restRateLimitOptions({ limit: REST_WRITE_LIMIT_MAX, windowMs: 60_000 }));
+  const readLimiter = rateLimit(
+    restRateLimitOptions({ limit: REST_READ_LIMIT_MAX, windowMs: 60_000 })
+  );
+  const writeLimiter = rateLimit(
+    restRateLimitOptions({ limit: REST_WRITE_LIMIT_MAX, windowMs: 60_000 })
+  );
 
   app.get('/v1/events', readLimiter, (_req, res) => {
     handlerHits += 1;
@@ -47,13 +51,13 @@ function buildHarness({ env = {} } = {}) {
 
 async function withServer(app, fn) {
   const server = http.createServer(app);
-  await new Promise(resolve => server.listen(0, '127.0.0.1', resolve));
+  await new Promise((resolve) => server.listen(0, '127.0.0.1', resolve));
   const { port } = server.address();
   const baseUrl = `http://127.0.0.1:${port}`;
   try {
     await fn(baseUrl);
   } finally {
-    await new Promise(resolve => server.close(resolve));
+    await new Promise((resolve) => server.close(resolve));
   }
 }
 
@@ -75,7 +79,7 @@ test('allowedOriginsForEnv includes localhost only when FUNCTIONS_EMULATOR is tr
 
 test('CORS middleware allows MWA web origins, blocks disallowed origins on preflight and mutations, and permits originless calls', async () => {
   const { app, getHits } = buildHarness({ env: {} });
-  await withServer(app, async baseUrl => {
+  await withServer(app, async (baseUrl) => {
     for (const origin of [
       'https://muhammadiwelfare.org.au',
       'https://eventscalendar.muhammadiwelfare.org.au',
@@ -127,7 +131,11 @@ test('CORS middleware allows MWA web origins, blocks disallowed origins on prefl
       });
       assert.equal(badPatch.status, 403);
       assert.equal(badPatch.headers.get('access-control-allow-origin'), null);
-      assert.equal(getHits(), hitsBefore, 'Blocked cross-origin mutations must not reach route handlers');
+      assert.equal(
+        getHits(),
+        hitsBefore,
+        'Blocked cross-origin mutations must not reach route handlers'
+      );
 
       const passiveGet = await fetch(`${baseUrl}/v1/events`, {
         headers: { Origin: badOrigin }
@@ -152,7 +160,7 @@ test('CORS middleware allows MWA web origins, blocks disallowed origins on prefl
 
 test('CORS middleware allows localhost dev origins when FUNCTIONS_EMULATOR=true', async () => {
   const { app } = buildHarness({ env: { FUNCTIONS_EMULATOR: 'true' } });
-  await withServer(app, async baseUrl => {
+  await withServer(app, async (baseUrl) => {
     const res = await fetch(`${baseUrl}/v1/events`, {
       method: 'POST',
       headers: {
@@ -168,7 +176,7 @@ test('CORS middleware allows localhost dev origins when FUNCTIONS_EMULATOR=true'
 
 test('Route rate limiters enforce 60/min on GET routes and 15/min on POST/PATCH per client IP with HTTP 429', async () => {
   const { app, getHits } = buildHarness({ env: {} });
-  await withServer(app, async baseUrl => {
+  await withServer(app, async (baseUrl) => {
     for (let i = 0; i < REST_WRITE_LIMIT_MAX; i += 1) {
       const ok = await fetch(`${baseUrl}/v1/events/evt_1/status`, {
         method: 'PATCH',
@@ -193,7 +201,11 @@ test('Route rate limiters enforce 60/min on GET routes and 15/min on POST/PATCH 
     assert.equal(blockedWrite.status, 429);
     const writeBody = await blockedWrite.json();
     assert.match(writeBody.error, /Too many requests/i);
-    assert.equal(getHits(), hitsBeforeBlockedWrite, 'Rate-limited request must short-circuit before handler');
+    assert.equal(
+      getHits(),
+      hitsBeforeBlockedWrite,
+      'Rate-limited request must short-circuit before handler'
+    );
 
     // Independent client IP is unaffected
     const otherIpWrite = await fetch(`${baseUrl}/v1/events`, {
@@ -261,7 +273,7 @@ test('applyRestEventStatusDecision enforces audience/venue conflict parity, refr
     }
   };
   const FieldValue = { serverTimestamp: () => 'SERVER_TS' };
-  const sanitizeVisibility = v => (v === 'public' || v === 'private' ? v : null);
+  const sanitizeVisibility = (v) => (v === 'public' || v === 'private' ? v : null);
   const statuses = ['pending', 'confirmed', 'rejected', 'cancelled'];
   const admin = { uid: 'admin_1', email: 'admin@muhammadiwelfare.org.au' };
 
@@ -269,10 +281,10 @@ test('applyRestEventStatusDecision enforces audience/venue conflict parity, refr
     overlapArgs.push(args);
     return nextOverlaps;
   };
-  const refreshConflictNeighborhood = async changes => {
+  const refreshConflictNeighborhood = async (changes) => {
     refreshed.push(changes);
   };
-  const writeAudit = async entry => {
+  const writeAudit = async (entry) => {
     audits.push(entry);
   };
 
@@ -318,7 +330,7 @@ test('applyRestEventStatusDecision enforces audience/venue conflict parity, refr
       refreshConflictNeighborhood,
       writeAudit
     }),
-    err => {
+    (err) => {
       assert.equal(err instanceof HttpsError, true);
       assert.equal(mapRestHttpsErrorCode(err.code, { conflictOnPrecondition: true }), 409);
       return true;
@@ -363,7 +375,7 @@ test('applyRestEventStatusDecision enforces audience/venue conflict parity, refr
       refreshConflictNeighborhood,
       writeAudit
     }),
-    err => mapRestHttpsErrorCode(err.code, { conflictOnPrecondition: true }) === 400
+    (err) => mapRestHttpsErrorCode(err.code, { conflictOnPrecondition: true }) === 400
   );
   await assert.rejects(
     applyRestEventStatusDecision({
@@ -379,7 +391,7 @@ test('applyRestEventStatusDecision enforces audience/venue conflict parity, refr
       refreshConflictNeighborhood,
       writeAudit
     }),
-    err => mapRestHttpsErrorCode(err.code, { conflictOnPrecondition: true }) === 404
+    (err) => mapRestHttpsErrorCode(err.code, { conflictOnPrecondition: true }) === 404
   );
   assert.equal(mapRestHttpsErrorCode('resource-exhausted', { conflictOnPrecondition: true }), 429);
 });
