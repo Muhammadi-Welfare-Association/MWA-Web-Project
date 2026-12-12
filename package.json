@@ -19,7 +19,7 @@
     "test": "node --test scripts/setup-env.test.mjs && npm --prefix Website test && npm --prefix \"Centralised Calendar\" test && npm --prefix Website/functions test && npm --prefix \"Centralised Calendar/functions\" test"
   },
   "devDependencies": {
-    "@eslint/js": "^9.39.5",
+    "@eslint/js": "^10.0.1",
     "eslint": "^9.39.5",
     "eslint-config-prettier": "^10.2.0",
     "eslint-plugin-react": "^7.37.5",
