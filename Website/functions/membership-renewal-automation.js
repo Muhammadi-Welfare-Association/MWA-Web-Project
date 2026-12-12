@@ -4,6 +4,7 @@ const B=require('./membership-renewal-billing'),M=require('./community-identity'
 const SERVICE='membership-renewal-automation';
 const enabled=()=>process.env.MWA_MEMBERSHIP_RENEWALS_ENABLED==='true'&&process.env.MWA_MEMBERSHIP_RENEWAL_AUTOMATION_ENABLED==='true';
 const reasons={
+ 'standing-transition-review-required':'Review the issued annual bill, original admission, identity, suspension and actual receipt or pending-provider evidence before a standing change.',
  'renewal-payment-review-required':'Review renewal payment evidence and financial-year activation with an authorised financial officer.',
  'admission-review-required':'Review the original admission, category and membership status.',
  'identity-review-required':'Resolve the person, membership number or identity binding.',
@@ -44,7 +45,7 @@ async function member(db,membershipId,{now=Date.now(),targetYear=Fee.currentYear
 }
 async function run(db,options={}){
  if(!(options.enabled??enabled()))return {disabled:true};const clock=()=>options.now??Date.now(),batchSize=options.batchSize??25;if(!Number.isSafeInteger(batchSize)||batchSize<1||batchSize>50)M.fail(400,'Choose 1 to 50 renewal records per batch.');
- const now=clock(),year=Fee.currentYear(now)+1,quote=await db.runTransaction(tx=>Fees.renewalQuote(db,tx,{year})),today=Fee.sydneyDate(now);if(today<quote.window.opensOn||today>quote.window.renewalDueOn)return {closed:true};
+ const now=clock(),year=Fee.currentYear(now)+1,quote=await db.runTransaction(tx=>Fees.renewalQuote(db,tx,{year,now})),today=Fee.sydneyDate(now);if(today<quote.window.opensOn||today>quote.window.renewalDueOn)return {closed:true};
  const ref=db.doc('_membershipRenewalAutomation/'+year),lease=randomUUID(),claim=await db.runTransaction(async tx=>{const old=(await tx.get(ref)).data()||{};if(old.leaseUntil>clock())return null;tx.set(ref,{...old,targetYear:year,lease,leaseUntil:clock()+240000,startedAt:new Date(clock()).toISOString()});return {cursor:old.cursor||null,cycles:old.cycles||0};});if(!claim)return {busy:true};
  const counts={processed:0,issued:0,review:0,existing:0,skipped:0};
  try{

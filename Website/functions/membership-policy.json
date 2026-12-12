@@ -65,6 +65,9 @@
     "timeZone": "Australia/Sydney",
     "cessationAccrual": "stop-on-cessation",
     "nonpaymentCessationMonth": 10,
-    "nonpaymentCessationDay": 1
+    "nonpaymentCessationDay": 1,
+    "minimumNoticeCalendarMonths": 6,
+    "noticeDeadlineMonth": 2,
+    "noticeDeadlineDay": 1
   }
 }
