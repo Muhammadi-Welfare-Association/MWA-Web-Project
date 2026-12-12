@@ -51,10 +51,12 @@ async function session(db,who){
  if(!person.exists||person.data().mergedInto||owner.data()?.uid!==who.uid)M.fail(403,'Your profile needs assistance. Contact the Membership Secretary.');
  let projection=Model.membershipProjection(null,null,account.personId);
  if(memberships.size===1){
-  const doc=memberships.docs[0],record={...doc.data(),id:doc.id};
+  const doc=memberships.docs[0];let record={...doc.data(),id:doc.id};
   const decision=M.validId(record.admissionDecisionId)?await db.doc('_membershipDecisions/'+record.admissionDecisionId).get():null;
   const period=M.validId(record.currentPeriodId)?await db.doc('membershipPeriods/'+record.currentPeriodId).get():null;
-  projection=Model.membershipProjection(record,decision?.data(),account.personId,period?.data());
+  const renewal=Model.admissionVerified({...record,status:'active'},decision?.data(),account.personId)?await require('./membership-renewal-payments').status(db,who,record):null;
+  if(renewal?.rolledOver){record={...(await doc.ref.get()).data(),id:doc.id};const freshDecision=await db.doc('_membershipDecisions/'+record.admissionDecisionId).get(),freshPeriod=await db.doc('membershipPeriods/'+record.currentPeriodId).get();projection=Model.membershipProjection(record,freshDecision.data(),account.personId,freshPeriod.data());}else projection=Model.membershipProjection(record,decision?.data(),account.personId,period?.data());
+  if(renewal?.data)projection={...projection,renewalPayment:renewal.data,...(!projection.canReadMemberDetails?{action:'renew-existing-membership'}:{})};
   if(projection.canReadMemberDetails)projection={...projection,governance:await require('./membership-eligibility').own(db,record,{who}),renewal:await require('./membership-renewal').own(db,record,{who})};
   if(record.status==='ceased'){const reinstatement=await require('./membership-reinstatement').status(db,who,record);if(reinstatement)projection={...projection,action:'reinstate',reinstatement};}
  }

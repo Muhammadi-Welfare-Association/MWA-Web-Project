@@ -1,5 +1,7 @@
 {
   "indexes": [
+    {"collectionGroup":"membershipPeriods","queryScope":"COLLECTION","fields":[{"fieldPath":"feeSnapshot.purpose","order":"ASCENDING"},{"fieldPath":"startDate","order":"ASCENDING"},{"fieldPath":"paymentStatus","order":"ASCENDING"}]},
+    {"collectionGroup":"membershipPeriods","queryScope":"COLLECTION","fields":[{"fieldPath":"feeSnapshot.purpose","order":"ASCENDING"},{"fieldPath":"paymentStatus","order":"ASCENDING"}]},
     {"collectionGroup":"membershipPeriods","queryScope":"COLLECTION","fields":[{"fieldPath":"feeSnapshot.purpose","order":"ASCENDING"},{"fieldPath":"endDate","order":"ASCENDING"}]},
     {"collectionGroup":"_membershipNotificationOutbox","queryScope":"COLLECTION","fields":[{"fieldPath":"state","order":"ASCENDING"},{"fieldPath":"nextAttempt","order":"ASCENDING"}]},
     {"collectionGroup":"_membershipStripeEvents","queryScope":"COLLECTION","fields":[{"fieldPath":"status","order":"ASCENDING"},{"fieldPath":"nextAttemptAt","order":"ASCENDING"}]},

@@ -18,8 +18,8 @@ function assessment({record,decision,admitted,financialCurrent,review,sourceDige
  else{
   const dateProof=!!review&&M.validId(review.reviewedBy)&&Number.isFinite(Date.parse(review.reviewedAt))&&Date.parse(review.reviewedAt)<=now&&review.ordinaryTenureVerified===true&&validDate(review.ordinaryMemberSince)&&review.ordinaryMemberSince<=today&&(!day(record.joinedAt)||day(record.joinedAt)===review.ordinaryMemberSince)&&review.membershipId===record.id&&review.personId===record.personId&&review.admissionDecisionId===record.admissionDecisionId;
   const valid=dateProof&&typeof sourceDigest==='string'&&Fees.sydneyDate(Date.parse(review.reviewedAt))===today&&typeof review.allMoneyDuePaid==='boolean'&&typeof review.goodStandingConfirmed==='boolean'&&review.sourceDigest===sourceDigest&&review.asOfDate===today&&Date.parse(review.validUntil)>now;
-  const automaticStart=decision?.admissionType==='ordinary-payment-activation'&&day(record.joinedAt)===day(decision.createdAt)?day(decision.createdAt):null;
-  const reinstated=decision?.admissionType==='ordinary-reinstatement'?day(record.reinstatedAt):null;
+  const automaticStart=decision?.admissionType==='ordinary-payment-activation'&&day(record.joinedAt)===day(decision.createdAt)?day(decision.createdAt):decision?.admissionType==='ordinary-renewal-payment'&&M.validId(decision.originalAdmissionDecisionId)&&day(record.joinedAt)===day(decision.ordinaryTenureStart)?day(decision.ordinaryTenureStart):null;
+  const reinstated=['ordinary-reinstatement','ordinary-renewal-payment'].includes(decision?.admissionType)?day(record.reinstatedAt):null;
   const start=dateProof?review.ordinaryMemberSince:automaticStart;
   const voteDate=anniversary(start,1),continuousVoteDate=anniversary(reinstated,1);
   if(reinstated&&(!continuousVoteDate||today<continuousVoteDate))result.voting=tag('review_required','reinstatement-voting-tenure-unresolved');

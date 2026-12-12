@@ -122,6 +122,13 @@
           }
         },
         {
+          "source": "/api/my-mwa/renewal/payment/**",
+          "function": {
+            "functionId": "membershipPaymentApi",
+            "region": "australia-southeast1"
+          }
+        },
+        {
           "source": "/api/my-mwa/reinstatement/payment/**",
           "function": {
             "functionId": "membershipPaymentApi",

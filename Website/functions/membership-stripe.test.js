@@ -15,3 +15,5 @@ module.exports={fixture};
 test('payment evidence hashes ignore database map order while preserving array order and amounts',()=>{
  const {hash}=require('./membership-payment-evidence');assert.equal(hash({total:14000,period:{end:'2027-06-30',start:'2026-07-01'}}),hash({period:{start:'2026-07-01',end:'2027-06-30'},total:14000}));assert.notEqual(hash([1,2]),hash([2,1]));assert.notEqual(hash({total:14000}),hash({total:14001}));
 });
+
+test('expired unpaid checkout with a captured or processing intent cannot be classified safely unpaid',()=>{for(const state of ['processing','succeeded']){const {checkout,session}=fixture();session.status='expired';session.payment_status='unpaid';session.payment_intent.status=state;const result=S.verifySession(session,checkout);assert.equal(result.ready,false);assert.equal(result.expired,false);assert.equal(result.processing,true);}const {checkout,session}=fixture();session.status='expired';session.payment_status='unpaid';session.payment_intent.status='canceled';session.payment_intent.latest_charge=null;assert.equal(S.verifySession(session,checkout).expired,true);});

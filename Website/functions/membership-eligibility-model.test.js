@@ -21,3 +21,9 @@ test('review expiry and refresh follow Sydney midnight across daylight-saving bo
 test('expiry removes positive clearance but retains verified dates for an honest minimum-tenure countdown',()=>{
  const f=fixture();f.record.joinedAt='2026-03-12T01:00:00Z';f.decision.admissionType='reviewed-historical-admission';f.review={...f.review,ordinaryMemberSince:'2026-03-12',goodStandingSince:'2026-03-12',reviewedAt:'2026-12-11T01:00:00Z',asOfDate:'2026-12-11',validUntil:'2026-12-11T13:00:00Z'};const r=assess(f);assert.equal(r.voting.status,'not_yet_eligible');assert.deepEqual(r.voting.tenureRemaining,{months:3,days:0});assert.equal(r.officeHolding.status,'not_yet_eligible');assert.deepEqual(r.officeHolding.tenureRemaining,{months:15,days:0});
 });
+
+
+test('renewal carries original admission countdowns and cannot clear reinstatement tenure holds',()=>{
+ const now=Date.parse('2027-07-01T01:00:00Z'),record={id:'m',personId:'p',category:'ordinary',status:'active',joinedAt:'2026-07-01',admissionDecisionId:'renewal'},decision={state:'approved',category:'ordinary',admissionType:'ordinary-renewal-payment',membershipId:'m',personId:'p',originalAdmissionDecisionId:'original',ordinaryTenureStart:'2026-07-01'};
+ const a=require('./membership-eligibility-model').assessment({record,decision,admitted:true,financialCurrent:true,now});assert.equal(a.officeHolding.eligibleFrom,'2028-07-01');const reinstated=require('./membership-eligibility-model').assessment({record:{...record,reinstatedAt:'2027-06-01'},decision,admitted:true,financialCurrent:true,now});assert.equal(reinstated.voting.reason,'reinstatement-voting-tenure-unresolved');assert.equal(reinstated.officeHolding.eligibleFrom,'2029-06-01');
+});

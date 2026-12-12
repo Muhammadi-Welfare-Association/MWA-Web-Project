@@ -4,6 +4,7 @@ const B=require('./membership-renewal-billing'),M=require('./community-identity'
 const SERVICE='membership-renewal-automation';
 const enabled=()=>process.env.MWA_MEMBERSHIP_RENEWALS_ENABLED==='true'&&process.env.MWA_MEMBERSHIP_RENEWAL_AUTOMATION_ENABLED==='true';
 const reasons={
+ 'renewal-payment-review-required':'Review renewal payment evidence and financial-year activation with an authorised financial officer.',
  'admission-review-required':'Review the original admission, category and membership status.',
  'identity-review-required':'Resolve the person, membership number or identity binding.',
  'account-review-required':'Resolve the linked account identity hold.',

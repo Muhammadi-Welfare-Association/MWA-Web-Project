@@ -42,3 +42,11 @@ test('renewal forecasts are member-only and cannot display a joining charge or p
  const html=renderToStaticMarkup(React.createElement(module.exports.MembershipStatus,{data:member,uid:'u'}));assert.match(html,/1 April 2027/);assert.match(html,/90 calendar days/);assert.match(html,/No joining fee/);assert.doesNotMatch(html,/Pay renewal/);
  const hidden=renderToStaticMarkup(React.createElement(module.exports.MembershipStatus,{data:{...member,kind:'non-member',canReadMemberDetails:false},uid:'u'}));assert.doesNotMatch(hidden,/Annual renewal|90 calendar days/);
 });
+
+
+test('renewal payments stay own-account and early verified payment exposes no premature or non-member benefits',()=>{
+ const renewalPayment={status:'awaiting-payment',period:{label:'2027-2028',startDate:'2027-07-01',endDate:'2028-06-30'},annualFeeCents:14000,totalCents:14000,currency:'AUD',startsOn:'2027-07-01',paymentAvailable:true,methods:{stripe:true,manual:true}},member={kind:'member',canReadMemberDetails:true,membership:{membershipNumber:'0007',category:'ordinary',status:'active'},renewalPayment,benefits:[]};
+ assert.match(render(member),/Pay securely with Stripe/);assert.match(render(member),/Early payment leaves the current period unchanged/);const paid=render({...member,renewalPayment:{...renewalPayment,status:'paid-ahead'}});assert.match(paid,/renewal payment is verified/);assert.doesNotMatch(paid,/Pay securely with Stripe|Check Stripe payment status/);
+ const outsider=render({...member,kind:'non-member',canReadMemberDetails:false,action:'apply',benefits:[{id:'secret',title:'PRIVATE-BENEFIT'}]});assert.doesNotMatch(outsider,/Annual renewal|Pay securely with Stripe|PRIVATE-BENEFIT/);
+ const suspended=render({...member,kind:'non-member',canReadMemberDetails:false,action:'renew-existing-membership',benefits:[{id:'secret',title:'PRIVATE-BENEFIT'}]});assert.match(suspended,/Renew your existing membership/);assert.match(suspended,/Pay securely with Stripe/);assert.doesNotMatch(suspended,/Membership number: 0007|PRIVATE-BENEFIT|Your eligibility/);
+});

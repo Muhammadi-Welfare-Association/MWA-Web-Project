@@ -3,6 +3,7 @@ const {randomUUID}=require('node:crypto'),M=require('./community-identity'),Mode
 const definitions=Catalog.rules.filter(r=>r.adapter==='membership-renewal'),id=v=>M.validId(v)?v:M.fail(409,'Renewal notification source needs review.');
 async function context(db,tx,periodId,now){
  const period=(await tx.get(db.doc('membershipPeriods/'+id(periodId)))).data();if(!period||period.periodId!==periodId)return {reason:'period-proof-required'};const raw=(await tx.get(db.doc('memberships/'+id(period.membershipId)))).data(),member=raw?{...raw,membershipId:period.membershipId,id:period.membershipId}:null;if(!member)return {reason:'member-missing'};
+ const siblings=await tx.get(db.collection('memberships').where('personId','==',id(member.personId)).limit(2));if(siblings.size!==1||siblings.docs[0].id!==period.membershipId)return {reason:'identity-review-required'};
  const billing=M.validId(period.billingDecisionId)?(await tx.get(db.doc('_membershipDecisions/'+period.billingDecisionId))).data():null,eligible=Plan.eligibility(member,period,billing,{now});if(!eligible.eligible)return {reason:eligible.reason};
  const admission=M.validId(member.admissionDecisionId)?(await tx.get(db.doc('_membershipDecisions/'+member.admissionDecisionId))).data():null;if(!Model.admissionVerified(member,admission,member.personId))return {reason:'admission-review-required'};
  const fee=period.feeSnapshot,version=fee.feeVersionId===Fees.Policy.baseline.versionId?Fees.Policy.baseline:M.validId(fee.feeVersionId)?(await tx.get(db.doc('_membershipFeeVersions/'+fee.feeVersionId))).data():null;
