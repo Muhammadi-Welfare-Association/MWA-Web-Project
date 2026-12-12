@@ -11,6 +11,13 @@
       ],
       "rewrites": [
         {
+          "source": "/api/membership/exports",
+          "function": {
+            "functionId": "membershipExportApi",
+            "region": "australia-southeast1"
+          }
+        },
+        {
           "source": "/booking-response",
           "function": {
             "functionId": "bookingEmailAction",

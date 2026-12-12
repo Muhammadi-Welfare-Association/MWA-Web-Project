@@ -5,7 +5,37 @@ const M = require('./community-identity'),
   Dates = require('./membership-eligibility-model'),
   Daily = require('./membership-daily-settlement'),
   Model = require('./membership-daily-ledger-model');
+async function newCurrentCharge(db, tx, c, p, periodId) {
+  if (p.reinstatementAnnualFeeAtReadmission !== true) return false;
+  const statement = M.validId(p.reinstatementStatementId)
+      ? (await tx.get(db.doc('_membershipDuesStatements/' + p.reinstatementStatementId))).data()
+      : null,
+    line = statement?.lines?.find((v) => v.periodId === periodId),
+    proof = M.validId(p.billingDecisionId)
+      ? (await tx.get(db.doc('_membershipDecisions/' + p.billingDecisionId))).data()
+      : null;
+  if (
+    !statement ||
+    statement.membershipId !== c.memberRef.id ||
+    statement.personId !== c.member.personId ||
+    statement.currentPeriodId !== periodId ||
+    !line ||
+    line.existing !== false ||
+    line.expectedCents !== p.expectedCents ||
+    E.hash(line.feeSnapshot) !== E.hash(p.feeSnapshot) ||
+    proof?.admissionType !== 'reinstatement-current-year-fee' ||
+    proof.state !== 'fee-issued' ||
+    E.hash(proof.feeSnapshot) !== E.hash(p.feeSnapshot) ||
+    proof.statementId !== p.reinstatementStatementId ||
+    proof.periodId !== periodId ||
+    proof.membershipId !== c.memberRef.id ||
+    proof.personId !== c.member.personId
+  )
+    M.fail(409, 'The new current-year reinstatement charge needs source review.');
+  return true;
+}
 async function read(db, tx, c, p, periodId, now) {
+  if (await newCurrentCharge(db, tx, c, p, periodId)) return null;
   const rate = await Daily.rate(db, tx, p.feeSnapshot, { historical: true, now });
   if (!rate && !p.dailyReinstatementAssessment) return null;
   if (rate && !Daily.enabled()) M.fail(409, 'Daily late-fee collection awaits validation.');
@@ -204,4 +234,4 @@ async function verify(db, tx, c, p, periodId, now) {
     M.fail(409, 'The recorded daily dues remain unpaid or unwaived.');
   return value;
 }
-module.exports = { read, decorate, pieces, verify };
+module.exports = { read, decorate, pieces, verify, newCurrentCharge };

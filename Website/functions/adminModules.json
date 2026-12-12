@@ -118,7 +118,7 @@
     {
       "id": "membership-drive",
       "name": "Membership Management - recruitment",
-      "live": false
+      "live": true
     },
     {
       "id": "membership-approval",

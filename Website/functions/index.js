@@ -64,6 +64,26 @@ exports.galleryUploadApi = onRequest(
     }
   }
 );
+// Sensitive XLSX generation has no CMS, mailbox or provider secrets.
+exports.membershipExportApi = onRequest(
+  {
+    region: 'australia-southeast1',
+    memory: '1GiB',
+    maxInstances: 2,
+    concurrency: 1,
+    timeoutSeconds: 120
+  },
+  async (req, res) => {
+    if (req.path.replace(/\/$/, '') !== '/api/membership/exports')
+      return res.status(404).json({ error: 'Export action not found.' });
+    return require('./membership-api').handle(req, res, {
+      db,
+      getAuth,
+      origins,
+      allowExport: true
+    });
+  }
+);
 // Workbook parsing is isolated from CMS and mailbox secrets and has bounded upload memory.
 exports.membershipImportApi = onRequest(
   {

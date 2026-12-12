@@ -37,8 +37,9 @@ new Function('require', 'module', 'exports', result.outputFiles[0].text)(
   module,
   module.exports
 );
-test('assigned finance officers can discover their membership module while legacy/export-only grants cannot open it', () => {
+test('assigned finance officers can discover their membership module while legacy grants cannot open it', () => {
   for (const grants of [
+    ['membership-drive'],
     ['membership-election'],
     ['membership-finance'],
     ['membership-admin'],
@@ -58,7 +59,9 @@ test('assigned finance officers can discover their membership module while legac
           'membership-finance',
           'membership-admin',
           'membership-approval',
-          'membership-election'
+          'membership-election',
+          'membership-drive',
+          'membership-export'
         ].includes(v)
       )
     );

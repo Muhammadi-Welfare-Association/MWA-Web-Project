@@ -14,7 +14,8 @@ async function rate(db, tx, snapshot, { historical = false, now = Date.now() } =
       : M.validId(snapshot.feeVersionId)
         ? (await tx.get(db.doc('_membershipFeeVersions/' + snapshot.feeVersionId))).data()
         : null;
-  if (!v && !historical) M.fail(409, 'The original approved daily-rate evidence is missing.');
+  if (!v && (!historical || snapshot.feeVersionId !== 'reviewed-historical-fee'))
+    M.fail(409, 'The original approved daily-rate evidence is missing.');
   const n = v?.dailyLateFeeCents ?? 0;
   if (
     !Number.isSafeInteger(n) ||

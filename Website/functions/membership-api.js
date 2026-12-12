@@ -5,7 +5,16 @@ const { fail } = require('./community-identity');
 async function handle(
   req,
   res,
-  { db, getAuth, origins, allowImportUpload = false, allowPayments = false, stripe, paymentOptions }
+  {
+    db,
+    getAuth,
+    origins,
+    allowImportUpload = false,
+    allowPayments = false,
+    allowExport = false,
+    stripe,
+    paymentOptions
+  }
 ) {
   res.set('Cache-Control', 'no-store');
   res.set('X-Content-Type-Options', 'nosniff');
@@ -37,6 +46,30 @@ async function handle(
       fail(404, 'Use the dedicated membership import service.');
     if ((path.startsWith('/payments') || path.startsWith('/reinstatements')) && !allowPayments)
       fail(404, 'Use the dedicated membership payment service.');
+    if (path === '/exports' && !allowExport)
+      fail(404, 'Use the dedicated membership export service.');
+    if (path === '/exports' && req.method === 'POST')
+      return res.json(await require('./membership-export').generate(db, actor, req.body || {}));
+    if (path === '/profiles/preview' && req.method === 'POST')
+      return res.json(await require('./community-profile').preview(db, actor, req.body || {}));
+    if (path === '/profiles/commit' && req.method === 'POST')
+      return res.json(await require('./community-profile').commit(db, actor, req.body || {}));
+    if (path === '/benefits' && req.method === 'GET')
+      return res.json(await require('./membership-benefits').list(db, actor));
+    if (path === '/benefits' && req.method === 'POST')
+      return res.json(await require('./membership-benefits').save(db, actor, req.body || {}));
+    if (path === '/reports' && req.method === 'GET')
+      return res.json(
+        req.query?.scope === 'drive'
+          ? await require('./membership-drive').report(db, actor)
+          : await require('./membership-reports').report(db, actor, req.query?.scope)
+      );
+    if (path === '/drive/history' && req.method === 'GET')
+      return res.json(await require('./membership-drive').history(db, actor, req.query || {}));
+    if (path === '/drive' && req.method === 'GET')
+      return res.json(await require('./membership-drive').list(db, actor, req.query?.after));
+    if (path === '/drive/record' && req.method === 'POST')
+      return res.json(await require('./membership-drive').save(db, actor, req.body || {}));
     if (path === '/reinstatements' && req.method === 'GET')
       return res.json(
         await require('./membership-reinstatement').list(db, actor, req.query?.after)

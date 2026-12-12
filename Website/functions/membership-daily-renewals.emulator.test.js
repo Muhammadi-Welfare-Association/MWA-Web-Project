@@ -316,7 +316,11 @@ test(
       await db
         .doc('adminAllowlist/' + actor.token.email)
         .update({ modules: ['membership-finance', 'membership-approval'] });
-      async function reinstate(name, waive, online = false) {
+      async function reinstate(name, waive, online = false, year = 2027) {
+        const assessmentNow = Date.parse(`${year}-10-10T01:00:00Z`);
+        await db
+          .doc('membershipFeeSchedules/2027')
+          .set({ effectiveFromYear: 2027, versionId: 'daily-2027' });
         const person = await seed(name);
         await cash(person, 0, 'partial', '50.00', '2027-08-01');
         const priorId = E.hash([person.membershipId, 2026]),
@@ -344,7 +348,12 @@ test(
           .doc('memberships/' + person.membershipId)
           .update({ status: 'ceased', admissionDecisionId: cessation });
         if (waive) {
-          const q = await D.waiverPreview(db, actor, { periodId: person.periodId }, { now: riNow });
+          const q = await D.waiverPreview(
+            db,
+            actor,
+            { periodId: person.periodId },
+            { now: assessmentNow }
+          );
           const recorded = await D.recordWaiver(
             db,
             actor,
@@ -357,7 +366,7 @@ test(
               notes: 'EC waived only late fees.',
               operationId: 'ri-waiver-' + name
             },
-            { now: riNow }
+            { now: assessmentNow }
           );
           assert.equal(recorded.clearance.reviewRequired, true);
         }
@@ -365,18 +374,19 @@ test(
             db,
             person.who,
             { explanation: 'Please restore my membership after clearing recorded dues.' },
-            { enabled: true, now: riNow }
+            { enabled: true, now: assessmentNow }
           ),
           q = await RI.preview(
             db,
             actor,
             { requestId: req.requestId, revision: 1 },
-            { now: riNow }
+            { now: assessmentNow }
           );
-        assert.equal(q.statement.membershipFeeCents, 9000);
+        const extra = year > 2027 ? 14000 : 0;
+        assert.equal(q.statement.membershipFeeCents, 9000 + extra);
         assert.equal(q.statement.lateFeeCents, 6100);
         assert.equal(q.statement.waivedLateFeeCents, waive ? 6100 : 0);
-        assert.equal(q.statement.totalCents, waive ? 9000 : 15100);
+        assert.equal(q.statement.totalCents, (waive ? 9000 : 15100) + extra);
         await RI.issue(
           db,
           actor,
@@ -389,7 +399,7 @@ test(
               'Checked original annual fee, prior receipts, capped daily rate and EC evidence.',
             operationId: 'issue-' + name
           },
-          { enabled: true, now: riNow }
+          { enabled: true, now: assessmentNow }
         );
         const payment = {
           applicationId: 'ri_' + req.requestId,
@@ -400,9 +410,9 @@ test(
             {
               method: 'cash',
               reference: 'RI-' + name,
-              sourceTotal: waive ? '90.00' : '151.00',
-              allocation: waive ? '90.00' : '151.00',
-              receivedDate: '2027-10-10'
+              sourceTotal: (((waive ? 9000 : 15100) + extra) / 100).toFixed(2),
+              allocation: (((waive ? 9000 : 15100) + extra) / 100).toFixed(2),
+              receivedDate: `${year}-10-10`
             }
           ]
         };
@@ -445,7 +455,7 @@ test(
                         currency: 'aud',
                         amount: 15100,
                         payment_intent: 'pi_' + name,
-                        created: Math.floor(riNow / 1000)
+                        created: Math.floor(assessmentNow / 1000)
                       }
                     }
                   };
@@ -459,10 +469,13 @@ test(
             db,
             person.who,
             sdk,
-            { enabled: true, mode: 'test', allowTestActivation: true, now: riNow }
+            { enabled: true, mode: 'test', allowTestActivation: true, now: assessmentNow }
           );
         } else
-          paymentResult = await P.verifyManual(db, actor, payment, { enabled: true, now: riNow });
+          paymentResult = await P.verifyManual(db, actor, payment, {
+            enabled: true,
+            now: assessmentNow
+          });
         assert.equal(paymentResult.activated, false);
         assert.equal(
           (await db.doc('memberships/' + person.membershipId).get()).data().status,
@@ -477,11 +490,21 @@ test(
             approved: true,
             notes: 'Explanation, history and all paid or EC-waived dues verified.'
           },
-          { enabled: true, now: riNow }
+          { enabled: true, now: assessmentNow }
         );
         const restored = (await db.doc('memberships/' + person.membershipId).get()).data(),
           period = (await db.doc('membershipPeriods/' + person.periodId).get()).data();
         assert.equal(restored.status, 'active');
+        if (year > 2027) {
+          const current = (
+            await db.doc('membershipPeriods/' + E.hash([person.membershipId, year])).get()
+          ).data();
+          assert.equal(current.reinstatementAnnualFeeAtReadmission, true);
+          assert.equal(current.expectedCents, 14000);
+          assert.equal(current.verifiedPaidCents, 14000);
+          assert.equal(current.assessedLateFeeCents || 0, 0);
+          assert.equal(restored.currentPeriodId, E.hash([person.membershipId, year]));
+        }
         assert.equal(restored.joinedAt, person.member.joinedAt);
         assert.equal(
           (await db.doc('_communityPersonAccounts/' + person.personId).get()).data().uid,
@@ -504,6 +527,7 @@ test(
       await reinstate('ri-paid', false);
       await reinstate('ri-waived', true);
       await reinstate('ri-card', false, true);
+      await reinstate('ri-next-year', false, false, 2028);
       const Standing = require('./membership-standing-automation'),
         stand = await seed('standing'),
         { suspensionDecisionId: standOld, ...standMember } = stand.member;

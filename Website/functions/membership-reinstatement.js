@@ -138,6 +138,13 @@ async function requestContext(db, tx, requestId, { now = Date.now() } = {}) {
   return { ...c, ref, app };
 }
 async function paidEvidence(db, tx, c, p, periodId, now = Date.now()) {
+  const newCurrent = await require('./membership-daily-reinstatement').newCurrentCharge(
+    db,
+    tx,
+    c,
+    p,
+    periodId
+  );
   if (p.dailyReinstatementAssessment) {
     await require('./membership-daily-reinstatement').verify(db, tx, c, p, periodId, now);
     return;
@@ -146,7 +153,7 @@ async function paidEvidence(db, tx, c, p, periodId, now = Date.now()) {
     historical: true,
     now
   });
-  if (rate) {
+  if (rate && !newCurrent) {
     const value = await require('./membership-daily-reinstatement').read(
       db,
       tx,
@@ -521,6 +528,7 @@ function settle(db, tx, c, allocationIds, actorUid, now, details) {
       billingDecisionId = E.hash(['reinstatement-fee-issued', c.app.statementId, line.periodId]);
       tx.create(db.doc('_membershipDecisions/' + billingDecisionId), {
         state: 'fee-issued',
+        admissionType: 'reinstatement-current-year-fee',
         category: 'ordinary',
         membershipId: c.memberRef.id,
         personId: c.member.personId,
@@ -548,6 +556,7 @@ function settle(db, tx, c, allocationIds, actorUid, now, details) {
         reinstatementPaymentAllocationIds: allocationIds,
         reinstatementAllocationIds: [...(line.previousReinstatementAllocationIds || []), ...ids],
         reinstatementStatementId: c.app.statementId,
+        ...(!line.existing ? { reinstatementAnnualFeeAtReadmission: true } : {}),
         ...(assessment
           ? {
               dailyReinstatementAssessment: assessment,

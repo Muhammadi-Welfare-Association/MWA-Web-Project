@@ -5,7 +5,7 @@ const M = require('./community-identity'),
   Dates = require('./membership-eligibility-model'),
   Fee = require('./membership-fees-model'),
   Member = require('./my-mwa-model');
-const stages = ['prospect', 'contacted', 'interested', 'follow-up', 'closed'];
+const { stages } = require('./membership-drive-catalog.json');
 function clean(input, { now = Date.now() } = {}) {
   if (
     !M.validId(input?.personId) ||
@@ -107,7 +107,40 @@ async function identity(db, reader, personId) {
       else identityHold = true;
     } else if (m.status !== 'ceased') identityHold = true;
   }
+  const owner = (await reader.get(db.doc('_communityPersonAccounts/' + personId))).data();
+  if (owner) {
+    const account = M.validId(owner.uid)
+      ? (await reader.get(db.doc('_communityAccountLinks/' + owner.uid))).data()
+      : null;
+    if (
+      !account ||
+      account.status !== 'active' ||
+      account.personId !== personId ||
+      account.identityAssistancePending === true
+    )
+      identityHold = true;
+  }
   return { person, converted, identityHold };
+}
+async function sealed(db, tx, personId, value, now = Date.now()) {
+  if (
+    !M.validId(value?.lastEventId) ||
+    value.personId !== personId ||
+    !Number.isSafeInteger(value.revision) ||
+    value.revision < 1 ||
+    !Number.isFinite(Date.parse(value.updatedAt)) ||
+    Date.parse(value.updatedAt) > now + 60000
+  )
+    return false;
+  const event = (
+    await tx.get(db.doc('membershipRecruitment/' + personId + '/history/' + value.lastEventId))
+  ).data();
+  return (
+    !!event &&
+    E.hash(event.after) === E.hash(value) &&
+    event.recordedAt === value.updatedAt &&
+    M.validId(event.actorUid)
+  );
 }
 async function save(
   db,
@@ -131,6 +164,8 @@ async function save(
     }
     const before = (await tx.get(ref)).data() || { revision: 0, stage: 'prospect' },
       identityState = await identity(db, tx, value.personId);
+    if (before.revision > 0 && !(await sealed(db, tx, value.personId, before, now)))
+      M.fail(409, 'Recruitment consent history needs assisted review.');
     if ((before.revision || 0) !== value.revision)
       M.fail(
         409,
@@ -148,6 +183,16 @@ async function save(
       after = {
         ...before,
         personId: value.personId,
+        lastEventId: history.id,
+        createdAt: before.createdAt || at,
+        startedAsNonMember:
+          before.startedAsNonMember ?? (!identityState.converted && !identityState.identityHold),
+        everConsented:
+          before.everConsented === true ||
+          (value.action === 'consent' &&
+            value.consentStatus === 'consented' &&
+            !identityState.converted &&
+            !identityState.identityHold),
         revision: value.revision + 1,
         updatedAt: at,
         updatedBy: actor.uid,
@@ -168,7 +213,15 @@ async function save(
       },
       result = { personId: value.personId, revision: after.revision };
     tx.set(ref, after);
-    tx.create(history, { fingerprint, before, after, result, actorUid: actor.uid, recordedAt: at });
+    tx.create(history, {
+      action: value.action,
+      fingerprint,
+      before,
+      after,
+      result,
+      actorUid: actor.uid,
+      recordedAt: at
+    });
     tx.create(db.collection('auditLog').doc(), {
       module: 'membership',
       action: 'membership.recruitment_' + value.action + '_recorded',
@@ -179,7 +232,7 @@ async function save(
     return { ...result, replayed: false };
   });
 }
-async function list(db, actor, after = '') {
+async function list(db, actor, after = '', { now = Date.now() } = {}) {
   await Store.requireAccess(db, actor, ['membership-drive']);
   if (after && !M.validId(after)) M.fail(400, 'Reload the recruitment list.');
   return db.runTransaction(async (tx) => {
@@ -197,18 +250,26 @@ async function list(db, actor, after = '') {
         if (e.status !== 409) throw e;
         state = { person: {}, converted: false, identityHold: true };
       }
-      const allowed = contactAllowed(v, state.person, state);
+      const verified = await sealed(db, tx, d.id, v, now),
+        allowed = verified && contactAllowed(v, state.person, state);
       items.push({
         personId: d.id,
         revision: v.revision,
         name: [state.person.profile?.firstName, state.person.profile?.lastName]
           .filter(Boolean)
           .join(' '),
-        consentStatus: v.consentStatus || 'not-recorded',
-        stage: state.converted ? 'converted' : v.stage,
-        converted: state.converted,
+        consentStatus: verified ? v.consentStatus || 'not-recorded' : 'review-required',
+        stage: !verified
+          ? 'review-required'
+          : state.converted
+            ? v.startedAsNonMember === true && v.everConsented === true
+              ? 'converted'
+              : 'already-member'
+            : v.stage,
+        converted:
+          verified && state.converted && v.startedAsNonMember === true && v.everConsented === true,
         contactAllowed: allowed,
-        reviewRequired: state.identityHold,
+        reviewRequired: !verified || state.identityHold,
         followUpOn: allowed ? v.followUpOn : null,
         ...(allowed
           ? {
@@ -223,7 +284,7 @@ async function list(db, actor, after = '') {
       action: 'membership.recruitment_viewed',
       userId: actor.uid,
       count: items.length,
-      timestamp: new Date().toISOString()
+      timestamp: new Date(now).toISOString()
     });
     return {
       items,
@@ -233,4 +294,154 @@ async function list(db, actor, after = '') {
     };
   });
 }
-module.exports = { stages, clean, contactAllowed, save, list };
+async function history(db, actor, { personId, after } = {}) {
+  await Store.requireAccess(db, actor, ['membership-drive']);
+  if (!M.validId(personId) || (after && !M.validId(after)))
+    M.fail(400, 'Choose a valid recruitment case.');
+  return db.runTransaction(async (tx) => {
+    await Store.requireAccess(db, actor, ['membership-drive'], tx);
+    let q = db
+      .collection('membershipRecruitment/' + personId + '/history')
+      .orderBy('recordedAt', 'desc');
+    if (after) {
+      const cursor = await tx.get(
+        db.doc('membershipRecruitment/' + personId + '/history/' + after)
+      );
+      if (!cursor.exists) M.fail(409, 'Reload recruitment history.');
+      q = q.startAfter(cursor);
+    }
+    const rows = await tx.get(q.limit(51)),
+      items = rows.docs.slice(0, 50).map((d) => {
+        const v = d.data(),
+          a = v.after || {};
+        return {
+          eventId: d.id,
+          recordedAt: v.recordedAt,
+          revision: a.revision,
+          consentStatus: a.consentStatus,
+          stage: a.stage,
+          followUpOn: a.followUpOn || null,
+          action: v.action || 'record',
+          notes: v.action === 'progress' ? a.lastNote || '' : '',
+          consentReference: a.sourceReference || ''
+        };
+      });
+    tx.create(db.collection('auditLog').doc(), {
+      module: 'membership',
+      action: 'membership.recruitment_history_viewed',
+      userId: actor.uid,
+      personId,
+      count: items.length,
+      timestamp: new Date().toISOString()
+    });
+    return { items, next: rows.size > 50 ? rows.docs[49].id : null };
+  });
+}
+async function report(db, actor, { now = Date.now() } = {}) {
+  await Store.requireAccess(db, actor, ['membership-drive']);
+  return db.runTransaction(async (tx) => {
+    await Store.requireAccess(db, actor, ['membership-drive'], tx);
+    const rows = await tx.get(
+      db.collection('membershipRecruitment').orderBy('__name__').limit(2001)
+    );
+    if (rows.size > 2000)
+      M.fail(422, 'A paginated recruitment report is required; no partial totals returned.');
+    let consentedProspects = 0,
+      converted = 0,
+      contactAllowedCount = 0,
+      reviewRequired = 0;
+    const stages = {};
+    for (const d of rows.docs) {
+      const v = d.data();
+      let state;
+      try {
+        state = await identity(db, tx, d.id);
+      } catch (e) {
+        if (e.status !== 409) throw e;
+        reviewRequired++;
+        continue;
+      }
+      if (!(await sealed(db, tx, d.id, v, now)) || state.identityHold) {
+        reviewRequired++;
+        continue;
+      }
+      if (v.startedAsNonMember === true && v.everConsented === true) {
+        consentedProspects++;
+        if (state.converted) converted++;
+      }
+      if (contactAllowed(v, state.person, state)) contactAllowedCount++;
+      const stage = state.converted ? 'converted' : v.stage;
+      stages[stage] = (stages[stage] || 0) + 1;
+    }
+    tx.create(db.collection('auditLog').doc(), {
+      module: 'membership',
+      action: 'membership.recruitment_report_viewed',
+      userId: actor.uid,
+      timestamp: new Date(now).toISOString()
+    });
+    return {
+      scope: 'drive',
+      asOf: new Date(now).toISOString(),
+      caseCount: rows.size,
+      consentedProspects,
+      converted,
+      contactAllowedCount,
+      reviewRequired,
+      stages,
+      conversionRate: consentedProspects ? converted / consentedProspects : null,
+      sendingEnabled: false,
+      denominator:
+        'Conversions divided by distinct source-verified cases that began as nonmembers with recorded adult recruitment consent. Existing members and unverified cases are excluded.'
+    };
+  });
+}
+async function outreach(db, actor, { now = Date.now() } = {}) {
+  return db.runTransaction(async (tx) => {
+    await Store.requireAccess(db, actor, ['membership-export', 'membership-drive'], tx);
+    const rows = await tx.get(
+      db.collection('membershipRecruitment').orderBy('__name__').limit(2001)
+    );
+    if (rows.size > 2000)
+      M.fail(422, 'A paginated outreach export is required; no partial contacts returned.');
+    const items = [],
+      candidates = [],
+      frequency = new Map();
+    for (const d of rows.docs) {
+      const v = d.data();
+      let state;
+      try {
+        state = await identity(db, tx, d.id);
+      } catch (e) {
+        if (e.status === 409) continue;
+        throw e;
+      }
+      const profile = state.person.profile || {},
+        allKeys = [M.email(profile.email), M.mobile(profile.mobile)].filter(Boolean);
+      allKeys.forEach((k) => frequency.set(k, (frequency.get(k) || 0) + 1));
+      if (!(await sealed(db, tx, d.id, v, now)) || !contactAllowed(v, state.person, state))
+        continue;
+      const email = v.channels.includes('email') ? M.email(profile.email) : '',
+        mobile = v.channels.includes('phone') ? M.mobile(profile.mobile) : '';
+      candidates.push({
+        id: d.id,
+        data: {
+          personId: d.id,
+          firstName: profile.firstName || '',
+          lastName: profile.lastName || '',
+          email: email || '',
+          mobile: mobile || '',
+          consentOn: v.consentOn,
+          stage: v.stage,
+          followUpOn: v.followUpOn || ''
+        }
+      });
+    }
+    for (const item of candidates) {
+      if ([item.data.email, item.data.mobile].filter(Boolean).some((k) => frequency.get(k) > 1))
+        continue;
+      items.push(item);
+    }
+    return { items, asOf: rows.readTime?.toDate?.().toISOString() || new Date(now).toISOString() };
+  });
+}
+module.exports = { outreach, report, stages, clean, contactAllowed, save, list, history };

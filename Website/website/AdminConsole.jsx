@@ -62,7 +62,9 @@ export const adminModules = [
       'membership-community',
       'membership-approval',
       'membership-finance',
-      'membership-election'
+      'membership-election',
+      'membership-drive',
+      'membership-export'
     ],
     name: 'Membership Management',
     icon: Users,

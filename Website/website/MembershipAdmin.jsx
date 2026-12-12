@@ -10,6 +10,11 @@ import MembershipImportStaging from './MembershipImportStaging.jsx';
 import MembershipHistoricalAdmissions from './MembershipHistoricalAdmissions.jsx';
 import importSchema from '../functions/membership-import-schema.json';
 import MembershipFees from './MembershipFees.jsx';
+import MembershipDrive from './MembershipDrive.jsx';
+import MembershipBenefits from './MembershipBenefits.jsx';
+import MembershipExport from './MembershipExport.jsx';
+import MembershipReports from './MembershipReports.jsx';
+import MembershipProfileCorrection from './MembershipProfileCorrection.jsx';
 import MembershipPayments from './MembershipPayments.jsx';
 import MembershipReinstatements from './MembershipReinstatements.jsx';
 import MembershipElection from './MembershipElection.jsx';
@@ -45,7 +50,9 @@ export default function MembershipAdmin() {
     register = session.isAdmin && session.canAccess('membership-admin'),
     approval = session.isAdmin && session.canAccess('membership-approval'),
     finance = session.isAdmin && session.canAccess('membership-finance'),
-    election = session.isAdmin && session.canAccess('membership-election');
+    election = session.isAdmin && session.canAccess('membership-election'),
+    drive = session.isAdmin && session.canAccess('membership-drive'),
+    exporter = session.isAdmin && session.canAccess('membership-export');
   const [tab, setTab] = useState(
       community
         ? 'community'
@@ -55,7 +62,11 @@ export default function MembershipAdmin() {
             ? 'applications'
             : finance
               ? 'fees'
-              : 'election'
+              : drive
+                ? 'drive'
+                : exporter
+                  ? 'exports'
+                  : 'election'
     ),
     [items, setItems] = useState([]),
     [next, setNext] = useState(null),
@@ -83,7 +94,7 @@ export default function MembershipAdmin() {
       generation.current++;
       request.current?.abort();
     };
-  }, [session.user?.uid, community, register, approval, finance, election]);
+  }, [session.user?.uid, community, register, approval, finance, election, drive, exporter]);
   useEffect(() => {
     if (
       (tab === 'community' && !community) ||
@@ -224,7 +235,7 @@ export default function MembershipAdmin() {
       setTimeout(() => URL.revokeObjectURL(url), 1000);
     });
   }
-  const allowed = community || register || approval || finance || election;
+  const allowed = community || register || approval || finance || election || drive || exporter;
   return (
     <section className="membership-admin admin-console">
       <AdminBackButton />
@@ -245,10 +256,14 @@ export default function MembershipAdmin() {
               [register || approval, 'applications', 'Applications & referrals'],
               [community, 'claims', 'Identity assistance'],
               [finance, 'fees', 'Membership fees'],
+              [finance, 'benefits', 'Membership benefits'],
               [finance, 'payments', 'Payments & activation'],
               [finance, 'reinstatements', 'Reinstatements'],
               [finance && approval, 'eligibility', 'Eligibility reviews'],
-              [election, 'election', 'Election eligibility & history']
+              [election, 'election', 'Election eligibility & history'],
+              [drive, 'drive', 'Membership Drive'],
+              [exporter, 'exports', 'Exports'],
+              [register || finance || drive, 'reports', 'Reports']
             ]
               .filter(([show]) => show)
               .map(([, id, label]) => (
@@ -269,6 +284,21 @@ export default function MembershipAdmin() {
                 </button>
               ))}
           </nav>
+          {tab === 'reports' && (register || finance || drive) && (
+            <MembershipReports
+              key={[session.user?.uid, register, finance, drive].join(':')}
+              request={api}
+              scopes={[
+                ...(register ? ['membership'] : []),
+                ...(finance ? ['finance'] : []),
+                ...(drive ? ['drive'] : [])
+              ]}
+            />
+          )}
+          {tab === 'exports' && exporter && (
+            <MembershipExport key={session.user?.uid} request={api} />
+          )}
+          {tab === 'drive' && drive && <MembershipDrive key={session.user?.uid} request={api} />}
           {tab === 'election' && election && (
             <MembershipElection key={session.user?.uid} request={api} />
           )}
@@ -290,6 +320,9 @@ export default function MembershipAdmin() {
           )}
           {tab === 'payments' && finance && (
             <MembershipPayments key={session.user?.uid} request={api} />
+          )}
+          {tab === 'benefits' && finance && (
+            <MembershipBenefits key={session.user?.uid} request={api} />
           )}
           {tab === 'fees' && finance && <MembershipFees key={session.user?.uid} request={api} />}
           {tab === 'claims' && community && (
@@ -356,7 +389,14 @@ export default function MembershipAdmin() {
                         <td>{p.profile?.email || '—'}</td>
                         <td>{p.profile?.mobile || '—'}</td>
                         <td>{p.profile?.suburb || '—'}</td>
-                        <td>{p.personId}</td>
+                        <td>
+                          {p.personId}
+                          <MembershipProfileCorrection
+                            personId={p.personId}
+                            request={api}
+                            onSaved={() => setReload((n) => n + 1)}
+                          />
+                        </td>
                       </tr>
                     ))}
                   </tbody>

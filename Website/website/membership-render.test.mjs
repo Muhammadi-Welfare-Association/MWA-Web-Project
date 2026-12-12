@@ -44,7 +44,7 @@ new Function('require', 'module', 'exports', bundle.outputFiles[0].text)(
   module.exports
 );
 test('membership screen requires explicit grants; legacy members and finance/export alone see no directory controls', () => {
-  for (const grants of [[], ['members'], ['membership-export']]) {
+  for (const grants of [[], ['members']]) {
     globalThis.__membershipSession = { isAdmin: true, canAccess: (id) => grants.includes(id) };
     const html = renderToStaticMarkup(React.createElement(module.exports.default));
     assert.match(html, /do not have assigned membership access/);
@@ -103,5 +103,24 @@ test('election-only reviewers see standing history without membership finances o
     html,
     /Membership fees|Payments &amp; activation|Save person|Community people|Historical admissions/
   );
+  delete globalThis.__membershipSession;
+});
+
+test('drive-only administrators see recruitment without directory or financial controls', () => {
+  globalThis.__membershipSession = { isAdmin: true, canAccess: (id) => id === 'membership-drive' };
+  const html = renderToStaticMarkup(React.createElement(module.exports.default));
+  assert.match(html, /Membership Drive/);
+  assert.doesNotMatch(
+    html,
+    /Save person|Annual membership fee|Membership fees|Payments &amp; activation/
+  );
+  delete globalThis.__membershipSession;
+});
+
+test('export-only grants expose the export form without directory or finance controls', () => {
+  globalThis.__membershipSession = { isAdmin: true, canAccess: (id) => id === 'membership-export' };
+  const html = renderToStaticMarkup(React.createElement(module.exports.default));
+  assert.match(html, /Membership exports/);
+  assert.doesNotMatch(html, /Save person|Membership fees|Save approved benefits/);
   delete globalThis.__membershipSession;
 });

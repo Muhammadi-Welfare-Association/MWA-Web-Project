@@ -78,7 +78,11 @@ export function MembershipStatus({ data, uid, onSubmitted }) {
           {data.benefits?.length > 0 && (
             <section aria-label="Your eligible membership benefits">
               {data.benefits.map((benefit) => (
-                <p key={benefit.id}>{benefit.title}</p>
+                <article key={benefit.id}>
+                  <h4>{benefit.title}</h4>
+                  <p>{benefit.description}</p>
+                  {benefit.url && <a href={benefit.url}>View benefit</a>}
+                </article>
               ))}
             </section>
           )}

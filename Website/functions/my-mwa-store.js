@@ -210,6 +210,7 @@ async function session(db, who) {
       projection = {
         ...projection,
         governance: await require('./membership-eligibility').own(db, record, { who }),
+        benefits: await require('./membership-benefits').own(db, record, { who }),
         renewal: await require('./membership-renewal').own(db, record, { who })
       };
     if (record.status === 'ceased') {

@@ -206,3 +206,74 @@ test('manual previews and EC waiver actions require protected financial authorit
       assert.equal(e.res.code, 403);
     }
 });
+
+test('recruitment endpoints require their explicit drive grant', async () => {
+  for (const modules of [
+    [],
+    ['members'],
+    ['membership-admin'],
+    ['membership-finance'],
+    ['membership-community']
+  ])
+    for (const path of ['/drive', '/drive/history', '/drive/record']) {
+      const e = env(modules);
+      e.req.path = '/api/membership' + path;
+      if (path.endsWith('record')) {
+        e.req.method = 'POST';
+        e.req.body = {};
+      }
+      await handle(e.req, e.res, e.options);
+      assert.equal(e.res.code, 403);
+    }
+});
+
+test('exports are isolated from CMS; benefits and sensitive exports never inherit other modules', async () => {
+  const isolated = env(['membership-export']);
+  isolated.req.path = '/api/membership/exports';
+  isolated.req.method = 'POST';
+  await handle(isolated.req, isolated.res, isolated.options);
+  assert.equal(isolated.res.code, 404);
+  for (const modules of [
+    [],
+    ['members'],
+    ['membership-admin'],
+    ['membership-community'],
+    ['membership-drive'],
+    ['tools-automation']
+  ])
+    for (const path of ['/benefits', '/exports']) {
+      const e = env(modules);
+      e.options.allowExport = true;
+      e.req.path = '/api/membership' + path;
+      if (path === '/exports') {
+        e.req.method = 'POST';
+        e.req.body = { scope: 'complete', confirmed: true, purpose: 'Audit' };
+      }
+      await handle(e.req, e.res, e.options);
+      assert.equal(e.res.code, 403);
+    }
+});
+
+test('report scopes require the corresponding grant and never inherit Tools or other membership scopes', async () => {
+  for (const [scope, allowed] of [
+    ['membership', 'membership-admin'],
+    ['finance', 'membership-finance'],
+    ['drive', 'membership-drive']
+  ])
+    for (const modules of [
+      [],
+      ['members'],
+      ['tools-automation'],
+      ['membership-community'],
+      ['membership-export'],
+      ...[['membership-admin'], ['membership-drive'], ['membership-finance']].filter(
+        (v) => !v.includes(allowed)
+      )
+    ]) {
+      const e = env(modules);
+      e.req.path = '/api/membership/reports';
+      e.req.query = { scope };
+      await handle(e.req, e.res, e.options);
+      assert.equal(e.res.code, 403);
+    }
+});
