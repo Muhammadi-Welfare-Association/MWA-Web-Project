@@ -3,6 +3,16 @@
 
 # MWA Web Project — Codex / Copilot handover
 
+## Newer main integration and gateway hardening — Node 22 locally verified; CI/CodeQL pending
+
+- Verified b66338c462ce8be7b3d15ad93529657954aec344 was committed/pushed to feature/123-membership-completion with the 689-pass checkpoint and canonical handover; feature working tree was clean before the next merge. Updated DRAFT PR #127 title/body through the authorised signed-in browser after connector update returned 403. Browser verified the 689/93, 540 browser cases, security and remaining-work sections were saved. PR remains unmerged; no reviewer communication/alert dismissal/production action.
+- Main advanced to 80487da (Cloud Functions/Admin SDKs, Express and CI action upgrades) after 36acd02 (trusted GFE IP and sharded OTP rate limiting). Merged main INTO feature only. Three conflicts: canonical handover, Website/functions package and lock. Preserved both handover histories; retained all membership scripts and ExcelJS/yauzl dependencies while adopting main's firebase-admin 14.6/firebase-functions 7.4 ranges and Calendar Express 5.3 baseline. Regenerated the combined Website lock from main's lock in an isolated scratch directory. Main's newer CI action versions and the feature's additional Auth emulator step are both retained. All conflicts marked resolved; the accompanying feature merge commit records the verified integration.
+- GitHub CodeQL alert 16 points to community-identity.hash with a source named passwordOptions in my-mwa-api. Inspected the actual paths: the gateway sends the raw password only to Firebase's managed verifier; SHA-256 keys are contact/network lookup/rate identifiers, not a password store. Replaced the broad configuration spread with explicit allowlisted gatewayConfig fields (apiKey/enabled/fetchImpl) and independently derived trusted network input using main's extractClientIp helper. Added regressions proving only contact/trusted-network values reach lookup hashes, no credentials/API config enter Firestore, unexpected/credential config fields are ignored, and forged leading forwarded IP values do not choose the rate bucket. No suppression, weakened hash, local password storage or alert dismissal. CodeQL must rerun before claiming the alert resolved.
+- Installed combined Website and main Calendar dependencies in isolated scratch folders (405/353 packages; install scripts disabled), then changed ONLY feature-worktree dependency junctions to those folders. Original checkout and shared dependency targets untouched. firebase-admin 14.6 declares Node >=22; install reports Node >=24.12 warnings in some Firebase client/transitive packages and existing deprecated packages. Those warnings are retained as observed compatibility risk, not a clean install/audit claim. Actual validation now uses explicit Node 22.23.4 plus a subprocess version guard and npm wrapper because the globally installed npm PowerShell shim selects its adjacent Node 24 regardless of PATH. No runtime deployment or global Node/npm update.
+- Actual checks currently: gateway/IP regression 11/11 passed under explicit Node 22. Updated gateway source formatting/lint passed. Initial SDK14 combined emulator run passed positive cash/Stripe/cross-year dues and profile corrections (2 cases) but its real Auth fixture failed because the CLI default project was demo-mwa-sdk14 while the fixed Auth fixture uses demo-mwa-auth. The corrected matching-project Auth emulator run passed 1/1 with real local email verification, managed password gateway, mobile linking and unchanged UID; added a direct Admin token-verification assertion for clearer failures. No production verification bypass or application workaround was needed. One diagnostic command used the root rather than Functions test directory and ran no test; corrected. Full Node-22-enforced integrated root suite is running; final main-integration lint/build/format and emulator regression remain pending. Earlier 689/93 and six-case results apply to b66338c, not an unverified SDK14 release.
+- Final main-integration checks now passed under explicit Node 22.23.4 with every subprocess version-guarded: root suite 701 passed, 93 skipped, zero failures (setup 6; Website 100/2 skipped; Calendar frontend 89; Website Functions 307/57 skipped; Calendar Functions 199/34 skipped). Integrated Website/Calendar production build and emitted-JavaScript syntax checks passed. Full format check passed; full ESLint passed with zero errors/147 existing warnings. Final serial Auth/Firestore emulator acceptance passed 8/8, zero skips: raw membership/config/financial direct-client rule denials and module/expiry/owner boundaries, reviewed profile correction, historical import/admission separation, source-based benefits, positive cash/Stripe/cross-year reinstatement, consent/conversion/shared outreach, paginated complete exports/source grants/report counts, and real local email/password/mobile same-UID Auth. Initial mismatched Auth emulator project command and one diagnostic directory mistake were corrected; production verification was never weakened. npm transitive/client Node24-engine warnings remain documented; no live-runtime compatibility or deployment approval is inferred from local passing checks.
+- Save/push this verified merge and gateway hardening together with this same handover to the Issue-linked feature branch, then check actual GitHub CI/CodeQL and continue Issue #123 remaining implementation. Keep PR draft, approval-before-merge requirement and default-off release flags. No main push/merge/deployment, live provider/IAM/grant/fee/benefit change, import/payment/notice/message.
+
 ## Issue #123 continuing: recruitment, benefits, reports, exports and reviewed corrections — locally verified checkpoint; remaining work continuing
 
 - On feature/123-membership-completion after pushed merge checkpoint 43fd8a3; DRAFT PR #127 remains unmerged. This entry records a locally verified implementation checkpoint, not a completed release. Canonical repo remains the same moved Muhammadi-Welfare-Association/MWA-Web-Project repository linked from Issue #123. No main writes, deployment, live flags/grants/data/provider changes, payments, notices or messages.
@@ -292,6 +302,59 @@ Independent implementation: controlled merge/recovery of unowned community profi
 - No push, merge, Firebase deployment, production reads/writes, real import, account activation, payment or outgoing message occurred. Source/tests/documentation are saved together as this local foundation checkpoint on the membership branch; resolve its hash with `git log -1`. The feature branch has no upstream until explicitly published. Original checkout's three unrelated modified files remain unchanged. Further work: full source adapters/backfill, duplicate merge/recovery, complete XLSX staging/commit/export, account activation/portal, applications/referrals, approved renewals/finance, recruitment/reports and benefits. This is a tested foundation, not the complete module. Venue/Stripe integration stays deferred.
 - One genuine policy question was raised under Version 2.0 section 15 and remains unanswered: should unknown people be allowed to self-register for My MWA after contact verification, creating a new profile only when no collision exists (recommended), with shared/ambiguous historical claims routed to assisted review; or should activation be restricted to existing community profiles? The approved central identity and separate membership permissions were not reopened. Continue independent migration work or resume account design when the user answers; do not infer an answer from elapsed time.
 
+## Cloud Functions SDKs (`firebase-admin` 14, `firebase-functions` 7), Express 5 & CI Actions Upgrades (Issue #46 — PR 1 of 2) — 13 December 2026 (02:25 AEDT)
+
+User-approved after the 5-decision `/grill-me` session on branch `chore/upgrade-functions-sdks-express5-ci` (from synced `main` `36acd02`). Decisions: keep Cloud Functions `engines.node` and GitHub Actions CI on Node 22 LTS for zero runtime-cutover risk during major SDK/framework upgrades; stage `#46` as PR 1 (Cloud Functions SDKs + Express 5 + CI Actions) followed by PR 2 (Frontend React 19 + Vite 8 + Firebase 13 + Lucide 1); zero live Firebase deployments.
+
+**Affected files:**
+- **Cloud Functions SDK & Express 5 Upgrades:**
+  - `Website/functions/package.json` & `Website/functions/package-lock.json`: Upgraded `firebase-admin` `^12.1.0` -> `^14.6.0` and `firebase-functions` `^5.0.0` -> `^7.4.0` (`43` transitive packages removed; `npm audit --omit=dev`: **0 vulnerabilities**).
+  - `Centralised Calendar/functions/package.json` & `Centralised Calendar/functions/package-lock.json`: Upgraded `firebase-admin` `^12.1.0` -> `^14.6.0`, `firebase-functions` `^5.0.0` -> `^7.4.0`, and `express` `^4.19.2` -> `^5.3.0`; removed obsolete Express 4 `body-parser: "1.20.9"` override (`64` transitive packages removed; `npm audit --omit=dev`: **0 vulnerabilities**).
+- **CI Workflows (`.github/workflows/`):**
+  - `.github/workflows/ci.yml`: Upgraded `actions/checkout@v7`, `actions/setup-node@v7`, `actions/setup-java@v6`, and `actions/cache@v6` (Node 22 LTS preserved).
+  - `.github/workflows/codeql.yml`: Upgraded `actions/checkout@v7` and `github/codeql-action/{init,analyze}@v4`.
+
+**Verification:**
+- `npm --prefix Website/functions audit --omit=dev` & `npm --prefix "Centralised Calendar/functions" audit --omit=dev`: **0 vulnerabilities**.
+- `npm run format:check`, `npm run lint` (`eslint .`, **0 errors**), `npm run lint:syntax`: passed.
+- `npm --prefix Website/functions test`: **253 tests, 224 passed, 0 failed** (29 emulator-only skipped).
+- `npm --prefix "Centralised Calendar/functions" test`: **229 tests, 195 passed, 0 failed** (34 emulator-only skipped).
+- `npm --prefix Website test`: **84 tests, 82 passed, 0 failed** (2 emulator-only skipped), incl. Admin Team owner/read-only render checks.
+- `npm --prefix "Centralised Calendar" test`: **89 tests, 89 passed, 0 failed**, incl. Admin Team render check.
+- `npm --prefix Website run build`: passed (`index-ThZ3bFcK.js` `65.16 kB` / `22.99 kB` gzip; embedded Calendar `index-BBTi-ZJi.js` `223.90 kB` / `68.46 kB` gzip).
+- **Git & PR status:** Ready to commit, push `chore/upgrade-functions-sdks-express5-ci`, open PR 1 of 2 for `#46` with matching labels, and squash-merge once all CI/CodeQL checks pass.
+- **Not deployed:** Zero live Firebase Hosting or Cloud Functions deployments executed.
+- **Next step:** Squash-merge `#46` PR 1 after green CI/CodeQL, then proceed to `#46` PR 2 (Frontend React 19, Vite 8, Firebase 13, Lucide 1, closing `#46`).
+
+## GFE Client IP Hardening & Decoupled Sharded OTP Rate Limiting (Issue #52 / Epic #63) — 13 December 2026 (02:00 AEDT)
+
+User-approved after a 5-decision `/grill-me` session on branch `security/gfe-client-ip-and-otp-rate-limit` (from synced `main` `61cbe61`). Decisions: execute `#52` first in its own PR before staging `#46` in 2 PRs (Functions/Express 5/CI first, then Frontend React 19/Vite 8/Firebase 13/Lucide 1); extract the rightmost valid IP from `X-Forwarded-For` (Google Front End / Cloud Run hop), normalize IPv4/IPv6 (stripping `::ffff:`, ports, and zones), fall back to `socket.remoteAddress`/`req.ip` only for local emulator/tests, wire into all 5 public handlers plus `express-rate-limit`'s `keyGenerator`, and keep `mwa-ai.js` rejecting missing identity; decouple `takeVerificationRateLimit` into a per-caller transaction (`contact: 3 / 15 min`, `ip: 10 / 15 min`) followed by an independent 10-shard global safety cap (`50 / shard` = `500 / 15 min` aggregate) so rejected callers never burn global quota and single-doc contention is eliminated; zero live Firebase deployments.
+
+**Affected files:**
+- **Shared GFE Client IP Helper (`Website/functions` & `Centralised Calendar/functions`):**
+  - `Website/functions/clientIp.js` & `Centralised Calendar/functions/clientIp.js`: Added identical self-contained `normalizeIp()`, `extractForwardedClientIp()`, and `extractClientIp()` helpers parsing rightmost valid `X-Forwarded-For` hops with IPv4/IPv6 normalization and safe local-emulator fallback.
+  - `Website/functions/enquiries-api.js`, `Website/functions/registrations-api.js`, `Website/functions/donations.js`, `Website/functions/mwa-ai.js`: Replaced `req.ip` / `request.rawRequest?.ip` rate-limit identity extraction with `extractClientIp()`.
+  - `Centralised Calendar/functions/index.js` & `Centralised Calendar/functions/restSecurity.js`: Wired `extractClientIp()` into `requestIp()` and `restRateLimitOptions` (`keyGenerator` with `validate: { keyGeneratorIpFallback: false }`).
+- **Decoupled Sharded OTP Verification Rate Limit:**
+  - `Centralised Calendar/functions/verificationRateLimit.js` & `Centralised Calendar/functions/index.js`: Extracted and decoupled `takeVerificationRateLimit()` so per-contact (`3 / 15 min`) and per-IP (`10 / 15 min`) checks run atomically first, and only permitted attempts increment one of `10` independent global shards (`shard-0`..`shard-9`, `50 / shard` = `500 / 15 min` aggregate).
+- **Tests:**
+  - `Website/functions/clientIp.test.js` & `Centralised Calendar/functions/clientIp.test.js`: Added multi-hop `X-Forwarded-For`, IPv4/IPv6/`::ffff:`/port/zone normalization, callable `rawRequest`, malformed header, and emulator fallback tests.
+  - `Centralised Calendar/functions/verificationRateLimit.test.js`: Added tests proving per-contact and per-IP rejections never touch global shards, independent shard isolation, and short-secret rejection.
+  - `Centralised Calendar/functions/restSecurity.test.js`: Added multi-hop `X-Forwarded-For` spoofing regression test proving rotating leftmost IPs cannot bypass the rightmost GFE IP bucket.
+
+**Verification:**
+- `npm run format:check`: passed (`All matched files use Prettier code style!`).
+- `npm run lint` (`eslint .`): **0 errors** (`122` non-blocking legacy warnings).
+- `npm run lint:syntax`: **0 errors**.
+- `npm --prefix Website/functions test`: **253 tests, 224 passed, 0 failed** (29 emulator-only skipped).
+- `npm --prefix "Centralised Calendar/functions" test`: **229 tests, 195 passed, 0 failed** (34 emulator-only skipped).
+- `npm --prefix Website test`: **84 tests, 82 passed, 0 failed** (2 emulator-only skipped), incl. Admin Team owner/read-only render checks.
+- `npm --prefix "Centralised Calendar" test`: **89 tests, 89 passed, 0 failed**, incl. Admin Team render check.
+- `npm --prefix Website run build`: passed (`index-zaS_4ePN.js` `65.16 kB` / `22.99 kB` gzip; embedded Calendar `index-BBTi-ZJi.js` `223.90 kB` / `68.46 kB` gzip).
+- **Git & PR status:** All 5 GitHub Actions & CodeQL checks passed green on PR `#128` (`Hygiene & Production Build`, `Frontend Unit & SSR Render Tests`, `Cloud Functions & Firestore Emulator Tests`, `CodeQL (JavaScript)`, and `CodeQL`). PR `#128` (labeled with Issue `#52`'s exact labels) squash-merged into `main` as `36acd02` (closing `#52`), and remote/local `security/gfe-client-ip-and-otp-rate-limit` deleted.
+- **Not deployed:** Zero live Firebase Hosting or Cloud Functions deployments executed.
+- **Next step:** Squash-merge `#52` PR after green CI/CodeQL, then proceed to `#46` PR A (Functions SDKs `firebase-admin@14`, `firebase-functions@7`, `express@5` + CI Actions).
+
 ## Flat-config ESLint, hidden source maps, `.git-blame-ignore-revs`, CI wiring & PR workflow rule (Issue #35 — PR 2 of 2) — 13 December 2026 (01:15 AEDT)
 
 User-approved after PR `#122` (`chore/prettier-format-baseline`) passed all 5 CI/CodeQL checks and was squash-merged into `main` as `a1db266` (remote/local branch deleted), plus user approval of the `/learn` workspace rule update (`AGENTS.md` & `.github/copilot-instructions.md`). Executed on branch `chore/eslint-flat-config-sourcemaps` (from synced `main` `a1db266`) with zero live Firebase deployments.
@@ -320,8 +383,9 @@ User-approved after PR `#122` (`chore/prettier-format-baseline`) passed all 5 CI
 - `npm --prefix Website/functions test`: **250 tests, 221 passed, 0 failed** (29 emulator-only skipped).
 - `npm --prefix "Centralised Calendar/functions" test`: **222 tests, 188 passed, 0 failed** (34 emulator-only skipped).
 - `npm --prefix Website run build`: passed (`index-CAyWSrzn.js` `65.16 kB` / `22.99 kB` gzip; embedded Calendar `index-BBTi-ZJi.js` `223.90 kB` / `68.46 kB` gzip; **`74` `.js.map` files emitted, `0` public `sourceMappingURL=` comments**).
+- **Git & PR status:** All 5 GitHub Actions & CodeQL checks passed green on PR `#124` (`Hygiene & Production Build` incl. `format:check` + `eslint .`, `Frontend Unit & SSR Render Tests`, `Cloud Functions & Firestore Emulator Tests`, `CodeQL (JavaScript)`, and `CodeQL`). PR `#124` (labeled with Issue `#35`'s exact labels) squash-merged into `main` as `61cbe61` (closing `#35`), and remote/local `chore/eslint-flat-config-sourcemaps` deleted. Local checkout is on `main` (`61cbe61`) with only this post-merge status note updated locally.
 - **Not deployed:** Zero live Firebase Hosting or Cloud Functions deployments executed.
-- **Next step:** Wait for all 5 GitHub Actions & CodeQL checks on PR 2 to pass green, squash-merge PR 2 (closing `#35`), and then proceed to Node.js 24 / SDK upgrades (`#46`) or Milestone `#2` (`#67`) per owner direction.
+- **Next step:** Proceed to Node.js 24 + CI/Functions SDK upgrades (`#46`) or Milestone `#2` (`#67`) via `/grill-me` when ready.
 
 ## Prettier formatting baseline & `.editorconfig` rollout (Issue #35 — PR 1 of 2) — 13 December 2026 (00:15 AEDT)
 

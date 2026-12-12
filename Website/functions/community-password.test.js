@@ -146,3 +146,32 @@ test('community custom sessions cannot access the owner/admin module boundary', 
     'deny'
   );
 });
+
+test('only contact and trusted network identifiers reach lookup/rate hashes; credentials stay in the Firebase provider request', async () => {
+  const e = setup(),
+    original = M.hash,
+    hashed = [];
+  M.hash = (value) => {
+    hashed.push(value);
+    return original(value);
+  };
+  try {
+    await P.login(
+      e.db,
+      e.auth,
+      { identifier: '0412345678', password: 'RAW-CREDENTIAL-DO-NOT-HASH' },
+      { ...e.options, apiKey: 'CONFIG-KEY-DO-NOT-HASH' }
+    );
+    assert.ok(hashed.length >= 3);
+    assert.doesNotMatch(JSON.stringify(hashed), /RAW-CREDENTIAL|CONFIG-KEY/);
+    assert.deepEqual(hashed, [
+      ['identifier', '+61412345678'],
+      ['network', 'test-network'],
+      ['mobile', '+61412345678']
+    ]);
+    assert.doesNotMatch(JSON.stringify([...e.docs.values()]), /RAW-CREDENTIAL|CONFIG-KEY/);
+    assert.equal(e.calls[0].body.password, 'RAW-CREDENTIAL-DO-NOT-HASH');
+  } finally {
+    M.hash = original;
+  }
+});

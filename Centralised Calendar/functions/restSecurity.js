@@ -1,3 +1,5 @@
+const { extractClientIp } = require('./clientIp');
+
 const MWA_ALLOWED_ORIGINS = Object.freeze([
   'https://muhammadiwelfare.org.au',
   'https://www.muhammadiwelfare.org.au',
@@ -69,6 +71,8 @@ function restRateLimitOptions({ limit, windowMs = REST_RATE_WINDOW_MS } = {}) {
     limit,
     standardHeaders: 'draft-7',
     legacyHeaders: false,
+    keyGenerator: (req) => extractClientIp(req),
+    validate: { keyGeneratorIpFallback: false },
     message: { error: 'Too many requests. Please wait before trying again.' }
   };
 }

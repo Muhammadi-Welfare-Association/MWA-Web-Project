@@ -61,7 +61,7 @@ test(
         origins: new Set([origin]),
         getAppCheck: () => ({ verifyToken: async () => ({ appId: 'local-fixture' }) }),
         allowPasswordLogin: true,
-        passwordOptions: { enabled: true, apiKey }
+        gatewayConfig: { enabled: true, apiKey }
       });
       return res;
     }
@@ -72,6 +72,7 @@ test(
           'Local-Bootstrap-Test-Only-2026'
         ),
         uid = created.user.uid;
+      await admin.verifyIdToken(await created.user.getIdToken(true), true);
       const unverified = await route(
         'activate',
         { privacyAccepted: true, profile: { firstName: 'Real Auth', lastName: 'Synthetic' } },

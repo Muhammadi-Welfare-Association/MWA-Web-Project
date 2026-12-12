@@ -1,6 +1,7 @@
 const { createHash } = require('node:crypto');
 const catalog = require('./mwa-ai-catalog.json');
 const { HttpsError } = require('firebase-functions/v2/https');
+const { extractClientIp } = require('./clientIp');
 // Public-only for every caller, regardless of sign-in or module grants.
 function available() {
   return catalog
@@ -227,7 +228,7 @@ async function handle(request, { db, env = process.env, generateAnswer = generat
       'failed-precondition',
       'MWA Khadim is being connected. Please use the website menu for now.'
     );
-  const identity = request.rawRequest?.ip;
+  const identity = extractClientIp(request, { fallback: '' });
   if (!identity) throw new HttpsError('unauthenticated', 'Please refresh and try again.');
   await reserve(db, identity);
   const entries = available();

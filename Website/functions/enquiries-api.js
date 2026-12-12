@@ -2,6 +2,7 @@ const { resolveAdmin } = require('./moduleAccess');
 const { randomBytes } = require('node:crypto');
 const C = require('./enquiries-core');
 const G = require('./enquiries-gmail');
+const { extractClientIp } = require('./clientIp');
 const now = () => new Date().toISOString();
 async function adminFor(req, db, getAuth) {
   const match = /^Bearer (.+)$/.exec(req.get('Authorization') || '');
@@ -187,7 +188,7 @@ async function handle(req, res, { db, getAuth, origins }) {
     if (req.method !== 'GET' && (!origins.has(req.get('Origin')) || !req.is('application/json')))
       throw C.fault(403, 'Use the MWA website to submit this request.');
     if (path === '/submit' && req.method === 'POST')
-      return res.status(201).json(await submit(db, req.body, req.ip || 'unknown'));
+      return res.status(201).json(await submit(db, req.body, extractClientIp(req)));
     const actor = await adminFor(req, db, getAuth);
     if (path === '/mailbox') {
       if (req.method === 'GET') return res.json(await G.status(db, actor));

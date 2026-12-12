@@ -101,3 +101,36 @@ test('CMS cannot broker member Stripe checkout or reconciliation', async () => {
     assert.equal(e.reads, 0);
   }
 });
+
+test('password gateway accepts only allowlisted runtime config and uses the trusted GFE hop for rate limiting', async () => {
+  const P = require('./community-password'),
+    original = P.login,
+    e = env();
+  let captured;
+  e.req.path = '/api/my-mwa/password-login';
+  e.req.headers = { 'x-forwarded-for': '198.51.100.77, 203.0.113.88' };
+  e.req.ip = '198.51.100.77';
+  e.req.body = { identifier: 'user@example.invalid', password: 'RAW-PASSWORD' };
+  e.options.allowPasswordLogin = true;
+  e.options.gatewayConfig = {
+    enabled: true,
+    apiKey: 'runtime-key',
+    unexpected: 'must-not-propagate',
+    password: 'must-not-propagate'
+  };
+  P.login = async (_db, _auth, _body, options) => {
+    captured = options;
+    return { customToken: 'synthetic' };
+  };
+  try {
+    await handle(e.req, e.res, e.options);
+    assert.equal(e.res.code, 200);
+    assert.equal(captured.network, '203.0.113.88');
+    assert.equal(captured.apiKey, 'runtime-key');
+    assert.equal(captured.unexpected, undefined);
+    assert.equal(captured.password, undefined);
+    assert.equal(e.reads, 0);
+  } finally {
+    P.login = original;
+  }
+});

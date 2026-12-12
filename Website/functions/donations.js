@@ -1,4 +1,5 @@
 const { createHash } = require('node:crypto');
+const { extractClientIp } = require('./clientIp');
 const EXCLUDED_METHODS = [
   'acss_debit',
   'affirm',
@@ -353,7 +354,7 @@ function apiHandler({ db, stripe }) {
         throw fault('Invalid checkout reference.');
       if (d.niaz?.scope === 'event')
         d.niaz = await require('./donation-records').eventForDonation(db, d.niaz);
-      await rateLimit(db, req.ip || 'unknown');
+      await rateLimit(db, extractClientIp(req));
       const ref = db.doc('_stripeSandboxDonations/' + id),
         hash = createHash('sha256').update(JSON.stringify(d)).digest('hex');
       let existing;

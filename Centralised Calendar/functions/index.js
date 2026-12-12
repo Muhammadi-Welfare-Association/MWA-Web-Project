@@ -29,6 +29,10 @@ const {
   applyRestEventStatusDecision
 } = require('./restSecurity');
 const { commitInChunks: commitBatches } = require('./batchWrites');
+const { extractClientIp } = require('./clientIp');
+const {
+  takeVerificationRateLimit: takeDecoupledVerificationRateLimit
+} = require('./verificationRateLimit');
 
 const { adjustedGregorianToIslamic, HIJRI_MONTHS } = require('./hijriService');
 const { onSchedule } = require('firebase-functions/v2/scheduler');
@@ -506,67 +510,18 @@ async function requireRestAppCheck(req) {
 }
 
 function requestIp(request) {
-  return (
-    request.rawRequest?.ip || request.ip || request.rawRequest?.socket?.remoteAddress || 'unknown'
-  );
+  return extractClientIp(request);
 }
 
 async function takeVerificationRateLimit(contact, ip) {
-  const secret = BOOKING_OTP_HMAC_KEY.value();
-  if (typeof secret !== 'string' || secret.length < 32) {
-    throw new HttpsError('failed-precondition', 'Booking verification is not configured.');
-  }
-  const now = Date.now(),
-    windowMs = 15 * 60 * 1000;
-  const limits = [
-    {
-      ref: db
-        .collection('_bookingVerificationRateLimits')
-        .doc(bookingVerification.rateLimitId(secret, 'contact', contact)),
-      max: 3
-    },
-    {
-      ref: db
-        .collection('_bookingVerificationRateLimits')
-        .doc(bookingVerification.rateLimitId(secret, 'ip', ip)),
-      max: 10
-    },
-    {
-      ref: db
-        .collection('_bookingVerificationRateLimits')
-        .doc(bookingVerification.rateLimitId(secret, 'global', 'all')),
-      max: 100
-    }
-  ];
-  let blocked = false;
-  await db.runTransaction(async (tx) => {
-    const snapshots = await Promise.all(limits.map((limit) => tx.get(limit.ref)));
-    const windows = snapshots.map((snapshot, index) => {
-      const current = snapshot.exists ? snapshot.data() : {};
-      const active = Number(current.windowStartedAt) > now - windowMs;
-      return {
-        limit: limits[index],
-        count: active ? Number(current.count) || 0 : 0,
-        startedAt: active ? current.windowStartedAt : now
-      };
-    });
-    if (windows.some((window) => window.count >= window.limit.max)) {
-      blocked = true;
-      return;
-    }
-    for (const window of windows) {
-      tx.set(window.limit.ref, {
-        count: window.count + 1,
-        windowStartedAt: window.startedAt,
-        expiresAt: Timestamp.fromMillis(now + windowMs)
-      });
-    }
+  return takeDecoupledVerificationRateLimit({
+    db,
+    secret: BOOKING_OTP_HMAC_KEY.value(),
+    contact,
+    ip,
+    HttpsError,
+    Timestamp
   });
-  if (blocked)
-    throw new HttpsError(
-      'resource-exhausted',
-      'Too many verification attempts. Please wait before trying again.'
-    );
 }
 
 function sessionHash(sessionId) {

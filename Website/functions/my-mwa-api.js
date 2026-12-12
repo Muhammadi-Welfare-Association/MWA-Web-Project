@@ -10,7 +10,7 @@ async function handle(
     getAuth,
     origins,
     getAppCheck = () => require('firebase-admin/app-check').getAppCheck(),
-    passwordOptions,
+    gatewayConfig,
     allowPasswordLogin = false,
     allowPayments = false,
     stripe,
@@ -44,8 +44,10 @@ async function handle(
       if (!allowPasswordLogin) M.fail(404, 'My MWA action not found.');
       return res.json(
         await require('./community-password').login(db, getAuth(), req.body || {}, {
-          ...passwordOptions,
-          network: req.ip || ''
+          apiKey: gatewayConfig?.apiKey,
+          enabled: gatewayConfig?.enabled,
+          fetchImpl: gatewayConfig?.fetchImpl,
+          network: require('./clientIp').extractClientIp(req, { fallback: '' })
         })
       );
     }
