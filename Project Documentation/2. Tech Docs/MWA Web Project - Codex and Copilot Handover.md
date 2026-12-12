@@ -3,6 +3,37 @@
 
 # MWA Web Project — Codex / Copilot handover
 
+## Flat-config ESLint, hidden source maps, `.git-blame-ignore-revs`, CI wiring & PR workflow rule (Issue #35 — PR 2 of 2) — 13 December 2026 (01:15 AEDT)
+
+User-approved after PR `#122` (`chore/prettier-format-baseline`) passed all 5 CI/CodeQL checks and was squash-merged into `main` as `a1db266` (remote/local branch deleted), plus user approval of the `/learn` workspace rule update (`AGENTS.md` & `.github/copilot-instructions.md`). Executed on branch `chore/eslint-flat-config-sourcemaps` (from synced `main` `a1db266`) with zero live Firebase deployments.
+
+**Affected files:**
+- **Workspace rules & Git blame hygiene:**
+  - `AGENTS.md` & `.github/copilot-instructions.md`: Added approved PR workflow rule requiring every PR to mirror its linked issue's labels and to squash-merge into `main` once all required CI/CodeQL checks are green and acceptance criteria are met (while preserving the live-deployment approval boundary).
+  - `.git-blame-ignore-revs`: Recorded PR `#122` squash-merge SHA `a1db266a2e803bebb1da80148743ca3f66ee8c2f`.
+  - `.gitignore`: Allowlisted `/.git-blame-ignore-revs` and `/eslint.config.mjs`.
+- **Flat-config ESLint (`0` errors across all 4 packages):**
+  - `package.json` & `package-lock.json`: Added root `devDependencies` (`eslint@^9.39.0`, `@eslint/js@^9.39.0`, `eslint-plugin-react`, `eslint-plugin-react-hooks`, `eslint-config-prettier`, `globals`, `0` vulnerabilities); switched root `npm run lint` to `eslint .` and preserved `npm run lint:syntax`.
+  - `eslint.config.mjs`: Configured per-environment flat rules (Browser + React JSX, Frontend SSR/unit tests, CommonJS Cloud Functions, ESM/CJS Node scripts, `eslint-config-prettier` last) with real bug-catchers as `error`, `no-unused-vars` (ignoring `^_`) & `react-hooks/exhaustive-deps` as `warn`, `react/jsx-uses-react: 'error'`, and `react/prop-types` / `react/react-in-jsx-scope` `off`.
+  - Fixed the 5 real ESLint errors surfaced across the repo: `Centralised Calendar/functions/bookingImport.js` (`no-control-regex` comment + removed unnecessary `\-` escape), `Centralised Calendar/functions/bookingVerification.js` (`no-control-regex` comment), `Centralised Calendar/src/services/pdfModel.js` (replaced sparse array hole with explicit `''`), and `Website/functions/enquiries-core.js` (`no-control-regex` comment).
+- **Hidden production source maps & CI/Dependabot wiring:**
+  - `Website/vite.config.js`, `Website/calendar.vite.config.js`, `Centralised Calendar/vite.config.js`: Enabled `build.sourcemap: 'hidden'`.
+  - `Website/firebase.json` & `Centralised Calendar/firebase.json`: Added `"**/*.map"` to Firebase Hosting `ignore` lists so source maps are never uploaded publicly.
+  - `.github/workflows/ci.yml`: Added root `package-lock.json` to npm cache, ran root `npm ci`, and wired `npm run format:check` + `npm run lint` into `hygiene-and-build`.
+  - `.github/dependabot.yml`: Added root `/` npm ecosystem group (`root-tooling-deps`).
+
+**Verification:**
+- `npm run format:check`: passed (`All matched files use Prettier code style!`).
+- `npm run lint` (`eslint .`): **0 errors** (`122` non-blocking legacy `no-unused-vars` / `exhaustive-deps` warnings).
+- `npm run lint:syntax` & `git diff --check`: **0 errors**.
+- `npm --prefix Website test`: **84 tests, 82 passed, 0 failed** (2 emulator-only skipped), incl. Admin Team owner/read-only render checks.
+- `npm --prefix "Centralised Calendar" test`: **89 tests, 89 passed, 0 failed**, incl. Admin Team render check.
+- `npm --prefix Website/functions test`: **250 tests, 221 passed, 0 failed** (29 emulator-only skipped).
+- `npm --prefix "Centralised Calendar/functions" test`: **222 tests, 188 passed, 0 failed** (34 emulator-only skipped).
+- `npm --prefix Website run build`: passed (`index-CAyWSrzn.js` `65.16 kB` / `22.99 kB` gzip; embedded Calendar `index-BBTi-ZJi.js` `223.90 kB` / `68.46 kB` gzip; **`74` `.js.map` files emitted, `0` public `sourceMappingURL=` comments**).
+- **Not deployed:** Zero live Firebase Hosting or Cloud Functions deployments executed.
+- **Next step:** Wait for all 5 GitHub Actions & CodeQL checks on PR 2 to pass green, squash-merge PR 2 (closing `#35`), and then proceed to Node.js 24 / SDK upgrades (`#46`) or Milestone `#2` (`#67`) per owner direction.
+
 ## Prettier formatting baseline & `.editorconfig` rollout (Issue #35 — PR 1 of 2) — 13 December 2026 (00:15 AEDT)
 
 User-approved after a 6-decision `/grill-me` session on branch `chore/prettier-format-baseline` (from synced `main` `6cbbc28`). Locked decisions for Issue `#35`: (1) complete Code Quality (`#35`: Prettier + `.editorconfig` + Flat-Config ESLint + Hidden Source Maps) before Node 24 / SDK upgrades (`#46`); (2) install shared dev tooling once at repo root (`devDependencies` + root `package-lock.json`) to keep all 4 sub-packages and Cloud Functions deploy bundles clean; (3) format all JS/JSX/MJS/CJS source & test files (`2` spaces, single quotes, semicolons, `printWidth: 100`, `trailingComma: "none"`, `LF`) + matching `.editorconfig` while leaving CSS/HTML/JSON/MD untouched; (4) configure flat-config ESLint in PR 2 with bug-catchers as `error`, `no-unused-vars` / `exhaustive-deps` as `warn`, `prop-types` / `react-in-jsx-scope` `off`; (5) configure `build.sourcemap: 'hidden'` + ignore `**/*.map` in Firebase Hosting in PR 2; (6) split into 2 sequential PRs under `#35` (PR 1 pure Prettier formatting baseline so its squash-merge SHA can be recorded cleanly in `.git-blame-ignore-revs` in PR 2; zero live Firebase deployments).

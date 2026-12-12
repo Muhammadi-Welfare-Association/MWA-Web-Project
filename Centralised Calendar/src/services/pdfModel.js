@@ -231,7 +231,7 @@ function sydneyOffset(key) {
   const label = offsetFmt
     .formatToParts(new Date(Date.UTC(y, m - 1, d, 2)))
     .find((p) => p.type === 'timeZoneName').value;
-  const [, sign, hh, mm] = label.match(/([+-])(\d+)(?::(\d+))?/) || [, '+', '0', '0'];
+  const [, sign, hh, mm] = label.match(/([+-])(\d+)(?::(\d+))?/) || ['', '+', '0', '0'];
   return (sign === '-' ? -1 : 1) * (Number(hh) * 60 + Number(mm || 0));
 }
 

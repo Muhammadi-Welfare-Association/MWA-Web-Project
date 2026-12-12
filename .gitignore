@@ -1,9 +1,11 @@
 /*
 !/.gitignore
+!/.git-blame-ignore-revs
 !/.nvmrc
 !/.editorconfig
 !/.prettierrc.json
 !/.prettierignore
+!/eslint.config.mjs
 !/package.json
 !/package-lock.json
 !/README.md

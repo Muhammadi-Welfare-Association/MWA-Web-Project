@@ -53,6 +53,7 @@ const pad2 = (n) => String(n).padStart(2, '0');
 function cleanText(value, max) {
   if (value === undefined || value === null) return '';
   let s = String(value)
+    // eslint-disable-next-line no-control-regex
     .replace(/[\u0000-\u0008\u000B\u000C\u000E-\u001F\u007F]/g, '')
     .trim();
   if (/^'[=+\-@]/.test(s)) s = s.slice(1);
@@ -66,7 +67,7 @@ function normaliseHeaders(row) {
       HEADER_ALIASES[
         String(k)
           .toLowerCase()
-          .replace(/[\s_\-]/g, '')
+          .replace(/[\s_-]/g, '')
       ];
     if (key) out[key] = v;
   }

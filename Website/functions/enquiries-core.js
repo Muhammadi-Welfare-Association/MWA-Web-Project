@@ -20,6 +20,7 @@ function text(value, label, max, min = 1) {
     typeof value !== 'string' ||
     value.trim().length < min ||
     value.length > max ||
+    // eslint-disable-next-line no-control-regex
     /[\x00-\x08\x0b\x0c\x0e-\x1f]/.test(value)
   )
     throw fault(400, `Check ${label}.`);

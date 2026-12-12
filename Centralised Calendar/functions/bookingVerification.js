@@ -7,6 +7,7 @@ const string = (value, max, label, required = false) => {
   if (
     (required && !normalized) ||
     normalized.length > max ||
+    // eslint-disable-next-line no-control-regex
     /[\x00-\x08\x0b\x0c\x0e-\x1f]/.test(normalized)
   )
     throw new Error(`Check ${label}.`);
