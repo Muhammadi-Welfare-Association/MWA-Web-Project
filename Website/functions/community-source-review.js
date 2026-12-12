@@ -1,6 +1,7 @@
 'use strict';
 const M = require('./community-identity'),
-  Store = require('./community-store');
+  Store = require('./community-store'),
+  Alias = require('./community-source-alias');
 const kinds = {
   'niaz-sponsor': { collection: 'niazSponsors', module: 'niaz', role: 'sponsor', grants: ['niaz'] },
   'niaz-eoi': { collection: 'niazEOIs', module: 'niaz', role: 'applicant', grants: ['niaz'] },
@@ -200,13 +201,16 @@ async function assess(db, tx, c, v) {
   if (c.identityHold)
     holds.push('Resolve the canonical account identity hold before linking new sources.');
   if (!c.available) holds.push('Restore/review the native source before linking it.');
-  if (
-    (c.source?.personId && c.source.personId !== v.personId) ||
-    (c.parent?.personId && c.parent.personId !== v.personId)
-  )
-    holds.push(
-      'The native source has another person binding. Resolve it in its own reviewed workflow.'
-    );
+  for (const historicalId of new Set(
+    [c.source?.personId, c.parent?.personId].filter((p) => p && p !== v.personId)
+  )) {
+    const proof = await Alias.resolve(db, tx, historicalId, v.personId);
+    if (!proof)
+      holds.push(
+        'The native source has another person binding. Resolve it in its own reviewed workflow.'
+      );
+    versions.push(['historical-person-binding', historicalId, proof]);
+  }
   const sourceUid = v.kind === 'event-contact' ? c.source?.createdByUid : null;
   if (sourceUid && sourceUid !== c.owner?.uid)
     holds.push(
