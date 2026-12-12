@@ -13,6 +13,7 @@ export default {
   envDir: calendar,
   build: {
     emptyOutDir: true,
+    sourcemap: 'hidden',
     chunkSizeWarningLimit: 1000,
     rollupOptions: {
       output: {
