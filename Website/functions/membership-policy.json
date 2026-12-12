@@ -50,7 +50,8 @@
     "joiningFeeCents": 0,
     "approvalReference": "Annual AUD 140 and no joining fee confirmed by MWA user on 11 December 2026; Honorary exemption under clause 4.1",
     "authority": "User-confirmed operating fees; constitution clauses 4.1, 10 and 56",
-    "openingDaysBeforeYearEnd": 90
+    "openingDaysBeforeYearEnd": 90,
+    "dailyLateFeeCents": 0
   },
   "renewal": {
     "openingDaysBeforeYearEnd": 90,

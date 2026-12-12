@@ -33,3 +33,5 @@ test('an authorised financial scope exposes fee settings without community direc
 test('historical admission queue requires the independent approval grant',()=>{
  for(const grants of [['membership-approval'],['membership-admin','membership-community'],['membership-finance']]){globalThis.__membershipSession={isAdmin:true,canAccess:id=>grants.includes(id)};const html=renderToStaticMarkup(React.createElement(module.exports.default));assert.equal(html.includes('Historical admissions'),grants.includes('membership-approval'));}delete globalThis.__membershipSession;
 });
+
+test('election-only reviewers see standing history without membership finances or directory controls',()=>{globalThis.__membershipSession={isAdmin:true,canAccess:id=>id==='membership-election'};const html=renderToStaticMarkup(React.createElement(module.exports.default));assert.match(html,/Election eligibility &amp; history/);assert.match(html,/Election eligibility and history/);assert.doesNotMatch(html,/Membership fees|Payments &amp; activation|Save person|Community people|Historical admissions/);delete globalThis.__membershipSession;});

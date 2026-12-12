@@ -10,10 +10,11 @@ function remaining(today,target){
 }
 function endOfSydneyDay(now){const today=Fees.sydneyDate(now);let low=now,high=now+36*3600000;while(low<high){const mid=Math.floor((low+high)/2);if(Fees.sydneyDate(mid)>today)high=mid;else low=mid+1;}return new Date(low).toISOString();}
 const tag=(status,reason,extra={})=>({status,reason,...extra});
-function assessment({record,decision,admitted,financialCurrent,review,sourceDigest,identityHold=false,knownMoneyDue=false,ledgerUnverified=false,now=Date.now()}){
+function assessment({record,decision,admitted,financialCurrent,review,sourceDigest,identityHold=false,knownMoneyDue=false,ledgerUnverified=false,standingHistoryUnverified=false,now=Date.now()}){
  const today=Fees.sydneyDate(now),result={asOf:new Date(now).toISOString(),validUntil:null,voting:tag('review_required','review-required'),ecElectionVoting:tag('review_required','review-required'),officeHolding:tag('review_required','review-required')};
  if(!admitted||!['ordinary','honorary'].includes(record?.category)||!['approved','active'].includes(record?.status)){result.voting=result.officeHolding=tag('not_eligible','not-an-admitted-member');}
  else if(record.category==='honorary'){result.voting=result.officeHolding=tag('not_eligible','honorary-membership');}
+ else if(standingHistoryUnverified){result.voting=result.officeHolding=tag('review_required','standing-history-review-required');}
  else if(identityHold){result.voting=result.officeHolding=tag('review_required','identity-review-required');}
  else{
   const dateProof=!!review&&M.validId(review.reviewedBy)&&Number.isFinite(Date.parse(review.reviewedAt))&&Date.parse(review.reviewedAt)<=now&&review.ordinaryTenureVerified===true&&validDate(review.ordinaryMemberSince)&&review.ordinaryMemberSince<=today&&(!day(record.joinedAt)||day(record.joinedAt)===review.ordinaryMemberSince)&&review.membershipId===record.id&&review.personId===record.personId&&review.admissionDecisionId===record.admissionDecisionId;

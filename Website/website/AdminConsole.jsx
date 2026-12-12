@@ -9,7 +9,7 @@ export const adminModules=[
  {id:'calendar-management',name:'Calendar Management',icon:CalendarRange,description:'Manage shared dates and monthly Hijri settings.',href:'/calendar-management/'},
  {id:'niaz',name:'Niaz Administration',icon:UtensilsCrossed,description:'Coordinate Niaz arrangements and contributions.',href:'/admin-login?module=niaz'},
  {id:'volunteers',name:'Volunteer Administration',icon:HandHeart,description:'Organise volunteer teams and responsibilities.'},
- {id:'membership',access:['membership-admin','membership-community','membership-approval','membership-finance'],name:'Membership Management',icon:Users,description:'Maintain community identities and review membership migration matches.',href:'/admin-login?module=membership'},
+ {id:'membership',access:['membership-admin','membership-community','membership-approval','membership-finance','membership-election'],name:'Membership Management',icon:Users,description:'Maintain community identities and review membership migration matches.',href:'/admin-login?module=membership'},
  {id:'tools-automation',name:'Tools & Automation',icon:Workflow,description:'Manage the admin team, module notification settings and activity.',href:'/tools-automation/'},
  {id:'maintenance',name:'Maintenance Administration',icon:Wrench,description:'Coordinate facility care and maintenance requests.'},
  {id:'treasurer',access:['expenses','donations'],name:"Treasurer's Dashboard",icon:Receipt,description:'Review donations and, when available, manage expenses.',href:'/admin-login?module=treasurer'},

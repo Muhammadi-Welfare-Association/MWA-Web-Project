@@ -6,8 +6,8 @@ const require=createRequire(import.meta.url),backend=require('../functions/modul
 const bundled=await build({entryPoints:[path.resolve(path.dirname(fileURLToPath(import.meta.url)),'../shared/module-access.js')],bundle:true,write:false,platform:'node',format:'cjs'}),module={exports:{}};
 new Function('module','exports',bundled.outputFiles[0].text)(module,module.exports);
 const {effectiveModules,permittedModules}=module.exports;
-test('all six membership permissions require explicit assignment in both catalogs and frontend guards',()=>{
- const ids=['membership-admin','membership-community','membership-drive','membership-approval','membership-finance','membership-export'];
+test('all membership permissions require explicit assignment in both catalogs and frontend guards',()=>{
+ const ids=['membership-admin','membership-community','membership-drive','membership-approval','membership-finance','membership-export','membership-election'];
  assert.deepEqual(catalog,require('../../Centralised Calendar/functions/adminModules.json'));
  for(const id of ids){
   assert.ok(catalog.modules.some(m=>m.id===id));assert.equal(catalog.legacyModules.includes(id),false);

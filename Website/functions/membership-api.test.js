@@ -32,3 +32,5 @@ test('CMS cannot broker membership payment actions',async()=>{
 });
 
 test('CMS cannot broker resource-isolated reviewed import actions',async()=>{for(const path of['row-preview','row-commit','batch-preview','batch-commit']){const e=env(['membership-community','membership-admin']);e.req.path='/api/membership/import-staging/'+path;e.req.method='POST';e.req.body={};await handle(e.req,e.res,e.options);assert.equal(e.res.code,404);}});
+
+test('election history requires its explicit grant and grants no finance or eligibility-edit access',async()=>{for(const modules of[[],['members'],['membership-admin'],['membership-approval'],['tools-automation']])for(const path of['/election-members','/election-history']){const e=env(modules);e.req.path='/api/membership'+path;e.req.method=path==='/election-history'?'POST':'GET';e.req.body={membershipId:'m'};await handle(e.req,e.res,e.options);assert.equal(e.res.code,403);}for(const path of['/fee-settings','/eligibility']){const e=env(['membership-election']);e.req.path='/api/membership'+path;await handle(e.req,e.res,e.options);assert.equal(e.res.code,403);}});

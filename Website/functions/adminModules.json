@@ -134,6 +134,11 @@
       "id": "membership-export",
       "name": "Membership Management - exports",
       "live": false
+    },
+    {
+      "id": "membership-election",
+      "name": "Membership election eligibility (read-only)",
+      "live": true
     }
   ],
   "legacyModules": [

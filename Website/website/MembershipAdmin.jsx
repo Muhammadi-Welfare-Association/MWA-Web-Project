@@ -12,6 +12,7 @@ import importSchema from '../functions/membership-import-schema.json';
 import MembershipFees from './MembershipFees.jsx';
 import MembershipPayments from './MembershipPayments.jsx';
 import MembershipReinstatements from './MembershipReinstatements.jsx';
+import MembershipElection from './MembershipElection.jsx';
 import MembershipEligibilityReview from './MembershipEligibilityReview.jsx';
 async function api(path,body,signal){
  const user=auth.currentUser;if(!user)throw Error('Sign in again.');
@@ -20,10 +21,10 @@ async function api(path,body,signal){
 }
 const blank=()=>({firstName:'',lastName:'',preferredName:'',email:'',mobile:'',suburb:''});
 export default function MembershipAdmin(){
- const session=useAuth(),community=session.isAdmin&&session.canAccess('membership-community'),register=session.isAdmin&&session.canAccess('membership-admin'),approval=session.isAdmin&&session.canAccess('membership-approval'),finance=session.isAdmin&&session.canAccess('membership-finance');
- const [tab,setTab]=useState(community?'community':register?'register':approval?'applications':'fees'),[items,setItems]=useState([]),[next,setNext]=useState(null),[q,setQ]=useState(''),[search,setSearch]=useState(''),[profile,setProfile]=useState(blank),[error,setError]=useState(''),[notice,setNotice]=useState(''),[busy,setBusy]=useState(false),[reload,setReload]=useState(0);
+ const session=useAuth(),community=session.isAdmin&&session.canAccess('membership-community'),register=session.isAdmin&&session.canAccess('membership-admin'),approval=session.isAdmin&&session.canAccess('membership-approval'),finance=session.isAdmin&&session.canAccess('membership-finance'),election=session.isAdmin&&session.canAccess('membership-election');
+ const [tab,setTab]=useState(community?'community':register?'register':approval?'applications':finance?'fees':'election'),[items,setItems]=useState([]),[next,setNext]=useState(null),[q,setQ]=useState(''),[search,setSearch]=useState(''),[profile,setProfile]=useState(blank),[error,setError]=useState(''),[notice,setNotice]=useState(''),[busy,setBusy]=useState(false),[reload,setReload]=useState(0);
  const generation=useRef(0),request=useRef(null),writeId=useRef(null);
- useEffect(()=>{window.mwaPageReady?.();generation.current++;request.current?.abort();setItems([]);setNext(null);setProfile(blank());setError('');setNotice('');setBusy(false);return()=>{generation.current++;request.current?.abort();};},[session.user?.uid,community,register,approval,finance]);
+ useEffect(()=>{window.mwaPageReady?.();generation.current++;request.current?.abort();setItems([]);setNext(null);setProfile(blank());setError('');setNotice('');setBusy(false);return()=>{generation.current++;request.current?.abort();};},[session.user?.uid,community,register,approval,finance,election]);
  useEffect(()=>{
   if(tab==='community'&&!community||tab==='register'&&!register||!['community','register'].includes(tab))return;
   const control=new AbortController(),epoch=++generation.current;request.current?.abort();request.current=control;setBusy(true);setError('');setItems([]);setNext(null);
@@ -42,11 +43,12 @@ export default function MembershipAdmin(){
   const sheet=book.addWorksheet('Membership Import');sheet.addRow(importSchema.headers);sheet.columns.forEach(column=>{column.width=24;column.numFmt='@';});sheet.getRow(1).font={bold:true};sheet.views=[{state:'frozen',ySplit:1}];
   const bytes=await book.xlsx.writeBuffer(),url=URL.createObjectURL(new Blob([bytes],{type:'application/vnd.openxmlformats-officedocument.spreadsheetml.sheet'})),link=document.createElement('a');link.href=url;link.download='MWA-membership-historical-v2.xlsx';link.click();setTimeout(()=>URL.revokeObjectURL(url),1000);
  });}
- const allowed=community||register||approval||finance;
+ const allowed=community||register||approval||finance||election;
  return <section className="membership-admin admin-console"><AdminBackButton/><div className="eyebrow">MWA · ADMINISTRATION</div><h1>Membership Management</h1>
  {!allowed?<p>You do not have assigned membership access.</p>:<>
  <p>Maintain community identities, review applications and manage membership records.</p>
- <nav aria-label="Membership sections">{[[community,'community','Community Database'],[register,'register','Membership Register'],[community&&register,'migration','Import & review'],[approval,'historical','Historical admissions'],[community&&register,'duplicates','Duplicate management'],[register||approval,'applications','Applications & referrals'],[community,'claims','Identity assistance'],[finance,'fees','Membership fees'],[finance,'payments','Payments & activation'],[finance,'reinstatements','Reinstatements'],[finance&&approval,'eligibility','Eligibility reviews']].filter(([show])=>show).map(([,id,label])=><button type="button" key={id} aria-current={tab===id?'page':undefined} onClick={()=>{generation.current++;request.current?.abort();setBusy(false);setTab(id);setError('');setNotice('');}}>{label}</button>)}</nav>
+ <nav aria-label="Membership sections">{[[community,'community','Community Database'],[register,'register','Membership Register'],[community&&register,'migration','Import & review'],[approval,'historical','Historical admissions'],[community&&register,'duplicates','Duplicate management'],[register||approval,'applications','Applications & referrals'],[community,'claims','Identity assistance'],[finance,'fees','Membership fees'],[finance,'payments','Payments & activation'],[finance,'reinstatements','Reinstatements'],[finance&&approval,'eligibility','Eligibility reviews'],[election,'election','Election eligibility & history']].filter(([show])=>show).map(([,id,label])=><button type="button" key={id} aria-current={tab===id?'page':undefined} onClick={()=>{generation.current++;request.current?.abort();setBusy(false);setTab(id);setError('');setNotice('');}}>{label}</button>)}</nav>
+ {tab==='election'&&election&&<MembershipElection key={session.user?.uid} request={api}/>}
  {tab==='historical'&&approval&&<MembershipHistoricalAdmissions key={session.user?.uid} request={api}/>}
  {tab==='duplicates'&&community&&register&&<MembershipDuplicates key={session.user?.uid} request={api}/>}
  {tab==='eligibility'&&finance&&approval&&<MembershipEligibilityReview key={session.user?.uid} request={api}/>}

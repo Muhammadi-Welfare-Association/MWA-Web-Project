@@ -31,6 +31,8 @@ async function handle(req,res,{db,getAuth,origins,allowImportUpload=false,allowP
   if(path==='/payments/close-stripe'&&req.method==='POST'){if(!stripe)fail(503,'Stripe reconciliation is not configured.');return res.json(await require('./membership-stripe').closeUnpaid(db,actor,stripe,req.body?.applicationId,paymentOptions));}
   if(path==='/payments'&&req.method==='GET')return res.json(await require('./membership-payment-store').pending(db,actor,req.query?.after));
   if(path==='/payments/verify-manual'&&req.method==='POST')return res.json(await require('./membership-payment-store').verifyManual(db,actor,req.body||{}));
+  if(path==='/election-members'&&req.method==='GET')return res.json(await require('./membership-history').list(db,actor,req.query?.after));
+  if(path==='/election-history'&&req.method==='POST')return res.json(await require('./membership-history').view(db,actor,req.body||{}));
   if(path==='/eligibility'&&req.method==='GET')return res.json(await require('./membership-eligibility').list(db,actor,req.query?.after));
   if(path==='/eligibility/preview'&&req.method==='POST')return res.json(await require('./membership-eligibility').preview(db,actor,req.body||{}));
   if(path==='/eligibility/review'&&req.method==='POST')return res.json(await require('./membership-eligibility').save(db,actor,req.body||{}));
