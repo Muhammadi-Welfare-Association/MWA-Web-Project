@@ -8,6 +8,7 @@ const {
   assertSucceeds
 } = require('@firebase/rules-unit-testing');
 const {
+  collection,
   collectionGroup,
   deleteDoc,
   doc,
@@ -147,7 +148,13 @@ test(
             '_respondentMerges/synthetic',
             '_respondentContacts/synthetic/links/source',
             '_insightsState/programmeCategories/items/synthetic',
-            '_insightsState/programmeAssignments/events/synthetic'
+            '_insightsState/programmeAssignments/events/synthetic',
+            '_responseViewers/synthetic@example.org',
+            '_bookingVerificationChallenges/synthetic',
+            '_stripeSandboxPrivate/synthetic',
+            '_mwaAiUsage/synthetic',
+            'websiteContent/main',
+            'niazAnnualCarryover/synthetic'
           ]) {
             await assertFails(getDoc(doc(firestore, target)));
             await assertFails(setDoc(doc(firestore, target), { forged: true }));
@@ -211,5 +218,29 @@ test(
       await assertFails(getDoc(doc(context('team-uid', teamEmail, true, 'password'), eventPath)));
       await assertFails(getDoc(doc(context('owner-uid', ownerEmail, true, 'password'), eventPath)));
     });
+
+    await t.test(
+      'calendarSettings allows public get only for auth, hijri, websiteAppearance and events forbids client list',
+      async () => {
+        await seed({
+          'calendarSettings/auth': { passwordLoginDisabled: false },
+          'calendarSettings/hijri': { overrides: [] },
+          'calendarSettings/websiteAppearance': { palette: 'garden' },
+          'calendarSettings/socialModeration': { hiddenPostIds: ['abc'] }
+        });
+        const guest = environment.unauthenticatedContext().firestore();
+        const ownerDb = context('owner-uid', ownerEmail);
+        for (const id of ['auth', 'hijri', 'websiteAppearance']) {
+          await assertSucceeds(getDoc(doc(guest, `calendarSettings/${id}`)));
+        }
+        await assertFails(getDoc(doc(guest, 'calendarSettings/socialModeration')));
+        await assertFails(getDoc(doc(ownerDb, 'calendarSettings/socialModeration')));
+        await assertFails(getDocs(collection(guest, 'calendarSettings')));
+        await assertFails(getDocs(collection(ownerDb, 'calendarSettings')));
+        await assertSucceeds(getDoc(doc(ownerDb, eventPath)));
+        await assertFails(getDocs(collection(ownerDb, 'events')));
+        await assertFails(getDocs(collection(guest, 'events')));
+      }
+    );
   }
 );

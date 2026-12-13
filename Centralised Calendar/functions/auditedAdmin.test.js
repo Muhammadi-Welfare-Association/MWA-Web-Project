@@ -1,6 +1,15 @@
 const { test } = require('node:test');
 const assert = require('node:assert/strict');
 const { register, cleanDirectory, cleanIslamic } = require('./auditedAdmin');
+const DELETE_SENTINEL = Symbol('delete');
+function applyMerge(base = {}, patch = {}) {
+  const next = { ...base };
+  for (const [key, value] of Object.entries(patch)) {
+    if (value === DELETE_SENTINEL) delete next[key];
+    else next[key] = value;
+  }
+  return next;
+}
 function setup(seed = {}) {
   const docs = new Map(Object.entries(seed));
   let n = 0;
@@ -18,9 +27,9 @@ function setup(seed = {}) {
       const tx = {
         get: async (r) => ({ exists: docs.has(r.path), data: () => docs.get(r.path) }),
         set: (r, d, opts) =>
-          pending.push(() => docs.set(r.path, opts?.merge ? { ...docs.get(r.path), ...d } : d)),
+          pending.push(() => docs.set(r.path, opts?.merge ? applyMerge(docs.get(r.path), d) : d)),
         create: (r, d) => pending.push(() => docs.set(r.path, d)),
-        update: (r, d) => pending.push(() => docs.set(r.path, { ...docs.get(r.path), ...d })),
+        update: (r, d) => pending.push(() => docs.set(r.path, applyMerge(docs.get(r.path), d))),
         delete: (r) => pending.push(() => docs.delete(r.path))
       };
       await fn(tx);
@@ -42,7 +51,7 @@ function setup(seed = {}) {
         throw new HttpsError('permission-denied', 'Admin required');
       return { uid: 'verified-uid', email: 'verified@mwa.au' };
     },
-    FieldValue: { serverTimestamp: () => '(server timestamp)' }
+    FieldValue: { serverTimestamp: () => '(server timestamp)', delete: () => DELETE_SENTINEL }
   });
   return { docs, ...handlers };
 }
@@ -80,21 +89,31 @@ test('anonymous changes and forged fields cannot alter records or create audit e
   );
   assert.equal(env.docs.size, 1);
 });
-test('Hijri upserts preserve other months and removal records before/after settings', async () => {
+test('Hijri upserts preserve other months, strip actor PII from public settings, and record audit', async () => {
   const env = setup({
-    'calendarSettings/hijri': { overrides: [{ hYear: 1448, hMonth: 4, gDate: '2026-09-13' }] }
+    'calendarSettings/hijri': {
+      overrides: [{ hYear: 1448, hMonth: 4, gDate: '2026-09-13' }],
+      adjustedBy: 'legacy@mwa.au',
+      updatedBy: 'legacy-uid'
+    }
   });
   await env.changeHijriMonth({
     auth: { approved: true },
     data: { hYear: 1448, hMonth: 5, gDate: '2026-10-13' }
   });
-  assert.equal(env.docs.get('calendarSettings/hijri').overrides.length, 2);
+  const hijriDoc = env.docs.get('calendarSettings/hijri');
+  assert.equal(hijriDoc.overrides.length, 2);
+  assert.equal('adjustedBy' in hijriDoc, false);
+  assert.equal('updatedBy' in hijriDoc, false);
   await env.changeHijriMonth({
     auth: { approved: true },
     data: { hYear: 1448, hMonth: 5, remove: true }
   });
   assert.equal(env.docs.get('calendarSettings/hijri').overrides.length, 1);
-  assert.equal([...env.docs].filter(([key]) => key.startsWith('auditLog/')).length, 2);
+  const logs = [...env.docs].filter(([key]) => key.startsWith('auditLog/'));
+  assert.equal(logs.length, 2);
+  assert.equal(logs[0][1].userEmail, 'verified@mwa.au');
+  assert.equal(logs[0][1].userId, 'verified-uid');
 });
 test('Islamic event conflicts leave both record and audit unchanged', async () => {
   const env = setup({
