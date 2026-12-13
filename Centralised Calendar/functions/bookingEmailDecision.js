@@ -17,7 +17,7 @@ function register({
   logger
 }) {
   return {
-    decideBookingFromEmail: onCall({ cors: true, secrets: emailSecrets }, async (request) => {
+    decideBookingFromEmail: onCall({ secrets: emailSecrets }, async (request) => {
       const actor = await requireAdmin(request.auth, 'events-bookings');
       const { eventId, decision, expectedUpdatedAt, note = '' } = request.data || {};
       if (
