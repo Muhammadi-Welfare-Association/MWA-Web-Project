@@ -483,6 +483,9 @@ async function list(db, actor, after = '', { now = Date.now() } = {}) {
       next: page.size > 25 ? page.docs[24].id : null,
       enabled: enabled(),
       recordsOnly: true,
+      stripeReviewEnabled:
+        process.env.MWA_MEMBERSHIP_STRIPE_EXCESS_REVIEW_ENABLED === 'true' &&
+        process.env.MWA_MEMBERSHIP_STRIPE_ENABLED === 'true',
       certificationEnabled:
         enabled() && process.env.MWA_MEMBERSHIP_MANUAL_PAYMENTS_ENABLED === 'true'
     };

@@ -43,12 +43,13 @@ exports.membershipPaymentApi = onRequest(
           req.path
         ),
       admin =
-        /^\/api\/membership\/(?:payments(?:\/(duplicate-receipt-preview|duplicate-receipt-certify|excess-returns|excess-return-preview|excess-return-record|verify-manual|close-stripe|fee-review-preview|fee-review|renewals|renewal-preview|renewal-issue|renewal-reviews|renewal-dues|daily-dues-members|daily-dues-preview|manual-preview|late-fee-waiver-preview|late-fee-waiver))?|reinstatements(?:\/(preview|issue|verify-manual|close-stripe|approve))?)$/.test(
+        /^\/api\/membership\/(?:payments(?:\/(stripe-excess-inspect|duplicate-receipt-preview|duplicate-receipt-certify|excess-returns|excess-return-preview|excess-return-record|verify-manual|close-stripe|fee-review-preview|fee-review|renewals|renewal-preview|renewal-issue|renewal-reviews|renewal-dues|daily-dues-members|daily-dues-preview|manual-preview|late-fee-waiver-preview|late-fee-waiver))?|reinstatements(?:\/(preview|issue|verify-manual|close-stripe|approve))?)$/.test(
           req.path
         );
     if (!own && !admin) return res.status(404).json({ error: 'Payment action not found.' });
     try {
-      const needsStripe = own || req.path.endsWith('/close-stripe'),
+      const needsStripe =
+          own || req.path.endsWith('/close-stripe') || req.path.endsWith('/stripe-excess-inspect'),
         stripeEnabled = needsStripe && process.env.MWA_MEMBERSHIP_STRIPE_ENABLED === 'true',
         options = stripeEnabled ? configuration() : {},
         stripe = stripeEnabled ? client(options) : null;

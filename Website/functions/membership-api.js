@@ -105,6 +105,20 @@ async function handle(
         )
       );
     }
+    if (path === '/payments/stripe-excess-inspect' && req.method === 'POST')
+      return res.json(
+        await require('./membership-stripe-excess-review').inspect(
+          db,
+          actor,
+          stripe,
+          req.body || {},
+          {
+            ...paymentOptions,
+            stripeEnabled: paymentOptions?.enabled === true,
+            enabled: process.env.MWA_MEMBERSHIP_STRIPE_EXCESS_REVIEW_ENABLED === 'true'
+          }
+        )
+      );
     if (path === '/payments/duplicate-receipt-preview' && req.method === 'POST')
       return res.json(
         await require('./membership-duplicate-receipts').preview(db, actor, req.body || {})

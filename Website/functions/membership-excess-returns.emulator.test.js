@@ -357,6 +357,140 @@ test(
         ),
         { status: 409 }
       );
+      const StripeReview = require('./membership-stripe-excess-review');
+      await db.doc('membershipApplications/application').update({ applicantUid: 'synthetic-uid' });
+      const nativeCreated = Math.floor(now / 1000) - 3600,
+        checkout = {
+          applicationId: 'application',
+          uid: 'synthetic-uid',
+          attemptId: 'attempt',
+          feeHash: E.hash(fee),
+          totalCents: 14000,
+          sessionId: 'cs_test_duplicate',
+          mode: 'test',
+          status: 'closed-unpaid'
+        },
+        metadata = {
+          integration: 'mwa-membership-v1',
+          applicationId: 'application',
+          attemptId: 'attempt',
+          feeHash: E.hash(fee)
+        },
+        charge = {
+          id: 'ch_duplicate',
+          created: nativeCreated,
+          livemode: false,
+          paid: true,
+          captured: true,
+          currency: 'aud',
+          amount: 14000,
+          payment_intent: 'pi_duplicate',
+          refunded: true,
+          amount_refunded: 14000,
+          disputed: false
+        },
+        session = {
+          id: checkout.sessionId,
+          livemode: false,
+          mode: 'payment',
+          metadata,
+          client_reference_id: 'application',
+          currency: 'aud',
+          amount_total: 14000,
+          amount_subtotal: 14000,
+          status: 'complete',
+          payment_status: 'paid',
+          payment_intent: {
+            id: 'pi_duplicate',
+            livemode: false,
+            status: 'succeeded',
+            currency: 'aud',
+            amount: 14000,
+            amount_received: 14000,
+            metadata,
+            latest_charge: charge
+          }
+        },
+        refundPage = {
+          has_more: false,
+          data: [
+            {
+              id: 're_duplicate',
+              status: 'succeeded',
+              currency: 'aud',
+              amount: 14000,
+              charge: charge.id,
+              payment_intent: 'pi_duplicate',
+              created: nativeCreated + 60
+            }
+          ]
+        };
+      await db.doc('_membershipStripeCheckouts/application').set(checkout);
+      let providerCalls = 0,
+        afterProvider = async () => {};
+      const sdk = {
+          checkout: {
+            sessions: {
+              retrieve: async () => {
+                providerCalls++;
+                return session;
+              }
+            }
+          },
+          refunds: {
+            list: async () => {
+              providerCalls++;
+              await afterProvider();
+              return refundPage;
+            }
+          }
+        },
+        inspectOptions = { now, enabled: true, stripeEnabled: true, mode: 'test' },
+        inspection = () =>
+          StripeReview.inspect(db, actor, sdk, { applicationId: 'application' }, inspectOptions);
+      await assert.rejects(
+        StripeReview.inspect(
+          db,
+          actor,
+          sdk,
+          { applicationId: 'application' },
+          { ...inspectOptions, enabled: false }
+        ),
+        { status: 503 }
+      );
+      await grant.update({ membershipOffice: null });
+      await assert.rejects(inspection(), { status: 403 });
+      assert.equal(providerCalls, 0);
+      await grant.update({ membershipOffice: 'treasurer' });
+      const nativeProof = await inspection();
+      assert.equal(nativeProof.returnedCents, 14000);
+      assert.equal(nativeProof.inspectionOnly, true);
+      assert.equal(nativeProof.recorded, false);
+      assert.equal(
+        (await db.doc('_membershipPaymentReferences/' + nativeProof.referenceId).get()).exists,
+        false
+      );
+      assert.deepEqual((await db.doc('memberships/member').get()).data(), member);
+      assert.deepEqual((await db.doc('membershipPeriods/' + periodId).get()).data(), period);
+      refundPage.data[0].status = 'pending';
+      await assert.rejects(inspection(), { status: 409 });
+      refundPage.data[0].status = 'succeeded';
+      await db
+        .doc('_membershipPaymentReferences/' + nativeProof.referenceId)
+        .set({ method: 'stripe', allocatedCents: 14000 });
+      await assert.rejects(inspection(), { status: 409 });
+      await db.doc('_membershipPaymentReferences/' + nativeProof.referenceId).delete();
+      afterProvider = () => grant.update({ modules: [] });
+      await assert.rejects(inspection(), { status: 403 });
+      await grant.update({ modules: ['membership-finance'] });
+      afterProvider = () => sourceRef.update({ financialReviewRequired: true });
+      await assert.rejects(inspection(), { status: 409 });
+      await sourceRef.set({ ...receipt, returnedExcessCents: 6000, excessReturnRevision: 2 });
+      afterProvider = async () => {};
+      await db.doc('_membershipStripeCheckouts/application').update({ feeHash: 'changed' });
+      const callsBeforeHold = providerCalls;
+      await assert.rejects(inspection(), { status: 409 });
+      assert.equal(providerCalls, callsBeforeHold);
       const finalAudit = await db.collection('auditLog').get();
       assert.doesNotMatch(
         JSON.stringify(finalAudit.docs.map((d) => d.data())),

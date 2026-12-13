@@ -1,4 +1,5 @@
 import React, { useEffect, useRef, useState } from 'react';
+import MembershipStripeExcessReview from './MembershipStripeExcessReview.jsx';
 import MembershipDuplicateReceipt from './MembershipDuplicateReceipt.jsx';
 const money = (n) =>
   new Intl.NumberFormat('en-AU', { style: 'currency', currency: 'AUD' }).format(n / 100);
@@ -276,6 +277,15 @@ export default function MembershipExcessReturns({ request }) {
       {data && (
         <>
           {!data.enabled && <p>Verified return recording is not enabled yet.</p>}
+          <MembershipStripeExcessReview
+            key={'stripe-review:' + reload}
+            request={request}
+            enabled={data.stripeReviewEnabled === true}
+            onDenied={() => {
+              setData(null);
+              setError('Your financial access changed. Refresh the membership console.');
+            }}
+          />
           <MembershipDuplicateReceipt
             key={'duplicate:' + reload}
             request={request}
