@@ -464,6 +464,28 @@ async function list(db, actor, after = '', { now = Date.now() } = {}) {
       )
         continue;
       try {
+        if (v.method === 'stripe' && v.providerExcessRecordId) {
+          const native = await require('./membership-stripe-excess-records').stored(
+            db,
+            tx,
+            d.id,
+            v
+          );
+          items.push({
+            referenceId: d.id,
+            method: 'stripe',
+            mode: v.mode,
+            reference: v.reference,
+            sourceTotalCents: v.sourceTotalCents,
+            allocatedCents: 0,
+            returnedExcessCents: v.returnedExcessCents,
+            availableCents: 0,
+            reviewRequired: false,
+            providerOnly: true,
+            caseId: native.result.caseId
+          });
+          continue;
+        }
         const c = await context(db, tx, d.id, now);
         items.push({ ...dto(d.id, c), reviewRequired: false });
       } catch (e) {

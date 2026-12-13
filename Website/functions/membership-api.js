@@ -105,6 +105,16 @@ async function handle(
         )
       );
     }
+    if (path === '/payments/stripe-excess-record' && req.method === 'POST') {
+      const Native = require('./membership-stripe-excess-records');
+      return res.json(
+        await Native.record(db, actor, stripe, req.body || {}, {
+          ...paymentOptions,
+          stripeEnabled: paymentOptions?.enabled === true,
+          enabled: Native.enabled()
+        })
+      );
+    }
     if (path === '/payments/stripe-excess-inspect' && req.method === 'POST')
       return res.json(
         await require('./membership-stripe-excess-review').inspect(

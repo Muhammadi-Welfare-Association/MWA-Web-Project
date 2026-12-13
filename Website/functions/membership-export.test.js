@@ -55,6 +55,35 @@ test('versioned complete workbook preserves ceased/pending membership, history, 
   result.Donations.rows = [
     { id: 'guest', data: { name: 'Guest', amount: 5000, manageToken: 'SECRET' } }
   ];
+  result['Receipts Metadata'].rows = [
+    {
+      id: 'native-source',
+      data: {
+        method: 'stripe',
+        mode: 'test',
+        sourceTotalCents: 14000,
+        allocatedCents: 0,
+        returnedExcessCents: 14000,
+        providerExcessRecordId: '00007-native-case'
+      }
+    }
+  ];
+  result['Excess Returns'].rows = ['re_native1', 're_native2'].map((id) => ({
+    id,
+    data: {
+      returnId: id,
+      referenceId: 'native-source',
+      method: 'stripe',
+      mode: 'test',
+      currency: 'AUD',
+      amountCents: 7000,
+      providerCaseId: '00007-native-case',
+      providerRefundId: id,
+      status: 'provider-verified-return-recorded',
+      notes: 'SECRET',
+      cardDetails: 'SECRET'
+    }
+  }));
   const snapshot = {
       result,
       counts: Object.fromEntries(Object.entries(result).map(([k, v]) => [k, v.rows.length])),
@@ -84,4 +113,14 @@ test('versioned complete workbook preserves ceased/pending membership, history, 
   assert.match(serialized, /=cmd/);
   assert.match(serialized, /00007/);
   assert.equal(out.counts.Referrals, 2);
+  const returns = book.getWorksheet('Excess Returns');
+  assert.equal(returns.rowCount, 3);
+  const amountColumn = returns.getRow(1).values.indexOf('amountCents');
+  assert.equal(
+    returns.getRow(2).getCell(amountColumn).value + returns.getRow(3).getCell(amountColumn).value,
+    14000
+  );
+  assert.match(serialized, /00007-native-case/);
+  assert.match(serialized, /re_native1/);
+  assert.match(serialized, /provider-verified-return-recorded/);
 });

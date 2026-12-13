@@ -319,7 +319,13 @@ export default function MembershipExcessReturns({ request }) {
                     {item.method.toUpperCase()} receipt: {item.reference}. Unallocated for
                     membership dues: {money(item.availableCents)}.
                   </p>
-                  {item.availableCents > 0 ? (
+                  {item.providerOnly ? (
+                    <p>
+                      Completed {item.mode === 'test' ? 'test' : 'live'} provider return recorded.
+                      Case: {item.caseId}. This is a historical financial record; no manual return
+                      is available.
+                    </p>
+                  ) : item.availableCents > 0 ? (
                     <ReturnForm
                       key={item.referenceId + ':' + item.returnedExcessCents}
                       item={item}

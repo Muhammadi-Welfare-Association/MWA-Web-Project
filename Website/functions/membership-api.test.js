@@ -315,6 +315,7 @@ test('excess return routes are isolated from CMS and require protected Finance',
     'excess-return-preview',
     'excess-return-record',
     'stripe-excess-inspect',
+    'stripe-excess-record',
     'duplicate-receipt-preview',
     'duplicate-receipt-certify'
   ]) {

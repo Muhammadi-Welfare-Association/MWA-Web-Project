@@ -11,7 +11,19 @@ function verify(session, checkout, page, { mode = 'test', now = Date.now() } = {
     charge = session.payment_intent?.latest_charge;
   if (
     !status.reviewRequired ||
-    charge.disputed ||
+    charge.disputed !== false ||
+    charge.amount_captured !== checkout.totalCents ||
+    session.payment_intent.transfer_data ||
+    session.payment_intent.transfer_group ||
+    session.payment_intent.on_behalf_of ||
+    session.payment_intent.application ||
+    (session.payment_intent.application_fee_amount ?? 0) !== 0 ||
+    charge.transfer ||
+    charge.source_transfer ||
+    charge.on_behalf_of ||
+    charge.application ||
+    charge.application_fee ||
+    (charge.application_fee_amount ?? 0) !== 0 ||
     !Number.isSafeInteger(charge.created) ||
     charge.created <= 0 ||
     charge.created * 1000 > now + 60000 ||
@@ -65,6 +77,7 @@ function verify(session, checkout, page, { mode = 'test', now = Date.now() } = {
     reference: session.payment_intent.id,
     chargeId: charge.id,
     sourceTotalCents: checkout.totalCents,
+    receivedAt: new Date(charge.created * 1000).toISOString(),
     returnedCents: total,
     refunds: refunds.sort((a, b) => a.refundId.localeCompare(b.refundId))
   };
@@ -185,11 +198,28 @@ async function inspect(
           .where('referenceId', '==', referenceId)
           .limit(1)
       );
-    if (ref.exists || !allocations.empty)
+    if (!allocations.empty)
       M.fail(
         409,
         'This Stripe payment already has financial history; do not treat allocated principal as excess.'
       );
+    let recorded = false,
+      caseId = null;
+    if (ref.exists) {
+      const existing = await require('./membership-stripe-excess-records').stored(
+        db,
+        tx,
+        referenceId,
+        ref.data()
+      );
+      if (
+        E.hash(existing.proof.providerProof) !== E.hash(proof) ||
+        existing.proof.primaryReferenceId !== c.primaryReferenceId
+      )
+        M.fail(409, 'Recorded native evidence differs from the current provider return.');
+      recorded = true;
+      caseId = existing.result.caseId;
+    }
     tx.create(db.collection('auditLog').doc(), {
       module: 'membership',
       action: 'membership.stripe_excess_inspected',
@@ -205,9 +235,12 @@ async function inspect(
       mode,
       checkedAt: new Date(now).toISOString(),
       inspectionOnly: true,
-      recorded: false,
+      recorded,
+      caseId,
+      reviewToken: E.hash([actor.uid, proof, current.token]),
+      recordEnabled: require('./membership-stripe-excess-records').enabled(),
       requiresAccountsReconciliation: true
     };
   });
 }
-module.exports = { verify, inspect };
+module.exports = { verify, inspect, context };

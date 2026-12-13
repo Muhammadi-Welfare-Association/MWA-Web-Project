@@ -19,6 +19,7 @@ function fixture() {
     },
     charge = {
       id: 'ch_duplicate',
+      amount_captured: 14000,
       created,
       livemode: false,
       paid: true,
@@ -92,6 +93,12 @@ test('native inspection refuses pending, disputed, unknown, cross-charge/mode an
     (f) => (f.session.metadata.feeHash = 'changed'),
     (f) => (f.session.payment_intent.latest_charge.disputed = true),
     (f) => (f.session.payment_intent.latest_charge.captured = false),
+    (f) => (f.session.payment_intent.latest_charge.amount_captured = 7000),
+    (f) => (f.session.payment_intent.transfer_data = { destination: 'acct_other' }),
+    (f) => (f.session.payment_intent.on_behalf_of = 'acct_other'),
+    (f) => (f.session.payment_intent.application_fee_amount = 100),
+    (f) => (f.session.payment_intent.latest_charge.application_fee = 'fee_other'),
+    (f) => (f.session.payment_intent.latest_charge.source_transfer = 'tr_other'),
     (f) => (f.session.payment_intent.latest_charge.refunded = false),
     (f) => (f.page.data = [])
   ]) {

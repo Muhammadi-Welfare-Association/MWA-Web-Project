@@ -176,6 +176,7 @@ const tables = [
       'allocatedCents',
       'returnedExcessCents',
       'excessReturnRevision',
+      'providerExcessRecordId',
       'duplicateCertificationId',
       'duplicateOfReferenceId',
       'receivedDate',
@@ -188,6 +189,9 @@ const tables = [
     'Excess Returns',
     '_membershipExcessReturns',
     [
+      'mode',
+      'providerCaseId',
+      'providerRefundId',
       'returnId',
       'referenceId',
       'method',

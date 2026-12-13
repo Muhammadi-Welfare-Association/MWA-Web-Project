@@ -378,6 +378,7 @@ test(
         },
         charge = {
           id: 'ch_duplicate',
+          amount_captured: 14000,
           created: nativeCreated,
           livemode: false,
           paid: true,
@@ -491,10 +492,116 @@ test(
       const callsBeforeHold = providerCalls;
       await assert.rejects(inspection(), { status: 409 });
       assert.equal(providerCalls, callsBeforeHold);
+      await db.doc('_membershipStripeCheckouts/application').set(checkout);
+      const Native = require('./membership-stripe-excess-records');
+      refundPage.data = [
+        { ...refundPage.data[0], id: 're_duplicate1', amount: 7000 },
+        { ...refundPage.data[0], id: 're_duplicate2', amount: 7000 }
+      ];
+      let fullPreview = await inspection();
+      const nativeBody = {
+        applicationId: 'application',
+        operationId: randomUUID(),
+        reviewToken: fullPreview.reviewToken,
+        confirmed: true,
+        originalPayerVerified: true,
+        unallocatedFundsVerified: true,
+        paymentAuthorityVerified: true,
+        sourceReference: 'PRIVATE native accounts evidence',
+        authorityReference: 'PRIVATE native payment authority',
+        notes: 'PRIVATE complete duplicate return reconciled'
+      };
+      const nativeRecord = (body = nativeBody, opts = inspectOptions) =>
+        Native.record(db, actor, sdk, body, opts);
+      await assert.rejects(nativeRecord(nativeBody, { ...inspectOptions, enabled: false }), {
+        status: 503
+      });
+      for (const field of [
+        'confirmed',
+        'originalPayerVerified',
+        'unallocatedFundsVerified',
+        'paymentAuthorityVerified'
+      ])
+        await assert.rejects(nativeRecord({ ...nativeBody, [field]: false }), { status: 400 });
+      refundPage.data = [{ ...refundPage.data[0], amount: 7000 }];
+      charge.amount_refunded = 7000;
+      charge.refunded = false;
+      const partial = await inspection();
+      await assert.rejects(nativeRecord({ ...nativeBody, reviewToken: partial.reviewToken }), {
+        status: 409
+      });
+      charge.amount_refunded = 14000;
+      charge.refunded = true;
+      refundPage.data = [
+        { ...refundPage.data[0], id: 're_duplicate1', amount: 7000 },
+        { ...refundPage.data[0], id: 're_duplicate2', amount: 7000 }
+      ];
+      afterProvider = () => grant.update({ modules: [] });
+      await assert.rejects(nativeRecord(), { status: 403 });
+      await grant.update({ modules: ['membership-finance'] });
+      afterProvider = async () => {};
+      fullPreview = await inspection();
+      nativeBody.reviewToken = fullPreview.reviewToken;
+      const nativeResults = await Promise.all([nativeRecord(), nativeRecord()]);
+      assert.ok(nativeResults.some((v) => v.replayed));
+      assert.equal(nativeResults[0].returnCount, 2);
+      assert.equal(nativeResults[0].amountCents, 14000);
+      const nativeSourceRef = db.doc('_membershipPaymentReferences/' + fullPreview.referenceId),
+        nativeSource = (await nativeSourceRef.get()).data();
+      assert.equal(nativeSource.allocatedCents, 0);
+      assert.equal(nativeSource.returnedExcessCents, 14000);
+      assert.equal((await inspection()).recorded, true);
+      assert.equal((await nativeRecord()).replayed, true);
+      await assert.rejects(nativeRecord({ ...nativeBody, operationId: randomUUID() }), {
+        status: 409
+      });
+      await assert.rejects(nativeRecord({ ...nativeBody, notes: 'changed' }), { status: 409 });
+      const nativeRows = await db
+        .collection('_membershipExcessReturns')
+        .where('referenceId', '==', fullPreview.referenceId)
+        .get();
+      assert.equal(nativeRows.size, 2);
+      const nativeRow = nativeRows.docs[0],
+        nativeRowData = nativeRow.data();
+      await nativeRow.ref.update({ amountCents: 1 });
+      await assert.rejects(inspection(), { status: 409 });
+      await nativeRow.ref.set(nativeRowData);
+      const nativeBinding = db.doc('_membershipReturnReferences/' + nativeRow.id),
+        nativeBindingData = (await nativeBinding.get()).data();
+      await nativeBinding.update({ amountCents: 1 });
+      await assert.rejects(nativeRecord(), { status: 409 });
+      await nativeBinding.set(nativeBindingData);
+      const nativeCase = db.doc('_membershipPaymentRequests/' + nativeResults[0].caseId),
+        nativeCaseData = (await nativeCase.get()).data();
+      await nativeCase.update({ unallocatedFundsVerified: false });
+      await assert.rejects(inspection(), { status: 409 });
+      await nativeCase.set(nativeCaseData);
+      await nativeSourceRef.update({ returnedExcessCents: 1 });
+      await assert.rejects(nativeRecord(), { status: 409 });
+      await nativeSourceRef.set(nativeSource);
+      const historicalProvider = (await R.list(db, actor, '', { now })).items.find(
+        (item) => item.referenceId === fullPreview.referenceId
+      );
+      assert.equal(historicalProvider.providerOnly, true);
+      assert.equal(historicalProvider.availableCents, 0);
+      await assert.rejects(
+        R.preview(db, actor, { ...ret, referenceId: fullPreview.referenceId }, { now }),
+        { status: 409 }
+      );
+      await grant.update({ membershipOffice: null });
+      await assert.rejects(nativeRecord(), { status: 403 });
+      await grant.update({ membershipOffice: 'treasurer' });
+      assert.deepEqual((await db.doc('memberships/member').get()).data(), member);
+      assert.deepEqual((await db.doc('membershipPeriods/' + periodId).get()).data(), period);
+      assert.deepEqual((await sourceRef.get()).data(), {
+        ...receipt,
+        returnedExcessCents: 6000,
+        excessReturnRevision: 2
+      });
       const finalAudit = await db.collection('auditLog').get();
       assert.doesNotMatch(
         JSON.stringify(finalAudit.docs.map((d) => d.data())),
-        /PRIVATE|Duplicate {2}|amountCents/
+        /PRIVATE|Duplicate {2}|amountCents|re_duplicate|pi_duplicate|ch_duplicate|cs_test_duplicate/
       );
     } finally {
       await db.terminate();
