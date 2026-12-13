@@ -21,6 +21,8 @@ test(
       now = Date.parse('2027-08-10T01:00:00Z'),
       flags = [
         'MWA_MEMBERSHIP_DAILY_FEES_ENABLED',
+        'MWA_MEMBERSHIP_MANUAL_PAYMENTS_ENABLED',
+        'MWA_MEMBERSHIP_HISTORICAL_LATE_SETTLEMENT_ENABLED',
         'MWA_MEMBERSHIP_RENEWAL_PAYMENTS_ENABLED',
         'MWA_MEMBERSHIP_REINSTATEMENT_ENABLED'
       ],
@@ -651,6 +653,257 @@ test(
       assert.equal(
         (await db.doc('membershipPeriods/' + card.periodId).get()).data().verifiedLateFeePaidCents,
         300
+      );
+      const H = require('./membership-historical-late-settlement'),
+        oldNow = Date.parse('2028-07-02T01:00:00Z'),
+        oldDate = F.sydneyDate(oldNow),
+        h = await seed('historical-cash');
+      await db
+        .doc('communityPeople/' + h.personId)
+        .update({ 'profile.email': h.uid + '@example.invalid' });
+      await cash(h, 0, 'original-principal', '140.00', '2027-08-03');
+      const originalMember = (await db.doc('memberships/' + h.membershipId).get()).data(),
+        originalPeriod = (await db.doc('membershipPeriods/' + h.periodId).get()).data();
+      await assert.rejects(
+        P.previewManual(db, actor, input(h, 1, 'old-late', '3.00', oldDate), { now: oldNow }),
+        { status: 409 }
+      );
+      const historical = {
+        periodId: h.periodId,
+        operationId: randomUUID(),
+        receipts: [
+          {
+            method: 'cash',
+            reference: 'HISTORICAL late receipt',
+            sourceTotal: '3.00',
+            allocation: '2.00',
+            receivedDate: oldDate
+          }
+        ],
+        sourceReference: 'PRIVATE actual accounts evidence',
+        authorityReference: 'PRIVATE existing reconciliation authority',
+        notes: 'PRIVATE past late fee only; current-year review remains separate'
+      };
+      const historicalDues = await require('./membership-late-fees').preview(
+        db,
+        actor,
+        { membershipId: h.membershipId },
+        { now: oldNow }
+      );
+      assert.equal(historicalDues.historicalLateEnabled, true);
+      assert.equal(
+        historicalDues.items.find((p) => p.periodId === h.periodId).historicalLateOnly,
+        true
+      );
+      await assert.rejects(
+        H.preview(
+          db,
+          actor,
+          {
+            ...historical,
+            receipts: historical.receipts.map((r) => ({ ...r, receivedDate: F.sydneyDate(now) }))
+          },
+          { now }
+        ),
+        { status: 409 }
+      );
+      const originalPrincipalAllocation = (
+          await db.doc('_membershipPaymentAllocations/' + originalPeriod.allocationIds[0]).get()
+        ).data(),
+        originalPrincipalSource = db.doc(
+          '_membershipPaymentReferences/' + originalPrincipalAllocation.referenceId
+        );
+      await originalPrincipalSource.update({ receivedDate: '2027-10-01' });
+      await db.doc('membershipPeriods/' + h.periodId).update({ principalPaidOn: '2027-10-01' });
+      await assert.rejects(H.preview(db, actor, historical, { now: oldNow }), { status: 409 });
+      await originalPrincipalSource.update({ receivedDate: '2027-08-03' });
+      await db.doc('membershipPeriods/' + h.periodId).set(originalPeriod);
+      let hp = await H.preview(db, actor, historical, { now: oldNow });
+      assert.equal(hp.principalPaidOn, '2027-08-03');
+      assert.equal(hp.lateFeeDueCents, 300);
+      assert.equal(hp.remainingCents, 100);
+      assert.equal(hp.financialOnly, true);
+      const historicalBody = {
+          ...historical,
+          reviewToken: hp.reviewToken,
+          confirmed: true,
+          fundsVerified: true,
+          unallocatedFundsVerified: true,
+          paymentAuthorityVerified: true
+        },
+        hOptions = { now: oldNow, enabled: true },
+        hRecord = (body = historicalBody, options = hOptions) => H.record(db, actor, body, options);
+      await assert.rejects(hRecord(historicalBody, { ...hOptions, enabled: false }), {
+        status: 503
+      });
+      for (const field of [
+        'confirmed',
+        'fundsVerified',
+        'unallocatedFundsVerified',
+        'paymentAuthorityVerified'
+      ])
+        await assert.rejects(hRecord({ ...historicalBody, [field]: false }), { status: 400 });
+      await assert.rejects(hRecord({ ...historicalBody, principalWaiverCents: 1 }), {
+        status: 400
+      });
+      await db.doc('_membershipStripeCheckouts/rn_' + h.periodId).set({ status: 'open' });
+      await assert.rejects(hRecord(), { status: 409 });
+      await db.doc('_membershipStripeCheckouts/rn_' + h.periodId).delete();
+      await db.doc('_communityAccountLinks/' + h.uid).update({ identityAssistancePending: true });
+      await assert.rejects(hRecord(), { status: 409 });
+      await db.doc('_communityAccountLinks/' + h.uid).update({ identityAssistancePending: false });
+      const liveGrant = db.doc('adminAllowlist/' + actor.token.email);
+      await liveGrant.update({ membershipOffice: null });
+      await assert.rejects(hRecord(), { status: 403 });
+      await liveGrant.update({ membershipOffice: 'treasurer' });
+      hp = await H.preview(db, actor, historical, { now: oldNow });
+      historicalBody.reviewToken = hp.reviewToken;
+      const hResults = await Promise.all([hRecord(), hRecord()]);
+      assert.ok(hResults.some((v) => v.replayed));
+      assert.equal(hResults[0].amountCents, 200);
+      assert.equal(hResults[0].fullySettled, false);
+      assert.deepEqual(
+        (await db.doc('memberships/' + h.membershipId).get()).data(),
+        originalMember
+      );
+      const partialHistorical = (await db.doc('membershipPeriods/' + h.periodId).get()).data();
+      assert.equal(partialHistorical.verifiedPaidCents, 14000);
+      assert.equal(partialHistorical.verifiedLateFeePaidCents, 200);
+      assert.equal(partialHistorical.principalPaidOn, originalPeriod.principalPaidOn);
+      await assert.rejects(hRecord({ ...historicalBody, notes: 'Changed evidence' }), {
+        status: 409
+      });
+      const rest = {
+          ...historical,
+          operationId: randomUUID(),
+          receipts: [{ ...historical.receipts[0], allocation: '1.00' }]
+        },
+        restPreview = await H.preview(db, actor, rest, { now: oldNow }),
+        restResult = await H.record(
+          db,
+          actor,
+          { ...historicalBody, ...rest, reviewToken: restPreview.reviewToken },
+          hOptions
+        );
+      assert.equal(restResult.fullySettled, true);
+      assert.equal(restResult.requiresCurrentYearReview, true);
+      const closed = (await db.doc('membershipPeriods/' + h.periodId).get()).data();
+      assert.equal(closed.paymentStatus, 'verified');
+      assert.equal(closed.verifiedLateFeePaidCents, 300);
+      assert.deepEqual(closed.feeSnapshot, h.fee);
+      assert.equal(closed.verifiedPaidCents, 14000);
+      assert.equal(closed.allocationIds.length, 3);
+      assert.deepEqual(
+        (await db.doc('memberships/' + h.membershipId).get()).data(),
+        originalMember
+      );
+      assert.equal(
+        (await db.doc('_communityPersonAccounts/' + h.personId).get()).data().uid,
+        h.uid
+      );
+      const historicalSourceId = E.hash(['manual', 'cash', 'HISTORICAL LATE RECEIPT']);
+      assert.equal(
+        (await db.doc('_membershipPaymentReferences/' + historicalSourceId).get()).data()
+          .allocatedCents,
+        300
+      );
+      assert.equal((await hRecord()).replayed, true);
+      const ownHistorical = await require('./my-mwa-history').list(
+        db,
+        h.who,
+        { accountUid: h.uid },
+        { now: oldNow, enabled: true }
+      );
+      assert.equal(ownHistorical.items.length, 3);
+      assert.equal(
+        ownHistorical.items.reduce((n, r) => n + r.amountCents, 0),
+        14300
+      );
+      assert.ok(ownHistorical.items.every((r) => r.status === 'source-confirmed'));
+      assert.doesNotMatch(JSON.stringify(ownHistorical), /PRIVATE|authority|HISTORICAL late/);
+      await db.runTransaction(async (tx) => {
+        const stillExpired = await require('./membership-eligibility').context(
+          db,
+          tx,
+          h.membershipId,
+          { now: oldNow }
+        );
+        assert.equal(stillExpired.financialCurrent, false);
+        assert.equal(
+          await require('./membership-benefits').principal(db, tx, stillExpired, oldNow),
+          false
+        );
+      });
+
+      const waiverOld = await seed('historical-waiver');
+      await cash(waiverOld, 0, 'original-principal', '140.00', '2027-08-03');
+      await db
+        .doc('memberships/' + waiverOld.membershipId)
+        .update({ status: 'ceased', cessationDecisionId: 'synthetic-other-cessation' });
+      await db.doc('_membershipDecisions/synthetic-other-cessation').set({
+        state: 'ceased',
+        category: 'ordinary',
+        membershipId: waiverOld.membershipId,
+        personId: waiverOld.personId,
+        reason: 'synthetic-reviewed-cessation',
+        effectiveDate: '2028-01-01'
+      });
+      const waiverOldMember = (await db.doc('memberships/' + waiverOld.membershipId).get()).data(),
+        oldWaiverPreview = await D.waiverPreview(
+          db,
+          actor,
+          { periodId: waiverOld.periodId },
+          { now: oldNow }
+        );
+      const oldWaiver = await D.recordWaiver(
+        db,
+        actor,
+        {
+          periodId: waiverOld.periodId,
+          sourceHash: oldWaiverPreview.sourceHash,
+          waivedLateFee: '3.00',
+          ecApproved: true,
+          ecApprovalReference: 'EC-synthetic-old-dues',
+          notes: 'Existing EC waiver of late fee only',
+          operationId: randomUUID()
+        },
+        { now: oldNow }
+      );
+      assert.equal(oldWaiver.clearance.reviewRequired, true);
+      const zero = {
+          ...historical,
+          periodId: waiverOld.periodId,
+          operationId: randomUUID(),
+          receipts: []
+        },
+        zeroPreview = await H.preview(db, actor, zero, { now: oldNow });
+      assert.equal(zeroPreview.lateFeeDueCents, 0);
+      const zeroResult = await H.record(
+        db,
+        actor,
+        { ...historicalBody, ...zero, reviewToken: zeroPreview.reviewToken },
+        hOptions
+      );
+      assert.equal(zeroResult.amountCents, 0);
+      assert.equal(zeroResult.fullySettled, true);
+      const waivedPeriod = (await db.doc('membershipPeriods/' + waiverOld.periodId).get()).data();
+      assert.equal(waivedPeriod.verifiedPaidCents, 14000);
+      assert.equal(waivedPeriod.waivedLateFeeCents, 300);
+      assert.equal(waivedPeriod.verifiedLateFeePaidCents, 0);
+      assert.deepEqual(
+        (await db.doc('memberships/' + waiverOld.membershipId).get()).data(),
+        waiverOldMember
+      );
+      const historicAudit = await db
+        .collection('auditLog')
+        .where('action', 'in', [
+          'membership.historical_late_previewed',
+          'membership.historical_late_recorded'
+        ])
+        .get();
+      assert.doesNotMatch(
+        JSON.stringify(historicAudit.docs.map((d) => d.data())),
+        /PRIVATE|HISTORICAL late|amountCents/
       );
     } finally {
       flags.forEach((k, i) =>

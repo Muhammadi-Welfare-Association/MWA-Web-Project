@@ -105,6 +105,14 @@ async function handle(
         )
       );
     }
+    if (path === '/payments/historical-late-preview' && req.method === 'POST')
+      return res.json(
+        await require('./membership-historical-late-settlement').preview(db, actor, req.body || {})
+      );
+    if (path === '/payments/historical-late-record' && req.method === 'POST')
+      return res.json(
+        await require('./membership-historical-late-settlement').record(db, actor, req.body || {})
+      );
     if (path === '/payments/stripe-excess-record' && req.method === 'POST') {
       const Native = require('./membership-stripe-excess-records');
       return res.json(

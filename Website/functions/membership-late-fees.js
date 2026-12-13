@@ -179,6 +179,11 @@ async function preview(db, actor, value, { now = Date.now() } = {}) {
           periodLabel: p.feeSnapshot.period.label,
           feeVersionId: rate.feeVersionId,
           state: 'calculated',
+          historicalLateOnly:
+            p.endDate < asOfDate &&
+            q.principalDueCents === 0 &&
+            !!q.principalPaidOn &&
+            q.principalPaidOn <= p.feeSnapshot.period.startYear + '-09-30',
           ...quote
         });
       } catch (error) {
@@ -198,6 +203,7 @@ async function preview(db, actor, value, { now = Date.now() } = {}) {
       cessationRule: 'Stop accrual at cessation; retain accrued dues',
       items,
       complete,
+      historicalLateEnabled: require('./membership-historical-late-settlement').enabled(),
       collectionEnabled: require('./membership-daily-settlement').enabled(),
       ...(complete
         ? { principalCents, lateFeeCents, totalDueCents: principalCents + lateFeeCents }

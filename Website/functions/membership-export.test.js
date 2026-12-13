@@ -37,7 +37,15 @@ test('versioned complete workbook preserves ceased/pending membership, history, 
     { id: 'pending', data: { status: 'approved' } }
   ];
   result['Membership Periods'].rows = [
-    { id: 'old', data: { membershipId: 'm', expectedCents: 14000 } }
+    {
+      id: 'old',
+      data: {
+        membershipId: 'm',
+        expectedCents: 14000,
+        historicalLateFeeDecisionId: '00017-historical-decision',
+        principalPaidOn: '2027-08-03'
+      }
+    }
   ];
   result.Applications.rows = [
     {
@@ -54,6 +62,31 @@ test('versioned complete workbook preserves ceased/pending membership, history, 
   ];
   result.Donations.rows = [
     { id: 'guest', data: { name: 'Guest', amount: 5000, manageToken: 'SECRET' } }
+  ];
+  result['Membership Payments'].rows = [
+    {
+      id: 'historical-allocation',
+      data: {
+        allocationId: 'historical-allocation',
+        membershipId: 'm',
+        amountCents: 300,
+        currency: 'AUD',
+        method: 'cash',
+        historicalLateFeeDecisionId: '00017-historical-decision'
+      }
+    }
+  ];
+  result['Standing History'].rows = [
+    {
+      id: '00017-historical-decision',
+      data: {
+        membershipId: 'm',
+        state: 'historical-renewal-dues-cleared',
+        financialOnly: true,
+        verifiedBy: 'treasurer',
+        notes: 'SECRET'
+      }
+    }
   ];
   result['Receipts Metadata'].rows = [
     {
@@ -112,6 +145,8 @@ test('versioned complete workbook preserves ceased/pending membership, history, 
   assert.match(serialized, /approved/);
   assert.match(serialized, /=cmd/);
   assert.match(serialized, /00007/);
+  assert.match(serialized, /00017-historical-decision/);
+  assert.match(serialized, /historical-renewal-dues-cleared/);
   assert.equal(out.counts.Referrals, 2);
   const returns = book.getWorksheet('Excess Returns');
   assert.equal(returns.rowCount, 3);

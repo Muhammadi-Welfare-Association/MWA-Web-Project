@@ -1,7 +1,8 @@
+import MembershipHistoricalLateSettlement from './MembershipHistoricalLateSettlement.jsx';
 import React, { useEffect, useRef, useState } from 'react';
 const money = (n) =>
   new Intl.NumberFormat('en-AU', { style: 'currency', currency: 'AUD' }).format(n / 100);
-function LateFeeWaiver({ periodId, request, onSaved }) {
+function LateFeeWaiver({ periodId, request, onSaved, onDenied }) {
   const [quote, setQuote] = useState(null),
     [amount, setAmount] = useState(''),
     [reference, setReference] = useState(''),
@@ -28,7 +29,13 @@ function LateFeeWaiver({ periodId, request, onSaved }) {
       setQuote(v);
       setAmount(((v.quote.waivedLateFeeCents || 0) / 100).toFixed(2));
     } catch (e) {
-      if (mounted.current) setError(e.message);
+      if (mounted.current) {
+        setError(e.message);
+        if ([401, 403].includes(e.status)) {
+          setQuote(null);
+          onDenied();
+        }
+      }
     } finally {
       if (mounted.current) setBusy(false);
     }
@@ -54,7 +61,13 @@ function LateFeeWaiver({ periodId, request, onSaved }) {
       setQuote(null);
       onSaved();
     } catch (e) {
-      if (mounted.current) setError(e.message);
+      if (mounted.current) {
+        setError(e.message);
+        if ([401, 403].includes(e.status)) {
+          setQuote(null);
+          onDenied();
+        }
+      }
     } finally {
       if (mounted.current) setBusy(false);
     }
@@ -141,20 +154,28 @@ export default function MembershipDailyDues({ request }) {
     epoch = useRef(0);
   useEffect(() => {
     live.current = true;
-    const c = new AbortController();
+    const c = new AbortController(),
+      n = ++epoch.current;
     request('/payments/daily-dues-members', null, c.signal)
       .then((v) => {
-        if (live.current) setData(v);
+        if (live.current && n === epoch.current) setData(v);
       })
       .catch((e) => {
-        if (live.current && e.name !== 'AbortError') setError(e.message);
+        if (live.current && n === epoch.current && e.name !== 'AbortError') setError(e.message);
       });
     return () => {
       live.current = false;
-      epoch.current++;
       c.abort();
     };
   }, [request]);
+  function accessChanged() {
+    epoch.current++;
+    setData(null);
+    setResult(null);
+    setMember('');
+    setBusy(false);
+    setError('Your financial access changed. Refresh the membership console.');
+  }
   async function load(e) {
     e?.preventDefault();
     const n = ++epoch.current;
@@ -173,17 +194,19 @@ export default function MembershipDailyDues({ request }) {
     }
   }
   async function more() {
+    const n = epoch.current;
     setBusy(true);
     setError('');
     try {
       const v = await request(
         '/payments/daily-dues-members?after=' + encodeURIComponent(data.next)
       );
-      if (live.current) setData((old) => ({ ...v, items: [...old.items, ...v.items] }));
+      if (live.current && n === epoch.current)
+        setData((old) => (old ? { ...v, items: [...old.items, ...v.items] } : old));
     } catch (e) {
-      if (live.current) setError(e.message);
+      if (live.current && n === epoch.current) setError(e.message);
     } finally {
-      if (live.current) setBusy(false);
+      if (live.current && n === epoch.current) setBusy(false);
     }
   }
   return (
@@ -257,12 +280,30 @@ export default function MembershipDailyDues({ request }) {
                   <p>No chargeable days after the July grace period.</p>
                 )}
                 <p>Total dues: {money(p.totalDueCents)}.</p>
+                {p.historicalLateOnly && (
+                  <MembershipHistoricalLateSettlement
+                    key={
+                      'historical:' +
+                      p.periodId +
+                      ':' +
+                      p.totalDueCents +
+                      ':' +
+                      p.waivedLateFeeCents
+                    }
+                    periodId={p.periodId}
+                    request={request}
+                    enabled={result.historicalLateEnabled === true}
+                    onDenied={accessChanged}
+                    onSaved={() => load()}
+                  />
+                )}
                 {result.collectionEnabled && (
                   <LateFeeWaiver
                     key={result.asOfDate + ':' + p.totalDueCents + ':' + p.waivedLateFeeCents}
                     periodId={p.periodId}
                     request={request}
                     onSaved={() => load()}
+                    onDenied={accessChanged}
                   />
                 )}
               </article>

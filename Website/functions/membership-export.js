@@ -60,6 +60,8 @@ const tables = [
       'financialReviewRequired',
       'billingDecisionId',
       'paymentDecisionId',
+      'historicalLateFeeDecisionId',
+      'principalPaidOn',
       'reinstatementStatementId',
       'createdAt'
     ]
@@ -113,7 +115,8 @@ const tables = [
       'method',
       'mode',
       'verifiedAt',
-      'financialReviewRequired'
+      'financialReviewRequired',
+      'historicalLateFeeDecisionId'
     ]
   ],
   [
@@ -223,7 +226,10 @@ const tables = [
       'periodId',
       'overduePeriodId',
       'previousAdmissionDecisionId',
-      'liftedSuspensionDecisionId'
+      'liftedSuspensionDecisionId',
+      'financialOnly',
+      'waiverDecisionId',
+      'verifiedBy'
     ]
   ]
 ];

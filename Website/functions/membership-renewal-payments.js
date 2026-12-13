@@ -681,6 +681,7 @@ async function rolloverRun(db, options = {}) {
 }
 
 module.exports = {
+  origin,
   flag,
   key,
   paymentKey,
