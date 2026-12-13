@@ -437,8 +437,9 @@ test('createCalendarOnCall enforces MWA origin allowlist on callables and overri
   assert.deepEqual(captured[0].cors, callableCorsOrigins({}));
   assert.deepEqual(captured[1].cors, callableCorsOrigins({}));
   assert.equal(captured[1].timeoutSeconds, 120);
-  assert.equal(captured[0].cors.includes('https://muhammadiwelfare.org.au'), true);
-  assert.equal(captured[0].cors.includes('http://localhost:5174'), false);
+  const prodCorsSet = new Set(captured[0].cors);
+  assert.equal(prodCorsSet.has('https://muhammadiwelfare.org.au'), true);
+  assert.equal(prodCorsSet.has('http://localhost:5174'), false);
 
   const emuCaptured = [];
   const emuOnCall = createCalendarOnCall(
@@ -449,7 +450,7 @@ test('createCalendarOnCall enforces MWA origin allowlist on callables and overri
     { env: { FUNCTIONS_EMULATOR: 'true' } }
   );
   emuOnCall(async () => ({ ok: true }));
-  assert.equal(emuCaptured[0].cors.includes('http://localhost:5174'), true);
+  assert.equal(new Set(emuCaptured[0].cors).has('http://localhost:5174'), true);
 
   // Real firebase-functions v2 onCall HTTP preflight test
   const realWrapped = createCalendarOnCall(rawOnCall, { env: {} })(async () => ({ ok: true }));
