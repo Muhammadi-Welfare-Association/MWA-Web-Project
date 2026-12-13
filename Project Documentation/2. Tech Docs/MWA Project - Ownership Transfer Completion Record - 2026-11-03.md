@@ -78,7 +78,7 @@ At the start of documentation consolidation, local HEAD was `7119c6a` (following
 
 ## Related records
 
-- [Shared Codex / Copilot handover](<MWA Web Project - Codex and Copilot Handover.md>) — authoritative application and operational state.
+- [Shared Codex / Code handover](<MWA Web Project - Codex and Code Handover.md>) — authoritative application and operational state.
 - [Execution plan and checkpoints](<MWA Ownership Transfer - Execution Plan.md>) — historical sequence; earlier pending statements are superseded by this completion record.
 - [Email configuration and ownership guide](<MWA - Email Configuration and Ownership Transfer Guide.md>) — setup reference.
 - [Repository guide](<MWA Web Project - Repository Guide.md>).

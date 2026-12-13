@@ -2,7 +2,7 @@
 
 # MWA.ai — Gemini setup and activation
 
-Status: deployed on 11 November 2026. User confirmed their normal browser receives an answer and an Open Niaz donation form button for the Niaz donation request. Canonical release/acceptance status is in the Codex and Copilot Handover.
+Status: deployed on 11 November 2026. User confirmed their normal browser receives an answer and an Open Niaz donation form button for the Niaz donation request. Canonical release/acceptance status is in the [Codex and Code Handover](<MWA Web Project - Codex and Code Handover.md>).
 
 
 ## Activation configuration — 11 November 2026

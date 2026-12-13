@@ -1,6 +1,6 @@
 > **Ownership milestone completed — 3 November 2026.** Firebase/Google Cloud and GitHub are now MWA-controlled; Sajjad retains developer access. See [MWA Project - Ownership Transfer Completion Record - 2026-11-03.md](<MWA Project - Ownership Transfer Completion Record - 2026-11-03.md>) for verified owners, roles, billing, security cleanup and remaining items. Earlier migration/pending statements below are historical and superseded by that record.
 
-> Historical repository guide. For current state and assistant handover, read [MWA Web Project - Codex and Copilot Handover.md](<MWA Web Project - Codex and Copilot Handover.md>). Contact enquiries are live, prayer times are not labelled demonstration, and the public calendar now opens through the main website.
+> Historical repository guide. For current state and assistant handover, read [MWA Web Project - Codex and Code Handover.md](<MWA Web Project - Codex and Code Handover.md>). Contact enquiries are live, prayer times are not labelled demonstration, and the public calendar now opens through the main website.
 
 # MWA Web Project
 

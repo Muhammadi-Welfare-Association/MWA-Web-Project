@@ -1,6 +1,6 @@
-# MWA project instructions for Codex and Copilot
+# MWA project instructions for Codex and Code
 
-Read [MWA Web Project - Codex and Copilot Handover.md](<../Project Documentation/2. Tech Docs/MWA Web Project - Codex and Copilot Handover.md>) before starting project work. This is the authoritative shared handover.
+Read [MWA Web Project - Codex and Code Handover.md](<../Project Documentation/2. Tech Docs/MWA Web Project - Codex and Code Handover.md>) before starting project work. This is the authoritative shared handover.
 
 Before enacting any new piece of work, always activate and follow the `grilling` (`/grill-me`) skill: look up codebase/repository facts first rather than asking factual questions, interview the user one decision at a time with a recommended answer until reaching shared understanding, and do not execute the plan until the user confirms shared understanding.
 
