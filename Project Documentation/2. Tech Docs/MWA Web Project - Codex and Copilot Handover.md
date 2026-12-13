@@ -3,7 +3,17 @@
 
 # MWA Web Project — Codex / Copilot handover
 
-## iOS Safari `<input type="date">` Overflow Fix (Follow-up to Issue #136) — 13 December 2026 (13:11 AEDT)
+## Workspace Rule Update (`/learn` Mandatory GitHub Issue Tracking) & Retrospective Issue #139 — 13 December 2026 (13:16 AEDT)
+
+User-approved `/learn` proposal updating shared assistant rules and logging a retrospective issue for PR `#138` (zero application code or live deployment changes).
+
+- **Retrospective GitHub Issue:** Created and closed **`#139`** (`https://github.com/Muhammadi-Welfare-Association/MWA-Web-Project/issues/139`) — *`[P1] Fix iOS Safari <input type="date"> horizontal overflow on mobile`* (Milestone `#5`, labels `bug`, `area:website`, `area:design-system`, `accessibility`, `priority:p1-short-term`, standalone) linking merged PR `#138` (`ef8e897`) and verified live deployment (`sha256: 38740de9d475`).
+- **Affected files:**
+  - `AGENTS.md` & `.github/copilot-instructions.md`: Added mandatory guardrail requiring agents to check for an associated GitHub issue before starting any bug fix or feature request (even if unprompted), create a properly labelled/milestoned issue (associated with an active parent Epic if applicable) when missing, and link the PR to that issue with matching labels.
+  - `Project Documentation/2. Tech Docs/MWA Web Project - Codex and Copilot Handover.md`: Recorded rule update and Issue `#139`.
+- **Git & Deployment status:** Opening PR on `chore/rule-mandatory-github-issue-tracking` and squash-merging into `main` once CI/CodeQL checks are green; zero live Firebase deployments.
+
+## iOS Safari `<input type="date">` Overflow Fix (Issue #139 / Follow-up to #136) — 13 December 2026 (13:11 AEDT)
 
 User-approved follow-up on branch `fix/ios-date-input-overflow` (from `main` `abcf81e`) fixing iOS Safari's native `<input type="date">` intrinsic `min-width` overflow outside `#niaz-fields` and other narrow mobile containers.
 
@@ -11,7 +21,7 @@ User-approved follow-up on branch `fix/ios-date-input-overflow` (from `main` `ab
   - `Website/website/website-polish.css`: Added global `input[type=date]{display:block;width:100%;max-width:100%;min-width:0;min-height:44px;box-sizing:border-box;-webkit-appearance:none;appearance:none;text-align:left}` plus `max-width:100%;min-width:0` guards on `.donation-box .donation-fund-details` and `.donation-box .donation-sub-group`.
   - `Website/website/donation-form-ui.test.mjs`: Added regression test asserting the global `input[type=date]` clamping & left-alignment rule.
 - **Verification:** `npm run format:check`, `npm run lint` (`0` errors), `npm run lint:syntax`, `npm --prefix Website test` (`95` tests, `93` passed, `0` failed, `2` emulator-only skipped), and `npm --prefix Website run build` all passed.
-- **Git & Deployment status:** Opening PR referencing `#136`, squash-merging once all 5 CI/CodeQL checks pass, and deploying `hosting:website`.
+- **Git & Deployment status:** All 5 GitHub Actions & CodeQL checks passed green on PR `#138` (`Hygiene & Production Build` 44s, `Frontend Unit & SSR Render Tests` 27s, `Cloud Functions & Firestore Emulator Tests` 1m28s, `CodeQL (JavaScript)` 1m12s, and `CodeQL` 2s). PR `#138` (with `#136`'s labels & Milestone `#5`) squash-merged into `main` as `ef8e897`, remote and local `fix/ios-date-input-overflow` deleted, and `hosting:website` deployed (`106` files, `30` new) to `project-7a4fb531-414f-4ade-88e`. Live verification on `https://refreshed.muhammadiwelfare.org.au/` confirmed HTTP `200`, `index.html` `sha256: 38740de9d475` (byte-identical to `Website/dist/index.html`), and `input[type=date]{box-sizing:border-box;appearance:none;text-align:left;width:100%;min-width:0;max-width:100%;min-height:44px;display:block}` live in `index-BwqLMpna.css`.
 
 ## Donation Form UI/UX Fixes on Mobile & Desktop (Issue #136) — 13 December 2026 (12:31 AEDT)
 
