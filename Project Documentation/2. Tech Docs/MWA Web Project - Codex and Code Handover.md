@@ -23,12 +23,13 @@
   - `npm run setup-env -- --env=test --skip-install`, then `npm --prefix Website run build` (Website plus embedded Calendar) passed.
   - Firestore emulator suites were **not** run locally because the Firebase CLI is not installed in this container. They run in PR CI.
 - **Not done:** no Firebase deployment, IAM, secret, Stripe, webhook, fixture, flag, real-member import or member notification. No hosted synthetic test was started. PR #127 and PR #146 stay draft and unmerged; review/approval is required.
+- **Push and CI:** `bb85ab1` was pushed to `origin/feature/123-membership-completion` (from `cd23d2b`). On that head, “Hygiene & Production Build” failed because `git diff --check 028d110...HEAD` found trailing whitespace on a whitespace-only line in this entry; the local whitespace check had run before the entry was added. That line was fixed in the follow-up commit, and `git diff --check 028d110...HEAD` passes locally. The other jobs on `bb85ab1` were still running at that point. Re-verify all five checks on the new head before relying on them.
 - **PR ordering note:** this merge makes PR #127 contain PR #146's commits. Merging #146 first is clean. If #146 changes during review, merge `docs/codex-code-handover-145` into Membership again.
 - **Next action:** push this merge, then confirm PR #127 CI, including the emulator job, on the new head. Next, continue hosted synthetic-test preparation on `project-7a4fb531-414f-4ade-88e`:
   - an inventory of the Membership/community functions, secrets, flags and fixtures still to deploy;
   - a dedicated restricted Membership test Stripe credential and webhook secret (never the donation key);
   - narrowly scoped signing/update permissions for the private gateway.
-  
+
   Ask for approval at each concrete credential/IAM step. The companion `Code-Transfer-Review.md` must be updated from a session that can reach the user's computer.
 
 ## Verified local recovery and Claude bundle review (Issue #145) — 13 December 2026
