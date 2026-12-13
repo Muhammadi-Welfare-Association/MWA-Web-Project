@@ -40,7 +40,12 @@ async function fulfill(
   value,
   session,
   checkout,
-  { mode = 'test', allowTestActivation = false, now = Date.now() } = {}
+  {
+    mode = 'test',
+    allowTestActivation = false,
+    prelaunchTestActivation = null,
+    now = Date.now()
+  } = {}
 ) {
   if (!R.flag()) M.fail(503, 'Annual renewal payments have not been released.');
   let proof;
@@ -79,10 +84,24 @@ async function fulfill(
         (proof.expired ? 'expired-unpaid' : proof.processing ? 'processing' : 'awaiting-payment')
     };
   }
-  if (mode === 'test' && !allowTestActivation)
+  if (
+    mode === 'test' &&
+    !(await require('./membership-test-activation').permitted(db, checkout, {
+      mode,
+      allowTestActivation,
+      prelaunchTestActivation,
+      now
+    }))
+  )
     return hold(db, value, checkout, proof, 'test-payment-cannot-verify-here');
   try {
     return await db.runTransaction(async (tx) => {
+      const testEvidence = await require('./membership-test-activation').check(db, tx, checkout, {
+        mode,
+        allowTestActivation,
+        prelaunchTestActivation,
+        now
+      });
       const ref = db.doc('_membershipStripeCheckouts/' + value),
         current = (await tx.get(ref)).data();
       if (
@@ -144,6 +163,7 @@ async function fulfill(
       tx.create(sourceRef, {
         method: 'stripe',
         mode,
+        ...(testEvidence ? { syntheticTestActivation: testEvidence } : {}),
         reference: proof.reference,
         sessionId: session.id,
         sourceTotalCents: proof.totalCents,
@@ -164,10 +184,12 @@ async function fulfill(
         currency: 'AUD',
         method: 'stripe',
         mode,
+        ...(testEvidence ? { syntheticTestActivation: testEvidence } : {}),
         verifiedBy: 'stripe-server-verification',
         verifiedAt: createdAt
       });
       const result = R.settle(db, tx, c, [allocationId], 'stripe-server-verification', now);
+      require('./membership-test-activation').mark(db, tx, testEvidence, c.member.id);
       tx.update(ref, {
         status: 'settled',
         sessionId: session.id,

@@ -180,6 +180,9 @@ service cloud.firestore {
     match /_membershipPaymentAllocations/{path=**} { allow read, write: if false; }
     match /_membershipPaymentExceptions/{path=**} { allow read, write: if false; }
     match /_membershipStripeCheckouts/{path=**} { allow read, write: if false; }
+    match /_membershipTestFixtures/{path=**} { allow read, write: if false; }
+    match /_membershipTestActivationPermits/{path=**} { allow read, write: if false; }
+    match /_membershipTestActivationHistory/{path=**} { allow read, write: if false; }
     match /_membershipStripeEvents/{path=**} { allow read, write: if false; }
     match /_membershipRenewalReviews/{path=**} { allow read, write: if false; }
     match /_membershipRenewalAutomation/{path=**} { allow read, write: if false; }

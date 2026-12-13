@@ -149,6 +149,8 @@ async function readBase(
     !Number.isFinite(Date.parse(billing.createdAt))
   )
     M.fail(409, 'The original membership and renewal approval need review.');
+  if (activation)
+    await require('./membership-test-activation').recheck(db, tx, member, key(periodId), now);
   const previousAdmission = (
       await tx.get(db.doc('_membershipDecisions/' + billing.admissionDecisionId))
     ).data(),

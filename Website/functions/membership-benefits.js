@@ -169,6 +169,7 @@ async function save(
 }
 // Reconstruct received principal from private receipts; an editable paid flag alone is insufficient.
 async function principal(db, tx, c, now) {
+  if (c.record.syntheticTestActivation) return false;
   const p = c.periods.find((p) => p.id === c.record.currentPeriodId);
   if (!p || !c.financialCurrent || c.knownMoneyDue || c.ledgerUnverified) return false;
   const direct = p.allocationIds || [],
@@ -202,6 +203,8 @@ async function principal(db, tx, c, now) {
     if (
       !ref ||
       ref.refunded ||
+      ref.syntheticTestActivation ||
+      a.syntheticTestActivation ||
       ref.financialReviewRequired ||
       ref.method !== a.method ||
       (a.method === 'stripe' && ref.mode !== a.mode) ||
@@ -294,7 +297,7 @@ function eligible(items, { category, financial, today }) {
     .sort((a, b) => a.displayOrder - b.displayOrder || a.id.localeCompare(b.id));
 }
 async function own(db, record, { who, now = Date.now(), enabled = flag() } = {}) {
-  if (!enabled) return [];
+  if (!enabled || record.syntheticTestActivation) return [];
   return db.runTransaction(async (tx) => {
     const c = await require('./membership-eligibility').context(db, tx, record.id, { now });
     if (

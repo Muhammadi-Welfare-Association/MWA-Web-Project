@@ -26,6 +26,7 @@ async function nominee(db, id) {
     record = snap.data();
   if (
     !record ||
+    record.syntheticTestActivation ||
     !['ordinary', 'honorary'].includes(record.category) ||
     !['approved', 'active'].includes(record.status) ||
     !M.validId(record.admissionDecisionId) ||

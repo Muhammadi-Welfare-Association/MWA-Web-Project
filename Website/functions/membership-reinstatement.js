@@ -626,6 +626,16 @@ async function approve(
   return db.runTransaction(async (tx) => {
     await Store.requireAccess(db, actor, ['membership-finance', 'membership-approval'], tx);
     const prior = (await tx.get(db.doc('membershipReinstatements/' + id(value.requestId)))).data();
+    if (prior?.membershipId) {
+      const synthetic = (await tx.get(db.doc('memberships/' + prior.membershipId))).data();
+      await require('./membership-test-activation').recheck(
+        db,
+        tx,
+        synthetic ? { ...synthetic, id: prior.membershipId } : null,
+        target(value.requestId),
+        now
+      );
+    }
     if (prior?.state === 'reinstated') {
       const current = (await tx.get(db.doc('memberships/' + prior.membershipId))).data(),
         proof = M.validId(current?.admissionDecisionId)

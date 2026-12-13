@@ -100,8 +100,9 @@ function membershipProjection(record, decision, personId, period, now = Date.now
           membershipNumber: record.membershipNumber,
           status: record.status
         },
-        financialStatus:
-          category === 'honorary'
+        financialStatus: record.syntheticTestActivation
+          ? 'test-payment-only'
+          : category === 'honorary'
             ? 'fee-exempt-requires-eligibility-review'
             : current
               ? 'paid-current-period'

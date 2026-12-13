@@ -185,12 +185,18 @@ async function fulfill(
   applicationId,
   session,
   checkout,
-  { mode = 'test', allowTestActivation = false, now = Date.now() } = {}
+  {
+    mode = 'test',
+    allowTestActivation = false,
+    prelaunchTestActivation = null,
+    now = Date.now()
+  } = {}
 ) {
   if (checkout?.target === 'renewal')
     return require('./membership-renewal-stripe').fulfill(db, applicationId, session, checkout, {
       mode,
       allowTestActivation,
+      prelaunchTestActivation,
       now
     });
   if (checkout?.target === 'reinstatement')
@@ -199,7 +205,7 @@ async function fulfill(
       applicationId,
       session,
       checkout,
-      { mode, allowTestActivation, now }
+      { mode, allowTestActivation, prelaunchTestActivation, now }
     );
   let proof;
   try {
@@ -238,10 +244,24 @@ async function fulfill(
         (proof.expired ? 'expired-unpaid' : proof.processing ? 'processing' : 'awaiting-payment')
     };
   }
-  if (mode === 'test' && !allowTestActivation)
+  if (
+    mode === 'test' &&
+    !(await require('./membership-test-activation').permitted(db, checkout, {
+      mode,
+      allowTestActivation,
+      prelaunchTestActivation,
+      now
+    }))
+  )
     return hold(db, applicationId, proof, 'test-payment-cannot-activate-here');
   try {
     return await db.runTransaction(async (tx) => {
+      const testEvidence = await require('./membership-test-activation').check(db, tx, checkout, {
+        mode,
+        allowTestActivation,
+        prelaunchTestActivation,
+        now
+      });
       const checkoutRef = db.doc('_membershipStripeCheckouts/' + applicationId),
         current = await tx.get(checkoutRef);
       if (
@@ -272,6 +292,7 @@ async function fulfill(
       tx.create(ref, {
         method: 'stripe',
         mode,
+        ...(testEvidence ? { syntheticTestActivation: testEvidence } : {}),
         reference: proof.reference,
         sessionId: session.id,
         sourceTotalCents: proof.totalCents,
@@ -289,6 +310,7 @@ async function fulfill(
         currency: 'AUD',
         method: 'stripe',
         mode,
+        ...(testEvidence ? { syntheticTestActivation: testEvidence } : {}),
         verifiedBy: 'stripe-server-verification',
         verifiedAt: timestamp
       });
@@ -300,6 +322,7 @@ async function fulfill(
         'stripe-server-verification',
         now
       );
+      require('./membership-test-activation').mark(db, tx, testEvidence, c.memberRef.id);
       tx.update(checkoutRef, {
         status: 'activated',
         sessionId: session.id,
@@ -408,6 +431,7 @@ async function checkout(
     mode = 'test',
     site = 'https://refreshed.muhammadiwelfare.org.au',
     allowTestActivation = false,
+    prelaunchTestActivation = null,
     now = Date.now(),
     renewal = false
   } = {}
@@ -425,6 +449,7 @@ async function checkout(
     const result = await fulfill(db, own.applicationId, session, previous, {
       mode,
       allowTestActivation,
+      prelaunchTestActivation,
       now
     });
     if (
@@ -486,6 +511,7 @@ async function checkout(
     const result = await fulfill(db, own.applicationId, session, attempt, {
       mode,
       allowTestActivation,
+      prelaunchTestActivation,
       now
     });
     if (

@@ -50,7 +50,12 @@ async function fulfill(
   key,
   session,
   checkout,
-  { mode = 'test', allowTestActivation = false, now = Date.now() } = {}
+  {
+    mode = 'test',
+    allowTestActivation = false,
+    prelaunchTestActivation = null,
+    now = Date.now()
+  } = {}
 ) {
   let proof;
   try {
@@ -81,10 +86,24 @@ async function fulfill(
           : 'awaiting-payment'
     };
   }
-  if (mode === 'test' && !allowTestActivation)
+  if (
+    mode === 'test' &&
+    !(await require('./membership-test-activation').permitted(db, checkout, {
+      mode,
+      allowTestActivation,
+      prelaunchTestActivation,
+      now
+    }))
+  )
     return hold(db, key, checkout, 'test-payment-cannot-verify-here');
   try {
     return await db.runTransaction(async (tx) => {
+      const testEvidence = await require('./membership-test-activation').check(db, tx, checkout, {
+        mode,
+        allowTestActivation,
+        prelaunchTestActivation,
+        now
+      });
       const ref = db.doc('_membershipStripeCheckouts/' + key),
         old = (await tx.get(ref)).data();
       if (
@@ -117,6 +136,7 @@ async function fulfill(
       tx.create(sourceRef, {
         method: 'stripe',
         mode,
+        ...(testEvidence ? { syntheticTestActivation: testEvidence } : {}),
         reference: proof.reference,
         sessionId: session.id,
         sourceTotalCents: proof.totalCents,
@@ -136,12 +156,14 @@ async function fulfill(
         currency: 'AUD',
         method: 'stripe',
         mode,
+        ...(testEvidence ? { syntheticTestActivation: testEvidence } : {}),
         verifiedBy: 'stripe-server-verification',
         verifiedAt: new Date(now).toISOString()
       });
       const result = R.settle(db, tx, c, [allocationId], 'stripe-server-verification', now, [
         { allocationId, amountCents: proof.totalCents, receivedDate }
       ]);
+      require('./membership-test-activation').mark(db, tx, testEvidence, c.memberRef.id);
       tx.update(ref, {
         status: 'settled',
         verifiedReference: proof.reference,
@@ -221,6 +243,7 @@ async function checkout(db, who, stripe, options = {}) {
   const {
     mode = 'test',
     allowTestActivation = false,
+    prelaunchTestActivation = null,
     now = Date.now(),
     site = 'https://refreshed.muhammadiwelfare.org.au'
   } = options;
@@ -235,7 +258,12 @@ async function checkout(db, who, stripe, options = {}) {
     await db.runTransaction((tx) => R.paymentContext(db, tx, key, { now }));
   if (previous && !['expired-unpaid', 'closed-unpaid'].includes(previous.status)) {
     const session = await ensure(db, stripe, previous),
-      result = await fulfill(db, key, session, previous, { mode, allowTestActivation, now });
+      result = await fulfill(db, key, session, previous, {
+        mode,
+        allowTestActivation,
+        prelaunchTestActivation,
+        now
+      });
     if (
       result.paymentVerified ||
       result.status === 'payment-review-required' ||
@@ -288,7 +316,12 @@ async function checkout(db, who, stripe, options = {}) {
   });
   const session = await ensure(db, stripe, attempt);
   if (session.status === 'complete')
-    return fulfill(db, key, session, attempt, { mode, allowTestActivation, now });
+    return fulfill(db, key, session, attempt, {
+      mode,
+      allowTestActivation,
+      prelaunchTestActivation,
+      now
+    });
   return { status: 'checkout-ready', url: provider().checkoutUrl(session.url) };
 }
 async function reconcile(db, who, stripe, options = {}) {
