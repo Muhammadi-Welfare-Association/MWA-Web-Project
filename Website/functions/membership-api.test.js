@@ -310,7 +310,13 @@ test('bulk profile correction routes stay isolated from CMS and share the dedica
 });
 
 test('excess return routes are isolated from CMS and require protected Finance', async () => {
-  for (const route of ['excess-returns', 'excess-return-preview', 'excess-return-record']) {
+  for (const route of [
+    'excess-returns',
+    'excess-return-preview',
+    'excess-return-record',
+    'duplicate-receipt-preview',
+    'duplicate-receipt-certify'
+  ]) {
     const e = env(['membership-admin']);
     e.req.path = '/api/membership/payments/' + route;
     e.req.method = route === 'excess-returns' ? 'GET' : 'POST';

@@ -256,7 +256,8 @@ test(
           operationId: 'family-excess-return',
           confirmed: true,
           paymentReturned: true,
-          originalPayerVerified: true
+          originalPayerVerified: true,
+          unallocatedFundsVerified: true
         },
         { now, enabled: true }
       );
@@ -289,6 +290,45 @@ test(
           now
         }),
         { status: 409 }
+      );
+      const Duplicate = require('./membership-duplicate-receipts'),
+        separate = {
+          method: 'cash',
+          primaryMethod: 'cash',
+          reference: 'reserved-duplicate',
+          primaryReference: 'family-return-310',
+          sourceTotal: '140.00',
+          receivedDate: date,
+          sourceReference: 'Independent actual received-funds record',
+          authorityReference: 'Approved authority',
+          notes: 'Separate duplicate reserved for return'
+        },
+        separatePreview = await Duplicate.preview(db, actor, separate, { now });
+      await Duplicate.certify(
+        db,
+        actor,
+        {
+          ...separate,
+          reviewToken: separatePreview.reviewToken,
+          operationId: randomUUID(),
+          confirmed: true,
+          fundsReceivedVerified: true,
+          originalPayerVerified: true,
+          duplicatePurposeVerified: true
+        },
+        { now, enabled: true }
+      );
+      await assert.rejects(
+        P.verifyManual(db, actor, input('shared-three', 'reserved-duplicate', '140.00'), {
+          now,
+          enabled: true
+        }),
+        { status: 409 }
+      );
+      assert.equal(
+        (await db.doc('_membershipPaymentReferences/' + separatePreview.referenceId).get()).data()
+          .allocatedCents,
+        0
       );
       const held = await seed('identity-held');
       await db

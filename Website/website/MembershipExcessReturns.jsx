@@ -1,4 +1,5 @@
 import React, { useEffect, useRef, useState } from 'react';
+import MembershipDuplicateReceipt from './MembershipDuplicateReceipt.jsx';
 const money = (n) =>
   new Intl.NumberFormat('en-AU', { style: 'currency', currency: 'AUD' }).format(n / 100);
 function ReturnForm({ item, request, enabled, onDenied }) {
@@ -76,6 +77,7 @@ function ReturnForm({ item, request, enabled, onDenied }) {
         reviewToken: review.reviewToken,
         confirmed: true,
         originalPayerVerified: true,
+        unallocatedFundsVerified: true,
         paymentReturned: true
       },
       fingerprint = JSON.stringify(body);
@@ -118,7 +120,8 @@ function ReturnForm({ item, request, enabled, onDenied }) {
       <summary>Review a completed excess return</summary>
       <p>
         Record a cash/EFTPOS return only after independently verifying the actual payment back to
-        the original payer and MWA payment authority. This screen does not transfer money.
+        the original payer and MWA payment authority. Check existing MWA accounts for any other
+        commitments. This screen does not transfer money.
       </p>
       <form onSubmit={preview}>
         <fieldset disabled={busy}>
@@ -181,7 +184,7 @@ function ReturnForm({ item, request, enabled, onDenied }) {
           <p>
             Received: {money(review.sourceTotalCents)}. Allocated to dues:{' '}
             {money(review.allocatedCents)}. Previously returned: {money(review.returnedExcessCents)}
-            . Available excess: {money(review.availableCents)}.
+            . Unallocated for membership dues: {money(review.availableCents)}.
           </p>
           <p>
             This return: {money(review.amountCents)}. Remaining excess:{' '}
@@ -197,7 +200,9 @@ function ReturnForm({ item, request, enabled, onDenied }) {
                 onChange={(e) => setConfirmed(e.target.checked)}
               />{' '}
               I verified the completed return to the original payer, supporting accounts evidence
-              and MWA payment authority. No required membership fee is being refunded or waived.
+              and MWA payment authority. I reconciled the existing MWA accounts and these funds are
+              not committed to any other charge or purpose. No required membership fee is being
+              refunded or waived.
             </span>
           </label>
           <button
@@ -271,6 +276,25 @@ export default function MembershipExcessReturns({ request }) {
       {data && (
         <>
           {!data.enabled && <p>Verified return recording is not enabled yet.</p>}
+          <MembershipDuplicateReceipt
+            key={'duplicate:' + reload}
+            request={request}
+            enabled={data.certificationEnabled === true}
+            onDenied={() => {
+              setData(null);
+              setError('Your financial access changed. Refresh the membership console.');
+            }}
+            onCertified={(item) =>
+              setData((old) =>
+                old
+                  ? {
+                      ...old,
+                      items: [item, ...old.items.filter((p) => p.referenceId !== item.referenceId)]
+                    }
+                  : old
+              )
+            }
+          />
           {!data.items.length && (
             <p>No unused receipt funds on this page. Other receipts may need financial review.</p>
           )}
@@ -282,8 +306,8 @@ export default function MembershipExcessReturns({ request }) {
               ) : (
                 <>
                   <p>
-                    {item.method.toUpperCase()} receipt: {item.reference}. Available excess:{' '}
-                    {money(item.availableCents)}.
+                    {item.method.toUpperCase()} receipt: {item.reference}. Unallocated for
+                    membership dues: {money(item.availableCents)}.
                   </p>
                   {item.availableCents > 0 ? (
                     <ReturnForm

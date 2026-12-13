@@ -119,7 +119,7 @@ async function duesProof(db, tx, allocations, now) {
   }
   return E.hash(proof);
 }
-async function context(db, tx, referenceId, now) {
+async function context(db, tx, referenceId, now, { allowStandalone = true } = {}) {
   const ref = db.doc('_membershipPaymentReferences/' + referenceId),
     snap = await tx.get(ref),
     v = snap.data();
@@ -188,6 +188,7 @@ async function context(db, tx, referenceId, now) {
     const a = d.data();
     if (
       a.returnId !== d.id ||
+      a.unallocatedFundsVerified !== true ||
       a.referenceId !== referenceId ||
       a.status !== 'verified-return-recorded' ||
       a.method !== v.method ||
@@ -232,7 +233,58 @@ async function context(db, tx, referenceId, now) {
     (v.excessReturnRevision ?? 0) !== returns.size
   )
     M.fail(409, 'Receipt allocation/return counters differ from their original evidence.');
-  const dues = await duesProof(db, tx, allocations, now);
+  let dues;
+  if (v.duplicateCertificationId) {
+    if (
+      !allowStandalone ||
+      allocations.size ||
+      !M.validId(v.duplicateCertificationId) ||
+      !/^[a-f0-9]{64}$/.test(v.duplicateOfReferenceId || '') ||
+      v.duplicateOfReferenceId === referenceId
+    )
+      M.fail(
+        409,
+        'Certified duplicate funds cannot be allocated to fees or chained to another duplicate.'
+      );
+    const proof = (
+        await tx.get(db.doc('_membershipPaymentRequests/' + v.duplicateCertificationId))
+      ).data(),
+      fields = [
+        'method',
+        'reference',
+        'receivedDate',
+        'sourceTotalCents',
+        'allocatedCents',
+        'verifiedBy',
+        'verifiedAt',
+        'duplicateCertificationId',
+        'duplicateOfReferenceId'
+      ],
+      sealed = Object.fromEntries(fields.map((k) => [k, v[k]]));
+    if (
+      proof?.kind !== 'duplicate-receipt-certified' ||
+      proof.fundsReceivedVerified !== true ||
+      proof.originalPayerVerified !== true ||
+      proof.duplicatePurposeVerified !== true ||
+      proof.createdAt !== v.verifiedAt ||
+      proof.input?.referenceId !== referenceId ||
+      proof.input.primaryReferenceId !== v.duplicateOfReferenceId ||
+      proof.input.totalCents !== v.sourceTotalCents ||
+      proof.input.sourceReference !== proof.sourceReference ||
+      proof.input.authorityReference !== proof.authorityReference ||
+      proof.input.notes !== proof.notes ||
+      E.hash([proof.input, proof.reviewToken]) !== proof.fingerprint ||
+      proof.actorUid !== v.verifiedBy ||
+      proof.primaryReferenceId !== v.duplicateOfReferenceId ||
+      E.hash(proof.afterSource) !== E.hash(sealed)
+    )
+      M.fail(409, 'The unallocated duplicate receipt needs independent certification review.');
+    const original = await context(db, tx, v.duplicateOfReferenceId, now, {
+      allowStandalone: false
+    });
+    dues = E.hash([proof.afterSource, original.token]);
+  } else dues = await duesProof(db, tx, allocations, now);
+
   const availableCents = v.sourceTotalCents - allocated - returned;
   return {
     ref,
@@ -303,6 +355,7 @@ async function record(db, actor, v, { now = Date.now(), enabled: allow = enabled
     !M.validId(v.operationId) ||
     v.confirmed !== true ||
     v.originalPayerVerified !== true ||
+    v.unallocatedFundsVerified !== true ||
     v.paymentReturned !== true ||
     !/^[a-f0-9]{64}$/.test(v.reviewToken || '')
   )
@@ -351,6 +404,7 @@ async function record(db, actor, v, { now = Date.now(), enabled: allow = enabled
         method: c.value.method,
         currency: 'AUD',
         status: 'verified-return-recorded',
+        unallocatedFundsVerified: true,
         recordedBy: actor.uid,
         recordedAt: new Date(now).toISOString()
       },
@@ -428,8 +482,11 @@ async function list(db, actor, after = '', { now = Date.now() } = {}) {
       items,
       next: page.size > 25 ? page.docs[24].id : null,
       enabled: enabled(),
-      recordsOnly: true
+      recordsOnly: true,
+      certificationEnabled:
+        enabled() && process.env.MWA_MEMBERSHIP_MANUAL_PAYMENTS_ENABLED === 'true'
     };
   });
 }
-module.exports = { input, preview, record, list };
+// Internal receipt context is reused only by protected server-side certification.
+module.exports = { input, preview, record, list, context };

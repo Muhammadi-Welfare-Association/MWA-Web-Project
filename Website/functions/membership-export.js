@@ -176,6 +176,8 @@ const tables = [
       'allocatedCents',
       'returnedExcessCents',
       'excessReturnRevision',
+      'duplicateCertificationId',
+      'duplicateOfReferenceId',
       'receivedDate',
       'verifiedAt',
       'refunded',

@@ -336,6 +336,7 @@ async function prepareManual(db, tx, actor, value, input, now) {
         previous.receivedDate !== r.receivedDate ||
         previous.method !== r.method ||
         previous.financialReviewRequired ||
+        previous.duplicateCertificationId ||
         previous.refunded)
     )
       M.fail(409, 'The receipt evidence differs or needs reconciliation.');

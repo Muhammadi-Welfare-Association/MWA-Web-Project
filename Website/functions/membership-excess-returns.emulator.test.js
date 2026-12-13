@@ -48,7 +48,8 @@ test(
         operationId: randomUUID(),
         confirmed: true,
         paymentReturned: true,
-        originalPayerVerified: true
+        originalPayerVerified: true,
+        unallocatedFundsVerified: true
       });
     try {
       await db.doc('users/' + actor.uid).set({ role: 'admin', email: actor.token.email });
@@ -143,6 +144,7 @@ test(
       for (const change of [
         { confirmed: false },
         { originalPayerVerified: false },
+        { unallocatedFundsVerified: false },
         { paymentReturned: false }
       ])
         await assert.rejects(R.record(db, actor, { ...body(p), ...change }, options), {
@@ -238,6 +240,128 @@ test(
       );
       await sourceRef.set({ ...receipt, method: 'stripe', mode: 'test' });
       assert.equal((await R.list(db, actor, '', { now })).items[0].reviewRequired, true);
+      await sourceRef.set({ ...receipt, returnedExcessCents: 6000, excessReturnRevision: 2 });
+      const D = require('./membership-duplicate-receipts'),
+        duplicate = {
+          method: 'eftpos',
+          primaryMethod: 'cash',
+          reference: 'Duplicate  001',
+          primaryReference: reference,
+          sourceTotal: '140.00',
+          receivedDate: date,
+          sourceReference: 'PRIVATE duplicate received funds',
+          authorityReference: 'PRIVATE actual authority',
+          notes: 'PRIVATE separately received duplicate'
+        };
+      let dp = await D.preview(db, actor, duplicate, { now });
+      assert.equal(dp.feeAllocationCents, 0);
+      const cert = {
+        ...duplicate,
+        reviewToken: dp.reviewToken,
+        operationId: randomUUID(),
+        confirmed: true,
+        fundsReceivedVerified: true,
+        originalPayerVerified: true,
+        duplicatePurposeVerified: true
+      };
+      await assert.rejects(D.certify(db, actor, cert, { now, enabled: false }), { status: 503 });
+      for (const field of [
+        'confirmed',
+        'fundsReceivedVerified',
+        'originalPayerVerified',
+        'duplicatePurposeVerified'
+      ])
+        await assert.rejects(D.certify(db, actor, { ...cert, [field]: false }, options), {
+          status: 400
+        });
+      await grant.update({ membershipOffice: null });
+      await assert.rejects(D.certify(db, actor, cert, options), { status: 403 });
+      await grant.update({ membershipOffice: 'treasurer' });
+      await sourceRef.update({ financialReviewRequired: true });
+      await assert.rejects(D.certify(db, actor, cert, options), { status: 409 });
+      await sourceRef.set({ ...receipt, returnedExcessCents: 6000, excessReturnRevision: 2 });
+      dp = await D.preview(db, actor, duplicate, { now });
+      cert.reviewToken = dp.reviewToken;
+      const certified = await Promise.all([
+        D.certify(db, actor, cert, options),
+        D.certify(db, actor, cert, options)
+      ]);
+      assert.ok(certified.some((v) => v.replayed));
+      const dupRef = db.doc('_membershipPaymentReferences/' + dp.referenceId),
+        dupSource = (await dupRef.get()).data();
+      assert.equal(dupSource.allocatedCents, 0);
+      assert.equal(certified[0].availableCents, 14000);
+      assert.deepEqual((await db.doc('memberships/member').get()).data(), member);
+      assert.deepEqual((await db.doc('membershipPeriods/' + periodId).get()).data(), period);
+      await assert.rejects(D.certify(db, actor, { ...cert, operationId: randomUUID() }, options), {
+        status: 409
+      });
+      await assert.rejects(
+        D.preview(
+          db,
+          actor,
+          {
+            ...duplicate,
+            reference: 'chain',
+            primaryMethod: 'eftpos',
+            primaryReference: duplicate.reference
+          },
+          { now }
+        ),
+        { status: 409 }
+      );
+      const proofRef = db.doc('_membershipPaymentRequests/' + dupSource.duplicateCertificationId),
+        certProof = (await proofRef.get()).data();
+      const ret = {
+        ...value,
+        referenceId: dp.referenceId,
+        amount: '140.00',
+        reason: 'duplicate',
+        returnReference: 'Duplicate return 001'
+      };
+      for (const patch of [
+        { duplicatePurposeVerified: false },
+        { sourceReference: 'changed' },
+        { afterSource: { ...certProof.afterSource, sourceTotalCents: 1 } }
+      ]) {
+        await proofRef.set({ ...certProof, ...patch });
+        await assert.rejects(R.preview(db, actor, ret, { now }), { status: 409 });
+      }
+      await proofRef.set(certProof);
+      await db
+        .doc('membershipPeriods/' + periodId)
+        .update({ paymentStatus: 'part-paid', verifiedPaidCents: 13000 });
+      await assert.rejects(R.preview(db, actor, ret, { now }), { status: 409 });
+      await db.doc('membershipPeriods/' + periodId).set(period);
+      const rp = await R.preview(db, actor, ret, { now });
+      await R.record(db, actor, { ...body(rp), ...ret }, options);
+      assert.equal((await dupRef.get()).data().returnedExcessCents, 14000);
+      assert.equal((await dupRef.get()).data().allocatedCents, 0);
+      assert.equal((await D.certify(db, actor, cert, options)).availableCents, 0);
+      assert.deepEqual((await db.doc('memberships/member').get()).data(), member);
+      assert.deepEqual((await sourceRef.get()).data(), {
+        ...receipt,
+        returnedExcessCents: 6000,
+        excessReturnRevision: 2
+      });
+      const rawId = E.hash(['manual', 'cash', 'RAW ZERO']);
+      await db
+        .doc('_membershipPaymentReferences/' + rawId)
+        .set({ ...receipt, reference: 'Raw Zero', allocatedCents: 0 });
+      await assert.rejects(
+        R.preview(
+          db,
+          actor,
+          { ...ret, referenceId: rawId, returnReference: 'raw return' },
+          { now }
+        ),
+        { status: 409 }
+      );
+      const finalAudit = await db.collection('auditLog').get();
+      assert.doesNotMatch(
+        JSON.stringify(finalAudit.docs.map((d) => d.data())),
+        /PRIVATE|Duplicate {2}|amountCents/
+      );
     } finally {
       await db.terminate();
       await deleteApp(app);

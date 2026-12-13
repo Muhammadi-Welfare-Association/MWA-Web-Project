@@ -105,6 +105,14 @@ async function handle(
         )
       );
     }
+    if (path === '/payments/duplicate-receipt-preview' && req.method === 'POST')
+      return res.json(
+        await require('./membership-duplicate-receipts').preview(db, actor, req.body || {})
+      );
+    if (path === '/payments/duplicate-receipt-certify' && req.method === 'POST')
+      return res.json(
+        await require('./membership-duplicate-receipts').certify(db, actor, req.body || {})
+      );
     if (path === '/payments/excess-returns' && req.method === 'GET')
       return res.json(
         await require('./membership-excess-returns').list(db, actor, req.query?.after)
