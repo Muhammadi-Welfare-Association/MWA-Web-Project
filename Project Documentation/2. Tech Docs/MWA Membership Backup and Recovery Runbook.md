@@ -2,6 +2,8 @@
 
 This runbook separates a synthetic native recovery drill from a production recovery plan. Membership XLSX exports support authorised operations; they do not contain managed Auth credentials, all Firestore subcollections, binary attachments or infrastructure configuration. Current actual test/Git/deployment results belong in the [canonical handover](<MWA Web Project - Codex and Copilot Handover.md>).
 
+Current environment decision: MWA is using its existing Firebase project for pre-launch functional/provider testing, with real member import deferred until tests pass and are reviewed. No second Firebase project is required for that functional acceptance. This does not authorise overwriting the shared project to test restoration. Keep the native recovery drill in its demo emulators; any eventual hosted recovery drill needs separately approved isolated resources and a preservation/rollback plan. The general recovery procedures below are conditional future procedures, not a pending request to create a second functional test project.
+
 ## Local native drill
 
 Use Node22, the installed official Firebase Tools CLI, the existing Functions dependencies and Java. Run from the repository root:
