@@ -1,0 +1,73 @@
+import test from 'node:test';
+import assert from 'node:assert/strict';
+import fs from 'node:fs';
+import path from 'node:path';
+import { fileURLToPath } from 'node:url';
+
+const dir = path.dirname(fileURLToPath(import.meta.url));
+const indexHtml = fs.readFileSync(path.join(dir, 'index.html'), 'utf8');
+const polishCss = fs.readFileSync(path.join(dir, 'website-polish.css'), 'utf8');
+const registrationsCss = fs.readFileSync(path.join(dir, 'registrations.css'), 'utf8');
+const donationFieldsJs = fs.readFileSync(path.join(dir, 'donation-fields.js'), 'utf8');
+
+test('Donation frequency selector uses compact 3-segment pill toggle with accessible radios (#136)', () => {
+  const modeMatch = indexHtml.match(
+    /<div class="donation-mode-cards">([\s\S]*?)<\/div><p id="donation-mode-help"/
+  );
+  assert.ok(modeMatch, 'Expected .donation-mode-cards followed by #donation-mode-help');
+  const cardsHtml = modeMatch[1];
+
+  assert.match(cardsHtml, /value="one_off" checked><span>One-off<\/span>/);
+  assert.match(cardsHtml, /value="recurring_only"><span>Recurring<\/span>/);
+  assert.match(cardsHtml, /value="both"><span>Both<\/span>/);
+  assert.doesNotMatch(cardsHtml, /<small>/);
+
+  assert.match(
+    polishCss,
+    /\.donation-mode-cards\{[^}]*grid-template-columns:repeat\(3,minmax\(0,1fr\)\)/
+  );
+  assert.match(
+    polishCss,
+    /\.donation-mode-cards label:has\(input:checked\)[^{]*\{[^}]*background:var\(--primary\)/
+  );
+  assert.match(
+    polishCss,
+    /\.donation-mode-cards input\{[^}]*position:absolute!important[^}]*opacity:0/
+  );
+});
+
+test('Donation form flattens nested fieldsets while preserving semantic legend grouping (#136)', () => {
+  assert.match(indexHtml, /<fieldset id="niaz-fields" class="donation-fund-details"/);
+  assert.match(indexHtml, /<fieldset id="niaz-event-fields" class="donation-sub-group"/);
+  assert.match(indexHtml, /<fieldset id="fitra-fields" class="donation-fund-details"/);
+  assert.match(indexHtml, /<fieldset id="khums-fields" class="donation-fund-details"/);
+
+  assert.match(polishCss, /\.donation-box fieldset\{border:0;border-radius:0;padding:0;/);
+  assert.match(
+    polishCss,
+    /\.donation-box \.donation-fund-details\{[^}]*border:0;border-left:3px solid var\(--accent\)/
+  );
+  assert.match(
+    polishCss,
+    /\.donation-box \.donation-sub-group\{[^}]*border:0;border-top:1px solid var\(--line\)/
+  );
+});
+
+test('Niaz event selection cards fix radio sizing and use theme tokens (#136)', () => {
+  const niazLine = registrationsCss.split('\n').find((line) => line.includes('.niaz-event-option'));
+  assert.ok(niazLine, 'Expected .niaz-event-option rules in registrations.css');
+
+  assert.match(niazLine, /\.niaz-event-option\{[^}]*background:var\(--paper\)/);
+  assert.match(niazLine, /\.niaz-event-option\{[^}]*border:1px solid var\(--line\)/);
+  assert.match(
+    niazLine,
+    /\.niaz-event-option input\{[^}]*width:18px!important[^}]*height:18px!important[^}]*flex:0 0 18px[^}]*padding:0!important/
+  );
+  assert.doesNotMatch(niazLine, /#fff|rgba\(0,0,0,\.15\)/);
+});
+
+test('Niaz event loader auto-selects when exactly one confirmed event exists (#136)', () => {
+  assert.match(donationFieldsJs, /const autoSelectSingle = d\.events\.length === 1;/);
+  assert.match(donationFieldsJs, /if \(autoSelectSingle\) input\.checked = true;/);
+  assert.match(donationFieldsJs, /1 event found and selected for this date\./);
+});

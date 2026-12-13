@@ -111,6 +111,7 @@
       if (!d.events.length) {
         events.replaceChildren(message('No confirmed public events on this date.'));
       } else {
+        const autoSelectSingle = d.events.length === 1;
         events.replaceChildren(
           ...d.events.map((e) => {
             const time = new Date(e.startAt).toLocaleTimeString('en-AU', {
@@ -125,6 +126,7 @@
             input.name = 'niaz-event';
             input.value = e.id;
             input.required = true;
+            if (autoSelectSingle) input.checked = true;
             input.addEventListener('change', () => date.setCustomValidity(''));
             const text = document.createElement('span'),
               title = document.createElement('strong'),
@@ -137,9 +139,12 @@
           })
         );
       }
-      status.textContent = d.events.length
-        ? 'Choose the event you want to support.'
-        : 'Choose another date or select general Niaz.';
+      status.textContent =
+        d.events.length === 1
+          ? '1 event found and selected for this date.'
+          : d.events.length > 1
+            ? 'Choose the event you want to support.'
+            : 'Choose another date or select general Niaz.';
     } catch (e) {
       if (version !== request) return;
       events.replaceChildren(message('Could not load events.'));
