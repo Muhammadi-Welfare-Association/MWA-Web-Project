@@ -145,6 +145,28 @@ Taken from the source difference between this branch and `main` `028d110`. Nothi
 - **Rules, indexes and Hosting:** `Centralised Calendar/firestore.rules` (+79 lines of private-collection denies and owner rules) and `firestore.indexes.json` (+9 lines) must be deployed before the functions that rely on them. `Website/firebase.json` adds 19 `/api/membership/**` and `/api/my-mwa/**` rewrites to the functions above. A Hosting release before those functions exist would route those paths to missing services.
 - **Order of a later approved slice:** confirm the target project and capture rollback artifacts; create the secrets and the dedicated identity; deploy rules and indexes; deploy the reviewed functions with flags off; deploy Hosting; enable only the flags for one case; record the synthetic fixture inventory; run the case; then turn the flags off again.
 
+#### First hosted deployment from the branch — runbook (user-approved 13 December 2026, not yet run)
+
+The user approved deploying this unmerged branch to `project-7a4fb531-414f-4ade-88e`. Their reason: the whole site is still a tester-only pre-launch site. Everything is deployed with **every Membership/community flag off**; enabling any acceptance case is a separate step. Run these steps from the machine that holds the Firebase/Google Cloud credentials, in a clean checkout of `feature/123-membership-completion` at its latest pushed commit. Stop at the first unexpected result. **Never** add `--force`: without it Firebase refuses to delete live functions or indexes missing from this branch instead of silently removing them.
+
+0. **Read-only checks first.**
+   - `git status` clean and `git log -1` equals `origin/feature/123-membership-completion`.
+   - The live function settings must be copied, because a deploy replaces each function's environment with the local `.env.<project>` file. Read them with `gcloud functions describe websiteCmsApi --gen2 --region=australia-southeast1 --project=project-7a4fb531-414f-4ade-88e --format="yaml(serviceConfig.environmentVariables)"`, and do the same for one Calendar function such as `submitBooking`. Make `Website/functions/.env.project-7a4fb531-414f-4ade-88e` and `Centralised Calendar/functions/.env.project-7a4fb531-414f-4ade-88e` contain exactly those live values. These files are Git-ignored and are not copied into a new worktree. Secrets are bound separately and must not be put in these files.
+   - Add `MWA_COMMUNITY_AUTH_SERVICE_ACCOUNT=mwa-community-auth@project-7a4fb531-414f-4ade-88e.iam.gserviceaccount.com` to the Website file only. Leave every `MWA_MEMBERSHIP_*`, `MWA_COMMUNITY_*_ENABLED`, `MWA_NOTIFICATION_SETTINGS_ENABLED` and `MWA_MEMBERSHIP_PRELAUNCH_*` setting absent (off).
+   - The deploying identity needs Service Account User (`actAs`) on `mwa-community-auth`; otherwise `communityPasswordApi` fails to deploy. Check before asking for a grant.
+1. **Rules and indexes** (from `Centralised Calendar`): `firebase deploy --only firestore:rules,firestore:indexes --project project-7a4fb531-414f-4ade-88e`.
+   - This removes the competition branch's rule blocks, which were all `allow read, write: if false`. With no catch-all rule, those collections stay denied by default.
+   - Two competition indexes (`ballots`, `competitionNotificationOutbox`) are absent locally and are kept, because there is no `--force`.
+2. **Website functions** (from `Website`): `npm run setup-env:prod`, then `firebase deploy --only functions:mwa-website --project project-7a4fb531-414f-4ade-88e`. This deploys the existing 16 plus 11 new functions. Both Membership Stripe secrets now exist. Flags off keep the new APIs disabled and the schedulers inert.
+3. **Calendar functions** (from `Centralised Calendar`): `firebase deploy --only functions --project project-7a4fb531-414f-4ade-88e`. This also ships `main`'s Issue `#54` callable-origin and `updateBooking` validation changes. They were merged to `main` but recorded as not yet deployed.
+4. **Hosting** (from `Website`): `npm run build`, then `firebase deploy --only hosting:website --project project-7a4fb531-414f-4ade-88e`. This adds the `/api/membership/**` and `/api/my-mwa/**` rewrites and the Membership UI. Client `VITE_MWA_*` flags stay off.
+5. **Read-only verification:**
+   - `firebase functions:list --project project-7a4fb531-414f-4ade-88e`, confirming the 11 new functions are present.
+   - `communityPasswordApi` runs as `mwa-community-auth`.
+   - The home page, `/calendar/` and `/admin-login` return HTTP 200.
+   - `POST /api/membership/stripe-webhook` without a signature returns 503 while `MWA_MEMBERSHIP_STRIPE_ENABLED` is off.
+   - Record the results, Hosting release ID and function revisions in the handover.
+
 | Gate | Pre-launch evidence required before release |
 | --- | --- |
 | Shared-project protection and rollback | Explicit canonical target, synthetic fixture inventory, preserved existing data, approved deployment scope/service identities/secret bindings/rules/indexes, rollback artifacts and restricted test operators. No collection reset, shared restore or new IAM grant inferred. |
