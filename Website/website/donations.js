@@ -189,15 +189,22 @@ if (id || cancelled) {
     if (watch && Date.now() - watch.startedAt < 30 * 60 * 1000)
       timer = setTimeout(poll, attempts++ < 15 ? 4000 : 15000);
   };
-  const poll = async () => {
+  const poll = async (reconcile = false) => {
     if (busy) return;
     busy = true;
     retry.disabled = true;
     clearTimeout(timer);
     try {
-      const response = await fetch('/api/donations/status?id=' + encodeURIComponent(id), {
-        signal: AbortSignal.timeout(15000)
-      });
+      const response = reconcile
+        ? await fetch('/api/donations/reconcile', {
+            method: 'POST',
+            headers: { 'Content-Type': 'application/json' },
+            body: JSON.stringify({ id }),
+            signal: AbortSignal.timeout(15000)
+          })
+        : await fetch('/api/donations/status?id=' + encodeURIComponent(id), {
+            signal: AbortSignal.timeout(15000)
+          });
       const d = await response.json();
       if (!response.ok) throw Error('Unavailable');
       if (
@@ -286,7 +293,7 @@ if (id || cancelled) {
   };
   retry.onclick = () => {
     attempts = 0;
-    poll();
+    poll(true);
   };
   if (id) {
     show(
@@ -294,7 +301,7 @@ if (id || cancelled) {
       'We are verifying your payment or recurring authorisation with Stripe. Please do not submit it again.'
     );
     if (returnedId && !watch?.dismissed) dialog.showModal();
-    poll();
+    poll(!!returnedId);
   } else {
     show(
       'Checkout cancelled',

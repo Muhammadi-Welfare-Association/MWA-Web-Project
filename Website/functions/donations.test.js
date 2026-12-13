@@ -1,6 +1,8 @@
 const test = require('node:test'),
   assert = require('node:assert/strict');
-const { validate, startTimestamp, checkoutParams, today } = require('./donations');
+process.env.DONATION_MANAGE_SECRET =
+  process.env.DONATION_MANAGE_SECRET || 'test-donation-manage-secret-at-least-32-chars';
+const { validate, startTimestamp, checkoutParams, today, apiHandler } = require('./donations');
 const { complete } = require('./donations-worker');
 const now = new Date('2026-11-02T01:00:00Z');
 const input = {
@@ -255,7 +257,7 @@ test('branded email contains plain and HTML alternatives and embedded logo', () 
   assert.equal(html.toLowerCase().includes('<script>'), false);
   assert.match(html, /&lt;script&gt;/);
 });
-const { paymentStatus } = require('./donations');
+const { paymentStatus, reconcilePayment } = require('./donations');
 function statusFixture() {
   let record = {
     amount: 10000,
@@ -265,9 +267,25 @@ function statusFixture() {
     recurringStatus: 'not_started'
   };
   let reads = 0;
+  let writes = 0;
   const ref = {
+    id: 'reference',
     get: async () => ({ data: () => ({ ...record }) }),
-    update: async (value) => Object.assign(record, value)
+    update: async (value) => {
+      writes++;
+      Object.assign(record, value);
+    }
+  };
+  const db = {
+    doc: () => ref,
+    runTransaction: async (fn) =>
+      fn({
+        get: () => ref.get(),
+        update: (_, value) => {
+          writes++;
+          Object.assign(record, value);
+        }
+      })
   };
   const session = {
     livemode: false,
@@ -279,7 +297,7 @@ function statusFixture() {
   return {
     record,
     session,
-    db: { doc: () => ref },
+    db,
     stripe: {
       checkout: {
         sessions: {
@@ -290,24 +308,81 @@ function statusFixture() {
         }
       }
     },
-    reads: () => reads
+    reads: () => reads,
+    writes: () => writes
   };
 }
-test('return verifies paid directly without marking fulfilment complete', async () => {
+test('GET paymentStatus is strictly read-only with zero Stripe or Firestore writes', async () => {
   const f = statusFixture();
-  const result = await paymentStatus(f.db, f.stripe, 'reference');
+  const result = await paymentStatus(f.db, 'reference');
+  assert.equal(result.status, 'awaiting_payment');
+  assert.equal(result.fulfillmentPending, true);
+  assert.equal(f.reads(), 0);
+  assert.equal(f.writes(), 0);
+});
+test('POST reconcile verifies paid under transactional lease and releases lease', async () => {
+  const f = statusFixture();
+  const result = await reconcilePayment(f.db, f.stripe, 'reference');
   assert.equal(result.status, 'paid');
   assert.equal(result.fulfillmentPending, true);
   assert.equal(f.record.status, 'paid');
   assert.equal(f.record.fulfillmentPending, true);
   assert.ok(f.record.paymentVerifiedAt);
-  await paymentStatus(f.db, f.stripe, 'reference');
+  assert.equal(f.record.fulfillmentLeaseUntil, 0);
+  assert.equal(f.record.fulfillmentLeaseId, null);
+  await reconcilePayment(f.db, f.stripe, 'reference');
   assert.equal(f.reads(), 1);
+});
+test('active fulfilment lease prevents concurrent Stripe reconciliation races', async () => {
+  const f = statusFixture();
+  f.record.fulfillmentLeaseUntil = Date.now() + 60000;
+  f.record.fulfillmentLeaseId = 'other-worker';
+  const result = await reconcilePayment(f.db, f.stripe, 'reference');
+  assert.equal(result.status, 'awaiting_payment');
+  assert.equal(f.reads(), 0);
+  assert.equal(f.record.fulfillmentLeaseId, 'other-worker');
+});
+test('POST /api/donations/reconcile enforces Origin and JSON content-type', async () => {
+  const f = statusFixture();
+  const handler = apiHandler({ db: f.db, stripe: f.stripe });
+  const id = '12345678-1234-4123-8123-123456789abc';
+  const call = async (origin, isJson = true) => {
+    let status = 200,
+      body;
+    const res = {
+      set: () => {},
+      status: (s) => {
+        status = s;
+        return res;
+      },
+      json: (v) => {
+        body = v;
+        return res;
+      }
+    };
+    await handler(
+      {
+        method: 'POST',
+        path: '/api/donations/reconcile',
+        body: { id },
+        get: (h) => (h === 'Origin' ? origin : ''),
+        is: () => isJson
+      },
+      res
+    );
+    return { status, body };
+  };
+  assert.equal((await call('https://evil.example')).status, 403);
+  assert.equal((await call('https://refreshed.muhammadiwelfare.org.au', false)).status, 415);
+  f.session.metadata.mwaDonation = id;
+  const ok = await call('https://refreshed.muhammadiwelfare.org.au', true);
+  assert.equal(ok.status, 200);
+  assert.equal(ok.body.status, 'paid');
 });
 test('unpaid return stays pending', async () => {
   const f = statusFixture();
   f.session.payment_status = 'unpaid';
-  const result = await paymentStatus(f.db, f.stripe, 'reference');
+  const result = await reconcilePayment(f.db, f.stripe, 'reference');
   assert.equal(result.status, 'awaiting_payment');
   assert.equal(f.record.paymentVerifiedAt, undefined);
 });
@@ -315,17 +390,19 @@ test('return rejects wrong amount, account integration or live event', async () 
   for (const patch of [{ amount_total: 1 }, { livemode: true }, { metadata: {} }]) {
     const f = statusFixture();
     Object.assign(f.session, patch);
-    await assert.rejects(() => paymentStatus(f.db, f.stripe, 'reference'));
+    await assert.rejects(() => reconcilePayment(f.db, f.stripe, 'reference'));
     assert.equal(f.record.paymentVerifiedAt, undefined);
+    assert.equal(f.record.fulfillmentLeaseUntil, 0);
   }
 });
-test('Stripe failure cannot produce a success response', async () => {
+test('Stripe failure cannot produce a success response and releases lease', async () => {
   const f = statusFixture();
   f.stripe.checkout.sessions.retrieve = async () => {
     throw Error('offline');
   };
-  await assert.rejects(() => paymentStatus(f.db, f.stripe, 'reference'));
+  await assert.rejects(() => reconcilePayment(f.db, f.stripe, 'reference'));
   assert.equal(f.record.paymentVerifiedAt, undefined);
+  assert.equal(f.record.fulfillmentLeaseUntil, 0);
 });
 
 test('recurring-only has zero one-off amount and setup-only Checkout parameters', () => {
