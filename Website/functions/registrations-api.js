@@ -512,7 +512,7 @@ async function handle(req, res, { db, getAuth, origins, posterStorage }) {
                 formIds,
                 fields,
                 expiresAt: new Date(req.body.expiresAt).toISOString(),
-                uid: old.data()?.uid || null,
+                uid: null,
                 revoked: false,
                 revision: (old.data()?.revision || 0) + 1
               }

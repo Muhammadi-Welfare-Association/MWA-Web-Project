@@ -43,6 +43,131 @@ test('viewer requires verified account, never substitutes for admin grants, and 
   assert.equal(await V.resolveViewer(db, 'u', t), null);
 });
 
+test('viewer enforces passwordLoginDisabled policy from calendarSettings/auth', async () => {
+  const records = {
+    '_responseViewers/v@example.org': {
+      expiresAt: future,
+      eventId: 'one',
+      formIds: ['a'],
+      fields: { a: ['name'] }
+    },
+    'calendarSettings/auth': { passwordLoginDisabled: true }
+  };
+  const db = {
+    doc: (path) => ({
+      path,
+      get: async () => ({ exists: !!records[path], data: () => records[path] })
+    }),
+    runTransaction: async (fn) =>
+      fn({ get: (r) => r.get(), update: (r, v) => Object.assign(records[r.path], v) })
+  };
+  const passwordToken = {
+    email: 'v@example.org',
+    email_verified: true,
+    firebase: { sign_in_provider: 'password' }
+  };
+  assert.equal(await V.resolveViewer(db, 'u', passwordToken), null);
+  const googleToken = {
+    email: 'v@example.org',
+    email_verified: true,
+    firebase: { sign_in_provider: 'google.com' }
+  };
+  assert.ok(await V.resolveViewer(db, 'u', googleToken));
+});
+
+test('re-granting viewer access clears sticky uid so a recreated volunteer account can re-bind', async () => {
+  const A = require('./registrations-api');
+  const formId = '11111111-1111-1111-1111-111111111111';
+  const origin = 'https://refreshed.muhammadiwelfare.org.au';
+  const records = {
+    'users/owner-uid': { role: 'admin', email: 'admin@muhammadiwelfare.org.au' },
+    'calendarSettings/auth': { passwordLoginDisabled: true },
+    ['registrationForms/' + formId]: {
+      eventId: 'event-one',
+      title: 'Assigned',
+      fields: [{ id: 'name' }]
+    },
+    '_responseViewers/v@example.org': {
+      eventId: 'event-one',
+      formIds: [formId],
+      fields: { [formId]: ['name'] },
+      expiresAt: future,
+      uid: 'deleted-old-uid',
+      revoked: true,
+      revision: 2
+    }
+  };
+  let auditSeq = 0;
+  const db = {
+    doc: (path) => ({
+      path,
+      get: async () => ({ exists: !!records[path], data: () => records[path] })
+    }),
+    collection: (name) => ({
+      doc: () => ({ path: `${name}/audit-${++auditSeq}` })
+    }),
+    runTransaction: async (fn) =>
+      fn({
+        get: (r) => r.get(),
+        set: (r, v) => {
+          records[r.path] = v;
+        },
+        create: (r, v) => {
+          records[r.path] = v;
+        },
+        update: (r, v) => Object.assign(records[r.path], v)
+      })
+  };
+  let status = 200;
+  const res = {
+    status: (n) => {
+      status = n;
+      return res;
+    },
+    json: () => res
+  };
+  await A.handle(
+    {
+      path: '/api/registrations/admin/viewers',
+      query: {},
+      method: 'POST',
+      body: {
+        email: 'v@example.org',
+        eventId: 'event-one',
+        formIds: [formId],
+        fields: { [formId]: ['name'] },
+        expiresAt: future,
+        revision: 2
+      },
+      get: (k) => (k === 'Origin' ? origin : k === 'Authorization' ? 'Bearer owner' : ''),
+      is: () => true
+    },
+    res,
+    {
+      db,
+      getAuth: () => ({
+        verifyIdToken: async () => ({
+          uid: 'owner-uid',
+          email: 'admin@muhammadiwelfare.org.au',
+          email_verified: true,
+          firebase: { sign_in_provider: 'google.com' }
+        })
+      }),
+      origins: new Set([origin])
+    }
+  );
+  assert.equal(status, 200);
+  assert.equal(records['_responseViewers/v@example.org'].uid, null);
+  assert.equal(records['_responseViewers/v@example.org'].revoked, false);
+  const rebound = await V.resolveViewer(db, 'new-volunteer-uid', {
+    email: 'v@example.org',
+    email_verified: true,
+    firebase: { sign_in_provider: 'google.com' }
+  });
+  assert.equal(rebound?.uid, 'new-volunteer-uid');
+  assert.equal(records['_responseViewers/v@example.org'].uid, 'new-volunteer-uid');
+});
+
 test(
   'API denies guessed forms, writes, stale export grants and revoked volunteer sessions',
   { skip: !process.env.FIRESTORE_EMULATOR_HOST },
