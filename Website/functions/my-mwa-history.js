@@ -116,7 +116,7 @@ async function list(
           ref.method === a.method &&
           validAmount(ref.sourceTotalCents) &&
           validAmount(ref.allocatedCents) &&
-          ref.allocatedCents <= ref.sourceTotalCents &&
+          require('./membership-source-budget').valid(ref) &&
           (a.method !== 'stripe' || ref.mode === mode) &&
           (a.method === 'stripe' ||
             (Dates.validDate(ref.receivedDate) && ref.receivedDate <= Fees.sydneyDate(now)))

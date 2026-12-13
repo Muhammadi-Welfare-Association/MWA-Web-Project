@@ -72,6 +72,7 @@ function money(rows, allocations, references, today) {
       ref.refunded ||
       ref.financialReviewRequired ||
       !Number.isSafeInteger(ref.sourceTotalCents) ||
+      !require('./membership-source-budget').valid(ref) ||
       ref.sourceTotalCents < a.sum ||
       ref.allocatedCents !== a.sum ||
       a.methods.size !== 1 ||

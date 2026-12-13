@@ -1,4 +1,5 @@
 import React, { useEffect, useRef, useState } from 'react';
+import MembershipExcessReturns from './MembershipExcessReturns.jsx';
 import MembershipDailyDues from './MembershipDailyDues.jsx';
 import MembershipFeeReview from './MembershipFeeReview.jsx';
 import MembershipRenewals from './MembershipRenewals.jsx';
@@ -344,6 +345,7 @@ export default function MembershipPayments({ request }) {
           )}
         </>
       )}
+      <MembershipExcessReturns request={request} />
       <MembershipDailyDues request={request} />
       <MembershipRenewals request={request} />
       <MembershipRenewalReceipts request={request} ManualPayment={ManualPayment} />

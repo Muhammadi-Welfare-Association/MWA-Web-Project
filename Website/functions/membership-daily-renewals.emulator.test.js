@@ -228,6 +228,13 @@ test(
         const ready = await R.paymentContext(db, tx, 'rn_' + c.periodId, { now, allowPaid: true });
         await R.paidEvidence(db, tx, ready);
       });
+      await db.runTransaction(async (tx) => {
+        const eligible = await require('./membership-eligibility').context(db, tx, c.membershipId, {
+          now
+        });
+        assert.equal(eligible.financialCurrent, true);
+        assert.equal(await require('./membership-benefits').principal(db, tx, eligible, now), true);
+      });
       const early = await seed('early'),
         earlyNow = Date.parse('2027-04-01T01:00:00Z'),
         { suspensionDecisionId, ...earlyMember } = early.member;

@@ -174,10 +174,31 @@ const tables = [
       'mode',
       'sourceTotalCents',
       'allocatedCents',
+      'returnedExcessCents',
+      'excessReturnRevision',
       'receivedDate',
       'verifiedAt',
       'refunded',
       'financialReviewRequired'
+    ]
+  ],
+  [
+    'Excess Returns',
+    '_membershipExcessReturns',
+    [
+      'returnId',
+      'referenceId',
+      'method',
+      'currency',
+      'amountCents',
+      'reason',
+      'returnedOn',
+      'returnReference',
+      'authorityReference',
+      'sourceReference',
+      'recordedBy',
+      'recordedAt',
+      'status'
     ]
   ],
   [

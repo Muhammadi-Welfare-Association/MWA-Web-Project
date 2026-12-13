@@ -105,6 +105,18 @@ async function handle(
         )
       );
     }
+    if (path === '/payments/excess-returns' && req.method === 'GET')
+      return res.json(
+        await require('./membership-excess-returns').list(db, actor, req.query?.after)
+      );
+    if (path === '/payments/excess-return-preview' && req.method === 'POST')
+      return res.json(
+        await require('./membership-excess-returns').preview(db, actor, req.body || {})
+      );
+    if (path === '/payments/excess-return-record' && req.method === 'POST')
+      return res.json(
+        await require('./membership-excess-returns').record(db, actor, req.body || {})
+      );
     if (path === '/payments/manual-preview' && req.method === 'POST')
       return res.json(
         await require('./membership-payment-store').previewManual(db, actor, req.body || {})

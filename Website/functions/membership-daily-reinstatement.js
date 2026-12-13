@@ -74,7 +74,7 @@ async function read(db, tx, c, p, periodId, now) {
       !Number.isSafeInteger(ref.sourceTotalCents) ||
       !Number.isSafeInteger(ref.allocatedCents) ||
       ref.allocatedCents < a.amountCents ||
-      ref.allocatedCents > ref.sourceTotalCents ||
+      !require('./membership-source-budget').valid(ref) ||
       !Dates.validDate(ref.receivedDate) ||
       ref.receivedDate > Fee.sydneyDate(now)
     )

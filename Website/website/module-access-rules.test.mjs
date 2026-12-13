@@ -123,6 +123,8 @@ test(
           '_membershipFeeReviews/private',
           '_membershipPaymentRequests/private',
           '_membershipPaymentReferences/private',
+          '_membershipExcessReturns/private',
+          '_membershipReturnReferences/private',
           '_membershipPaymentAllocations/private',
           '_membershipPaymentExceptions/private',
           '_membershipStripeCheckouts/private',

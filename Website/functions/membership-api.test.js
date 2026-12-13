@@ -308,3 +308,18 @@ test('bulk profile correction routes stay isolated from CMS and share the dedica
       'membershipImportApi'
     );
 });
+
+test('excess return routes are isolated from CMS and require protected Finance', async () => {
+  for (const route of ['excess-returns', 'excess-return-preview', 'excess-return-record']) {
+    const e = env(['membership-admin']);
+    e.req.path = '/api/membership/payments/' + route;
+    e.req.method = route === 'excess-returns' ? 'GET' : 'POST';
+    e.req.body = {};
+    await handle(e.req, e.res, e.options);
+    assert.equal(e.res.code, 404);
+    e.options.allowPayments = true;
+    e.res.code = 200;
+    await handle(e.req, e.res, e.options);
+    assert.equal(e.res.code, 403);
+  }
+});

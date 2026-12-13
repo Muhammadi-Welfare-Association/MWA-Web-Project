@@ -210,7 +210,7 @@ test(
         method: 'eftpos',
         reference: 'terminal-0001',
         receivedDate: date,
-        sourceTotal: '100.00',
+        sourceTotal: '130.00',
         allocation: '100.00'
       });
       const result = await Promise.all([
@@ -231,16 +231,60 @@ test(
       await seed('shared-one');
       await seed('shared-two');
       await seed('shared-three');
-      await P.verifyManual(db, actor, input('shared-one', 'family-280', '280.00'), {
+      await P.verifyManual(db, actor, input('shared-one', 'family-return-310', '310.00'), {
         enabled: true,
         now
       });
-      await P.verifyManual(db, actor, input('shared-two', 'family-280', '280.00'), {
-        enabled: true,
-        now
-      });
+      const Return = require('./membership-excess-returns'),
+        returnValue = {
+          referenceId: Evidence.hash(['manual', 'cash', 'FAMILY-RETURN-310']),
+          amount: '30.00',
+          reason: 'overpayment',
+          returnedOn: date,
+          returnReference: 'return-family',
+          sourceReference: 'Independent synthetic accounts evidence',
+          authorityReference: 'Recorded synthetic authority',
+          notes: 'Verified actual return of excess to original payer'
+        };
+      const returnPreview = await Return.preview(db, actor, returnValue, { now });
+      await Return.record(
+        db,
+        actor,
+        {
+          ...returnValue,
+          reviewToken: returnPreview.reviewToken,
+          operationId: 'family-excess-return',
+          confirmed: true,
+          paymentReturned: true,
+          originalPayerVerified: true
+        },
+        { now, enabled: true }
+      );
       await assert.rejects(
-        P.verifyManual(db, actor, input('shared-three', 'family-280', '280.00'), {
+        Return.preview(
+          db,
+          actor,
+          {
+            ...returnValue,
+            referenceId: Evidence.hash(['manual', 'eftpos', 'TERMINAL-0001']),
+            returnReference: ' RETURN-FAMILY ',
+            amount: '30.00'
+          },
+          { now }
+        ),
+        { status: 409 }
+      );
+      await P.verifyManual(db, actor, input('shared-two', 'family-return-310', '310.00'), {
+        enabled: true,
+        now
+      });
+      assert.equal(
+        (await db.doc('_membershipPaymentReferences/' + returnValue.referenceId).get()).data()
+          .returnedExcessCents,
+        3000
+      );
+      await assert.rejects(
+        P.verifyManual(db, actor, input('shared-three', 'family-return-310', '310.00'), {
           enabled: true,
           now
         }),

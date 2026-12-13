@@ -339,7 +339,11 @@ async function prepareManual(db, tx, actor, value, input, now) {
         previous.refunded)
     )
       M.fail(409, 'The receipt evidence differs or needs reconciliation.');
-    if ((previous?.allocatedCents || 0) + r.allocationCents > r.sourceTotalCents)
+    if (
+      (previous && !require('./membership-source-budget').valid(previous)) ||
+      (previous?.allocatedCents || 0) + (previous?.returnedExcessCents || 0) + r.allocationCents >
+        r.sourceTotalCents
+    )
       M.fail(409, 'This receipt has insufficient unallocated funds.');
     rows.push({ r, ref, previous, allocationId });
   }
@@ -413,6 +417,7 @@ async function verifyManual(
     const timestamp = new Date(now).toISOString();
     for (const { r, ref, previous, allocationId } of rows) {
       tx.set(ref, {
+        ...(previous || {}),
         method: r.method,
         reference: r.reference,
         receivedDate: r.receivedDate,

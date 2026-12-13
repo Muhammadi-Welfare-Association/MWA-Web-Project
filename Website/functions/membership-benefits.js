@@ -210,7 +210,7 @@ async function principal(db, tx, c, now) {
       !Number.isSafeInteger(ref.sourceTotalCents) ||
       !Number.isSafeInteger(ref.allocatedCents) ||
       ref.allocatedCents < a.amountCents ||
-      ref.allocatedCents > ref.sourceTotalCents
+      !require('./membership-source-budget').valid(ref)
     )
       return null;
     refs.set(a.referenceId, ref);
@@ -271,7 +271,7 @@ async function principal(db, tx, c, now) {
   if (p.billingDecisionId && !p.reinstatementStatementId) {
     try {
       const R = require('./membership-renewal-payments'),
-        renewal = await R.read(db, tx, p.id, { now });
+        renewal = await R.read(db, tx, p.id, { now, allowPaid: true });
       await R.paidEvidence(db, tx, renewal);
       return true;
     } catch (e) {

@@ -64,7 +64,7 @@ async function load(
         !Number.isSafeInteger(r.sourceTotalCents) ||
         !Number.isSafeInteger(r.allocatedCents) ||
         r.allocatedCents < a.amountCents ||
-        r.allocatedCents > r.sourceTotalCents ||
+        !require('./membership-source-budget').valid(r) ||
         r.method !== a.method ||
         (a.method === 'stripe' && r.mode !== a.mode)
       )

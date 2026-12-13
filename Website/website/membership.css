@@ -53,3 +53,5 @@
 .membership-own-activity :is(p,h4){overflow-wrap:anywhere}
 
 .membership-bulk-corrections :is(p,h4){overflow-wrap:anywhere}
+
+.membership-admin .membership-excess-returns :is(p, summary) { overflow-wrap: anywhere; }
