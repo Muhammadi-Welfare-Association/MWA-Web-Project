@@ -3,6 +3,61 @@
 
 # MWA Web Project — Codex / Copilot handover
 
+## Donation Form UI/UX Fixes on Mobile & Desktop (Issue #136) — 13 December 2026 (11:56 AEDT)
+
+User-approved implementation on branch `fix/donation-form-ui-ux` (from synced `main` `9090e32`) addressing all three UI/UX issues logged in `#136`.
+
+**Affected files:**
+- `Website/website/index.html`: Simplified `.donation-mode-cards` labels to concise single-line pill items (`One-off` | `Recurring` | `Both`) keeping native radio inputs accessible underneath and `#donation-mode-help` below; added semantic classes `donation-fund-details` (`#niaz-fields`, `#fitra-fields`, `#khums-fields`) and `donation-sub-group` (`#niaz-event-fields`).
+- `Website/website/website-polish.css`: Styled `.donation-mode-cards` as a compact 3-segment pill toggle across all viewports (with Garden-theme specificity for active `--on-primary` contrast, `:focus-visible`, and disabled states); flattened `.donation-box fieldset` (`border: 0`, `padding: 0`, floated `<legend>` inside tinted container) with top/bottom hairline dividers for top-level groups, a single soft-tinted left-accent block for `.donation-fund-details`, zero inner bordered box on `.donation-sub-group`, `scroll-margin-top: 160px` on `.donation-box`, and standard Law-of-Proximity vertical spacing (`16px` above field labels, `6px` between label/input and input/helper `.tiny`, `0px` top margin immediately after `<legend>`).
+- `Website/website/registrations.css`: Fixed `.niaz-event-option input` width/padding (`18px`, `flex: 0 0 18px`, `padding: 0`) so it no longer inherits `.donation-box input`'s `width: 100%`; replaced hardcoded `#fff`/`rgba(0,0,0,.15)` with theme tokens (`var(--paper)`, `var(--surface)`, `var(--line)`, `var(--ink)`, `var(--muted)`, `var(--accent)`, `var(--primary)`) for light/dark parity.
+- `Website/website/donation-fields.js`: Auto-selects the event radio when exactly 1 confirmed public event is returned for the chosen date, updating `#niaz-event-status` to `"1 event found and selected for this date."` (preserving manual selection when multiple events exist); keeps `#donation-mode-help` always visible for mode hints while showing a dedicated `#donation-mode-lock` info callout (`role="status" aria-live="polite"`) below it and setting descriptive `title` tooltips on disabled `Recurring`/`Both` pills when Event-specific Niaz locks the mode to `One-off`.
+- `Website/website/donation-form-ui.test.mjs`: Added 4 regression tests covering the 3-segment pill toggle, flattened fieldset hierarchy, fixed `.niaz-event-option` radio/token styles, and single-event auto-selection.
+- `Website/vite.config.js`: Pinned local `preview` to `127.0.0.1:5000` (`strictPort: true`) and `server` to `127.0.0.1:5174` (`strictPort: true`) with `/api/donations` + `/api` proxies so local previews no longer hop to random ports.
+
+**Verification:**
+- `npm run format:check`: passed (`All matched files use Prettier code style!`).
+- `npm run lint` (`eslint .`): **0 errors** (`122` non-blocking legacy warnings).
+- `npm run lint:syntax`: passed (`0` errors).
+- `npm --prefix Website test`: **92 tests, 90 passed, 0 failed** (2 emulator-only skipped), including all 4 new `#136` tests and Admin Team owner/read-only render checks.
+- `npm --prefix Website run build`: passed (`index-D04pT92w.js` `64.03 kB` / `22.32 kB` gzip; embedded Calendar `index-rLerlOH4.js` `200.44 kB` / `61.32 kB` gzip).
+- Local browser verification (`http://127.0.0.1:4173/#donate` serving `Website/dist`): verified mobile (`440×956`) and desktop (`1280×900`) pill toggle alignment, disabled states for Event-specific Niaz, flattened Niaz panel, single-event auto-selection, and multi-event card alignment; followed by `<legend>` containment and `scroll-margin-top` polish + full re-test/rebuild.
+- `git diff --check`: clean (`0` errors).
+- **Git & Deployment status:** Branch `fix/donation-form-ui-ux` ready to push and open PR closing `#136`; live `hosting:website` deployment queued after green CI/CodeQL squash-merge.
+
+## Live Firebase Hosting Deployment Verified for `#133` & `#53` — 13 December 2026 (11:33 AEDT)
+
+User-approved live hosting deployment from synced `main` (`9090e32`) shipping both `#133` (mobile `Support MWA | Donate` dropdown centering/clamping) and `#53` (Firebase Hosting HTTP security headers & `/calendar-app/` same-origin framing guard). Zero Cloud Functions, Firestore rules, Firestore indexes, or Firebase Auth settings were modified.
+
+- **Pre-Deploy Guard & Production Build:**
+  - `node scripts/setup-env.mjs --env=prod --check-only --skip-install`: passed with all 9 production keys set.
+  - `npm --prefix Website run build`: succeeded (`Website/dist/index.html` `sha256: 88d8926977ce`, `index-CXTSUv7b.js` `63.91 kB` / `22.27 kB` gzip; embedded Calendar `index-rLerlOH4.js` `200.44 kB` / `61.32 kB` gzip).
+- **Firebase Hosting Deployment (`project-7a4fb531-414f-4ade-88e`):**
+  - Deployed `hosting:website` (`mwa-community-web`, `106` files, `**/*.map` excluded) and `hosting:calendar` (`project-7a4fb531-414f-4ade-88e`, `3` files) via `firebase deploy --only hosting:website,hosting:calendar --project project-7a4fb531-414f-4ade-88e --non-interactive`.
+- **Live HTTP Verification:**
+  - `https://refreshed.muhammadiwelfare.org.au/`: `200`, `sha256: 88d8926977ce` (byte-identical to `Website/dist/index.html`), all 6 security headers live (`Content-Security-Policy` with verified allowlist & `frame-ancestors 'self'`, `X-Frame-Options: SAMEORIGIN`, `Strict-Transport-Security: max-age=31536000; includeSubDomains`, `X-Content-Type-Options: nosniff`, `Referrer-Policy: strict-origin-when-cross-origin`, `Permissions-Policy: camera=(), microphone=(), geolocation=(), payment=()`).
+  - `https://refreshed.muhammadiwelfare.org.au/calendar/` (`200`), `/calendar-app/` (`200`), `/api/youtube-feed` (`200`, `application/json`), and `/assets/index-CXTSUv7b.js.map` (`isJsonMap: false`, SPA fallback — zero source maps exposed).
+  - `https://project-7a4fb531-414f-4ade-88e.web.app/`: `200`, strict `'self'`-only CSP + all 6 baseline security headers live.
+- **Local Dev Observations Noted During Pre-Deploy Testing:**
+  - Confirmed Vite dev-mode FOUC on `:5174` (oversized unstyled inline SVGs prior to JS-injected CSS) does not occur in production builds (`:5000` / live) and aligns with open Issue `#4`.
+  - Confirmed `localhost` is intentionally excluded from production Firebase Auth Authorized domains (`auth/unauthorized-domain` locally); recommended opt-in Firebase Emulator Suite local dev mode (`VITE_USE_FIREBASE_EMULATORS=true` + seeded local Admin/Member accounts) as a future dev-ergonomics task.
+- **Affected local files & Git status:** Updated `Project Documentation/2. Tech Docs/MWA Web Project - Codex and Copilot Handover.md` only; local checkout remains on `main` (`9090e32`).
+- **Next step:** Both `#133` and `#53` are live and verified. Ready for the next backlog item (e.g., Milestone `#2` Expenses `#67`, or Milestone `#5` `#4` / `#136` / `#54`–`#57`) via `/grill-me`.
+
+## Donation Form UI/UX Bug Triage & Issue Logging (Issue #136) — 13 December 2026 (10:55 AEDT)
+
+User-approved after a 4-decision `/grill-me` UX research & triage session (issue logging + handover update only; **zero application code, configuration, rule, Git commit/push, or deployment changes**).
+
+- **GitHub Issue Created:** **`#136`** (`https://github.com/Muhammadi-Welfare-Association/MWA-Web-Project/issues/136`) — *`[P1] Fix Donation Form UI/UX layout issues on mobile and desktop (mode selector, nested fieldsets, Niaz event box)`*
+  - **Milestone:** `#5` — `4 · Queued Next (P1) — Security Hardening & Core UX/CLS` (standalone, no active parent epic; UI/Design System epics `#12`–`#14` remain `[ON HOLD]` in Milestone `#1`).
+  - **Labels:** `bug`, `area:website`, `area:design-system`, `accessibility`, `priority:p1-short-term`.
+- **Root Causes Diagnosed & Locked Design Decisions:**
+  1. **Donation frequency selector (`.donation-mode-cards` in `Website/website/website-polish.css`):** 3-column grid persists down to `max-width: 430px`, squeezing `One-off` / `Recurring only` / `Both` on `440px` phones (iPhone 16 Pro Max) and narrow desktop cards. **Decision:** Replace with a compact 3-segment pill toggle (`One-off` | `Recurring` | `Both`) across all viewports, preserving accessible native radio inputs underneath and using `#donation-mode-help` below for descriptions.
+  2. **Nested bordered `<fieldset>` panels (`Website/website/index.html` & `Website/website/website-polish.css`):** `.donation-box fieldset` adds a `1px` border + `14px` padding + cut-through `<legend>` to every fieldset, creating 3 nested boxes for Event-specific Niaz (`donation-box` → `#niaz-fields` → `#niaz-event-fields`). **Decision:** Preserve semantic `<fieldset>`/`<legend>` for accessibility, remove nested cut-through borders, separate top-level groups with clean headings + subtle hairline dividers, and wrap conditional fund details (`Niaz`, `Fitra`, `Khums`) in a single soft-tinted / left-accent block with zero inner box around `Select your event`.
+  3. **Broken Niaz event card (`.niaz-event-option` in `Website/website/registrations.css` & `Website/website/donation-fields.js`):** `.niaz-event-option input` inherits `.donation-box input`'s global `width: 100%` + padding (pushing the radio dot into a giant empty left void) and hardcodes `#fff` / `rgba(0,0,0,.15)`. **Decision:** Fix radio sizing/alignment (`18px`, `flex-shrink: 0`, `padding: 0`), adopt theme tokens (`var(--paper)`, `var(--line)`, `var(--soft)`, `var(--accent)`), style as full-width selectable cards with bold title + muted time/venue metadata + accent selected state, and auto-select when exactly 1 confirmed public event exists on the chosen date.
+- **Affected local files & Git status:** Updated `Project Documentation/2. Tech Docs/MWA Web Project - Codex and Copilot Handover.md` only; local checkout remains on `main` (`9090e32`) with zero code edits, commits, pushes, or deployments.
+- **Next step:** Pick up Issue `#136` on a new branch when ready, or deploy `hosting:website` and `hosting:calendar` (shipping `#133` + `#53`) once explicitly approved.
+
 ## Firebase Hosting HTTP Security Headers & `/calendar-app/` Same-Origin Framing Guard (Issue #53 / Epic #63) — 13 December 2026 (10:18 AEDT)
 
 User-approved after a 3-decision `/grill-me` session on branch `security/hosting-headers-and-frame-guard` (from `main` `01ba3b2`). Decisions: emit enforcing `Content-Security-Policy` plus `X-Frame-Options: SAMEORIGIN`, `Strict-Transport-Security`, `X-Content-Type-Options: nosniff`, `Referrer-Policy`, and `Permissions-Policy` across both `firebase.json` files (tailored allowlist on `website` compatible with inline CMS scripts, Firebase Auth/Firestore/2nd Gen Functions, App Check/reCAPTCHA Enterprise, Google Fonts, YouTube embeds/thumbnails, `data:`/`blob:`, and Stripe Checkout; strict `'self'`-only CSP on `calendar-redirect` targets; omitting `upgrade-insecure-requests` to keep local HTTP emulator testing intact); add a unit-tested `frameGuard.mjs` helper enforcing same-origin parent verification in `main.jsx`/`Header.jsx` and safe `try/catch` `window.top` redirect fallback in `AuthContext.jsx`; open PR closing `#53` with matching labels & Milestone `#5`, squash-merge once all 5 CI/CodeQL checks pass, and hold live Firebase Hosting deployment (`#133` + `#53`) for explicit user go-ahead.
@@ -21,9 +76,9 @@ User-approved after a 3-decision `/grill-me` session on branch `security/hosting
 - `npm --prefix "Centralised Calendar" test`: **98 tests, 98 passed, 0 failed**, including all 9 new `frameGuard.test.mjs` tests and Admin Team SSR render check.
 - `npm --prefix Website run build`: passed (`index-D19kyP-B.js` `63.91 kB` / `22.27 kB` gzip; embedded Calendar `index-rLerlOH4.js` `200.44 kB` / `61.32 kB` gzip).
 - `git diff --check`: clean (`0` errors).
-- **Git & PR status:** Branch `security/hosting-headers-and-frame-guard` pushed; PR pending CI/CodeQL green checks before squash-merge into `main` (closing `#53`).
+- **Git & PR status:** All 5 GitHub Actions & CodeQL checks passed green on PR `#135` (`Hygiene & Production Build` 32s, `Frontend Unit & SSR Render Tests` 48s, `Cloud Functions & Firestore Emulator Tests` 1m30s, `CodeQL (JavaScript)` 56s, and `CodeQL` 2s). PR `#135` (with `#53`'s labels & Milestone `#5`) squash-merged into `main` as `9090e32` (closing `#53`), remote and local `security/hosting-headers-and-frame-guard` deleted, and local checkout synced to `main` (`9090e32`).
 - **Not deployed:** Zero live Firebase Hosting or Cloud Functions deployments executed (held per user decision).
-- **Next step:** Once PR for `#53` passes CI/CodeQL and is squash-merged into `main`, deploy `hosting:website` and `hosting:calendar` (shipping `#133` + `#53`) once explicitly approved by the user.
+- **Next step:** Deploy `hosting:website` and `hosting:calendar` (shipping `#133` + `#53`) once explicitly approved by the user, or continue with the next backlog item via `/grill-me`.
 
 ## Mobile `Support MWA | Donate` dropdown clipping fix (Issue #133) — 13 December 2026 (10:02 AEDT)
 

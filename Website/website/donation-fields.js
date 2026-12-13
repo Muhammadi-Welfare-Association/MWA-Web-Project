@@ -18,7 +18,15 @@
     toggle('niaz-event-fields', specific);
     toggle('khums-fields', fund.value === 'Khums Contribution');
     toggle('fitra-fields', fund.value === 'Fitra');
-    for (const choice of modes) choice.disabled = specific && choice.value !== 'one_off';
+    for (const choice of modes) {
+      const locked = specific && choice.value !== 'one_off';
+      choice.disabled = locked;
+      const pill = choice.closest('label');
+      if (pill) {
+        if (locked) pill.title = 'Event-specific Niaz donations are one-off only.';
+        else pill.removeAttribute('title');
+      }
+    }
     if (specific) modes.find((c) => c.value === 'one_off').checked = true;
     const mode = modes.find((c) => c.checked)?.value || 'one_off';
     const opt = $('recurring-opt-in');
@@ -27,13 +35,14 @@
     opt.closest('.donation-recurring').hidden = !opt.checked;
     toggle('recurring-fields', opt.checked);
     toggle('one-off-fields', mode !== 'recurring_only');
-    $('donation-mode-help').textContent = specific
-      ? 'Event-specific Niaz donations are one-off only.'
-      : mode === 'recurring_only'
+    $('donation-mode-help').textContent =
+      mode === 'recurring_only'
         ? 'Save your payment method securely with Stripe. No one-off donation; recurring charges start on your selected date.'
         : mode === 'both'
           ? 'Choose separate one-off and recurring amounts. Your first recurring charge is due on the date you select.'
           : 'Make a single donation today.';
+    const lockNote = $('donation-mode-lock');
+    if (lockNote) lockNote.hidden = !specific;
     document.querySelector('#donation-form button[type="submit"]').innerHTML =
       mode === 'recurring_only'
         ? 'Set up recurring donation with Stripe ↗'
@@ -111,6 +120,7 @@
       if (!d.events.length) {
         events.replaceChildren(message('No confirmed public events on this date.'));
       } else {
+        const autoSelectSingle = d.events.length === 1;
         events.replaceChildren(
           ...d.events.map((e) => {
             const time = new Date(e.startAt).toLocaleTimeString('en-AU', {
@@ -125,6 +135,7 @@
             input.name = 'niaz-event';
             input.value = e.id;
             input.required = true;
+            if (autoSelectSingle) input.checked = true;
             input.addEventListener('change', () => date.setCustomValidity(''));
             const text = document.createElement('span'),
               title = document.createElement('strong'),
@@ -137,9 +148,12 @@
           })
         );
       }
-      status.textContent = d.events.length
-        ? 'Choose the event you want to support.'
-        : 'Choose another date or select general Niaz.';
+      status.textContent =
+        d.events.length === 1
+          ? '1 event found and selected for this date.'
+          : d.events.length > 1
+            ? 'Choose the event you want to support.'
+            : 'Choose another date or select general Niaz.';
     } catch (e) {
       if (version !== request) return;
       events.replaceChildren(message('Could not load events.'));
