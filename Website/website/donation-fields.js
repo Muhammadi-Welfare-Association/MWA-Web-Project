@@ -178,4 +178,20 @@
   first.addEventListener('focus', minDate);
   window.addEventListener('focus', minDate);
   minDate();
+  const dateWraps = [...document.querySelectorAll('#donation-form .date-input-wrap')];
+  function syncDatePlaceholders() {
+    for (const wrap of dateWraps) {
+      const input = wrap.querySelector('input[type="date"]');
+      if (input) wrap.dataset.empty = String(!input.value);
+    }
+  }
+  for (const wrap of dateWraps) {
+    const input = wrap.querySelector('input[type="date"]');
+    if (!input) continue;
+    input.addEventListener('input', syncDatePlaceholders);
+    input.addEventListener('change', syncDatePlaceholders);
+  }
+  const form = $('donation-form');
+  if (form) form.addEventListener('reset', () => setTimeout(syncDatePlaceholders, 0));
+  syncDatePlaceholders();
 })();

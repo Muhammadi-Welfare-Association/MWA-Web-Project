@@ -3,6 +3,18 @@
 
 # MWA Web Project — Codex / Copilot handover
 
+## Donation Form Empty Date Placeholder & Calendar Cue (Issue #141) — 13 December 2026 (13:21 AEDT)
+
+User-approved implementation on branch `fix/donation-date-placeholder` (from synced `main` `bd39030`) addressing Issue **`#141`** (*Show `"Select date"` placeholder and calendar cue on empty Donation Form date inputs* — Milestone `#5`, standalone).
+
+- **Affected files:**
+  - `Website/website/index.html`: Wrapped `#niaz-date` and `#recurring-first-date` in `<span class="date-input-wrap" data-empty="true">` with `<span class="date-input-placeholder" aria-hidden="true">Select date</span>` and an inline theme-aware calendar SVG icon (`.date-input-icon`).
+  - `Website/website/website-polish.css`: Added `.date-input-wrap`, `.date-input-placeholder`, and `.date-input-icon` styles hiding native empty `dd/mm/yyyy` text (incl. Garden-theme specificity) and native picker indicator so both iOS Safari and Desktop render `"Select date"` + calendar icon with zero overlap while empty and reveal the chosen date cleanly once picked.
+  - `Website/website/donation-fields.js`: Added `syncDatePlaceholders()` syncing `data-empty` on load, `input`, `change`, and `#donation-form` `reset`.
+  - `Website/website/donation-form-ui.test.mjs`: Added regression test for `#141`.
+- **Verification:** `npm run format:check`, `npm run lint` (`0` errors), `npm run lint:syntax`, `npm --prefix Website test` (`96` tests, `94` passed, `0` failed, `2` emulator-only skipped), and `npm --prefix Website run build` all passed.
+- **Git & Deployment status:** Opening PR closing `#141`, squash-merging once all 5 CI/CodeQL checks pass, and deploying `hosting:website`.
+
 ## Workspace Rule Update (`/learn` Mandatory GitHub Issue Tracking) & Retrospective Issue #139 — 13 December 2026 (13:16 AEDT)
 
 User-approved `/learn` proposal updating shared assistant rules and logging a retrospective issue for PR `#138` (zero application code or live deployment changes).
