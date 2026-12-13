@@ -2,9 +2,9 @@ import { initializeAppCheck, ReCaptchaEnterpriseProvider } from 'firebase/app-ch
 import { getApps, initializeApp } from 'firebase/app';
 import {
   getAuth,
+  initializeAuth,
   inMemoryPersistence,
   RecaptchaVerifier,
-  setPersistence,
   signInWithPhoneNumber,
   signOut
 } from 'firebase/auth';
@@ -14,7 +14,6 @@ const APP_NAME = 'mwa-booking-phone-verification';
 let phoneApp = null;
 let phoneAuth = null;
 let verifier;
-let persistenceReady;
 let appCheckInitialized = false;
 
 async function ensurePhoneAuth() {
@@ -23,7 +22,14 @@ async function ensurePhoneAuth() {
   }
   const existingApp = getApps().find((app) => app.name === APP_NAME);
   if (!phoneApp) phoneApp = existingApp || initializeApp(firebaseConfig, APP_NAME);
-  if (!phoneAuth) phoneAuth = getAuth(phoneApp);
+  if (!phoneAuth) {
+    try {
+      phoneAuth = initializeAuth(phoneApp, { persistence: inMemoryPersistence });
+    } catch (error) {
+      if (error?.code === 'auth/already-initialized') phoneAuth = getAuth(phoneApp);
+      else throw error;
+    }
+  }
   if (!existingApp && !appCheckInitialized && import.meta.env.VITE_FIREBASE_APPCHECK_SITE_KEY) {
     initializeAppCheck(phoneApp, {
       provider: new ReCaptchaEnterpriseProvider(import.meta.env.VITE_FIREBASE_APPCHECK_SITE_KEY),
@@ -31,8 +37,6 @@ async function ensurePhoneAuth() {
     });
     appCheckInitialized = true;
   }
-  if (!persistenceReady) persistenceReady = setPersistence(phoneAuth, inMemoryPersistence);
-  await persistenceReady;
 }
 
 export function normalizeBookingPhone(value) {
@@ -58,11 +62,16 @@ export async function sendBookingPhoneCode(phoneNumber) {
 }
 
 export async function confirmBookingPhoneCode(confirmation, code) {
-  const result = await confirmation.confirm(code);
-  const token = await result.user.getIdToken(true);
-  if (phoneAuth) await signOut(phoneAuth);
-  clearBookingPhoneRecaptcha();
-  return token;
+  try {
+    const result = await confirmation.confirm(code);
+    return await result.user.getIdToken(true);
+  } finally {
+    try {
+      if (phoneAuth) await signOut(phoneAuth);
+    } finally {
+      clearBookingPhoneRecaptcha();
+    }
+  }
 }
 
 export function clearBookingPhoneRecaptcha() {

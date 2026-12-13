@@ -106,10 +106,24 @@ const saveWatch = (value) => {
   } catch {}
 };
 const returnedId = query.get('donation_result');
+const cancelled = query.has('donation_cancelled');
 let watch = readWatch();
 if (returnedId && watch?.id !== returnedId) {
   watch = { id: returnedId, startedAt: Date.now(), dismissed: false, announced: false };
   saveWatch(watch);
+}
+if (returnedId || cancelled) {
+  try {
+    const cleanQuery = new URLSearchParams(location.search);
+    cleanQuery.delete('donation_result');
+    cleanQuery.delete('donation_cancelled');
+    const nextSearch = cleanQuery.toString();
+    const nextUrl =
+      (location.pathname || '/') + (nextSearch ? '?' + nextSearch : '') + (location.hash || '');
+    if (typeof history !== 'undefined' && typeof history.replaceState === 'function') {
+      history.replaceState(null, '', nextUrl);
+    }
+  } catch {}
 }
 const id = returnedId || watch?.id;
 let activeToast;
@@ -142,7 +156,7 @@ function confirmedToast() {
   activeToast = toast;
   document.body.append(toast);
 }
-if (id || query.has('donation_cancelled')) {
+if (id || cancelled) {
   const dialog = document.createElement('dialog');
   dialog.className = 'donation-result-dialog';
   dialog.setAttribute('aria-labelledby', 'donation-result-title');
