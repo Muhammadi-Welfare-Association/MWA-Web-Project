@@ -79,14 +79,15 @@ test('Donation form enforces Law-of-Proximity vertical field spacing (#136)', ()
 });
 
 test('Locked Event-specific Niaz donation mode renders prominent accessible info callout (#136)', () => {
-  assert.match(indexHtml, /id="donation-mode-help" class="tiny" role="status" aria-live="polite"/);
-  assert.match(donationFieldsJs, /help\.classList\.toggle\('is-locked', specific\)/);
+  assert.match(indexHtml, /id="donation-mode-help" class="tiny"/);
+  assert.match(
+    indexHtml,
+    /id="donation-mode-lock" class="donation-mode-lock" role="status" aria-live="polite" hidden/
+  );
+  assert.match(donationFieldsJs, /if \(lockNote\) lockNote\.hidden = !specific;/);
   assert.match(
     donationFieldsJs,
     /pill\.title = 'Event-specific Niaz donations are one-off only\.'/
   );
-  assert.match(
-    polishCss,
-    /\.donation-mode-options \.tiny\.is-locked[^{]*\{[^}]*border-left:3px solid var\(--accent\)/
-  );
+  assert.match(polishCss, /\.donation-mode-lock[^{]*\{[^}]*border-left:3px solid var\(--accent\)/);
 });

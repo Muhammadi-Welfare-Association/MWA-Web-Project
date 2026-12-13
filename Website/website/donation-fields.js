@@ -35,15 +35,14 @@
     opt.closest('.donation-recurring').hidden = !opt.checked;
     toggle('recurring-fields', opt.checked);
     toggle('one-off-fields', mode !== 'recurring_only');
-    const help = $('donation-mode-help');
-    help.classList.toggle('is-locked', specific);
-    help.textContent = specific
-      ? 'Event-specific Niaz donations are one-off only.'
-      : mode === 'recurring_only'
+    $('donation-mode-help').textContent =
+      mode === 'recurring_only'
         ? 'Save your payment method securely with Stripe. No one-off donation; recurring charges start on your selected date.'
         : mode === 'both'
           ? 'Choose separate one-off and recurring amounts. Your first recurring charge is due on the date you select.'
           : 'Make a single donation today.';
+    const lockNote = $('donation-mode-lock');
+    if (lockNote) lockNote.hidden = !specific;
     document.querySelector('#donation-form button[type="submit"]').innerHTML =
       mode === 'recurring_only'
         ? 'Set up recurring donation with Stripe ↗'
