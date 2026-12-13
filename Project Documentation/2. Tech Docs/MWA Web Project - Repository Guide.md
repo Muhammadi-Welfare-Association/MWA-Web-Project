@@ -15,7 +15,7 @@ The Muhammadi Welfare Association website and central Events & Bookings Calendar
 
 ## Repository ownership
 
-Canonical remote: `https://github.com/MWAWEBPROJECT/MWA-Web-Project.git`. MWA account `MWAWEBPROJECT` owns the existing public repository; `SAJ0786` has write access without repository administration. Transfer preserved repository ID and history. Local commits are not automatically pushed by a transfer. See the shared handover for current release/publication state.
+Current canonical remote (13 December 2026): `https://github.com/Muhammadi-Welfare-Association/MWA-Web-Project.git`. The repository is now under the Muhammadi-Welfare-Association organisation. Earlier ownership and collaborator-role statements below describe the historical transfer; do not infer current access from them. Repository history is preserved. Local commits are not automatically pushed by an ownership transfer. See the shared handover for current release/publication state.
 
 ## Source folders
 
