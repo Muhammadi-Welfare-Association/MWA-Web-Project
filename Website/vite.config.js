@@ -105,10 +105,21 @@ export default defineConfig({
   server: {
     host: '127.0.0.1',
     port: 5174,
+    strictPort: true,
     proxy: {
+      '/api/donations': { target: 'https://refreshed.muhammadiwelfare.org.au', changeOrigin: true },
       '/api': { target: 'https://websitecmsapi-5s3kgiefba-ts.a.run.app', changeOrigin: true }
     },
     fs: { allow: [root, path.dirname(calendar)] }
+  },
+  preview: {
+    host: '127.0.0.1',
+    port: 5000,
+    strictPort: true,
+    proxy: {
+      '/api/donations': { target: 'https://refreshed.muhammadiwelfare.org.au', changeOrigin: true },
+      '/api': { target: 'https://websitecmsapi-5s3kgiefba-ts.a.run.app', changeOrigin: true }
+    }
   },
   build: {
     outDir: path.join(root, 'dist'),

@@ -13,6 +13,7 @@ User-approved implementation on branch `fix/donation-form-ui-ux` (from synced `m
 - `Website/website/registrations.css`: Fixed `.niaz-event-option input` width/padding (`18px`, `flex: 0 0 18px`, `padding: 0`) so it no longer inherits `.donation-box input`'s `width: 100%`; replaced hardcoded `#fff`/`rgba(0,0,0,.15)` with theme tokens (`var(--paper)`, `var(--surface)`, `var(--line)`, `var(--ink)`, `var(--muted)`, `var(--accent)`, `var(--primary)`) for light/dark parity.
 - `Website/website/donation-fields.js`: Auto-selects the event radio when exactly 1 confirmed public event is returned for the chosen date, updating `#niaz-event-status` to `"1 event found and selected for this date."` (preserving manual selection when multiple events exist).
 - `Website/website/donation-form-ui.test.mjs`: Added 4 regression tests covering the 3-segment pill toggle, flattened fieldset hierarchy, fixed `.niaz-event-option` radio/token styles, and single-event auto-selection.
+- `Website/vite.config.js`: Pinned local `preview` to `127.0.0.1:5000` (`strictPort: true`) and `server` to `127.0.0.1:5174` (`strictPort: true`) with `/api/donations` + `/api` proxies so local previews no longer hop to random ports.
 
 **Verification:**
 - `npm run format:check`: passed (`All matched files use Prettier code style!`).
