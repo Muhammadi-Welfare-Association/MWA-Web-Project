@@ -33,15 +33,17 @@ class Element {
     this.removed = true;
   }
 }
-function page(search, store = new Map()) {
+function page(search, store = new Map(), { pathname = '/', hash = '#donate' } = {}) {
   const body = new Element(),
     form = new Element();
   let finish;
   const pending = new Promise((r) => (finish = r));
   const timers = [];
+  const replaced = [];
   const context = {
     document: { body, getElementById: () => form, createElement: () => new Element() },
-    location: { search },
+    location: { search, pathname, hash },
+    history: { replaceState: (_state, _title, url) => replaced.push(url) },
     URLSearchParams,
     URL,
     Date,
@@ -65,6 +67,7 @@ function page(search, store = new Map()) {
     form,
     store,
     timers,
+    replaced,
     finish: async (d) => {
       finish({ ok: true, json: async () => d });
       await new Promise((r) => setImmediate(r));
@@ -131,4 +134,15 @@ test('recurring-only confirmation does not announce payment success', async () =
   assert.match(dialog.querySelector('[role="status"]').textContent, /No one-off payment/);
   dialog.close();
   assert.match(p.body.children[1].querySelector('strong').textContent, /Recurring donation set up/);
+});
+
+test('donation return scrubs donation_result and donation_cancelled while preserving hash and other params', () => {
+  const p = page(`${result}&utm_source=email`, new Map(), { pathname: '/', hash: '#donate' });
+  assert.deepEqual(p.replaced, ['/?utm_source=email#donate']);
+
+  const cancelled = page('?donation_cancelled=1', new Map(), { pathname: '/', hash: '#donate' });
+  assert.deepEqual(cancelled.replaced, ['/#donate']);
+
+  const plain = page('?utm_source=email', new Map(), { pathname: '/', hash: '#donate' });
+  assert.deepEqual(plain.replaced, []);
 });
