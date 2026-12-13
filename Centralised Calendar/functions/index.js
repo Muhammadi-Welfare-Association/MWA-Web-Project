@@ -12,7 +12,7 @@ const { initializeApp } = require('firebase-admin/app');
 const { getFirestore, FieldPath, FieldValue, Timestamp } = require('firebase-admin/firestore');
 const { getAuth } = require('firebase-admin/auth');
 const { getAppCheck } = require('firebase-admin/app-check');
-const { onCall, onRequest, HttpsError } = require('firebase-functions/v2/https');
+const { onCall: rawOnCall, onRequest, HttpsError } = require('firebase-functions/v2/https');
 const { onDocumentWritten } = require('firebase-functions/v2/firestore');
 const { setGlobalOptions } = require('firebase-functions/v2');
 const { defineSecret } = require('firebase-functions/params');
@@ -23,11 +23,14 @@ const { jsonBody } = require('./apiBody');
 const {
   REST_READ_LIMIT_MAX,
   REST_WRITE_LIMIT_MAX,
+  createCalendarOnCall,
+  resolveRestPostEventAuth,
   createRestCorsMiddleware,
   restRateLimitOptions,
   mapRestHttpsErrorCode,
   applyRestEventStatusDecision
 } = require('./restSecurity');
+const onCall = createCalendarOnCall(rawOnCall);
 const { commitInChunks: commitBatches } = require('./batchWrites');
 const { extractClientIp } = require('./clientIp');
 const {
@@ -565,7 +568,7 @@ const MAX_BOOKING_CODE_ATTEMPTS = 5;
 const timestampMillis = (value) => (value?.toMillis ? value.toMillis() : Number(value));
 
 exports.startBookingVerification = onCall(
-  { cors: true, secrets: [...emailSecrets, BOOKING_OTP_HMAC_KEY] },
+  { secrets: [...emailSecrets, BOOKING_OTP_HMAC_KEY] },
   async (request) => {
     requireCallableAppCheck(request);
     const { method, sessionId, booking, contactEmail, contactPhone } = request.data || {};
@@ -652,86 +655,80 @@ exports.startBookingVerification = onCall(
   }
 );
 
-exports.verifyBookingEmailCode = onCall(
-  { cors: true, secrets: [BOOKING_OTP_HMAC_KEY] },
-  async (request) => {
-    requireCallableAppCheck(request);
-    const { challengeId, code, sessionId } = request.data || {};
-    if (
-      typeof challengeId !== 'string' ||
-      !/^[A-Za-z0-9_-]{40,50}$/.test(challengeId) ||
-      typeof code !== 'string' ||
-      !/^\d{6}$/.test(code)
-    ) {
-      throw new HttpsError('invalid-argument', 'Enter the six-digit verification code.');
-    }
-    const currentSessionHash = sessionHash(sessionId);
-    const challengeRef = db.collection('_bookingVerificationChallenges').doc(challengeId);
-    const sessionRef = db.collection('_bookingVerificationSessions').doc(currentSessionHash);
-    let outcome = '';
-    await db.runTransaction(async (tx) => {
-      const [challengeSnapshot, sessionSnapshot] = await Promise.all([
-        tx.get(challengeRef),
-        tx.get(sessionRef)
-      ]);
-      const challenge = challengeSnapshot.exists ? challengeSnapshot.data() : null;
-      if (
-        !challenge ||
-        !sessionSnapshot.exists ||
-        sessionSnapshot.data().challengeId !== challengeId ||
-        challenge.sessionIdHash !== currentSessionHash ||
-        challenge.purpose !== 'public-booking' ||
-        challenge.method !== 'email' ||
-        timestampMillis(challenge.expiresAt) <= Date.now() ||
-        !['active', 'verified'].includes(challenge.status)
-      ) {
-        outcome = 'expired';
-        return;
-      }
-      if (challenge.status === 'verified') {
-        outcome = 'verified';
-        return;
-      }
-      const expected = bookingVerification.codeVerifier(
-        BOOKING_OTP_HMAC_KEY.value(),
-        challengeId,
-        code
-      );
-      if (!bookingVerification.equalVerifier(challenge.codeVerifier, expected)) {
-        const attempts = (Number(challenge.attempts) || 0) + 1;
-        tx.update(challengeRef, {
-          attempts,
-          ...(attempts >= MAX_BOOKING_CODE_ATTEMPTS
-            ? { status: 'locked', codeVerifier: FieldValue.delete() }
-            : {})
-        });
-        outcome = attempts >= MAX_BOOKING_CODE_ATTEMPTS ? 'locked' : 'invalid';
-        return;
-      }
-      tx.update(challengeRef, {
-        status: 'verified',
-        verifiedAt: FieldValue.serverTimestamp(),
-        codeVerifier: FieldValue.delete()
-      });
-      outcome = 'verified';
-    });
-    if (outcome !== 'verified') {
-      const message =
-        outcome === 'expired'
-          ? 'This verification code expired. Start verification again.'
-          : outcome === 'locked'
-            ? 'Too many incorrect codes. Start verification again.'
-            : 'That code is not correct. Check it and try again.';
-      throw new HttpsError(
-        outcome === 'expired' ? 'deadline-exceeded' : 'invalid-argument',
-        message
-      );
-    }
-    return { verified: true };
+exports.verifyBookingEmailCode = onCall({ secrets: [BOOKING_OTP_HMAC_KEY] }, async (request) => {
+  requireCallableAppCheck(request);
+  const { challengeId, code, sessionId } = request.data || {};
+  if (
+    typeof challengeId !== 'string' ||
+    !/^[A-Za-z0-9_-]{40,50}$/.test(challengeId) ||
+    typeof code !== 'string' ||
+    !/^\d{6}$/.test(code)
+  ) {
+    throw new HttpsError('invalid-argument', 'Enter the six-digit verification code.');
   }
-);
+  const currentSessionHash = sessionHash(sessionId);
+  const challengeRef = db.collection('_bookingVerificationChallenges').doc(challengeId);
+  const sessionRef = db.collection('_bookingVerificationSessions').doc(currentSessionHash);
+  let outcome = '';
+  await db.runTransaction(async (tx) => {
+    const [challengeSnapshot, sessionSnapshot] = await Promise.all([
+      tx.get(challengeRef),
+      tx.get(sessionRef)
+    ]);
+    const challenge = challengeSnapshot.exists ? challengeSnapshot.data() : null;
+    if (
+      !challenge ||
+      !sessionSnapshot.exists ||
+      sessionSnapshot.data().challengeId !== challengeId ||
+      challenge.sessionIdHash !== currentSessionHash ||
+      challenge.purpose !== 'public-booking' ||
+      challenge.method !== 'email' ||
+      timestampMillis(challenge.expiresAt) <= Date.now() ||
+      !['active', 'verified'].includes(challenge.status)
+    ) {
+      outcome = 'expired';
+      return;
+    }
+    if (challenge.status === 'verified') {
+      outcome = 'verified';
+      return;
+    }
+    const expected = bookingVerification.codeVerifier(
+      BOOKING_OTP_HMAC_KEY.value(),
+      challengeId,
+      code
+    );
+    if (!bookingVerification.equalVerifier(challenge.codeVerifier, expected)) {
+      const attempts = (Number(challenge.attempts) || 0) + 1;
+      tx.update(challengeRef, {
+        attempts,
+        ...(attempts >= MAX_BOOKING_CODE_ATTEMPTS
+          ? { status: 'locked', codeVerifier: FieldValue.delete() }
+          : {})
+      });
+      outcome = attempts >= MAX_BOOKING_CODE_ATTEMPTS ? 'locked' : 'invalid';
+      return;
+    }
+    tx.update(challengeRef, {
+      status: 'verified',
+      verifiedAt: FieldValue.serverTimestamp(),
+      codeVerifier: FieldValue.delete()
+    });
+    outcome = 'verified';
+  });
+  if (outcome !== 'verified') {
+    const message =
+      outcome === 'expired'
+        ? 'This verification code expired. Start verification again.'
+        : outcome === 'locked'
+          ? 'Too many incorrect codes. Start verification again.'
+          : 'That code is not correct. Check it and try again.';
+    throw new HttpsError(outcome === 'expired' ? 'deadline-exceeded' : 'invalid-argument', message);
+  }
+  return { verified: true };
+});
 
-exports.verifyBookingMobile = onCall({ cors: true }, async (request) => {
+exports.verifyBookingMobile = onCall(async (request) => {
   requireCallableAppCheck(request);
   const { challengeId, idToken, sessionId } = request.data || {};
   if (
@@ -825,7 +822,7 @@ function sanitizePublicEvent(d, id, overrides) {
 const PUBLIC_STATUSES = ['pending', 'confirmed'];
 // â”€â”€ Callable: public booking submission â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€
 exports.submitBooking = onCall(
-  { cors: true, secrets: [...emailSecrets, BOOKING_OTP_HMAC_KEY] },
+  { secrets: [...emailSecrets, BOOKING_OTP_HMAC_KEY] },
   async (request) => {
     const isAdmin = await isSubmitterAdmin(request.auth);
     const identity = require('./bookingIdentity').resolveAuthenticatedBookingIdentity(request.auth);
@@ -842,7 +839,7 @@ exports.submitBooking = onCall(
 );
 
 // â”€â”€ Callable: admin confirm/reject/cancel â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€
-exports.decideBooking = onCall({ cors: true, secrets: emailSecrets }, async (request) => {
+exports.decideBooking = onCall({ secrets: emailSecrets }, async (request) => {
   const admin = await requireAdmin(request.auth);
   const { eventId, status, visibility, note, expectedStatus, requireNoConflict, bufferOverride } =
     request.data || {};
@@ -953,7 +950,7 @@ exports.decideBooking = onCall({ cors: true, secrets: emailSecrets }, async (req
 });
 
 // â”€â”€ Callable: admin edit of an existing booking's core fields â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€
-exports.previewEventMerge = onCall({ cors: true, timeoutSeconds: 120 }, async (request) => {
+exports.previewEventMerge = onCall({ timeoutSeconds: 120 }, async (request) => {
   const admin = await requireAdmin(request.auth, 'events-bookings');
   return require('./eventMergeService').preview(
     db,
@@ -964,7 +961,7 @@ exports.previewEventMerge = onCall({ cors: true, timeoutSeconds: 120 }, async (r
   );
 });
 
-exports.mergeEvents = onCall({ cors: true, timeoutSeconds: 120 }, async (request) => {
+exports.mergeEvents = onCall({ timeoutSeconds: 120 }, async (request) => {
   const admin = await requireAdmin(request.auth, 'events-bookings');
   return require('./eventMergeService').execute(db, admin, request.data || {}, HttpsError, {
     findOverlaps,
@@ -974,11 +971,17 @@ exports.mergeEvents = onCall({ cors: true, timeoutSeconds: 120 }, async (request
   });
 });
 
-exports.updateBooking = onCall({ cors: true, secrets: emailSecrets }, async (request) => {
+exports.updateBooking = onCall({ secrets: emailSecrets }, async (request) => {
   const admin = await requireAdmin(request.auth);
   const { eventId, patch } = request.data || {};
   const scope = normalizeScope((request.data || {}).scope);
-  if (!eventId || !patch)
+  if (
+    typeof eventId !== 'string' ||
+    !eventId ||
+    !patch ||
+    typeof patch !== 'object' ||
+    Array.isArray(patch)
+  )
     throw new HttpsError('invalid-argument', 'eventId and patch are required.');
 
   const ref = db.collection('events').doc(eventId);
@@ -986,37 +989,19 @@ exports.updateBooking = onCall({ cors: true, secrets: emailSecrets }, async (req
   if (!snap.exists) throw new HttpsError('not-found', 'Booking not found.');
   const before = snap.data();
 
-  const next = { ...before, ...patch };
-  const update = {
-    title: patch.title ?? before.title,
-    departmentId: patch.departmentId ?? before.departmentId,
-    venueId: patch.venueId ?? before.venueId,
-    startAt: patch.startAt ?? before.startAt,
-    endAt: patch.endAt ?? before.endAt,
-    contactName: patch.contactName ?? before.contactName,
-    contactEmail: patch.contactEmail ?? before.contactEmail,
-    contactPhone: patch.contactPhone ?? before.contactPhone,
-    notes: patch.notes ?? before.notes,
-    updatedAt: FieldValue.serverTimestamp()
-  };
-  if (patch.timeMode !== undefined) update.timeMode = sanitizeTimeMode(patch.timeMode);
-  const program = programFields(
-    { ...before, ...patch },
-    update.timeMode !== undefined ? update.timeMode : before.timeMode
-  );
-  Object.assign(update, program);
-  Object.assign(
-    update,
-    applyPrayerTimes({ startAt: update.startAt, endAt: update.endAt }, program)
-  );
-  if (!(new Date(update.startAt) < new Date(update.endAt)))
-    throw new HttpsError('invalid-argument', 'End time must be after start time.');
+  let update, program;
+  try {
+    ({ update, program } = bookingVerification.canonicalizeBookingUpdate(before, patch, {
+      programFields,
+      applyPrayerTimes,
+      sanitizeTimeMode,
+      sanitizeVisibility
+    }));
+  } catch (error) {
+    throw new HttpsError('invalid-argument', error.message);
+  }
+  update.updatedAt = FieldValue.serverTimestamp();
   const nowIso = new Date().toISOString();
-
-  // Admins can change a booking's public/private visibility at any point,
-  // independent of its status â€” not only at confirm/decision time.
-  const explicitVisibility = sanitizeVisibility(patch.visibility);
-  if (explicitVisibility) update.visibility = explicitVisibility;
 
   if (update.departmentId !== before.departmentId) {
     const dept = await getActiveDoc('departments', update.departmentId, 'Booking type');
@@ -1284,7 +1269,7 @@ async function expandSeries(data) {
 }
 
 // â”€â”€ Callable: admin-only preview of a series (exact count, dates, per-occurrence conflicts) â”€â”€
-exports.previewRecurringBooking = onCall({ cors: true }, async (request) => {
+exports.previewRecurringBooking = onCall(async (request) => {
   await requireAdmin(request.auth);
   const { occurrences, refs, overlapMap, venue, department } = await expandSeries(
     request.data || {}
@@ -1310,7 +1295,7 @@ exports.previewRecurringBooking = onCall({ cors: true }, async (request) => {
   };
 });
 
-exports.createRecurringBooking = onCall({ cors: true, secrets: emailSecrets }, async (request) => {
+exports.createRecurringBooking = onCall({ secrets: emailSecrets }, async (request) => {
   const admin = await requireAdmin(request.auth);
   const data = request.data || {};
   const { venue, department, occurrences, refs, overlapMap } = await expandSeries(data);
@@ -1454,7 +1439,7 @@ exports.createRecurringBooking = onCall({ cors: true, secrets: emailSecrets }, a
 
 // Callable: admin-only programme extras (reciters, volunteers, expenses).
 // Stored on the event doc for one occurrence; never included in public projections.
-exports.updateProgramExtras = onCall({ cors: true }, async (request) => {
+exports.updateProgramExtras = onCall(async (request) => {
   const admin = await requireAdmin(request.auth);
   const { eventId } = request.data || {};
   if (!eventId || typeof eventId !== 'string')
@@ -1489,7 +1474,7 @@ exports.updateProgramExtras = onCall({ cors: true }, async (request) => {
 });
 
 // â”€â”€ Callable: admin-only delete (single occurrence, this & future, or whole series) â”€â”€
-exports.deleteBooking = onCall({ cors: true, secrets: emailSecrets }, async (request) => {
+exports.deleteBooking = onCall({ secrets: emailSecrets }, async (request) => {
   const admin = await requireAdmin(request.auth);
   const { eventId } = request.data || {};
   const scope = normalizeScope((request.data || {}).scope);
@@ -1571,7 +1556,7 @@ exports.deleteBooking = onCall({ cors: true, secrets: emailSecrets }, async (req
 
 // â”€â”€ Callable: live slot conflict check (public-safe) â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€
 // Public callers get only { hasConflict, count }; admins also get the conflicting bookings.
-exports.checkSlotConflicts = onCall({ cors: true }, async (request) => {
+exports.checkSlotConflicts = onCall(async (request) => {
   const { venueId, startAt, endAt, excludeId, audience } = request.data || {};
   if (!venueId || typeof venueId !== 'string' || !startAt || !endAt) {
     throw new HttpsError('invalid-argument', 'venueId, startAt and endAt are required.');
@@ -1625,11 +1610,11 @@ async function readVenueAvailability(date, audience) {
     venues: require('./venueAvailability').venueAvailability(venues, events, audience, range)
   };
 }
-exports.getVenueAvailability = onCall({ cors: true }, async (request) =>
+exports.getVenueAvailability = onCall(async (request) =>
   readVenueAvailability(request.data?.date, request.data?.audience)
 );
 
-exports.recomputeAllConflicts = onCall({ cors: true }, async (request) => {
+exports.recomputeAllConflicts = onCall(async (request) => {
   const admin = await requireAdmin(request.auth);
   const venues = await db.collection('venues').get();
   const changed = await recomputeVenueConflicts(venues.docs.map((d) => d.id));
@@ -1645,7 +1630,7 @@ exports.recomputeAllConflicts = onCall({ cors: true }, async (request) => {
 });
 
 // â”€â”€ Callable: admin Excel import (dryRun returns the validation report only) â”€â”€
-exports.importBookings = onCall({ cors: true, timeoutSeconds: 120 }, async (request) => {
+exports.importBookings = onCall({ timeoutSeconds: 120 }, async (request) => {
   const admin = await requireAdmin(request.auth);
   const { rows, dryRun } = request.data || {};
   if (!Array.isArray(rows)) throw new HttpsError('invalid-argument', 'rows must be an array.');
@@ -1813,7 +1798,7 @@ exports.importBookings = onCall({ cors: true, timeoutSeconds: 120 }, async (requ
 // adminAllowlist/{email} is the source of truth; users/{uid}.role mirrors it for firestore.rules.
 
 /** Called by the client after every sign-in. Grants, migrates, revokes or denies admin access. */
-exports.syncAdminAccess = onCall({ cors: true }, async (request) => {
+exports.syncAdminAccess = onCall(async (request) => {
   const auth = request.auth;
   if (auth) {
     const viewer = await require('./responseViewer').resolveViewer(db, auth.uid, auth.token);
@@ -1943,7 +1928,7 @@ exports.syncAdminAccess = onCall({ cors: true }, async (request) => {
   return { admin: false, reason: decision.reason || 'not-listed' };
 });
 
-exports.removeAdminEmail = onCall({ cors: true }, async (request) => {
+exports.removeAdminEmail = onCall(async (request) => {
   const admin = await requireAdmin(request.auth, 'tools-automation');
   const email = normalizeEmail(request.data?.email);
   const listSnap = await db.collection('adminAllowlist').get();
@@ -1993,7 +1978,7 @@ exports.removeAdminEmail = onCall({ cors: true }, async (request) => {
 });
 
 // â”€â”€ Callable: public read of sanitized events (confirmed in full if public; private & pending masked) â”€â”€
-exports.getPublicEvents = onCall({ cors: true }, async (request) => {
+exports.getPublicEvents = onCall(async (request) => {
   const { from, to, cursor: rawCursor } = request.data || {};
   const range = parseEventRange(from, to);
   let cursor = null;
@@ -2017,7 +2002,7 @@ exports.getPublicEvents = onCall({ cors: true }, async (request) => {
   return { events, nextPageCursor: page.nextPageCursor };
 });
 
-exports.getAdminEvents = onCall({ cors: true }, async (request) => {
+exports.getAdminEvents = onCall(async (request) => {
   await requireAdmin(request.auth, 'events-bookings');
   const input = request.data || {};
   if (input.allTime !== undefined && typeof input.allTime !== 'boolean') {
@@ -2204,20 +2189,13 @@ app.get('/v1/events', v1ReadLimiter, async (req, res) => {
 
 app.post('/v1/events', v1WriteLimiter, async (req, res) => {
   try {
-    const admin = await authenticateAdmin(req);
-    let identity = { authenticated: false, method: null, uid: null, email: '', phone: '' };
-    const bearer = /^Bearer (.+)$/i.exec(req.headers.authorization || '');
-    if (bearer) {
-      try {
-        const token = await getAuth().verifyIdToken(bearer[1], true);
-        identity = require('./bookingIdentity').resolveAuthenticatedBookingIdentity({
-          uid: token.uid,
-          token
-        });
-      } catch {
-        throw new HttpsError('unauthenticated', 'Your sign-in expired. Sign in again.');
-      }
-    }
+    const { admin, identity } = await resolveRestPostEventAuth(req, {
+      verifyIdToken: (token, checkRevoked) => getAuth().verifyIdToken(token, checkRevoked),
+      resolveAdmin: (uid, token, moduleId) => resolveAdmin(db, uid, token, moduleId),
+      resolveAuthenticatedBookingIdentity:
+        require('./bookingIdentity').resolveAuthenticatedBookingIdentity,
+      HttpsError
+    });
     if (!admin) await requireRestAppCheck(req);
     const result = await createBookingSubmission(req.body || {}, {
       isAdmin: !!admin,
@@ -2336,11 +2314,11 @@ exports.retryHijriRecovery = onSchedule(
   { schedule: 'every 5 minutes', timeoutSeconds: 540, secrets: emailSecrets },
   () => hijriRecovery.sweep()
 );
-exports.getHijriRecoveryStatus = onCall({ cors: true }, async (request) => {
+exports.getHijriRecoveryStatus = onCall(async (request) => {
   await requireAdmin(request.auth, 'calendar-management');
   return hijriRecovery.status();
 });
-exports.resolveHijriNotificationReview = onCall({ cors: true }, async (request) => {
+exports.resolveHijriNotificationReview = onCall(async (request) => {
   const admin = await requireAdmin(request.auth, 'calendar-management');
   await hijriRecovery.resolveReview(request.data?.id, admin);
   return { ok: true };

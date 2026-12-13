@@ -3,6 +3,27 @@
 
 # MWA Web Project — Codex / Copilot handover
 
+## Calendar `updateBooking` Canonical Validation, Callable Origin Allowlist & `POST /v1/events` Auth Deduplication (Issue #54 / Epic #63) — 13 December 2026 (15:28 AEDT)
+
+User-approved after a 3-decision `/grill-me` session on branch `security/calendar-update-validation-and-callable-cors` (from synced `main` `89aa02f`). Decisions: enforce strict ISO-8601 timestamp validation inside `canonicalBookingPayload` itself (protecting both `submitBooking` and `updateBooking`) while preserving existing `visibility` when omitted and keeping `sourceDateUpdate`'s `'gregorian'`/`'hijri'` date-basis handling in `updateBooking`; enforce the canonical MWA origin allowlist (`MWA_ALLOWED_ORIGINS`, plus `EMULATOR_LOCAL_ORIGINS` only when `FUNCTIONS_EMULATOR === 'true'`) uniformly across all 28 Calendar `onCall` functions (`index.js`, `auditedAdmin.js`, `teamPermissions.js`, `bookingEmailDecision.js`) via a shared `createCalendarOnCall` wrapper, keeping `Website/functions` out of scope for `#54`; open PR closing `#54` with matching labels & Milestone `#5`, squash-merge once all 5 CI/CodeQL checks pass, and hold live Cloud Functions deployment until explicitly approved (e.g. batched after `#55`–`#57`).
+
+- **Affected files:**
+  - `Centralised Calendar/functions/bookingVerification.js`: Added strict `parseIsoTimestamp()` (enforcing `YYYY-MM-DDTHH:mm:ss(.sss)?(Z|±HH:MM)` plus real calendar/time bounds), non-string `contactEmail` guard, and `canonicalizeBookingUpdate()` validating and normalizing merged `updateBooking` fields through `canonicalBookingPayload` before and after `applyPrayerTimes`, while preserving `before.visibility` when omitted and leaving `dateBasis`/`hijriDate` to `sourceDateUpdate`.
+  - `Centralised Calendar/functions/restSecurity.js`: Added `callableCorsOrigins()`, `createCalendarOnCall()` (enforcing `MWA_ALLOWED_ORIGINS` / emulator-only localhost across all wrapped `onCall` functions and overriding `cors: true`), and `resolveRestPostEventAuth()` (single `verifyIdToken` call per `POST /v1/events` request).
+  - `Centralised Calendar/functions/index.js`: Wrapped `onCall` via `createCalendarOnCall(rawOnCall)`, removed redundant `cors: true` from all `onCall` declarations (preserving public `icalFeed` `onRequest`), wired `canonicalizeBookingUpdate()` into `updateBooking`, and replaced duplicate `verifyIdToken` verification in `POST /v1/events` with `resolveRestPostEventAuth()`.
+  - `Centralised Calendar/functions/teamPermissions.js` & `Centralised Calendar/functions/bookingEmailDecision.js`: Removed redundant `cors: true` options (all 28 Calendar callables inherit the MWA allowlist via the injected `onCall` wrapper).
+  - `Centralised Calendar/functions/bookingVerification.test.js` & `Centralised Calendar/functions/restSecurity.test.js`: Added 5 regression tests covering strict ISO-8601 validation, `canonicalizeBookingUpdate` (valid normalization, visibility/dateBasis preservation, rejection of malformed dates/oversized fields/control chars), `createCalendarOnCall` HTTP preflight allowlist enforcement, static `cors: true` absence check, and single `verifyIdToken` invocation in `resolveRestPostEventAuth`.
+- **Verification:**
+  - `npm run format:check`: passed (`All matched files use Prettier code style!`).
+  - `npm run lint` (`eslint .`): **0 errors** (`121` non-blocking legacy warnings).
+  - `npm run lint:syntax`: passed (`0` errors).
+  - `npm --prefix "Centralised Calendar/functions" test`: **234 tests, 200 passed, 0 failed** (`34` emulator-only skipped).
+  - `npm --prefix "Centralised Calendar" test`: **98 tests, 98 passed, 0 failed**.
+  - `npm --prefix Website test`: **96 tests, 94 passed, 0 failed** (`2` emulator-only skipped).
+  - `npm --prefix Website run build`: passed (`index-7EmItfsy.js` `64.55 kB` / `22.47 kB` gzip; embedded Calendar `index-rLerlOH4.js` `200.44 kB` / `61.32 kB` gzip).
+- **Git & Deployment status:** Opening PR closing `#54` (with matching labels & Milestone `#5`) and squash-merging into `main` once all 5 CI/CodeQL checks pass; **zero live Firebase Cloud Functions or Hosting deployments executed** (held per user decision).
+- **Next step:** Proceed to Issue `#55` (`[P1][SEC-07]`) via `/grill-me` after `#54` merges, and batch live Cloud Functions / Firestore rules deployments once explicitly approved.
+
 ## Donation Form Empty Date Placeholder & Calendar Cue (Issue #141) — 13 December 2026 (13:21 AEDT)
 
 User-approved implementation on branch `fix/donation-date-placeholder` (from synced `main` `bd39030`) addressing Issue **`#141`** (*Show `"Select date"` placeholder and calendar cue on empty Donation Form date inputs* — Milestone `#5`, standalone).
@@ -13,7 +34,7 @@ User-approved implementation on branch `fix/donation-date-placeholder` (from syn
   - `Website/website/donation-fields.js`: Added `syncDatePlaceholders()` syncing `data-empty` on load, `input`, `change`, and `#donation-form` `reset`.
   - `Website/website/donation-form-ui.test.mjs`: Added regression test for `#141`.
 - **Verification:** `npm run format:check`, `npm run lint` (`0` errors), `npm run lint:syntax`, `npm --prefix Website test` (`96` tests, `94` passed, `0` failed, `2` emulator-only skipped), and `npm --prefix Website run build` all passed.
-- **Git & Deployment status:** Opening PR closing `#141`, squash-merging once all 5 CI/CodeQL checks pass, and deploying `hosting:website`.
+- **Git & Deployment status:** All 5 GitHub Actions & CodeQL checks passed green on PR `#142` (`Hygiene & Production Build` 45s, `Frontend Unit & SSR Render Tests` 39s, `Cloud Functions & Firestore Emulator Tests` 1m10s, `CodeQL (JavaScript)` 1m13s, and `CodeQL` 2s). PR `#142` (with `#141`'s labels & Milestone `#5`) squash-merged into `main` as `89aa02f` (closing `#141`), remote and local `fix/donation-date-placeholder` deleted, and `hosting:website` deployed (`106` files, `30` new) to `project-7a4fb531-414f-4ade-88e`. Live verification on `https://refreshed.muhammadiwelfare.org.au/` confirmed HTTP `200`, `index.html` `sha256: 8893ea1e5f79` (byte-identical to `Website/dist/index.html`), and `.date-input-placeholder` (`"Select date"`) + `.date-input-icon` live.
 
 ## Workspace Rule Update (`/learn` Mandatory GitHub Issue Tracking) & Retrospective Issue #139 — 13 December 2026 (13:16 AEDT)
 

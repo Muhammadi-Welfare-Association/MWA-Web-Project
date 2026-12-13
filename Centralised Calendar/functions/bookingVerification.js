@@ -34,13 +34,45 @@ function selectedContact(method, data) {
   return method === 'email' ? normalizeEmail(data.contactEmail) : normalizePhone(data.contactPhone);
 }
 
+const ISO_TIMESTAMP_RE =
+  /^(\d{4})-(\d{2})-(\d{2})T(\d{2}):(\d{2}):(\d{2})(?:\.(\d{1,3}))?(Z|[+-]\d{2}:\d{2})$/;
+
+function parseIsoTimestamp(value, label) {
+  const raw = string(value, 40, label, true);
+  const match = ISO_TIMESTAMP_RE.exec(raw);
+  if (!match) throw new Error('Check the booking date and time.');
+  const [, y, m, d, hh, mm, ss, , tz] = match;
+  const year = Number(y),
+    month = Number(m),
+    day = Number(d),
+    hour = Number(hh),
+    minute = Number(mm),
+    second = Number(ss);
+  if (month < 1 || month > 12 || day < 1 || day > 31 || hour > 23 || minute > 59 || second > 59)
+    throw new Error('Check the booking date and time.');
+  if (tz !== 'Z') {
+    const tzHour = Number(tz.slice(1, 3));
+    const tzMin = Number(tz.slice(4, 6));
+    if (tzHour > 23 || tzMin > 59) throw new Error('Check the booking date and time.');
+  }
+  const calendarCheck = new Date(Date.UTC(year, month - 1, day));
+  if (
+    calendarCheck.getUTCFullYear() !== year ||
+    calendarCheck.getUTCMonth() !== month - 1 ||
+    calendarCheck.getUTCDate() !== day
+  )
+    throw new Error('Check the booking date and time.');
+  const parsed = new Date(raw);
+  if (!Number.isFinite(parsed.getTime())) throw new Error('Check the booking date and time.');
+  return parsed;
+}
+
 function canonicalBookingPayload(data) {
   if (!data || typeof data !== 'object' || Array.isArray(data))
     throw new Error('Booking details are required.');
-  const start = new Date(string(data.startAt, 40, 'start time', true));
-  const end = new Date(string(data.endAt, 40, 'end time', true));
-  if (!Number.isFinite(start.getTime()) || !Number.isFinite(end.getTime()) || end <= start)
-    throw new Error('Check the booking date and time.');
+  const start = parseIsoTimestamp(data.startAt, 'start time');
+  const end = parseIsoTimestamp(data.endAt, 'end time');
+  if (end <= start) throw new Error('Check the booking date and time.');
   const basis = data.dateBasis === 'h' || data.dateBasis === 'hijri' ? 'h' : 'g';
   const hijri =
     data.hijriDate && typeof data.hijriDate === 'object' && !Array.isArray(data.hijriDate)
@@ -68,6 +100,12 @@ function canonicalBookingPayload(data) {
     value && typeof value === 'object' && !Array.isArray(value)
       ? { key: string(value.key, 30, 'prayer', true), offset: Number(value.offset) || 0 }
       : null;
+  if (
+    data.contactEmail !== undefined &&
+    data.contactEmail !== null &&
+    typeof data.contactEmail !== 'string'
+  )
+    throw new Error('contact email must be text.');
   const contactEmail =
     typeof data.contactEmail === 'string' && data.contactEmail.trim()
       ? normalizeEmail(data.contactEmail)
@@ -92,6 +130,73 @@ function canonicalBookingPayload(data) {
     notes: string(data.notes || '', 2000, 'notes'),
     visibility: data.visibility === 'private' ? 'private' : 'public'
   };
+}
+
+function canonicalizeBookingUpdate(
+  before,
+  patch,
+  { programFields, applyPrayerTimes, sanitizeTimeMode, sanitizeVisibility }
+) {
+  if (!before || typeof before !== 'object' || Array.isArray(before))
+    throw new Error('Existing booking is required.');
+  if (!patch || typeof patch !== 'object' || Array.isArray(patch))
+    throw new Error('Booking patch is required.');
+
+  const resolvedTimeMode =
+    patch.timeMode !== undefined
+      ? sanitizeTimeMode(patch.timeMode)
+      : sanitizeTimeMode(before.timeMode);
+  const merged = {
+    ...before,
+    ...patch,
+    title: patch.title ?? before.title,
+    departmentId: patch.departmentId ?? before.departmentId,
+    venueId: patch.venueId ?? before.venueId,
+    startAt: patch.startAt ?? before.startAt,
+    endAt: patch.endAt ?? before.endAt,
+    contactName: patch.contactName ?? before.contactName,
+    contactEmail: patch.contactEmail ?? before.contactEmail,
+    contactPhone: patch.contactPhone ?? before.contactPhone,
+    notes: patch.notes ?? before.notes,
+    timeMode: resolvedTimeMode
+  };
+  const canonical = canonicalBookingPayload(merged);
+  const program = programFields(
+    { ...before, ...patch, ...canonical },
+    patch.timeMode !== undefined ? resolvedTimeMode : before.timeMode
+  );
+  const resolvedDates = applyPrayerTimes(
+    { startAt: canonical.startAt, endAt: canonical.endAt },
+    program
+  );
+  if (!(new Date(resolvedDates.startAt) < new Date(resolvedDates.endAt))) {
+    throw new Error('End time must be after start time.');
+  }
+  const finalCanonical = canonicalBookingPayload({
+    ...canonical,
+    ...resolvedDates,
+    ...program
+  });
+  const update = {
+    title: finalCanonical.title,
+    departmentId: finalCanonical.departmentId,
+    venueId: finalCanonical.venueId,
+    audience: finalCanonical.audience,
+    startAt: finalCanonical.startAt,
+    endAt: finalCanonical.endAt,
+    contactName: finalCanonical.contactName,
+    contactEmail: finalCanonical.contactEmail,
+    contactPhone: finalCanonical.contactPhone,
+    notes: finalCanonical.notes,
+    speakerName: finalCanonical.speakerName,
+    programDetails: finalCanonical.programDetails,
+    startPrayer: finalCanonical.startPrayer,
+    endPrayer: finalCanonical.endPrayer
+  };
+  if (patch.timeMode !== undefined) update.timeMode = finalCanonical.timeMode;
+  const explicitVisibility = sanitizeVisibility(patch.visibility);
+  if (explicitVisibility) update.visibility = explicitVisibility;
+  return { update, program, canonical: finalCanonical };
 }
 
 function payloadDigest(payload) {
@@ -170,7 +275,9 @@ module.exports = {
   normalizeEmail,
   normalizePhone,
   selectedContact,
+  parseIsoTimestamp,
   canonicalBookingPayload,
+  canonicalizeBookingUpdate,
   payloadDigest,
   newChallengeId,
   newEmailCode,

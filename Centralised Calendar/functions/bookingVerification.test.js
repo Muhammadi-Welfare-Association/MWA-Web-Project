@@ -274,3 +274,96 @@ test('audience defaults to family, persists each choice and binds the verificati
   for (const audience of ['mixed', 'admin', {}, 42])
     assert.throws(() => V.canonicalBookingPayload({ ...booking, audience }));
 });
+
+test('canonicalBookingPayload enforces strict ISO-8601 timestamps and rejects malformed or impossible dates', () => {
+  const offsetBooking = V.canonicalBookingPayload({
+    ...booking,
+    startAt: '2027-01-02T14:00:00+11:00',
+    endAt: '2027-01-02T15:30:00.500+11:00'
+  });
+  assert.equal(offsetBooking.startAt, '2027-01-02T03:00:00.000Z');
+  assert.equal(offsetBooking.endAt, '2027-01-02T04:30:00.500Z');
+
+  for (const badDate of [
+    '2027/01/02',
+    'May 1, 2027',
+    '2027-01-02',
+    '2027-01-02T03:00:00',
+    '2027-02-30T03:00:00Z',
+    '2027-01-02T25:00:00Z',
+    '2027-01-02T03:00:00+25:00',
+    'not-a-date',
+    ''
+  ]) {
+    assert.throws(
+      () => V.canonicalBookingPayload({ ...booking, startAt: badDate }),
+      /date and time|start time/i,
+      `Expected startAt=${badDate} to be rejected`
+    );
+    assert.throws(
+      () => V.canonicalBookingPayload({ ...booking, endAt: badDate }),
+      /date and time|end time/i,
+      `Expected endAt=${badDate} to be rejected`
+    );
+  }
+});
+
+test('canonicalizeBookingUpdate validates merged fields, preserves visibility and dateBasis, and rejects invalid patches', () => {
+  const deps = {
+    sanitizeTimeMode: (v) => (['allDay', 'allNight'].includes(v) ? v : 'custom'),
+    sanitizeVisibility: (v) => (v === 'public' || v === 'private' ? v : null),
+    programFields: (data) => ({
+      audience: require('./audience').normalizeAudience(data.audience),
+      speakerName: data.speakerName ? String(data.speakerName).slice(0, 200) : '',
+      programDetails: data.programDetails ? String(data.programDetails).slice(0, 2000) : '',
+      startPrayer: data.startPrayer || null,
+      endPrayer: data.endPrayer || null
+    }),
+    applyPrayerTimes: (dates) => dates
+  };
+  const before = {
+    ...booking,
+    startAt: '2027-01-02T03:00:00.000Z',
+    endAt: '2027-01-02T04:00:00.000Z',
+    dateBasis: 'gregorian',
+    visibility: 'private',
+    audience: 'family'
+  };
+
+  // Valid partial edit normalizes values and leaves visibility/dateBasis untouched when omitted
+  const { update } = V.canonicalizeBookingUpdate(
+    before,
+    {
+      title: '  Updated Community Event  ',
+      startAt: '2027-01-02T14:00:00+11:00',
+      endAt: '2027-01-02T16:00:00+11:00',
+      contactEmail: '  ADMIN@example.org '
+    },
+    deps
+  );
+  assert.equal(update.title, 'Updated Community Event');
+  assert.equal(update.startAt, '2027-01-02T03:00:00.000Z');
+  assert.equal(update.endAt, '2027-01-02T05:00:00.000Z');
+  assert.equal(update.contactEmail, 'admin@example.org');
+  assert.equal(
+    'visibility' in update,
+    false,
+    'Omitted visibility must not overwrite private event'
+  );
+  assert.equal('dateBasis' in update, false, 'dateBasis remains managed by sourceDateUpdate');
+  assert.equal('hijriDate' in update, false, 'hijriDate remains managed by sourceDateUpdate');
+
+  // Explicit visibility change is included
+  const { update: visUpdate } = V.canonicalizeBookingUpdate(before, { visibility: 'public' }, deps);
+  assert.equal(visUpdate.visibility, 'public');
+
+  // Rejects non-ISO dates, reversed range, oversized fields, control characters, and invalid email
+  assert.throws(() => V.canonicalizeBookingUpdate(before, { startAt: 'May 1, 2027' }, deps));
+  assert.throws(() => V.canonicalizeBookingUpdate(before, { endAt: '2027-01-02T02:00:00Z' }, deps));
+  assert.throws(() => V.canonicalizeBookingUpdate(before, { title: 'x'.repeat(201) }, deps));
+  assert.throws(() => V.canonicalizeBookingUpdate(before, { notes: 'y'.repeat(2001) }, deps));
+  assert.throws(() => V.canonicalizeBookingUpdate(before, { speakerName: 'z'.repeat(201) }, deps));
+  assert.throws(() => V.canonicalizeBookingUpdate(before, { title: 'Bad\x00Title' }, deps));
+  assert.throws(() => V.canonicalizeBookingUpdate(before, { contactEmail: 'not-an-email' }, deps));
+  assert.throws(() => V.canonicalizeBookingUpdate(before, [], deps));
+});
