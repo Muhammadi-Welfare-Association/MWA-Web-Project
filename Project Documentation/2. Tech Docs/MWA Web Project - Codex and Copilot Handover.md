@@ -3,6 +3,65 @@
 
 # MWA Web Project — Codex / Copilot handover
 
+## Firebase Hosting HTTP Security Headers & `/calendar-app/` Same-Origin Framing Guard (Issue #53 / Epic #63) — 13 December 2026 (10:18 AEDT)
+
+User-approved after a 3-decision `/grill-me` session on branch `security/hosting-headers-and-frame-guard` (from `main` `01ba3b2`). Decisions: emit enforcing `Content-Security-Policy` plus `X-Frame-Options: SAMEORIGIN`, `Strict-Transport-Security`, `X-Content-Type-Options: nosniff`, `Referrer-Policy`, and `Permissions-Policy` across both `firebase.json` files (tailored allowlist on `website` compatible with inline CMS scripts, Firebase Auth/Firestore/2nd Gen Functions, App Check/reCAPTCHA Enterprise, Google Fonts, YouTube embeds/thumbnails, `data:`/`blob:`, and Stripe Checkout; strict `'self'`-only CSP on `calendar-redirect` targets; omitting `upgrade-insecure-requests` to keep local HTTP emulator testing intact); add a unit-tested `frameGuard.mjs` helper enforcing same-origin parent verification in `main.jsx`/`Header.jsx` and safe `try/catch` `window.top` redirect fallback in `AuthContext.jsx`; open PR closing `#53` with matching labels & Milestone `#5`, squash-merge once all 5 CI/CodeQL checks pass, and hold live Firebase Hosting deployment (`#133` + `#53`) for explicit user go-ahead.
+
+**Affected files:**
+- `Website/firebase.json` & `Centralised Calendar/firebase.json`: Added enforcing `Content-Security-Policy`, `X-Frame-Options: SAMEORIGIN`, `Strict-Transport-Security: max-age=31536000; includeSubDomains`, `X-Content-Type-Options: nosniff`, `Referrer-Policy: strict-origin-when-cross-origin`, and `Permissions-Policy: camera=(), microphone=(), geolocation=(), payment=()` to the `**` header rules across `hosting[target="website"]`, `hosting[target="calendar"]`, and `Centralised Calendar/firebase.json`.
+- `Centralised Calendar/src/utils/frameGuard.mjs`: Added `isSameOriginEmbedded()` (verifying `win.self !== win.top` and `win.parent.location.origin === win.location.origin` inside `try/catch`) and `redirectTopOrSelf()` (trying same-origin `win.top.location.replace(url)` inside `try/catch` with `win.location.replace(url)` fallback).
+- `Centralised Calendar/src/main.jsx`, `Centralised Calendar/src/components/Header.jsx`, `Centralised Calendar/src/contexts/AuthContext.jsx`: Replaced unguarded `window.self !== window.top` / `window.parent !== window` and all 3 `window.top.location.replace('/')` calls with `isSameOriginEmbedded()` and `redirectTopOrSelf('/')`.
+- `Centralised Calendar/src/utils/frameGuard.test.mjs` & `Website/website/hosting-headers.test.mjs`: Added 9 unit tests for same-origin framing & cross-origin `SecurityError` fallbacks, plus 2 regression tests validating all 6 security headers and CSP directives across both `firebase.json` files.
+
+**Verification:**
+- `npm run format:check`: passed (`All matched files use Prettier code style!`).
+- `npm run lint` (`eslint .`): **0 errors** (`122` non-blocking legacy warnings).
+- `npm run lint:syntax`: passed (`0` errors).
+- `npm --prefix Website test`: **88 tests, 86 passed, 0 failed** (2 emulator-only skipped), including the 2 new `hosting-headers.test.mjs` tests and Admin Team owner/read-only render checks.
+- `npm --prefix "Centralised Calendar" test`: **98 tests, 98 passed, 0 failed**, including all 9 new `frameGuard.test.mjs` tests and Admin Team SSR render check.
+- `npm --prefix Website run build`: passed (`index-D19kyP-B.js` `63.91 kB` / `22.27 kB` gzip; embedded Calendar `index-rLerlOH4.js` `200.44 kB` / `61.32 kB` gzip).
+- `git diff --check`: clean (`0` errors).
+- **Git & PR status:** Branch `security/hosting-headers-and-frame-guard` pushed; PR pending CI/CodeQL green checks before squash-merge into `main` (closing `#53`).
+- **Not deployed:** Zero live Firebase Hosting or Cloud Functions deployments executed (held per user decision).
+- **Next step:** Once PR for `#53` passes CI/CodeQL and is squash-merged into `main`, deploy `hosting:website` and `hosting:calendar` (shipping `#133` + `#53`) once explicitly approved by the user.
+
+## Mobile `Support MWA | Donate` dropdown clipping fix (Issue #133) — 13 December 2026 (10:02 AEDT)
+
+User-approved after a 2-decision `/grill-me` session on branch `fix/mobile-support-menu-clipping` (from `main` `fe38e69`). Decisions: center `.garden .mwa-support-options` beneath the centered mobile/tablet (`<=1199px`) pill in `Website/website/mobile-menu.css` with viewport clamping (`left:50%; right:auto; transform:translateX(-50%); width:min(320px,calc(100vw - 28px)); max-width:calc(100vw - 28px); box-sizing:border-box`), leaving desktop (`>=1200px`) alignment untouched; add regression test; open PR closing `#133` with matching labels, squash-merge once all 5 CI/CodeQL checks pass, and hold live Firebase Hosting deployment for explicit user go-ahead.
+
+**Affected files:**
+- `Website/website/mobile-menu.css`: Added `.garden .mwa-support-options` centering and viewport-clamping rule inside `@media(max-width:1199px)` so the dropdown stays inside narrow mobile viewports (`320px`–`430px`, incl. iPhone Pro) and tablets (`<=1199px`) without clipping **Sponsor Niaz** or **Donate** off the left edge.
+- `Website/website/support-menu.test.mjs`: Added regression tests verifying desktop `right:0` alignment in `index.html` and centered viewport-clamped overrides at `<=1199px` in `mobile-menu.css`.
+
+**Verification:**
+- `npm run format:check`: passed (`All matched files use Prettier code style!`).
+- `npm run lint` (`eslint .`): **0 errors** (`122` non-blocking legacy warnings).
+- `npm run lint:syntax`: passed (`0` errors).
+- `npm --prefix Website test`: **86 tests, 84 passed, 0 failed** (2 emulator-only skipped), including the 2 new `support-menu.test.mjs` tests and Admin Team owner/read-only render checks.
+- `npm --prefix Website run build`: passed (`index-DJ9Eyp56.js` `63.80 kB` / `22.22 kB` gzip; embedded Calendar `index-B_vYD9jK.js` `200.20 kB` / `61.22 kB` gzip).
+- `git diff --check`: clean (`0` errors).
+- **Git & PR status:** All 5 GitHub Actions & CodeQL checks passed green on PR `#134` (`Hygiene & Production Build` 33s, `Frontend Unit & SSR Render Tests` 48s, `Cloud Functions & Firestore Emulator Tests` 1m15s, `CodeQL (JavaScript)` 1m4s, and `CodeQL` 2s). PR `#134` (with `#133`'s labels & Milestone `#5`) squash-merged into `main` as `01ba3b2` (closing `#133`), remote and local `fix/mobile-support-menu-clipping` deleted, and local checkout synced to `main` (`01ba3b2`).
+- **Not deployed:** Zero live Firebase Hosting or Cloud Functions deployments executed (held per user decision).
+- **Next step:** Proceed to `#53` (`[P1][SEC-04]` Firebase Hosting HTTP security headers & `/calendar-app/` same-origin framing) via `/grill-me`, then deploy `hosting:website` (shipping `#133` + `#53`) once explicitly approved.
+
+## Live Staged Production Deployment Verified for `#35`, `#52`, `#46`, `#103` & `#111` (Stages 1–2 Complete) — 13 December 2026 (05:00 AEDT)
+
+User-approved after a 2-decision `/grill-me` alignment session from synced `main` (`fe38e69`, `developer@muhammadiwelfare.org.au` on `project-7a4fb531-414f-4ade-88e`). Scope: staged full release of all undeployed changes since `6cbbc28` across `hosting:website`, `functions:mwa-website`, and `Centralised Calendar` functions, leaving unchanged Firestore rules/indexes and `hosting:calendar` untouched.
+
+- **Pre-Deploy Guard & Production Build:**
+  - `node scripts/setup-env.mjs --env=prod --check-only --skip-install`: passed with all 9 production keys set.
+  - `npm --prefix Website run build`: succeeded on Vite 8.4.2 / Rolldown (`Website/dist/index.html` `sha256: 10689d11cf80`, `index-CIU7vZ5o.js` `63.80 kB` / `22.21 kB` gzip; embedded Calendar `index-B_vYD9jK.js` `200.20 kB` / `61.22 kB` gzip).
+- **Stage 1 — Website Hosting & `mwa-website` Cloud Functions (`FUNCTIONS_DISCOVERY_TIMEOUT=60`):**
+  - Deployed `hosting:website` (`mwa-community-web`, `106` files, `**/*.map` excluded) and all `16` `mwa-website` Node.js 22 2nd Gen functions (`563 KB` package — upgrading to `firebase-admin@14.6.0`, `firebase-functions@7.4.0`, `@aws-sdk/client-s3@3.1187.0`, `stripe@23.3.0`, and `#52` GFE client IP hardening; `--force` used to acknowledge the existing `retry: true` Firestore triggers `registrationInsightsFormCatalog` and `registrationInsightsIndex`).
+  - **Stage 1 Live Verification (`https://refreshed.muhammadiwelfare.org.au`):** `/` (`200`, live `index.html` `sha256: 10689d11cf80` byte-identical to local `Website/dist/index.html`), `/calendar/` (`200`), `/calendar-app/` (`200`), `/niaz` (`200`), `/enquiries/` (`200`), `/api/youtube-feed` (`200`, `application/json`), `/api/enquiries/oauth/callback` (`410`), and `/assets/index-CIU7vZ5o.js.map` (`isJsonMap=False` SPA fallback — zero source maps exposed publicly).
+- **Stage 2 — Centralised Calendar Cloud Functions (`FUNCTIONS_DISCOVERY_TIMEOUT=60`):**
+  - Deployed all `40` `Centralised Calendar` Node.js 22 2nd Gen functions (`230.5 KB` package — upgrading to `firebase-admin@14.6.0`, `firebase-functions@7.4.0`, `express@5.3.0`, `nodemailer@10.6.5`, and `#52` GFE client IP extraction + decoupled 10-shard global OTP rate limit).
+  - **Stage 2 Live Verification:** `https://project-7a4fb531-414f-4ade-88e.web.app/v1/events` (`200`, `application/json`, `RateLimit=limit=60, remaining=59, reset=60`), `https://api-5s3kgiefba-ts.a.run.app/v1/events` (`200`), `https://api-5s3kgiefba-ts.a.run.app/v1/availability` (missing `venue` -> `400`), `https://icalfeed-5s3kgiefba-ts.a.run.app/` (`200`, `text/calendar`), and `https://refreshed.muhammadiwelfare.org.au/booking-response` (no token -> `400`).
+- **Untouched:** Zero Firestore rules, Firestore indexes, Auth settings, or `hosting:calendar` versions were modified.
+- **Affected local files & Git status:** Updated `Project Documentation/2. Tech Docs/MWA Web Project - Codex and Copilot Handover.md` only; local checkout remains on `main` (`fe38e69`) with no git commit/push executed.
+- **Follow-up ticket created:** Logged Issue **`#132`** (*`[P2] Upgrade Node.js runtime to Node 24 LTS across Cloud Functions (nodejs24), CI & local tooling`*) under Epic **`#36`** in Milestone `#6` (cross-linked on `#36`; zero code changes executed).
+- **Next step:** All merged changes up to `fe38e69` are live and verified. Ready to pick up the next backlog item (e.g. Milestone `#2` Expenses `#67`, P1 `#53`–`#57` / `#4`, or `#132`) via `/grill-me` when ready.
+
 ## Frontend Major Framework & SDK Upgrades — React 19, Vite 8 (Rolldown), Firebase 13 & Lucide 1 (Issue #46 — PR 2 of 2) — 13 December 2026 (02:50 AEDT)
 
 User-approved after the 5-decision `/grill-me` session on branch `chore/upgrade-frontend-react19-vite8-firebase13` (from synced `main` `80487da` after PR `#129` merged). Completed the frontend half of Issue `#46` across `Website` and `Centralised Calendar` with zero live Firebase deployments.
@@ -24,8 +83,7 @@ User-approved after the 5-decision `/grill-me` session on branch `chore/upgrade-
 - `npm --prefix Website run build` (Vite 8.4.2 / Rolldown): passed (`index-ClX1H0Ph.js` `63.80 kB` / `22.22 kB` gzip in `~7.3s`; embedded Calendar `index-B_vYD9jK.js` `200.20 kB` / `61.22 kB` gzip in `4.06s`; `node --check` passed on all emitted chunks).
 - `npm --prefix "Centralised Calendar" run build`: passed (`4.18s`).
 - **Git & PR status:** All 5 GitHub Actions & CodeQL checks passed green on PR `#130` (`Hygiene & Production Build` in `45s`, `Frontend Unit & SSR Render Tests`, `Cloud Functions & Firestore Emulator Tests`, `CodeQL (JavaScript)`, and `CodeQL`). PR `#130` (labeled with Issue `#46`'s exact labels) squash-merged into `main` as `e11d71d` (closing `#46`), and remote/local `chore/upgrade-frontend-react19-vite8-firebase13` deleted. Subsequently, user-approved green Dependabot PRs `#103` (`nodemailer` `10.6.4` -> `10.6.5`, `c36732c`) and `#111` (`@aws-sdk/client-s3` `3.1186.0` -> `3.1187.0` & `stripe` `23.2.0` -> `23.3.0`, `2263649`) were squash-merged into `main`; failing Dependabot PRs `#125` (`eslint@10.16.0`) and `#126` (`@eslint/js@10.0.1`) were closed and `>= 10.0.0` ignore rules added for `eslint` and `@eslint/js` in `.github/dependabot.yml` (until `eslint-plugin-react` adds ESLint 10 peer support).
-- **Not deployed:** Zero live Firebase Hosting or Cloud Functions deployments executed.
-- **Next step:** Squash-merge `#46` PR 2 after green CI/CodeQL; live Firebase deployments remain gated on explicit user approval.
+- **Deployed:** Live production deployment completed and verified on 13 December 2026 (05:00 AEDT) — see section above.
 
 ## Cloud Functions SDKs (`firebase-admin` 14, `firebase-functions` 7), Express 5 & CI Actions Upgrades (Issue #46 — PR 1 of 2) — 13 December 2026 (02:25 AEDT)
 
@@ -3183,3 +3241,9 @@ Manual excess-return final verification so far: source/dues/payout cross-method 
 
 
 Issue123 approved manual excess-return verified checkpoint: actual guarded Node22 full root716 passed/108 skipped/zero failures (setup6; Website100/2; Calendar89; Website Functions322/72; Calendar Functions199/34). Full lint zero errors/147 existing warnings; full format and integrated Website/Calendar/emitted-JavaScript build passed. Focused source-budget/API/export/required owner-read-only/membership renders27/27, final combined local return/manual-payment/benefits/own-history/daily-renewal emulator5/5, final immutable before-budget + direct private rules2/2, strengthened paid-renewal principal1/1 and final audit privacy1/1 passed, zero emulator skips. Actual Edge/React216 viewport/theme/light-dark/text-size cases passed. New source/payout counters prevent refunded money reuse and preserve principal/history; actual return records do not transfer funds. Split returns and normalized global payout dedup across cash/EFTPOS are tested. Separate Stripe/standalone duplicate/reinstatement/uncertain historical sources remain assisted holds in this increment, to be addressed in following work; valid annual-fee refunds remain outside the approved policy. User refund-policy question is resolved by explicit approval, not pending. Issue123 policy and added acceptance criterion visibly saved through GitHub UI after connector403; labels remain none. Original shared checkout has the same three unrelated edits. Previous21a8628174aeb93f7e597f7a7b2b52addb4c1b19 passed both GitHub CI and CodeQL. Remote main now9090e32301c52b5794db9360b276cc0f8ab355ed, advanced from integratedfe38e69; inspect/integrate its changes after preserving this tested checkpoint. Commit/push only the Issue123 feature branch with this handover; PR127 stays draft/unmerged, no deployment or real payment/refund/provider/IAM/grant/flag/member-message action.
+
+
+Issue123 main integration in progress after preserving manual excess-return code7131e27f1a4f7e6a7a78c5d427dbebec86ef5ede: fetched remote main9090e32301c52b5794db9360b276cc0f8ab355ed. Its two new commits add same-origin frame guard and Hosting CSP/security headers plus Support MWA mobile dropdown clamping. Reviewed diffs, merged origin/main into the feature branch with --no-commit; no conflicts, both main and membership handover/hosting changes retained. No backend/rules/dependency version changes from this integration. Recheck frontend/mandatory owner/read-only renders, full lint/format and integrated build before merge commit. No PR merge/deploy/live provider/financial action.
+
+
+Issue123 main9090e32 integration verified checkpoint: conflict-free feature-branch merge preserves both main security headers/same-origin frame guard/mobile-menu fix and all membership hosting routes/handover entries. Actual guarded Website frontend104 passed/2 skipped and Calendar frontend98 passed/zero skips, zero failures, including required Admin Team owner/read-only/membership renders and new Hosting/frame/mobile tests. Full lint zero errors/147 existing warnings; full format and integrated Website/Calendar/emitted-JavaScript build passed. Backend/rules/dependency code unchanged by this main integration; completed manual-return full root716/108 and actual affected emulators remain applicable to that unchanged backend. Draft PR127 approved manual-return scope/716-108/tests/security/outstanding notes updated and visibly saved (editor0, explicit policy approval, recording-only language, still draft); no longer claims refund-policy question pending. Issue and PR labels empty/matching. Manual code7131e27 passed CodeQL, fresh CI still running when last inspected. Commit/push this main integration only on the feature branch, no PR merge/deploy/provider/IAM/grant/flag/data/payment/refund/member-message action. Next: certify separately received unallocated manual duplicates against original source-verified paid dues, then independent provider-verified Stripe excess handling and remaining finance/release gates.

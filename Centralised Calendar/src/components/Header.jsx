@@ -4,11 +4,12 @@ import { useAuth } from '../contexts/AuthContext.jsx';
 import logoUrl from '../assets/mwa-logo.png';
 import AppearanceSync from './AppearanceSync.jsx';
 import { defaults } from '@mwa/appearance';
+import { isSameOriginEmbedded } from '../utils/frameGuard.mjs';
 
 export default function Header({ tab, setTab, onNewBooking }) {
   const { user, canAccess, logout } = useAuth();
   const isAdmin = canAccess('events-bookings');
-  const embedded = window.self !== window.top;
+  const embedded = isSameOriginEmbedded();
   const [brandLogo, setBrandLogo] = useState(defaults.logo || logoUrl);
   if (
     ['calendar-management', 'tools'].includes(tab) ||
