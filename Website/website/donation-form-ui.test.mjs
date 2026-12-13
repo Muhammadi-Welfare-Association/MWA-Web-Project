@@ -91,3 +91,15 @@ test('Locked Event-specific Niaz donation mode renders prominent accessible info
   );
   assert.match(polishCss, /\.donation-mode-lock[^{]*\{[^}]*border-left:3px solid var\(--accent\)/);
 });
+
+test('iOS Safari date inputs are clamped to container width and left-aligned (#136)', () => {
+  const dateRule = polishCss.match(/input\[type=date\]\{([^}]+)\}/);
+  assert.ok(dateRule, 'Expected global input[type=date] rule in website-polish.css');
+  const decls = dateRule[1];
+  assert.match(decls, /width:100%/);
+  assert.match(decls, /max-width:100%/);
+  assert.match(decls, /min-width:0/);
+  assert.match(decls, /-webkit-appearance:none/);
+  assert.match(decls, /appearance:none/);
+  assert.match(decls, /text-align:left/);
+});
