@@ -17,6 +17,20 @@ Last reported remote baseline before the interruption: Membership work on branch
 
 Security/governance context remains: use MWA-controlled developer identities where possible; apply least privilege; do not assume blanket approval for Google Cloud Legacy Editor, project-wide Secret Manager Admin or GitHub organisation ownership; prefer service-account/CI access with narrowly scoped permissions; keep production secrets out of source, logs and handover documentation.
 
+## Recovery inspection status — 13 December 2026 (Claude Code cloud session) — workspace NOT yet inspected
+
+**Today's unpushed Codex work has NOT been recovered or inspected.** This Claude Code session runs in a cloud container. No computer or local folder is connected to it (the Remote Control folder list was empty), so it cannot see the Codex workspace on the user's computer. None of the twelve required checks (path, branch, `git status`, `git diff`, `git diff --staged`, modified/untracked files, unpushed commits, local branches, TODOs, tests, local notes) has been run against that workspace. No reset, clean, checkout, branch switch or file change was made there. Do not assume its contents from anything below.
+
+**Last pushed GitHub baseline, checked read-only from a fresh clone:**
+- The Membership branch is `feature/123-membership-completion`, not `feature/membership-management` as recorded above. No remote branch matches `*membership*` other than this one. Its head and draft PR `#127` head are both `cd23d2b` (“Record safeguard review evidence and hosted authentication blockers (#123)”, 14:49 AEDT). It is 60 commits ahead of its `main` merge base `89aa02f`.
+- Pushed today on that branch: `f06c8a4` (13:58, staging plan in `Website/MEMBERSHIP.md`), `3c6cc08` (14:05, use the existing pre-launch project and defer real member import until testing), `f19ce4e` (14:36, private synthetic test-payment account and checkout permits; new `Website/functions/membership-test-activation.js` with unit and emulator tests, plus Stripe membership/renewal/reinstatement changes), `61c1c88` (14:41, integration of `main` website fixes plus `AGENTS.md`/`.github/copilot-instructions.md` workflow wording) and `cd23d2b` (14:49, handover-only review evidence). That last handover note says CodeQL passed for `61c1c88`, frontend and hygiene/build CI jobs passed, and the Functions job was still running at inspection: there is **no fully-green CI claim**. It also records a hosted-authentication blocker (application-default operator credentials unavailable).
+- `main` is now `028d110` (Issue `#54`, PR `#144`, 17:58 AEDT), one commit past the membership branch's merge base.
+- Anything Codex did after 14:49 AEDT exists only in the local workspace, if anywhere.
+
+**Follow-ups this creates:**
+- When PR `#127` is next updated after Issue `#145` merges, its edits to the old `MWA Web Project - Codex and Copilot Handover.md` must be moved into this file. Its `AGENTS.md` and `.github/copilot-instructions.md` edits must be reconciled with the renamed handover link and the “Codex and Code” wording.
+- Next action: run the read-only inspection on the computer that holds the Codex workspace. Do this either in a Claude Code session on that computer, or by sharing the folder through Remote Control and connecting it here. Then replace this section with the real recovery summary (completed, partial, outstanding, files, tests evidenced, errors, and whether it differs from `cd23d2b`).
+
 ## Shared handover renamed to Codex and Code (Issue #145) — 13 December 2026
 
 Documentation-only change on branch `docs/codex-code-handover-145` for Issue `#145`. It makes this file, `MWA Web Project - Codex and Code Handover.md`, the single authoritative shared handover and retires `MWA Web Project - Codex and Copilot Handover.md`.
@@ -29,7 +43,7 @@ Documentation-only change on branch `docs/codex-code-handover-145` for Issue `#1
 
 ## Restored 6–13 December 2026 history from the previous shared handover
 
-The entries below, from `## Calendar \`updateBooking\` Canonical Validation` (Issue `#54`) down to `## Security and architectural audit — 6 December 2026`, were copied word for word from the previous `MWA Web Project - Codex and Copilot Handover.md` when that file was retired under Issue `#145`. They describe work recorded on `main` that the Codex workspace copy of this handover did not yet include. Historical references to Copilot, to the old handover filename and to past branches/PRs are kept as written because they are factual records of that time.
+The entries below, from the Issue `#54` entry (“Calendar updateBooking Canonical Validation …”) down to `## Security and architectural audit — 6 December 2026`, were copied word for word from the previous `MWA Web Project - Codex and Copilot Handover.md` when that file was retired under Issue `#145`. They describe work recorded on `main` that the Codex workspace copy of this handover did not yet include. Historical references to Copilot, to the old handover filename and to past branches/PRs are kept as written because they are factual records of that time.
 
 ## Calendar `updateBooking` Canonical Validation, Callable Origin Allowlist & `POST /v1/events` Auth Deduplication (Issue #54 / Epic #63) — 13 December 2026 (15:28 AEDT)
 
