@@ -103,3 +103,21 @@ test('iOS Safari date inputs are clamped to container width and left-aligned (#1
   assert.match(decls, /appearance:none/);
   assert.match(decls, /text-align:left/);
 });
+
+test('Empty Donation Form date inputs show Select date placeholder and calendar icon (#141)', () => {
+  assert.match(
+    indexHtml,
+    /<span class="date-input-wrap" data-empty="true"><input id="niaz-date" type="date" required><span class="date-input-placeholder" aria-hidden="true">Select date<\/span>/
+  );
+  assert.match(
+    indexHtml,
+    /<span class="date-input-wrap" data-empty="true"><input id="recurring-first-date" type="date" required><span class="date-input-placeholder" aria-hidden="true">Select date<\/span>/
+  );
+  assert.match(
+    polishCss,
+    /\.date-input-wrap\[data-empty="true"\] input\[type=date\]:not\(:focus\)[^{]*\{color:transparent\}/
+  );
+  assert.match(polishCss, /\.date-input-placeholder\{[^}]*pointer-events:none/);
+  assert.match(donationFieldsJs, /function syncDatePlaceholders\(\)/);
+  assert.match(donationFieldsJs, /wrap\.dataset\.empty = String\(!input\.value\)/);
+});
