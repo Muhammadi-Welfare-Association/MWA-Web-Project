@@ -18,7 +18,15 @@
     toggle('niaz-event-fields', specific);
     toggle('khums-fields', fund.value === 'Khums Contribution');
     toggle('fitra-fields', fund.value === 'Fitra');
-    for (const choice of modes) choice.disabled = specific && choice.value !== 'one_off';
+    for (const choice of modes) {
+      const locked = specific && choice.value !== 'one_off';
+      choice.disabled = locked;
+      const pill = choice.closest('label');
+      if (pill) {
+        if (locked) pill.title = 'Event-specific Niaz donations are one-off only.';
+        else pill.removeAttribute('title');
+      }
+    }
     if (specific) modes.find((c) => c.value === 'one_off').checked = true;
     const mode = modes.find((c) => c.checked)?.value || 'one_off';
     const opt = $('recurring-opt-in');
@@ -27,7 +35,9 @@
     opt.closest('.donation-recurring').hidden = !opt.checked;
     toggle('recurring-fields', opt.checked);
     toggle('one-off-fields', mode !== 'recurring_only');
-    $('donation-mode-help').textContent = specific
+    const help = $('donation-mode-help');
+    help.classList.toggle('is-locked', specific);
+    help.textContent = specific
       ? 'Event-specific Niaz donations are one-off only.'
       : mode === 'recurring_only'
         ? 'Save your payment method securely with Stripe. No one-off donation; recurring charges start on your selected date.'
