@@ -17,6 +17,7 @@ The ownership records, repository guide and shared handover are published with t
 - [Contact & Enquiries - Detailed Setup Guide.md](<Contact & Enquiries - Detailed Setup Guide.md>)
 - [Website - Technical Guide.md](<Website - Technical Guide.md>)
 - [MWA Web Project - Repository Guide.md](<MWA Web Project - Repository Guide.md>)
+- [MWA Membership Backup and Recovery Runbook.md](<MWA Membership Backup and Recovery Runbook.md>)
 - [Calendar - Project Guide.md](<Calendar - Project Guide.md>)
 - [Calendar - Setup Guide.md](<Calendar - Setup Guide.md>)
 - [Calendar - Email Setup.md](<Calendar - Email Setup.md>)

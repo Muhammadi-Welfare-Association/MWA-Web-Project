@@ -16,7 +16,8 @@
     "lint:syntax": "node --check scripts/setup-env.mjs && npm --prefix Website run lint && npm --prefix \"Centralised Calendar\" run lint && npm --prefix Website/functions run check && npm --prefix \"Centralised Calendar/functions\" run lint",
     "format": "prettier --write \"**/*.{js,jsx,mjs,cjs}\"",
     "format:check": "prettier --check \"**/*.{js,jsx,mjs,cjs}\"",
-    "test": "node --test scripts/setup-env.test.mjs && npm --prefix Website test && npm --prefix \"Centralised Calendar\" test && npm --prefix Website/functions test && npm --prefix \"Centralised Calendar/functions\" test"
+    "test": "node --test scripts/setup-env.test.mjs scripts/membership-recovery-drill.test.mjs && npm --prefix Website test && npm --prefix \"Centralised Calendar\" test && npm --prefix Website/functions test && npm --prefix \"Centralised Calendar/functions\" test",
+    "test:membership-recovery": "node scripts/membership-recovery-drill.mjs"
   },
   "devDependencies": {
     "@eslint/js": "^9.39.5",
