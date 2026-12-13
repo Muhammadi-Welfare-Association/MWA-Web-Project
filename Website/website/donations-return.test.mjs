@@ -40,6 +40,7 @@ function page(search, store = new Map(), { pathname = '/', hash = '#donate' } = 
   const pending = new Promise((r) => (finish = r));
   const timers = [];
   const replaced = [];
+  const fetches = [];
   const context = {
     document: { body, getElementById: () => form, createElement: () => new Element() },
     location: { search, pathname, hash },
@@ -59,7 +60,10 @@ function page(search, store = new Map(), { pathname = '/', hash = '#donate' } = 
       return timers.length;
     },
     clearTimeout: () => {},
-    fetch: () => pending
+    fetch: (url, opts) => {
+      fetches.push({ url, method: opts?.method || 'GET', body: opts?.body || null });
+      return pending;
+    }
   };
   vm.runInNewContext(source, context);
   return {
@@ -68,6 +72,7 @@ function page(search, store = new Map(), { pathname = '/', hash = '#donate' } = 
     store,
     timers,
     replaced,
+    fetches,
     finish: async (d) => {
       finish({ ok: true, json: async () => d });
       await new Promise((r) => setImmediate(r));
@@ -145,4 +150,23 @@ test('donation return scrubs donation_result and donation_cancelled while preser
 
   const plain = page('?utm_source=email', new Map(), { pathname: '/', hash: '#donate' });
   assert.deepEqual(plain.replaced, []);
+});
+
+test('initial return and Check again POST /api/donations/reconcile while resumed polling uses read-only GET status', async () => {
+  const p = page(result);
+  assert.equal(p.fetches[0].url, '/api/donations/reconcile');
+  assert.equal(p.fetches[0].method, 'POST');
+  assert.deepEqual(JSON.parse(p.fetches[0].body), { id: '462f6162-2e5e-419b-b692-e7b36a061249' });
+
+  await p.finish({ status: 'awaiting_payment', recurring: null, fulfillmentPending: true });
+  p.body.children[0].querySelector('#donation-result-retry').onclick();
+  assert.equal(p.fetches[1].url, '/api/donations/reconcile');
+  assert.equal(p.fetches[1].method, 'POST');
+
+  const resumed = page('', p.store);
+  assert.equal(
+    resumed.fetches[0].url,
+    '/api/donations/status?id=462f6162-2e5e-419b-b692-e7b36a061249'
+  );
+  assert.equal(resumed.fetches[0].method, 'GET');
 });

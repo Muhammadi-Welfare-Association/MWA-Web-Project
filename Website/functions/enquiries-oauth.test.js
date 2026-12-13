@@ -171,7 +171,7 @@ test('websiteCmsApi does not bind Gmail OAuth secrets while mail workers do', ()
   assert.match(indexSrc, /exports\.niazNotificationWorker\s*=[\s\S]*?secrets:\s*mailSecrets/);
   assert.match(
     donationsSrc,
-    /exports\.donationSandboxWorker\s*=[\s\S]*?secrets:\s*\[\s*key\s*,\s*\.\.\.mailSecrets\s*\]/
+    /exports\.donationSandboxWorker\s*=[\s\S]*?secrets:\s*\[\s*key\s*,\s*manageSecret\s*,\s*\.\.\.mailSecrets\s*\]/
   );
   const donationApiMatch = donationsSrc.match(
     /exports\.donationSandboxApi\s*=\s*onRequest\(\s*\{([^}]+)\}/

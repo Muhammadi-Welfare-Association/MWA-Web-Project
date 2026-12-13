@@ -17,110 +17,153 @@ async function queueMail(db, key, subject, text, extra = {}) {
     if (e.code !== 6) throw e;
   }
 }
-async function complete(db, stripe, ref) {
-  let d = (await ref.get()).data();
-  if (!d?.sessionId) return;
-  const setupOnly = d.donationMode === 'recurring_only';
-  const s = await stripe.checkout.sessions.retrieve(d.sessionId, {
-    expand: [setupOnly ? 'setup_intent' : 'payment_intent']
+const FULFILLMENT_LEASE_MS = 60000;
+function transactionRunner(db, ref) {
+  if (typeof db?.runTransaction === 'function') return db.runTransaction.bind(db);
+  if (typeof ref?.firestore?.runTransaction === 'function')
+    return ref.firestore.runTransaction.bind(ref.firestore);
+  return null;
+}
+async function acquireFulfillmentLease(db, ref, ttlMs = FULFILLMENT_LEASE_MS) {
+  const runTx = transactionRunner(db, ref);
+  if (!runTx) throw Error('Firestore transaction support required for fulfilment lease');
+  const leaseId = randomUUID();
+  let acquired = false;
+  await runTx(async (tx) => {
+    const snap = await tx.get(ref);
+    const current = snap.data();
+    if (!current || current.fulfillmentLeaseUntil > Date.now()) return;
+    tx.update(ref, {
+      fulfillmentLeaseId: leaseId,
+      fulfillmentLeaseUntil: Date.now() + ttlMs
+    });
+    acquired = true;
   });
-  const verified = require('./donation-verification').verifySession(s, d, ref.id);
-  if (!verified.ready) {
-    if (s.status === 'expired') await ref.update({ status: 'expired', fulfillmentPending: false });
-    return;
-  }
-  const donorEmail = emailAddress(
-    s.customer_details?.email || d.email || d.testEmail || TEST_EMAIL
-  );
-  await ref.update({
-    customerId: idOf(s.customer),
-    email: donorEmail,
-    ...require('./donation-records').indexFields(
-      { ...d, email: donorEmail, customerId: idOf(s.customer) },
-      ref.id
-    )
-  });
-  d.email = donorEmail;
-  let note = 'No recurring donation was selected.',
-    setupIssue = false;
-  if (d.recurring) {
-    try {
-      if (!d.scheduleId) {
-        if (d.recurringAttemptAt && Date.now() - d.recurringAttemptAt > 23 * 3600000)
-          throw Error('Manual reconciliation required');
-        if (d.recurring.firstDate < today()) throw Error('Selected start date has passed');
-        const start =
-          d.scheduleStart ??
-          (d.recurring.firstDate === today() ? 'now' : startTimestamp(d.recurring.firstDate));
-        if (!d.recurringAttemptAt) {
-          await ref.update({ recurringAttemptAt: Date.now(), scheduleStart: start });
-          d = (await ref.get()).data();
-        }
-        const method = verified.method;
-        if (!method) throw Error('No saved payment method');
-        const interval = INTERVALS[d.recurring.frequency];
-        const price = await stripe.prices.create(
-          {
-            currency: 'aud',
-            unit_amount: d.recurring.amount,
-            recurring: interval,
-            product_data: { name: 'MWA ' + d.fund + ' — recurring sandbox donation' },
-            metadata: { mwaDonation: ref.id }
-          },
-          { idempotencyKey: 'mwa-price-' + ref.id }
-        );
-        const schedule = await stripe.subscriptionSchedules.create(
-          {
-            customer: idOf(s.customer),
-            start_date: start,
-            end_behavior: 'release',
-            default_settings: {
-              default_payment_method: method,
-              collection_method: 'charge_automatically'
-            },
-            metadata: { mwaDonation: ref.id },
-            phases: [
-              {
-                items: [{ price: price.id, quantity: 1 }],
-                duration: interval,
-                metadata: { mwaDonation: ref.id }
-              }
-            ]
-          },
-          { idempotencyKey: 'mwa-schedule-' + ref.id }
-        );
-        if (schedule.livemode) throw Error('Unexpected live schedule');
-        await ref.update({ scheduleId: schedule.id, recurringStatus: 'scheduled' });
-        d.scheduleId = schedule.id;
-      }
-      note = `Your ${setupOnly ? '' : 'additional '}recurring donation is scheduled: ${money(d.recurring.amount)} ${d.recurring.frequency}, starting ${d.recurring.firstDate} (Sydney). Future instalments have not yet been paid. Use the private management link below to cancel future instalments. If the first date is within two days, this email is your initial payment notice.`;
-    } catch {
-      setupIssue = true;
-      await ref.update({ recurringStatus: 'needs_attention' });
-      note = setupOnly
-        ? 'Your card authorisation succeeded, but the recurring schedule needs administrator attention. No one-off payment was requested. Do not submit another setup; contact MWA to resolve this.'
-        : 'Your one-off payment succeeded, but recurring setup needs attention. Do not pay the one-off amount again. Contact the MWA administrator to resolve the schedule.';
+  return acquired ? leaseId : null;
+}
+async function releaseFulfillmentLease(db, ref, leaseId) {
+  if (!leaseId) return;
+  const runTx = transactionRunner(db, ref);
+  if (!runTx) return;
+  await runTx(async (tx) => {
+    const snap = await tx.get(ref);
+    if (snap.data()?.fulfillmentLeaseId === leaseId) {
+      tx.update(ref, { fulfillmentLeaseUntil: 0, fulfillmentLeaseId: null });
     }
-  }
-  await queueMail(
-    db,
-    'confirmation_' + ref.id,
-    setupOnly ? 'MWA sandbox recurring donation setup' : 'MWA sandbox donation confirmation',
-    `TEST ONLY — no real money moved.\n\nDonation reference: ${require('./donation-records').reference(ref.id)}\nName: ${d.name || 'Not recorded'}\n\n${setupOnly ? 'No one-off payment was requested. Fund: ' + d.fund + '.' : 'One-off donation successful: ' + money(d.amount) + ' for ' + d.fund + '.'}${d.niaz?.scope === 'event' ? '\nNiaz event: ' + d.niaz.title + ' on ' + d.niaz.date : ''}${d.fitra ? '\nFitra category: ' + d.fitra.category : ''}${d.khums ? '\nMarja: ' + d.khums.marja + '\nKhums: ' + d.khums.type : ''}\n\n${note}`,
-    {
-      to: d.email,
-      ...(d.recurring
-        ? { manageUrl: await require('./donation-management').managementLink(ref) }
-        : {})
-    }
-  );
-  await ref.update({
-    status: setupOnly ? (setupIssue ? 'setup_needs_attention' : 'setup_complete') : 'paid',
-    ...(setupOnly ? { setupVerifiedAt: new Date().toISOString() } : {}),
-    fulfillmentPending: false
   });
 }
-async function recurringUpdate(db, stripe, ref) {
+async function complete(db, stripe, ref, { leaseHeld = false, manageSecret } = {}) {
+  const leaseId = leaseHeld ? null : await acquireFulfillmentLease(db, ref);
+  if (!leaseHeld && !leaseId) return false;
+  try {
+    let d = (await ref.get()).data();
+    if (!d?.sessionId) return false;
+    const setupOnly = d.donationMode === 'recurring_only';
+    const s = await stripe.checkout.sessions.retrieve(d.sessionId, {
+      expand: [setupOnly ? 'setup_intent' : 'payment_intent']
+    });
+    const verified = require('./donation-verification').verifySession(s, d, ref.id);
+    if (!verified.ready) {
+      if (s.status === 'expired')
+        await ref.update({ status: 'expired', fulfillmentPending: false });
+      return false;
+    }
+    const donorEmail = emailAddress(
+      s.customer_details?.email || d.email || d.testEmail || TEST_EMAIL
+    );
+    await ref.update({
+      customerId: idOf(s.customer),
+      email: donorEmail,
+      ...require('./donation-records').indexFields(
+        { ...d, email: donorEmail, customerId: idOf(s.customer) },
+        ref.id
+      )
+    });
+    d.email = donorEmail;
+    let note = 'No recurring donation was selected.',
+      setupIssue = false;
+    if (d.recurring) {
+      try {
+        if (!d.scheduleId) {
+          if (d.recurringAttemptAt && Date.now() - d.recurringAttemptAt > 23 * 3600000)
+            throw Error('Manual reconciliation required');
+          if (d.recurring.firstDate < today()) throw Error('Selected start date has passed');
+          const start =
+            d.scheduleStart ??
+            (d.recurring.firstDate === today() ? 'now' : startTimestamp(d.recurring.firstDate));
+          if (!d.recurringAttemptAt) {
+            await ref.update({ recurringAttemptAt: Date.now(), scheduleStart: start });
+            d = (await ref.get()).data();
+          }
+          const method = verified.method;
+          if (!method) throw Error('No saved payment method');
+          const interval = INTERVALS[d.recurring.frequency];
+          const price = await stripe.prices.create(
+            {
+              currency: 'aud',
+              unit_amount: d.recurring.amount,
+              recurring: interval,
+              product_data: { name: 'MWA ' + d.fund + ' — recurring sandbox donation' },
+              metadata: { mwaDonation: ref.id }
+            },
+            { idempotencyKey: 'mwa-price-' + ref.id }
+          );
+          const schedule = await stripe.subscriptionSchedules.create(
+            {
+              customer: idOf(s.customer),
+              start_date: start,
+              end_behavior: 'release',
+              default_settings: {
+                default_payment_method: method,
+                collection_method: 'charge_automatically'
+              },
+              metadata: { mwaDonation: ref.id },
+              phases: [
+                {
+                  items: [{ price: price.id, quantity: 1 }],
+                  duration: interval,
+                  metadata: { mwaDonation: ref.id }
+                }
+              ]
+            },
+            { idempotencyKey: 'mwa-schedule-' + ref.id }
+          );
+          if (schedule.livemode) throw Error('Unexpected live schedule');
+          await ref.update({ scheduleId: schedule.id, recurringStatus: 'scheduled' });
+          d.scheduleId = schedule.id;
+        }
+        note = `Your ${setupOnly ? '' : 'additional '}recurring donation is scheduled: ${money(d.recurring.amount)} ${d.recurring.frequency}, starting ${d.recurring.firstDate} (Sydney). Future instalments have not yet been paid. Use the private management link below to cancel future instalments. If the first date is within two days, this email is your initial payment notice.`;
+      } catch {
+        setupIssue = true;
+        await ref.update({ recurringStatus: 'needs_attention' });
+        note = setupOnly
+          ? 'Your card authorisation succeeded, but the recurring schedule needs administrator attention. No one-off payment was requested. Do not submit another setup; contact MWA to resolve this.'
+          : 'Your one-off payment succeeded, but recurring setup needs attention. Do not pay the one-off amount again. Contact the MWA administrator to resolve the schedule.';
+      }
+    }
+    await queueMail(
+      db,
+      'confirmation_' + ref.id,
+      setupOnly ? 'MWA sandbox recurring donation setup' : 'MWA sandbox donation confirmation',
+      `TEST ONLY — no real money moved.\n\nDonation reference: ${require('./donation-records').reference(ref.id)}\nName: ${d.name || 'Not recorded'}\n\n${setupOnly ? 'No one-off payment was requested. Fund: ' + d.fund + '.' : 'One-off donation successful: ' + money(d.amount) + ' for ' + d.fund + '.'}${d.niaz?.scope === 'event' ? '\nNiaz event: ' + d.niaz.title + ' on ' + d.niaz.date : ''}${d.fitra ? '\nFitra category: ' + d.fitra.category : ''}${d.khums ? '\nMarja: ' + d.khums.marja + '\nKhums: ' + d.khums.type : ''}\n\n${note}`,
+      {
+        to: d.email,
+        ...(d.recurring
+          ? { manageUrl: await require('./donation-management').managementLink(ref, manageSecret) }
+          : {})
+      }
+    );
+    await ref.update({
+      status: setupOnly ? (setupIssue ? 'setup_needs_attention' : 'setup_complete') : 'paid',
+      ...(setupOnly ? { setupVerifiedAt: new Date().toISOString() } : {}),
+      fulfillmentPending: false
+    });
+    return true;
+  } finally {
+    if (leaseId) await releaseFulfillmentLease(db, ref, leaseId);
+  }
+}
+async function recurringUpdate(db, stripe, ref, { manageSecret } = {}) {
   const d = ref.data();
   if (!d.scheduleId || d.recurringStatus === 'canceled') return;
   const schedule = await stripe.subscriptionSchedules.retrieve(d.scheduleId);
@@ -168,13 +211,13 @@ async function recurringUpdate(db, stripe, ref) {
       'MWA sandbox recurring donation reminder',
       `TEST ONLY — no real money will move.\n\nYour next recurring donation of ${money(amount)} for ${d.fund} is scheduled for ${due} (Sydney), in two days. Use the private management link below to cancel future instalments.`,
       {
-        manageUrl: await require('./donation-management').managementLink(ref.ref),
+        manageUrl: await require('./donation-management').managementLink(ref.ref, manageSecret),
         to: d.email || d.testEmail || TEST_EMAIL,
         reminder: { donationId: ref.id, due, amount, next }
       }
     );
 }
-async function events(db, stripe) {
+async function events(db, stripe, { manageSecret } = {}) {
   const batch = await db
     .collection('_stripeSandboxEvents')
     .where('status', '==', 'pending')
@@ -189,7 +232,7 @@ async function events(db, stripe) {
         if (id && /^[a-f0-9-]{36}$/.test(id)) {
           const ref = db.doc('_stripeSandboxDonations/' + id);
           const d = (await ref.get()).data();
-          if (d?.sessionId === obj.id) await complete(db, stripe, ref);
+          if (d?.sessionId === obj.id) await complete(db, stripe, ref, { manageSecret });
         }
       } else if (e.type.startsWith('invoice.')) {
         const invoice = await stripe.invoices.retrieve(obj.id);
@@ -213,7 +256,10 @@ async function events(db, stripe) {
                 'MWA sandbox recurring donation receipt',
                 `TEST ONLY — no real money moved.\n\nRecurring donation successful: ${money(invoice.amount_paid)} for ${d.data().fund}.`,
                 {
-                  manageUrl: await require('./donation-management').managementLink(d.ref),
+                  manageUrl: await require('./donation-management').managementLink(
+                    d.ref,
+                    manageSecret
+                  ),
                   to: d.data().email || d.data().testEmail || TEST_EMAIL
                 }
               );
@@ -224,7 +270,10 @@ async function events(db, stripe) {
                 'MWA sandbox recurring payment needs attention',
                 'TEST ONLY. Your recurring test payment did not complete. Contact the MWA administrator to review the payment.',
                 {
-                  manageUrl: await require('./donation-management').managementLink(d.ref),
+                  manageUrl: await require('./donation-management').managementLink(
+                    d.ref,
+                    manageSecret
+                  ),
                   to: d.data().email || d.data().testEmail || TEST_EMAIL
                 }
               );
@@ -316,7 +365,7 @@ async function mail(db, stripe) {
     }
   }
 }
-async function run(db, stripe) {
+async function run(db, stripe, { manageSecret } = {}) {
   const lock = db.doc('_stripeSandboxPrivate/worker'),
     lease = randomUUID();
   let acquired = false;
@@ -328,7 +377,7 @@ async function run(db, stripe) {
   });
   if (!acquired) return;
   try {
-    await events(db, stripe);
+    await events(db, stripe, { manageSecret });
     const [pending, legacy] = await Promise.all([
       db
         .collection('_stripeSandboxDonations')
@@ -343,7 +392,7 @@ async function run(db, stripe) {
     ]);
     for (const d of new Map([...pending.docs, ...legacy.docs].map((d) => [d.id, d])).values()) {
       try {
-        await complete(db, stripe, d.ref);
+        await complete(db, stripe, d.ref, { manageSecret });
         if (!d.data().sessionId && Date.now() - d.data().createdAt > 86400000)
           await d.ref.update({ status: 'expired', fulfillmentPending: false });
       } catch {
@@ -359,7 +408,7 @@ async function run(db, stripe) {
     const paid = await q.limit(20).get();
     for (const d of paid.docs) {
       try {
-        await recurringUpdate(db, stripe, d);
+        await recurringUpdate(db, stripe, d, { manageSecret });
       } catch {
         await d.ref.update({ lastCheckError: 'Recurring verification delayed' });
       }
@@ -373,4 +422,13 @@ async function run(db, stripe) {
     });
   }
 }
-module.exports = { complete, recurringUpdate, reminderCurrent, events, run };
+module.exports = {
+  FULFILLMENT_LEASE_MS,
+  acquireFulfillmentLease,
+  releaseFulfillmentLease,
+  complete,
+  recurringUpdate,
+  reminderCurrent,
+  events,
+  run
+};
