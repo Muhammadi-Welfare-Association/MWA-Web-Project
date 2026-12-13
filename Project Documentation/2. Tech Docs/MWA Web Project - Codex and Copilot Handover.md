@@ -3,27 +3,44 @@
 
 # MWA Web Project — Codex / Copilot handover
 
-## Donation Form UI/UX Fixes on Mobile & Desktop (Issue #136) — 13 December 2026 (11:56 AEDT)
+## iOS Safari `<input type="date">` Overflow Fix (Follow-up to Issue #136) — 13 December 2026 (13:11 AEDT)
 
-User-approved implementation on branch `fix/donation-form-ui-ux` (from synced `main` `9090e32`) addressing all three UI/UX issues logged in `#136`.
+User-approved follow-up on branch `fix/ios-date-input-overflow` (from `main` `abcf81e`) fixing iOS Safari's native `<input type="date">` intrinsic `min-width` overflow outside `#niaz-fields` and other narrow mobile containers.
+
+- **Affected files:**
+  - `Website/website/website-polish.css`: Added global `input[type=date]{display:block;width:100%;max-width:100%;min-width:0;min-height:44px;box-sizing:border-box;-webkit-appearance:none;appearance:none;text-align:left}` plus `max-width:100%;min-width:0` guards on `.donation-box .donation-fund-details` and `.donation-box .donation-sub-group`.
+  - `Website/website/donation-form-ui.test.mjs`: Added regression test asserting the global `input[type=date]` clamping & left-alignment rule.
+- **Verification:** `npm run format:check`, `npm run lint` (`0` errors), `npm run lint:syntax`, `npm --prefix Website test` (`95` tests, `93` passed, `0` failed, `2` emulator-only skipped), and `npm --prefix Website run build` all passed.
+- **Git & Deployment status:** Opening PR referencing `#136`, squash-merging once all 5 CI/CodeQL checks pass, and deploying `hosting:website`.
+
+## Donation Form UI/UX Fixes on Mobile & Desktop (Issue #136) — 13 December 2026 (12:31 AEDT)
+
+User-approved implementation, manual verification, PR merge, live `hosting:website` deployment, and repo housekeeping for Issue **`#136`** (branch `fix/donation-form-ui-ux` from synced `main` `9090e32`).
 
 **Affected files:**
-- `Website/website/index.html`: Simplified `.donation-mode-cards` labels to concise single-line pill items (`One-off` | `Recurring` | `Both`) keeping native radio inputs accessible underneath and `#donation-mode-help` below; added semantic classes `donation-fund-details` (`#niaz-fields`, `#fitra-fields`, `#khums-fields`) and `donation-sub-group` (`#niaz-event-fields`).
-- `Website/website/website-polish.css`: Styled `.donation-mode-cards` as a compact 3-segment pill toggle across all viewports (with Garden-theme specificity for active `--on-primary` contrast, `:focus-visible`, and disabled states); flattened `.donation-box fieldset` (`border: 0`, `padding: 0`, floated `<legend>` inside tinted container) with top/bottom hairline dividers for top-level groups, a single soft-tinted left-accent block for `.donation-fund-details`, zero inner bordered box on `.donation-sub-group`, `scroll-margin-top: 160px` on `.donation-box`, and standard Law-of-Proximity vertical spacing (`16px` above field labels, `6px` between label/input and input/helper `.tiny`, `0px` top margin immediately after `<legend>`).
+- `Website/website/index.html`: Simplified `.donation-mode-cards` labels to concise single-line pill items (`One-off` | `Recurring` | `Both`) keeping native radio inputs accessible underneath, keeping `#donation-mode-help` always visible for mode hints, and adding a dedicated `#donation-mode-lock` (`role="status" aria-live="polite" hidden`) below it; added semantic classes `donation-fund-details` (`#niaz-fields`, `#fitra-fields`, `#khums-fields`) and `donation-sub-group` (`#niaz-event-fields`).
+- `Website/website/website-polish.css`: Styled `.donation-mode-cards` as a compact 3-segment pill toggle across all viewports (with Garden-theme specificity for active `--on-primary` contrast, `:focus-visible`, and disabled states); styled `.donation-mode-lock` as a compact inline info callout banner (soft tint + left accent bar + `i` badge + darker semibold text); flattened `.donation-box fieldset` (`border: 0`, `padding: 0`, floated `<legend>` inside tinted container) with top/bottom hairline dividers for top-level groups, a single soft-tinted left-accent block for `.donation-fund-details`, zero inner bordered box on `.donation-sub-group`, `scroll-margin-top: 160px` on `.donation-box`, and standard Law-of-Proximity vertical spacing (`16px` above field labels, `6px` between label/input and input/helper `.tiny`, `0px` top margin immediately after `<legend>`).
 - `Website/website/registrations.css`: Fixed `.niaz-event-option input` width/padding (`18px`, `flex: 0 0 18px`, `padding: 0`) so it no longer inherits `.donation-box input`'s `width: 100%`; replaced hardcoded `#fff`/`rgba(0,0,0,.15)` with theme tokens (`var(--paper)`, `var(--surface)`, `var(--line)`, `var(--ink)`, `var(--muted)`, `var(--accent)`, `var(--primary)`) for light/dark parity.
-- `Website/website/donation-fields.js`: Auto-selects the event radio when exactly 1 confirmed public event is returned for the chosen date, updating `#niaz-event-status` to `"1 event found and selected for this date."` (preserving manual selection when multiple events exist); keeps `#donation-mode-help` always visible for mode hints while showing a dedicated `#donation-mode-lock` info callout (`role="status" aria-live="polite"`) below it and setting descriptive `title` tooltips on disabled `Recurring`/`Both` pills when Event-specific Niaz locks the mode to `One-off`.
-- `Website/website/donation-form-ui.test.mjs`: Added 4 regression tests covering the 3-segment pill toggle, flattened fieldset hierarchy, fixed `.niaz-event-option` radio/token styles, and single-event auto-selection.
-- `Website/vite.config.js`: Pinned local `preview` to `127.0.0.1:5000` (`strictPort: true`) and `server` to `127.0.0.1:5174` (`strictPort: true`) with `/api/donations` + `/api` proxies so local previews no longer hop to random ports.
+- `Website/website/donation-fields.js`: Auto-selects the event radio when exactly 1 confirmed public event is returned for the chosen date, updating `#niaz-event-status` to `"1 event found and selected for this date."` (preserving manual selection when multiple events exist); keeps `#donation-mode-help` always visible for mode hints while showing `#donation-mode-lock` below it and setting descriptive `title` tooltips on disabled `Recurring`/`Both` pills when Event-specific Niaz locks the mode to `One-off`.
+- `Website/website/donation-form-ui.test.mjs`: Added 6 regression tests covering the 3-segment pill toggle, flattened fieldset hierarchy, fixed `.niaz-event-option` radio/token styles, single-event auto-selection, Law-of-Proximity vertical spacing, and the separated `#donation-mode-lock` info callout.
+- `Website/vite.config.js`: Pinned local `preview` to `127.0.0.1:5000` (`strictPort: true`) and `server` to `127.0.0.1:5174` (`strictPort: true`) with `/api/donations` + `/api` proxies so local previews never hop to random ports.
 
-**Verification:**
+**Verification, Git & Live Deployment:**
 - `npm run format:check`: passed (`All matched files use Prettier code style!`).
 - `npm run lint` (`eslint .`): **0 errors** (`122` non-blocking legacy warnings).
 - `npm run lint:syntax`: passed (`0` errors).
-- `npm --prefix Website test`: **92 tests, 90 passed, 0 failed** (2 emulator-only skipped), including all 4 new `#136` tests and Admin Team owner/read-only render checks.
-- `npm --prefix Website run build`: passed (`index-D04pT92w.js` `64.03 kB` / `22.32 kB` gzip; embedded Calendar `index-rLerlOH4.js` `200.44 kB` / `61.32 kB` gzip).
-- Local browser verification (`http://127.0.0.1:4173/#donate` serving `Website/dist`): verified mobile (`440×956`) and desktop (`1280×900`) pill toggle alignment, disabled states for Event-specific Niaz, flattened Niaz panel, single-event auto-selection, and multi-event card alignment; followed by `<legend>` containment and `scroll-margin-top` polish + full re-test/rebuild.
-- `git diff --check`: clean (`0` errors).
-- **Git & Deployment status:** Branch `fix/donation-form-ui-ux` ready to push and open PR closing `#136`; live `hosting:website` deployment queued after green CI/CodeQL squash-merge.
+- `npm --prefix Website test`: **94 tests, 92 passed, 0 failed** (2 emulator-only skipped), including all 6 new `#136` tests and Admin Team owner/read-only render checks.
+- `node scripts/setup-env.mjs --env=prod --check-only --skip-install`: passed with all 9 production keys set.
+- `npm --prefix Website run build`: passed (`Website/dist/index.html` `sha256: 9461f5e42df2`, `index-Csa51_zx.js` `64.15 kB` / `22.37 kB` gzip; embedded Calendar `index-rLerlOH4.js` `200.44 kB` / `61.32 kB` gzip).
+- **Git & PR status:** All 5 GitHub Actions & CodeQL checks passed green on PR `#137` (`Hygiene & Production Build` 44s, `Frontend Unit & SSR Render Tests` 31s, `Cloud Functions & Firestore Emulator Tests` 1m16s, `CodeQL (JavaScript)` 1m16s, and `CodeQL` 2s). PR `#137` (with `#136`'s labels & Milestone `#5`) squash-merged into `main` as `abcf81e` (closing `#136`), remote and local `fix/donation-form-ui-ux` deleted, and local checkout synced to `main` (`abcf81e`).
+- **Live Firebase Hosting Deployment (`project-7a4fb531-414f-4ade-88e`):**
+  - Deployed `hosting:website` (`mwa-community-web`, `106` files, `31` new files uploaded, `**/*.map` excluded; zero `hosting:calendar`, Cloud Functions, or Firestore rules changes).
+  - Verified `https://refreshed.muhammadiwelfare.org.au/`: HTTP `200`, `sha256: 9461f5e42df2` (byte-identical to `Website/dist/index.html`), `#donation-mode-lock` & `.donation-fund-details` live, `Content-Security-Policy` present, and `/assets/index-Csa51_zx.js.map` not exposed (`mapExposed: false`).
+- **Housekeeping Audit:**
+  - `git fetch --prune origin` pruned `35` stale remote-tracking refs.
+  - Active/parked branches retained safely: `origin/feature/123-membership-completion` (open PR `#127`), 3 unmerged historical remote branches (`feature/competition-management-completion`, `feature/niaz-inline-sponsor`, `saj0786-booking-security-remediation`), parked local Sanctuary branches (`local/preview-sanctuary`, `wip/sanctuary-snapshot-2026-12-08`), and worktree `D:/Projects/mwa-preview-build` (`fix/mobile-header-pinned-tools`, parked `#43`).
+  - Zero completed issues remain open in Milestones `#5` or `#6`; only `#123` (active PR `#127`) is currently unlabelled/un-milestoned.
+- **Next step:** `#136` is live and verified. Ready for the next backlog item via `/grill-me`.
 
 ## Live Firebase Hosting Deployment Verified for `#133` & `#53` — 13 December 2026 (11:33 AEDT)
 
