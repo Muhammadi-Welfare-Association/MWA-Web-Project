@@ -71,3 +71,9 @@ test('Niaz event loader auto-selects when exactly one confirmed event exists (#1
   assert.match(donationFieldsJs, /if \(autoSelectSingle\) input\.checked = true;/);
   assert.match(donationFieldsJs, /1 event found and selected for this date\./);
 });
+
+test('Donation form enforces Law-of-Proximity vertical field spacing (#136)', () => {
+  assert.match(polishCss, /\.donation-box label\[for\]\{margin:16px 0 6px\}/);
+  assert.match(polishCss, /\.donation-box fieldset>legend\+label\[for\]\{margin-top:0\}/);
+  assert.match(polishCss, /\.donation-box \.tiny\{margin:6px 0 0\}/);
+});
