@@ -19,7 +19,7 @@ function validateExpiry(value, now = Date.now()) {
 }
 function register({ db, onCall, HttpsError, requireAdmin }) {
   const change = (operation) =>
-    onCall({ cors: true }, async (request) => {
+    onCall({}, async (request) => {
       const actor = await requireAdmin(request.auth, 'tools-automation');
       if (actor.email !== OWNER_EMAIL)
         throw new HttpsError(
