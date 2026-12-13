@@ -34,6 +34,54 @@ function allowedOriginsForEnv(env = process.env) {
   return new Set(origins);
 }
 
+function callableCorsOrigins(env = process.env) {
+  return [...allowedOriginsForEnv(env)];
+}
+
+function createCalendarOnCall(baseOnCall, { env = process.env } = {}) {
+  const allowedCors = callableCorsOrigins(env);
+  return function calendarOnCall(optsOrHandler, maybeHandler) {
+    if (typeof optsOrHandler === 'function') {
+      return baseOnCall({ cors: allowedCors }, optsOrHandler);
+    }
+    return baseOnCall({ ...(optsOrHandler || {}), cors: allowedCors }, maybeHandler);
+  };
+}
+
+async function resolveRestPostEventAuth(
+  req,
+  { verifyIdToken, resolveAdmin, resolveAuthenticatedBookingIdentity, HttpsError }
+) {
+  const header =
+    typeof req?.get === 'function'
+      ? req.get('Authorization') || ''
+      : req?.headers?.authorization || '';
+  const bearer = /^Bearer (.+)$/i.exec(header);
+  if (!bearer) {
+    return {
+      admin: null,
+      identity: { authenticated: false, method: null, uid: null, email: '', phone: '' }
+    };
+  }
+  let token;
+  try {
+    token = await verifyIdToken(bearer[1], true);
+  } catch {
+    throw new HttpsError('unauthenticated', 'Your sign-in expired. Sign in again.');
+  }
+  let admin = null;
+  try {
+    admin = await resolveAdmin(token.uid, token, 'events-bookings');
+  } catch {
+    admin = null;
+  }
+  const identity = resolveAuthenticatedBookingIdentity({
+    uid: token.uid,
+    token
+  });
+  return { admin, identity };
+}
+
 function createRestCorsMiddleware({ env = process.env } = {}) {
   return function restCorsMiddleware(req, res, next) {
     res.set('Cache-Control', 'no-store');
@@ -176,6 +224,9 @@ module.exports = {
   REST_READ_LIMIT_MAX,
   REST_WRITE_LIMIT_MAX,
   allowedOriginsForEnv,
+  callableCorsOrigins,
+  createCalendarOnCall,
+  resolveRestPostEventAuth,
   createRestCorsMiddleware,
   restRateLimitOptions,
   mapRestHttpsErrorCode,
