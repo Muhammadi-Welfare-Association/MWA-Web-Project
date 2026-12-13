@@ -14,7 +14,7 @@ This is a setup and handover guide. No ownership, billing or mailbox-authorisati
 | Current parent organisation | `muhammadiwelfare.org.au` (`180131276413`) — transferred and verified 3 November 2026 |
 | Website | https://mwa-community-web.web.app |
 | Enquiry dashboard | https://mwa-community-web.web.app/enquiries/ |
-| Repository | https://github.com/MWAWEBPROJECT/MWA-Web-Project |
+| Repository | https://github.com/Muhammadi-Welfare-Association/MWA-Web-Project |
 | Enquiry sender and reply mailbox | `admin@muhammadiwelfare.org.au` — dedicated Google sign-in |
 | Team notification recipient | `info@muhammadiwelfare.org.au` |
 | Current email activation status | Mailbox connected; user confirmed enquiry email round trip working |

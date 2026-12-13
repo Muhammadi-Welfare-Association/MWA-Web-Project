@@ -2,9 +2,11 @@
 
 **Major project milestone: COMPLETED on 3 November 2026 (Australia/Sydney).**
 
-## Maintenance instruction for Codex and GitHub Copilot
+## Maintenance instruction for Codex and Code
 
 Read this record together with the shared handover before changing ownership, billing or developer access. After any such change, update this record and the shared handover with the verified result, date, outstanding work and Git/deployment status. Preserve historical evidence; never present a planned action as completed. Do not store credentials or customer data here.
+
+> **Current-state note — 13 December 2026:** The canonical GitHub repository is now `Muhammadi-Welfare-Association/MWA-Web-Project`; use `https://github.com/Muhammadi-Welfare-Association/MWA-Web-Project.git` for new clones and operational guidance. The ownership and role tables below are evidence of the 3 November transfer, not a current access inventory. No collaborator permissions were changed for Issue #145.
 
 ## Outcome and scope
 
@@ -66,7 +68,7 @@ These were ownership, permission and service checks. No application redeployment
 
 Canonical repository: `C:/Users/sajja/OneDrive - SIZA Family/1. Professional/AI Apps/MWA`.
 
-Clone/remote: `https://github.com/MWAWEBPROJECT/MWA-Web-Project.git`.
+Historical clone/remote at the 3 November checkpoint: `https://github.com/MWAWEBPROJECT/MWA-Web-Project.git`. Use the current canonical URL in the note above for new work.
 
 At the start of documentation consolidation, local HEAD was `7119c6a` (following `9063c44`); the worktree was clean before documentation edits. The ownership transfer itself did not publish those commits. After explicit user authorisation at 17:15 Sydney, both application commits were pushed successfully and remote main was verified at `7119c6a8fd5af518177cebfd2fd1fa68b301519b`. At 17:22 the user authorised publishing the remaining ownership documentation as well. This publication does not change application deployments, ownership or Cloud access.
 
@@ -78,7 +80,7 @@ At the start of documentation consolidation, local HEAD was `7119c6a` (following
 
 ## Related records
 
-- [Shared Codex / Copilot handover](<MWA Web Project - Codex and Copilot Handover.md>) — authoritative application and operational state.
+- [Shared Codex / Code handover](<MWA Web Project - Codex and Code Handover.md>) — authoritative application and operational state.
 - [Execution plan and checkpoints](<MWA Ownership Transfer - Execution Plan.md>) — historical sequence; earlier pending statements are superseded by this completion record.
 - [Email configuration and ownership guide](<MWA - Email Configuration and Ownership Transfer Guide.md>) — setup reference.
 - [Repository guide](<MWA Web Project - Repository Guide.md>).

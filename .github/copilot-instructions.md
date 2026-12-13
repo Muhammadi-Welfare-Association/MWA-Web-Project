@@ -1,6 +1,6 @@
-# MWA project instructions for Codex and Copilot
+# MWA project instructions for Codex and Code
 
-Read [MWA Web Project - Codex and Copilot Handover.md](<../Project Documentation/2. Tech Docs/MWA Web Project - Codex and Copilot Handover.md>) before starting project work. This is the authoritative shared handover.
+Read [MWA Web Project - Codex and Code Handover.md](<../Project Documentation/2. Tech Docs/MWA Web Project - Codex and Code Handover.md>) before starting project work. This is the authoritative shared handover.
 
 Before enacting any new piece of work, always activate and follow the `grilling` (`/grill-me`) skill: look up codebase/repository facts first rather than asking factual questions, interview the user one decision at a time with a recommended answer until reaching shared understanding, and do not execute the plan until the user confirms shared understanding.
 
@@ -8,7 +8,4 @@ After every code, configuration, rule, deployment, integration or documentation 
 
 Use the canonical repository, not the archived website or scratch workspace. Keep shared permission catalogs, rules and frontend guards consistent. For Admin Team changes run the owner/read-only render checks; builds alone missed a previous runtime crash. See the handover for commands and details.
 
-For every bug fix or feature request — even if the requester does not explicitly ask — always check first whether an associated GitHub issue already exists on the board. If none exists, create a properly labelled and milestoned issue (and associate it with an active parent Epic if a suitable one exists) before starting implementation, and link the pull request to that issue with matching labels. Once all required CI/CodeQL checks are green and the PR's acceptance criteria are met, squash-merge the PR into `main` (and clean up the merged branch) — while still never running live Firebase/production deployments without explicit user approval.
-
-
-The user explicitly requires review/approval before any merge. The automatic squash-merge wording above does not override that requirement: do not merge this Membership Management PR without review/approval, even when checks are green. Match PR labels to the linked Issue.
+For every bug fix or feature request — even if the requester does not explicitly ask — always check first whether an associated GitHub issue already exists on the board. If none exists, create a properly labelled and milestoned issue (and associate it with an active parent Epic if a suitable one exists) before starting implementation, and link the pull request to that issue with matching labels. Once all required CI/CodeQL checks are green and the PR's acceptance criteria are met, request review/approval. Do not merge the PR into `main` or remove its branch without review/approval. Never run live Firebase/production deployments without explicit user approval.

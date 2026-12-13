@@ -2,7 +2,7 @@
 
 Implementation is on Issue [#123](https://github.com/Muhammadi-Welfare-Association/MWA-Web-Project/issues/123), branch `feature/123-membership-completion`, draft PR [#127](https://github.com/Muhammadi-Welfare-Association/MWA-Web-Project/pull/127). It is not deployed or release-complete. Do not merge without review/approval or enable live providers, imports, notices, financial changes or production deployment without the required approval.
 
-The Version 2.0 master brief, original prompt, Word companion and reference XLSX are in the original canonical checkout's `Project Documentation/3. Modules/Membership Administration/`. Approved chat decisions override earlier proposals in those documents. The single authoritative change history, actual test results and remaining work are in [the shared handover](<../Project Documentation/2. Tech Docs/MWA Web Project - Codex and Copilot Handover.md>). This guide describes current behavior; earlier checkpoint descriptions remain in Git history and the handover.
+The Version 2.0 master brief, original prompt, Word companion and reference XLSX are in the original canonical checkout's `Project Documentation/3. Modules/Membership Administration/`. Approved chat decisions override earlier proposals in those documents. The single authoritative change history, actual test results and remaining work are in [the shared handover](<../Project Documentation/2. Tech Docs/MWA Web Project - Codex and Code Handover.md>). This guide describes current behavior; earlier checkpoint descriptions remain in Git history and the handover.
 
 ## Identity and access
 
