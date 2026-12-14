@@ -265,6 +265,12 @@
   - **Server side unchanged and on:** the Website functions env has `MWA_AI_ENABLED=true`, `MWA_AI_LOCATION=global` and a model set. No code fault.
   - **Fix (pending user approval for the Hosting redeploy):** add `VITE_MWA_AI_ENABLED=true` to `Website/.env.local`, `npm run build`, then `firebase deploy --only hosting:website --project project-7a4fb531-414f-4ade-88e`, and verify the launcher appears.
   - **Durable follow-up (Issue #58 already covers documenting this flag):** `setup-env.mjs` or a committed non-secret production env should carry `VITE_MWA_AI_ENABLED`, so regenerating `.env.local` cannot silently remove Khadim. Hosting deploy checklists should check for the launcher.
+- **14 Dec — Khadim restored on the prelaunch site (user-approved Hosting redeploy).**
+  - Added `VITE_MWA_AI_ENABLED=true` to `Website/.env.local` (git-ignored). `npm run build` exit 0; the bundle now contains `mwaAiChat`.
+  - `firebase deploy --only hosting:website --project project-7a4fb531-414f-4ade-88e`: Deploy complete. Built from `feature/123-membership-completion` at `1d6f0d6`.
+  - **Verified live in the browser:** the "MWA Khadim" launcher shows bottom-right and the chat opens. A test question ("What is the address of MWA?") received a server reply naming Kemps Creek, Greater Sydney.
+  - Functions, rules and Membership flags unchanged.
+  - **Durable follow-up remains (Issue #58):** stop `setup-env.mjs` regeneration from dropping the flag. Until then, every Hosting build must keep `VITE_MWA_AI_ENABLED=true` in `.env.local`.
 
 ### Audit publication and main-history reconciliation — 14 December 2026
 
