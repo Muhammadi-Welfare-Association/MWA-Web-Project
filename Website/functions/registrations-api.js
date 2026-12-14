@@ -1,6 +1,7 @@
 const V = require('./responseViewer');
 const { createHash, randomUUID } = require('node:crypto');
 const { resolveAdmin } = require('./moduleAccess');
+const { requireAppCheck } = require('./app-check-gate');
 const { OWNER_EMAIL } = require('./adminAccess');
 const { midnight, validDate, publicEvent, eventList } = require('./donation-records');
 const { bumpSourceVersionTx, bumpFormsVersionTx } = require('./insights-state');
@@ -383,7 +384,7 @@ async function page(collection, query, after) {
     docs = snap.docs.slice(0, 50);
   return { docs, next: snap.size > 50 ? docs.at(-1).id : null };
 }
-async function handle(req, res, { db, getAuth, origins, posterStorage }) {
+async function handle(req, res, { db, getAuth, origins, posterStorage, appCheck }) {
   try {
     const path = req.path.replace(/^\/api\/registrations/, '').replace(/\/$/, '') || '/';
     if (req.method !== 'GET' && (!origins.has(req.get('Origin')) || !req.is('application/json')))
@@ -400,8 +401,10 @@ async function handle(req, res, { db, getAuth, origins, posterStorage }) {
     const publicMatch = /^\/([a-f0-9-]{36})(\/submit|\/poster)?$/.exec(path);
     if (publicMatch) {
       const [, id, action] = publicMatch;
-      if (action === '/submit' && req.method === 'POST')
+      if (action === '/submit' && req.method === 'POST') {
+        await requireAppCheck(req, 'REGISTRATIONS', 'registrations.submit', fault, appCheck);
         return res.status(201).json(await submit(db, id, req.body, extractClientIp(req)));
+      }
       if (action === '/poster' && req.method === 'GET') {
         const ref = db.doc('registrationForms/' + id),
           before = await ref.get(),

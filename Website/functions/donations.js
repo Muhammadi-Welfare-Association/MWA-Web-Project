@@ -1,5 +1,6 @@
 const { createHash } = require('node:crypto');
 const { extractClientIp } = require('./clientIp');
+const { requireAppCheck } = require('./app-check-gate');
 const EXCLUDED_METHODS = [
   'acss_debit',
   'affirm',
@@ -348,7 +349,7 @@ const ALLOWED_DONATION_ORIGINS = [
   'https://mwa-community-web.web.app',
   'https://mwa-community-web.firebaseapp.com'
 ];
-function apiHandler({ db, stripe, manageSecret }) {
+function apiHandler({ db, stripe, manageSecret, appCheck }) {
   return async (req, res) => {
     res.set('Cache-Control', 'no-store');
     try {
@@ -384,6 +385,13 @@ function apiHandler({ db, stripe, manageSecret }) {
       if (!ALLOWED_DONATION_ORIGINS.includes(req.get('Origin')))
         throw fault('Open checkout from the MWA website.', 403);
       if (!req.is('application/json')) throw fault('Use JSON.', 415);
+      await requireAppCheck(
+        req,
+        'DONATIONS',
+        'donations.checkout',
+        (status, message) => fault(message, status),
+        appCheck
+      );
       const d = validate(req.body),
         id = req.body.requestId;
       if (!/^[a-f0-9]{8}-[a-f0-9]{4}-4[a-f0-9]{3}-[89ab][a-f0-9]{3}-[a-f0-9]{12}$/.test(id || ''))

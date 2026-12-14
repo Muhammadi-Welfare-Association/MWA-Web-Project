@@ -76,7 +76,14 @@ form.onsubmit = async (event) => {
   try {
     const response = await fetch('/api/donations/checkout', {
       method: 'POST',
-      headers: { 'Content-Type': 'application/json' },
+      headers: {
+        'Content-Type': 'application/json',
+        // Loaded lazily so this file also runs as a classic script in tests.
+        ...(await import('./app-check-headers.js').then(
+          (m) => m.appCheckHeaders(),
+          () => ({})
+        ))
+      },
       body: JSON.stringify({ ...payload, requestId })
     });
     const result = await response.json();

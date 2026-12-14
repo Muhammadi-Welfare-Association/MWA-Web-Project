@@ -10,7 +10,9 @@ const calendar = existsSync(path.join(directory, 'calendar-app/src'))
 export default {
   ...websiteConfig,
   root: calendar,
-  envDir: calendar,
+  // One canonical env folder for the integrated build (Website/.env*); setup-env still writes
+  // Centralised Calendar/.env.local for the standalone Calendar dev server.
+  envDir: directory,
   build: {
     emptyOutDir: true,
     sourcemap: 'hidden',

@@ -5,6 +5,8 @@ import os from 'node:os';
 import path from 'node:path';
 import {
   CANONICAL_PROJECT_ID,
+  buildEnvFileContent,
+  collectOptionalViteFlags,
   parseArgs,
   parseEnvFile,
   redactStatus,
@@ -226,6 +228,78 @@ test('runSetupEnv --env=prod fails closed on demo-mwa or missing App Check key a
       log: () => {}
     });
     assert.equal(prodRes.mode, 'prod');
+  } finally {
+    fs.rmSync(repoRoot, { recursive: true, force: true });
+  }
+});
+
+test('optional VITE_ flags are collected safely; env overrides files; required keys are excluded', () => {
+  const flags = collectOptionalViteFlags(
+    {
+      VITE_MWA_AI_ENABLED: 'true',
+      VITE_FIREBASE_API_KEY: 'not-optional',
+      VITE_BAD: 'line1\nINJECTED=1',
+      NOT_VITE: 'x'
+    },
+    { VITE_MWA_AI_ENABLED: 'false', VITE_EXTRA_FLAG: 'on' }
+  );
+  assert.deepEqual(flags, { VITE_MWA_AI_ENABLED: 'false', VITE_EXTRA_FLAG: 'on' });
+  const content = buildEnvFileContent({}, 'test', flags);
+  assert.match(content, /\nVITE_EXTRA_FLAG=on\nVITE_MWA_AI_ENABLED=false\n/);
+  assert.doesNotMatch(content, /INJECTED/);
+});
+
+test('regenerating .env.local (including --force) preserves VITE_MWA_AI_ENABLED and other optional flags', async () => {
+  const repoRoot = makeTempRepo();
+  try {
+    const run = (argv) =>
+      runSetupEnv({
+        argv: ['--env=test', '--skip-install', '--skip-firebase-cli', ...argv],
+        repoRoot,
+        env: {},
+        fetchRemoteConfig: async () => {
+          throw new Error('no cloud calls in test mode');
+        },
+        log: () => {}
+      });
+    await run([]);
+    const file = path.join(repoRoot, 'Website/.env.local');
+    fs.appendFileSync(
+      file,
+      'VITE_MWA_AI_ENABLED=true\nVITE_MWA_MOBILE_REGISTRATION_ENABLED=true\n'
+    );
+    const logs = [];
+    await runSetupEnv({
+      argv: ['--env=test', '--skip-install', '--skip-firebase-cli', '--force'],
+      repoRoot,
+      env: {},
+      fetchRemoteConfig: async () => ({}),
+      log: (m) => logs.push(m)
+    });
+    for (const target of ['Website/.env.local', 'Centralised Calendar/.env.local']) {
+      const parsed = parseEnvFile(fs.readFileSync(path.join(repoRoot, target), 'utf8'));
+      assert.equal(parsed.VITE_MWA_AI_ENABLED, 'true', target);
+      assert.equal(parsed.VITE_MWA_MOBILE_REGISTRATION_ENABLED, 'true', target);
+      assert.equal(parsed.VITE_FIREBASE_PROJECT_ID, 'demo-mwa', target);
+    }
+    assert.match(logs.join('\n'), /VITE_MWA_AI_ENABLED=true \(optional, preserved\)/);
+  } finally {
+    fs.rmSync(repoRoot, { recursive: true, force: true });
+  }
+});
+
+test('setup-env warns when VITE_MWA_AI_ENABLED is absent', async () => {
+  const repoRoot = makeTempRepo();
+  try {
+    const logs = [];
+    await runSetupEnv({
+      argv: ['--env=test', '--skip-install', '--skip-firebase-cli'],
+      repoRoot,
+      env: {},
+      fetchRemoteConfig: async () => ({}),
+      log: (m) => logs.push(m)
+    });
+    assert.match(logs.join('\n'), /Warning: VITE_MWA_AI_ENABLED is not set/);
   } finally {
     fs.rmSync(repoRoot, { recursive: true, force: true });
   }

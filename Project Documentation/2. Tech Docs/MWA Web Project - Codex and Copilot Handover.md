@@ -3,6 +3,35 @@
 
 # MWA Web Project — Codex / Copilot handover
 
+## App Check Monitor-Mode Rollout & Khadim Build-Flag Guard (Issue #58) — 15 December 2026 (AEDT)
+
+Branch `feature/58-appcheck-rollout-env` → PR into `main`. Plan agreed with the user and recorded on #58. Also fixes why MWA Khadim disappeared from the prelaunch site.
+
+- **Root cause of Khadim disappearing:** `scripts/setup-env.mjs` `buildEnvFileContent` wrote only the 9 required Firebase keys, dropping `VITE_MWA_AI_ENABLED`.
+  - `setup-env` now preserves every optional `VITE_` flag, even with `--force`. Values from the process environment override; unsafe values are skipped. It warns if the Khadim flag is absent.
+  - The flag is documented in `Website/.env.example`.
+  - New `Website/build-env-guard.mjs` (called from `build.mjs`) fails a build for the real project unless the flag is explicitly `true` or `false`; `demo-mwa` CI builds warn.
+  - `calendar.vite.config.js` now reads the Website env folder, so there is one canonical env folder.
+- **App Check, server side:**
+  - `Website/functions/app-check-gate.js` checks enquiry submit, registration submit, the public Niaz POSTs (`eoi`, `eoi-edit`, `consent`, `preferences`, `withdraw`) and donation checkout.
+  - `Centralised Calendar/functions/appCheckGate.js` checks `getPublicEvents`, `checkSlotConflicts` and `getVenueAvailability`.
+  - Settings: `MWA_APPCHECK_{ENQUIRIES,REGISTRATIONS,NIAZ,DONATIONS,CALENDAR_PUBLIC}_MODE` = `off` / `monitor` (default) / `enforce`.
+  - Logs carry only the area, endpoint, mode and outcome. `icalFeed` is deliberately exempt.
+- **App Check, browser side:**
+  - `Website/website/app-check-headers.js` fetches a token lazily at submit time from the shared App Check instance now exported by `Centralised Calendar/src/firebase/firebase.js`. It waits at most 4 s and fails open.
+  - Used by the contact form, the registration submit, the Niaz public POSTs, the donation checkout and Khadim's enquiry and donation flows.
+- **Documentation:** a `Website/README.md` section on the env setup and the rollout settings.
+- **Checks run:**
+  - Root `npm test`: scripts 12, Website 106, Calendar 100, Website functions 247, Calendar functions 203; all pass, 0 fail.
+  - Emulator suites: Calendar 44/44, Website 33/33.
+  - Prettier clean; ESLint 0 errors.
+  - `npm run build` exit 0, and the bundle still contains `mwaAiChat`. A build with `VITE_MWA_AI_ENABLED` blank stopped with the guard error (exit 1).
+  - Not verified: a real reCAPTCHA token from the hosted site, because nothing is deployed.
+- **Not deployed.** Next steps after review:
+  - with approval, deploy the functions (monitor is the default, so no env change is needed) and Hosting to prelaunch;
+  - read the `app-check` logs;
+  - then switch each area to `enforce` with separate approval.
+
 ## Expenses Roadmap Reorganised into 20 Stakeholder-Visible `API + UI` Thin Vertical Slices (Issue #159 / Master Epic #95) — 15 December 2026 (05:32 AEDT)
 
 User-approved after a `/grill-me` alignment session on branch `docs/expenses-vertical-slices-roadmap` (from synced `main` `e56f9c9`, Milestone `#2` — `1 · Expenses v0.1 — Foundation, RBAC & Claimant Evidence (UAT)`). Reorganised all 20 remaining Expenses Management issues (`#69`–`#88`) and Phase/Master Epics (`#89`–`#95`) in-place from backend-first horizontal layers into **20 `API + UI` thin vertical slices (`VS-1`..`VS-20`)** so stakeholders see visible UI progress after every single PR while preserving 100% of Brief v2.2 scope and UAT isolation (`_expensesUat_*` + `MWA · UAT TEST ENVIRONMENT` banner).

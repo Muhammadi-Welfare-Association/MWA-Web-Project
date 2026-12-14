@@ -1,3 +1,4 @@
+import { appCheckHeaders } from './app-check-headers.js';
 import { auth } from '@calendar/firebase/firebase.js';
 export async function registrationApi(path = '', options = {}, admin = false) {
   const headers = { 'Content-Type': 'application/json' };
@@ -5,6 +6,8 @@ export async function registrationApi(path = '', options = {}, admin = false) {
     if (!auth.currentUser) throw Error('Sign in again to open Form Builder.');
     headers.Authorization = 'Bearer ' + (await auth.currentUser.getIdToken());
   }
+  if (!admin && options.method === 'POST' && /\/submit$/.test(path))
+    Object.assign(headers, await appCheckHeaders());
   const response = await fetch('/api/registrations' + path, {
     ...options,
     headers,
