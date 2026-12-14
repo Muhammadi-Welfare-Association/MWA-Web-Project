@@ -271,6 +271,42 @@
   - **Verified live in the browser:** the "MWA Khadim" launcher shows bottom-right and the chat opens. A test question ("What is the address of MWA?") received a server reply naming Kemps Creek, Greater Sydney.
   - Functions, rules and Membership flags unchanged.
   - **Durable follow-up remains (Issue #58):** stop `setup-env.mjs` regeneration from dropping the flag. Until then, every Hosting build must keep `VITE_MWA_AI_ENABLED=true` in `.env.local`.
+- **15 Dec — Hosted test window 4 (synthetic application payment and synthetic renewal, Stripe TEST, prelaunch only, user-approved under D02).**
+  - **Opened:**
+    - The functions env was baseline plus the gateway/mobile password flags, `MWA_MEMBERSHIP_STRIPE_ENABLED`, prelaunch test activation (allowlist = synthetic member C only), renewals, renewal payments and fee config. All 28 `mwa-website` functions were deployed.
+    - Hosting was built with `VITE_MWA_AI_ENABLED=true` and, temporarily, `VITE_MWA_MOBILE_REGISTRATION_ENABLED=true`.
+    - A temporary Firebase test phone number was added for synthetic applicant C.
+  - **Synthetic C admission (Super Admin first-run exception):**
+    - C registered with the test phone and completed the profile (Synthetic Applicant-C).
+    - The ordinary application was nominated by the synthetic referees SYN-T001 and SYN-T002.
+    - An officer recorded the Secretary meeting (2026-12-15), verified both referees and approved C as `SYN-C001`, giving "approved pending payment".
+  - **Application payment:**
+    - The fixture (48 h) and the permit (3 h) were created with `scripts/membership-test-fixture.mjs` (dry run first, approvedBy `mwa-infra-op-1`).
+    - The user paid A$140 with Stripe's test card in a Sandbox checkout.
+    - Webhook → worker → `activated`. The membership is `active/verified` with the `syntheticTestActivation` marker (testOnly). No review flag; the exception count is unchanged.
+  - **Renewal:**
+    - Temporarily recorded the 2027 fee version (A$140, opening **365** days, approval reference marked TEMPORARY). This is the user-approved change.
+    - The officer preview for SYN-A001 was refused ("Review current-year financial evidence…"), as expected because of A's window-3 flag. SYN-C001's preview showed 2027-07-01 to 2028-06-30, A$140, no joining fee.
+    - Issued the bill. Period `2e8afba0…` carries `syntheticTestBilling` (C's fixture, testOnly).
+    - The renewal checkout `rn_2e8afba0…` got a renewal-target permit. The user paid with the test card, and the result was `settled`:
+      - exactly 1 allocation on the renewal period;
+      - both periods `verified` A$140 with no `financialReviewRequired`;
+      - the membership's current period is unchanged (2026–27);
+      - the payment exception count is still 2 (window 3's, no new ones).
+    - My MWA showed SYN-C001 active with the "financial eligibility not confirmed" wording, as designed for test-payment-only members.
+    - **Restored the 2027 fee version to 90 days** (version `9ce593b1`, A$140), with its own approval reference.
+  - **Closed:**
+    - Revoked both permits (`e802fdc2…`, `25548dab…`) and C's fixture (`3e5b1a4a…`); all are `active:false`.
+    - The functions env is byte-identical to the baseline again; `mwa-website` was redeployed.
+    - `.env.local` was restored (Khadim's flag kept, mobile registration flag removed); Hosting was rebuilt and redeployed.
+    - The temporary test phone was removed (the pre-existing test number is kept) and the local code file was deleted.
+    - Deployment verification results are in the next entry.
+  - **Not covered:**
+    - Reinstatement remains infeasible on hosted without back-dated history (see PR #157 notes).
+    - The orphan event `evt_mwa_w3_unknown` stays pending, inert while Stripe is disabled.
+    - A's window-3 flags still await the MWA-V2-063/D21 adjudication workflow.
+  - **New UI request (not started):** show the eligibility-badge explanations as a hover popup block instead of the current inline "About eligibility" disclosure. It needs a GitHub issue and grilling before implementation.
+  - **Close-down verified:** `firebase deploy --only functions:mwa-website`: 28 successful updates, Deploy complete. `npm run build` exit 0; `firebase deploy --only hosting:website`: Deploy complete (built from `feature/123-membership-completion` at `24addbf`). A POST to `/api/membership/stripe-webhook` returns **503**. The live bundle contains `mwaAiChat`, and the "Ask MWA Khadim for help" launcher appears on the home page.
 
 ### Audit publication and main-history reconciliation — 14 December 2026
 
