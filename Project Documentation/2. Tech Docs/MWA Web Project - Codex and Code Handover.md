@@ -35,6 +35,10 @@
   - On Windows that failed with "Firebase CLI query (apps:list) failed", even though `firebase apps:list` worked when run directly. Cause: `runFirebaseJsonCommand` in `scripts/setup-env.mjs` passed a quoted command to `cmd.exe /s /c`, and Node escaped the quotes as `\"`.
   - Fix: `windowsVerbatimArguments: true` on both `cmd.exe` calls, plus an outer quote pair for `/s`. This tooling runs only locally and is not deployed.
   - Checks: `scripts/setup-env.test.mjs` 6/6 passed, Prettier passed, eslint 0 errors (one existing unused-import warning). `setup-env --env=prod` then wrote both `.env.local` files: Firebase web/App Check keys from app `central-cal`, values redacted, and no `VITE_MWA_*` flag (all off).
+- **Stage 2 attempted from `d399131`; it failed with nothing changed.** `firebase deploy --only functions:mwa-website --non-interactive` loaded the `.env` file, packaged and uploaded the source, then stopped. While "ensuring 178942309467-compute@… access to secret MWA_MEMBERSHIP_STRIPE_SECRET_KEY", it got HTTP 403 `secretmanager.secrets.setIamPolicy` denied: the Firebase CLI identity has only `secretmanager.viewer`. Checked afterwards: still 56 functions, all with their 13 December 20:38–20:42 UTC update times. No function was created or updated.
+  - Both Membership Stripe secrets have an empty IAM policy. The existing pattern, for example `STRIPE_SANDBOX_SECRET_KEY`, is `roles/secretmanager.secretAccessor` for the shared runtime `178942309467-compute@developer.gserviceaccount.com` on that secret only. The CLI would have added this binding itself if allowed.
+  - **Blocker:** this needs a user-approved IAM grant. Either (a) an admin grants `roles/secretmanager.secretAccessor` on those two secrets only to `178942309467-compute@…`, then Stage 2 is rerun unchanged; or (b) a different arrangement. Not done.
+  - Consequence to note: on the shared runtime, every function running as that account can read these Membership test secrets. This matches how the donation sandbox secrets already work.
 
 ### Audit publication and main-history reconciliation — 14 December 2026
 
