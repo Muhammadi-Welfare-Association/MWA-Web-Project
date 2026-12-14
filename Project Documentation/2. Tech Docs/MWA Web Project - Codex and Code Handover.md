@@ -307,6 +307,26 @@
     - A's window-3 flags still await the MWA-V2-063/D21 adjudication workflow.
   - **New UI request (not started):** show the eligibility-badge explanations as a hover popup block instead of the current inline "About eligibility" disclosure. It needs a GitHub issue and grilling before implementation.
   - **Close-down verified:** `firebase deploy --only functions:mwa-website`: 28 successful updates, Deploy complete. `npm run build` exit 0; `firebase deploy --only hosting:website`: Deploy complete (built from `feature/123-membership-completion` at `24addbf`). A POST to `/api/membership/stripe-webhook` returns **503**. The live bundle contains `mwaAiChat`, and the "Ask MWA Khadim for help" launcher appears on the home page.
+- **15 Dec — Issue #163: eligibility badge details as a hover/tap popup (branch `feature/163-eligibility-badge-popups`, PR into `feature/123-membership-completion`).**
+  - **Decisions agreed with the user** (recorded on #163):
+    - PC: hover or keyboard focus opens the popup. Mobile: tap opens it. Escape or an outside tap closes it, and one popup is open at a time.
+    - The popup shows only eligibility and the time remaining, or a short reason when there is no countdown. The greyed-out shield signals the status.
+    - The "About eligibility" disclosure, the earliest date, the rule text, the reviewed time, the native `title` tooltip and the officers' inline reason are removed.
+    - Officers use the same popup.
+  - **Files:**
+    - `Website/website/MembershipEligibility.jsx`:
+      - each badge is a `button` with `aria-expanded` and `aria-describedby`, plus a `role="tooltip"` popup;
+      - new exported `badgeDetail()`;
+      - first, middle and last popups align start, centre and end.
+    - `Website/website/membership.css`: trigger reset (so Admin button styles don't leak), popup and arrow styles, removed `.membership-badge-reason` and `.membership-eligibility-about`.
+    - `Website/website/my-mwa-render.test.mjs`: assertions for the new text, popup wiring, and the removed disclosure and date.
+  - **Checks run:**
+    - Website `npm test`: 119 pass, 2 skipped. Admin Team owner/read-only render: 2/2. ESLint and Prettier (JS) clean. `npm run build` exit 0.
+    - Browser check on a local test page (member and Admin-styled officer views):
+      - desktop hover opens and closes each popup;
+      - at 375 px, touch taps open and toggle closed, an outside tap and Escape close, one popup is open at a time, all popups stay in the viewport and there is no horizontal scroll;
+      - real Tab key presses open the focused badge's popup (`aria-expanded=true`) and Escape closes it.
+  - **Not deployed.** The Hosting build on prelaunch is unchanged until the PR is reviewed and a deploy is approved.
 
 ### Audit publication and main-history reconciliation — 14 December 2026
 

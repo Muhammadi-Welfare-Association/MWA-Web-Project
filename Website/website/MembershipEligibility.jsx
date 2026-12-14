@@ -1,4 +1,4 @@
-import React, { useEffect, useState } from 'react';
+import React, { useEffect, useId, useRef, useState } from 'react';
 import { Check, Landmark, Shield, Users, Vote } from 'lucide-react';
 const titles = {
   voting: 'Eligible to vote',
@@ -36,8 +36,42 @@ const reasons = {
   'not-an-admitted-member': 'Approved current membership is required.',
   'review-required': 'Eligibility needs a verified review.'
 };
+// Popup text: eligibility plus time remaining; a short reason only when no countdown applies.
+export function badgeDetail(value) {
+  const state = ['eligible', 'not_eligible', 'not_yet_eligible', 'review_required'].includes(
+    value?.status
+  )
+    ? value.status
+    : 'review_required';
+  if (state === 'eligible') return { state, text: 'Eligible.' };
+  const r = value?.tenureRemaining,
+    remaining =
+      state === 'not_yet_eligible' &&
+      r &&
+      Number.isInteger(r.months) &&
+      Number.isInteger(r.days) &&
+      r.months >= 0 &&
+      r.days >= 0 &&
+      r.months + r.days > 0
+        ? [
+            r.months ? `${r.months} month${r.months === 1 ? '' : 's'}` : '',
+            r.days ? `${r.days} day${r.days === 1 ? '' : 's'}` : ''
+          ]
+            .filter(Boolean)
+            .join(' ') + ' remaining.'
+        : '';
+  return {
+    state,
+    text:
+      stateText[state] + '. ' + (remaining || reasons[value?.reason] || 'Eligibility needs review.')
+  };
+}
 export default function MembershipEligibility({ data, onRefresh, viewer = 'member' }) {
-  const [expired, setExpired] = useState(false);
+  const [expired, setExpired] = useState(false),
+    [open, setOpen] = useState(null),
+    pointer = useRef(''),
+    listRef = useRef(null),
+    baseId = useId();
   useEffect(() => {
     setExpired(false);
     let timer;
@@ -53,99 +87,93 @@ export default function MembershipEligibility({ data, onRefresh, viewer = 'membe
       document.removeEventListener('visibilitychange', check);
     };
   }, [data?.validUntil, data?.refreshAfter, onRefresh]);
-  const entries = Object.entries(titles),
-    countdown = (value) => {
-      const r = value?.tenureRemaining;
-      if (
-        !r ||
-        !Number.isInteger(r.months) ||
-        !Number.isInteger(r.days) ||
-        r.months < 0 ||
-        r.days < 0
-      )
-        return null;
-      return [
-        r.months ? `${r.months} month${r.months === 1 ? '' : 's'}` : '',
-        r.days ? `${r.days} day${r.days === 1 ? '' : 's'}` : ''
-      ]
-        .filter(Boolean)
-        .join(' ');
+  useEffect(() => {
+    if (!open) return undefined;
+    const outside = (e) => {
+        if (!listRef.current?.contains(e.target)) setOpen(null);
+      },
+      escape = (e) => {
+        if (e.key === 'Escape') setOpen(null);
+      };
+    document.addEventListener('pointerdown', outside);
+    document.addEventListener('keydown', escape);
+    return () => {
+      document.removeEventListener('pointerdown', outside);
+      document.removeEventListener('keydown', escape);
     };
+  }, [open]);
+  const entries = Object.keys(titles);
   return (
     <section
       className="membership-eligibility"
       aria-label={viewer === 'officer' ? 'Member eligibility' : 'Your membership eligibility'}
     >
       <h3>{viewer === 'officer' ? 'Member eligibility' : 'Your eligibility'}</h3>
-      <ul className="membership-eligibility-badges">
-        {entries.map(([key, title]) => {
+      <ul className="membership-eligibility-badges" ref={listRef}>
+        {entries.map((key, index) => {
           const value =
               expired || !data
                 ? { status: 'review_required', reason: 'review-required' }
                 : data[key] || { status: 'review_required', reason: 'review-required' },
-            state = ['eligible', 'not_eligible', 'not_yet_eligible', 'review_required'].includes(
-              value.status
-            )
-              ? value.status
-              : 'review_required',
+            { state, text } = badgeDetail(value),
             [label, Icon] = badges[key],
-            detail =
-              state === 'eligible'
-                ? title + '.'
-                : [
-                    stateText[state] + '.',
-                    state === 'not_yet_eligible' && countdown(value)
-                      ? countdown(value) +
-                        ' remaining to meet the ' +
-                        (key === 'officeHolding' ? 'office-holding' : 'voting') +
-                        ' tenure requirement.'
-                      : '',
-                    reasons[value.reason] || 'Eligibility needs review.',
-                    value.eligibleFrom ? 'Earliest date: ' + value.eligibleFrom + '.' : ''
-                  ]
-                    .filter(Boolean)
-                    .join(' ');
+            popupId = `${baseId}-${key}`,
+            isOpen = open === key;
           return (
-            <li key={key} className="membership-badge-item" data-state={state} title={detail}>
-              <span className="membership-shield" aria-hidden="true">
-                <Shield className="membership-shield-shape" size={64} strokeWidth={1.5} />
-                <Icon className="membership-shield-icon" size={24} strokeWidth={2} />
-                {state === 'eligible' && (
-                  <span className="membership-shield-tick">
-                    <Check size={12} strokeWidth={3} />
-                  </span>
-                )}
-              </span>
-              <span className="membership-badge-title">{label}</span>
-              <span className="visually-hidden">
-                {label}: {detail}
-              </span>
-              {viewer === 'officer' && state !== 'eligible' && (
-                <span className="membership-badge-reason">{detail}</span>
-              )}
+            <li
+              key={key}
+              className="membership-badge-item"
+              data-state={state}
+              data-align={index === 0 ? 'start' : index === entries.length - 1 ? 'end' : 'center'}
+              onPointerEnter={(e) => {
+                if (e.pointerType === 'mouse') setOpen(key);
+              }}
+              onPointerLeave={(e) => {
+                if (e.pointerType === 'mouse') setOpen((v) => (v === key ? null : v));
+              }}
+            >
+              <button
+                type="button"
+                className="membership-badge-trigger"
+                aria-expanded={isOpen}
+                aria-describedby={popupId}
+                onPointerDown={(e) => {
+                  pointer.current = e.pointerType;
+                }}
+                onFocus={() => {
+                  // Keyboard focus opens; pointer-initiated focus is handled by click.
+                  if (!pointer.current) setOpen(key);
+                }}
+                onBlur={(e) => {
+                  if (!e.currentTarget.parentElement?.contains(e.relatedTarget))
+                    setOpen((v) => (v === key ? null : v));
+                }}
+                onClick={() => {
+                  const kind = pointer.current;
+                  pointer.current = '';
+                  // Touch/pen taps toggle; a mouse click keeps the hover popup open.
+                  setOpen((v) => (kind && kind !== 'mouse' && v === key ? null : key));
+                }}
+              >
+                <span className="membership-shield" aria-hidden="true">
+                  <Shield className="membership-shield-shape" size={64} strokeWidth={1.5} />
+                  <Icon className="membership-shield-icon" size={24} strokeWidth={2} />
+                  {state === 'eligible' && (
+                    <span className="membership-shield-tick">
+                      <Check size={12} strokeWidth={3} />
+                    </span>
+                  )}
+                </span>
+                <span className="membership-badge-title">{label}</span>
+              </button>
+              <div id={popupId} role="tooltip" className="membership-badge-popup" hidden={!isOpen}>
+                <strong>{label}</strong>
+                <span>{text}</span>
+              </div>
             </li>
           );
         })}
       </ul>
-      <details className="membership-eligibility-about">
-        <summary>About eligibility</summary>
-        <p>
-          AGM/general-meeting and EC-election voting use the same 12-month and all-dues-paid rule.
-          Office eligibility requires two consecutive years in good standing and financial
-          membership.
-        </p>
-        {data?.reviewedAt && (
-          <p>
-            Reviewed:{' '}
-            {new Date(data.reviewedAt).toLocaleString('en-AU', { timeZone: 'Australia/Sydney' })}{' '}
-            (Sydney).
-          </p>
-        )}
-        <p>
-          These badges report membership criteria as at the latest check. Election, nomination and
-          office-appointment checks still apply; eligibility must be checked on the relevant date.
-        </p>
-      </details>
       {expired && (
         <p role="status">The eligibility review has expired. Refresh your membership status.</p>
       )}
