@@ -145,7 +145,7 @@ Taken from the source difference between this branch and `main` `028d110`. Nothi
 - **Rules, indexes and Hosting:** `Centralised Calendar/firestore.rules` (+79 lines of private-collection denies and owner rules) and `firestore.indexes.json` (+9 lines) must be deployed before the functions that rely on them. `Website/firebase.json` adds 19 `/api/membership/**` and `/api/my-mwa/**` rewrites to the functions above. A Hosting release before those functions exist would route those paths to missing services.
 - **Order of a later approved slice:** confirm the target project and capture rollback artifacts; create the secrets and the dedicated identity; deploy rules and indexes; deploy the reviewed functions with flags off; deploy Hosting; enable only the flags for one case; record the synthetic fixture inventory; run the case; then turn the flags off again.
 
-#### First hosted deployment from the branch — runbook (user-approved 13 December 2026, not yet run)
+#### First hosted deployment from the branch — runbook (user-approved 13 December 2026; executed 14 December 2026, see the handover stage log)
 
 The user approved deploying this unmerged branch to `project-7a4fb531-414f-4ade-88e`. Their reason: the whole site is still a tester-only pre-launch site. Everything is deployed with **every Membership/community flag off**; enabling any acceptance case is a separate step. Run these steps from the machine that holds the Firebase/Google Cloud credentials, in a clean checkout of `feature/123-membership-completion` at its latest pushed commit. Stop at the first unexpected result. **Never** add `--force`: without it Firebase refuses to delete live functions or indexes missing from this branch instead of silently removing them.
 
@@ -157,7 +157,7 @@ The user approved deploying this unmerged branch to `project-7a4fb531-414f-4ade-
 1. **Rules and indexes** (from `Centralised Calendar`): `firebase deploy --only firestore:rules,firestore:indexes --project project-7a4fb531-414f-4ade-88e`.
    - This removes the competition branch's rule blocks, which were all `allow read, write: if false`. With no catch-all rule, those collections stay denied by default.
    - Two competition indexes (`ballots`, `competitionNotificationOutbox`) are absent locally and are kept, because there is no `--force`.
-2. **Website functions** (from `Website`): `npm run setup-env:prod`, then `firebase deploy --only functions:mwa-website --project project-7a4fb531-414f-4ade-88e`. This deploys the existing 16 plus 11 new functions. Both Membership Stripe secrets now exist. Flags off keep the new APIs disabled and the schedulers inert.
+2. **Website functions** (from `Website`): `npm run setup-env -- --env=prod` (`setup-env:prod` exists only at the repository root), then `firebase deploy --only functions:mwa-website --project project-7a4fb531-414f-4ade-88e`. This deploys the existing 16 plus 12 new functions; the 12th, `membershipPaymentWorker`, is a 2-minute Stripe event worker that is inert while `MWA_MEMBERSHIP_STRIPE_ENABLED` is off. The deployer needs Secret Manager `setIamPolicy` on the two Membership secrets, or an admin must first grant the runtime account `roles/secretmanager.secretAccessor` on those two secrets (done 14 December 2026). Both Membership Stripe secrets now exist. Flags off keep the new APIs disabled and the schedulers inert.
 3. **Calendar functions** (from `Centralised Calendar`): `firebase deploy --only functions --project project-7a4fb531-414f-4ade-88e`. This also ships `main`'s Issue `#54` callable-origin and `updateBooking` validation changes. They were merged to `main` but recorded as not yet deployed.
 4. **Hosting** (from `Website`): `npm run build`, then `firebase deploy --only hosting:website --project project-7a4fb531-414f-4ade-88e`. This adds the `/api/membership/**` and `/api/my-mwa/**` rewrites and the Membership UI. Client `VITE_MWA_*` flags stay off.
 5. **Read-only verification:**
@@ -166,6 +166,40 @@ The user approved deploying this unmerged branch to `project-7a4fb531-414f-4ade-
    - The home page, `/calendar/` and `/admin-login` return HTTP 200.
    - `POST /api/membership/stripe-webhook` without a signature returns 503 while `MWA_MEMBERSHIP_STRIPE_ENABLED` is off.
    - Record the results, Hosting release ID and function revisions in the handover.
+
+#### Synthetic fixture operator tool
+
+`scripts/membership-test-fixture.mjs` writes the private evidence described in "Synthetic payment activation controls". It uses Application Default Credentials. It accepts only `--project project-7a4fb531-414f-4ade-88e`, or that project ID against a loopback Firestore emulator.
+
+- **Dry run by default:** it prints a redacted plan (IDs and windows only, never profile or contact values) and writes only with `--commit`.
+- **`fixture`:** reads the current person, account link, owner and membership, checks the same bindings as the server guard, and creates `_membershipTestFixtures/{fixtureId}`. The window is at most 7 days. It never overwrites; a changed identity needs a new reviewed fixture.
+- **`permit`:** binds to the persisted **open** test-mode checkout (pay only after this step) and its exact application, renewal or reinstatement source. It creates the permit and its immutable history snapshot in one transaction. The window is at most 24 hours and never beyond the fixture.
+- **`revoke`:** sets `active:false` on a fixture or permit head only; the history snapshot is unchanged. **`show`** prints a redacted fixture.
+- **Tests:** `scripts/membership-test-fixture.test.mjs` checks that the written evidence passes `membership-test-activation.check()`, that an unapproved account is refused, and that duplicates, unsafe windows, non-open or non-test checkouts, wrong bindings, revocation and identity changes all hold. A local emulator rehearsal also passed.
+
+`approvedBy` records a pseudonymous operator ID, such as `mwa-infra-op-1`, not a name or email. The operator approves the fixture inventory before any `--commit`.
+
+#### Hosted synthetic payment-activation smoke test — draft plan (14 December 2026, awaiting user approval)
+
+Goal: on the canonical pre-launch project, prove MWA-V2-064/066 for the ordinary-application target. An approved synthetic applicant's Stripe test payment must activate exactly once, and an unapproved synthetic account must not activate. All records are synthetic and clearly named. Live payments, real imports and member notifications stay off throughout.
+
+1. **Inventory and approval.** Record the synthetic identities in the handover before creating them: applicant A (approved), applicant B (unapproved control) and two synthetic referee members R1 and R2. Record the operator ID and the flag window. Nothing is created until the user approves this inventory.
+2. **Referees.** `memberships/{id}` must be `approved` or `active`, with verified admission evidence, before a person can be a referee (`membership-review.js`). The database has none.
+   - **Recommended:** certify R1 and R2 through the reviewed historical-import path, using a two-row synthetic workbook with import staging, commit and historical admission enabled only for that step.
+   - **Alternative:** operator-seeded referee records. This is not recommended because it bypasses the reviewed flow.
+3. **Applicant accounts.** A and B register through My MWA. That needs the gateway and mobile/email flags, `MWA_FIREBASE_WEB_API_KEY`, and the client registration flag, which means a Hosting rebuild.
+   - **Recommended:** two Firebase fictional test phone numbers. This is a Firebase Auth setting change; no SMS is sent.
+   - **Alternative:** approved test email inboxes.
+4. **Officer steps.** For the first run, the owner Super Admin performs the Secretary meeting, the two referee verifications and EC approval, using its documented exception. Separate synthetic officers and the role-separation tests belong to later H items.
+5. **Flags for the payment window only.** `MWA_MEMBERSHIP_STRIPE_ENABLED=true` (mode stays test); `MWA_MEMBERSHIP_PRELAUNCH_TEST_ACTIVATION_ENABLED=true`; `..._PROJECT` set to the canonical ID; `..._UIDS=["<uid of A>"]`. Apply by redeploying `mwa-website` with the edited `.env`.
+6. **Sequence:**
+   - Run `fixture` for A (dry run, then `--commit` after operator approval).
+   - A opens an unpaid checkout.
+   - Run `permit --application <key>` (dry run, then `--commit`).
+   - Pay with a Stripe test card.
+   - Verify the webhook, a single activation (`syntheticTestActivation` set, `test-payment-only` projection) and that a replayed webhook adds nothing.
+   - For B, open a checkout and pay with a test card. B is not on the UID allowlist and has no fixture, so it must be held, not activated.
+7. **Close down.** Revoke the permit and fixture heads, restore the `.env` (all flags off) and redeploy. Record checkouts, results and any held payment. Synthetic records stay classified as test-only; cleanup is a separately reviewed step.
 
 | Gate | Pre-launch evidence required before release |
 | --- | --- |

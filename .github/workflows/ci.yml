@@ -212,6 +212,7 @@ jobs:
         run: |
           npm --prefix Website/functions test
           npm --prefix "Centralised Calendar/functions" test
+          node --test scripts/membership-test-fixture.test.mjs
 
       - name: Centralised Calendar Firestore Rules & Emulator suites
         run: npm --prefix "Centralised Calendar/functions" run test:emulator

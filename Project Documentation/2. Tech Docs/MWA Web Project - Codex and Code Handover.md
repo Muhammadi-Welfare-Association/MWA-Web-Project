@@ -69,6 +69,19 @@
   - Fixture/permit/history writes. No operator tooling exists in the repository; only `identityHash`/ID builders in `membership-test-activation.js`. The documented rule requires an independently approved infrastructure operator to review the fixture inventory.
   - A Stripe test-card checkout in a browser.
 - **Next unfinished checklist item:** MWA-V2-002 hosted proof, then MWA-V2-004 and MWA-V2-005, then the smoke-test plan for MWA-V2-064/065/066.
+- **Operator tool and draft smoke-test plan (14 December 2026; code on Issue #123).** The user approved writing the fixture/permit operator script and drafting the synthetic test plan before any account is created or flag is turned on.
+  - **New:** `scripts/membership-test-fixture.mjs` with commands `fixture`, `permit`, `revoke` and `show`. It is a dry run unless `--commit` is given, never overwrites, accepts only the canonical project or a loopback emulator, and prints redacted output.
+  - **New:** `scripts/membership-test-fixture.test.mjs`, with 4 tests. It proves the written evidence passes the real `membership-test-activation.check()`, that an unapproved account is refused, and that duplicates, unsafe windows, non-open/live checkouts, wrong source bindings, revocation and identity changes are held.
+  - Added to root `npm test` and to the CI Cloud Functions job.
+  - **Local emulator rehearsal (no live data):** `firebase emulators:exec --only firestore`, using the canonical project ID against the local emulator. The fixture and permit were written, `check()` accepted them, and a duplicate permit was refused.
+  - **Other checks:** `scripts` tests 13/13 passed; `format:check` passed; eslint 0 problems on the new files; `git diff --check` passed. The CLI refuses another project.
+  - **`Website/MEMBERSHIP.md`:** runbook Stage 2 corrected (command, 12 functions, secret access); added "Synthetic fixture operator tool" and "Hosted synthetic payment-activation smoke test — draft plan".
+  - The plan found extra prerequisites. Referees must be existing approved/active members with verified admission evidence, and the database has none; recommended: certify two synthetic referees through the historical-import path. The password gateway also needs `MWA_FIREBASE_WEB_API_KEY`, which the runbook did not set.
+- **MWA-V2-002 hosted evidence added; still open.**
+  - #55 CORS: `OPTIONS /api/content` from the site origin returns 204 with matching `Access-Control-Allow-Origin`; from `https://evil.example` and the emulator origin `http://localhost:5174` it returns 403 with no allow-origin header.
+  - #56: the live `/assets/index-CE_0Ls3O.js` and `/calendar-app/assets/index-CXkfmOI3.js` contain `sessionStorage.clear()`; the website bundle contains the `donation_cancelled` return-parameter cleanup.
+  - #57: `GET /api/donations/status` with a synthetic ID, with or without a token, returns 400.
+  - Remaining for 002: one sandbox donation run end to end to prove the fulfilment lease.
 
 ### Audit publication and main-history reconciliation — 14 December 2026
 
