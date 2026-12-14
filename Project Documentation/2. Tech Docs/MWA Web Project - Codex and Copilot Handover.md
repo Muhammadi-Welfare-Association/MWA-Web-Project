@@ -3,6 +3,24 @@
 
 # MWA Web Project — Codex / Copilot handover
 
+## Opt-In Local Firebase Emulator Dev Mode & Seeded Test Personas (Issue #153) — 14 December 2026 (18:05 AEDT)
+
+User-approved after a 3-decision `/grill-me` session on branch `chore/local-firebase-emulator-dev-mode` (from synced `main` `83bdf94`, Milestone `#5` — `4 · Queued Next (P1) — Security Hardening & Core UX/CLS`). Enables interactive local browser sign-in on `/admin-login` and `/expenses/` without adding `localhost` to production Firebase Auth Authorized domains or deploying to live Firebase.
+
+- **Affected files:**
+  - `Centralised Calendar/src/firebase/emulatorConfig.mjs` & `Centralised Calendar/src/firebase/firebase.js`: Double-gated emulator connections (`auth: 9099`, `firestore: 8080`, `functions: 5001` on `127.0.0.1`) behind `import.meta.env.DEV && VITE_USE_FIREBASE_EMULATORS === 'true'` (skipping App Check in emulator mode and dead-code-eliminating the emulator branch from production builds).
+  - `scripts/seed-local-emulators.mjs`: Local-only seed script (strictly refusing any non-`127.0.0.1`/non-`localhost` host) seeding 4 deterministic test personas into Auth + Firestore Emulators (`admin@muhammadiwelfare.org.au` Super Admin, `treasurer.local@mwa.test` Treasurer, `volunteer.local@mwa.test` Active Volunteer in `_expensesUat_access`, and `suspended.local@mwa.test` Suspended Volunteer).
+  - `package.json`: Added `dev:emulators`, `seed:emulators`, and `dev:local` convenience scripts and wired `scripts/seed-local-emulators.test.mjs` into `lint:syntax` and `test`.
+  - `Centralised Calendar/src/firebase/emulatorConfig.test.mjs` & `scripts/seed-local-emulators.test.mjs`: Added unit tests verifying production-stripping emulator guards and localhost-only seed safety.
+- **Verification:**
+  - `npm run format:check`, `npm run lint` (`0` errors), `npm run lint:syntax`: passed.
+  - `node --test scripts/setup-env.test.mjs scripts/seed-local-emulators.test.mjs`: **8 tests, 8 passed, 0 failed**.
+  - `npm --prefix "Centralised Calendar" test`: **100 tests, 100 passed, 0 failed** (incl. Admin Team owner/read-only render check).
+  - `npm --prefix Website test`: **103 tests, 101 passed, 0 failed** (`2` emulator-only skipped).
+  - `npm --prefix Website run build`: passed (production bundle strips emulator branch via `import.meta.env.DEV`).
+- **Git & Deployment status:** Opening PR on `chore/local-firebase-emulator-dev-mode` closing `#153` (with matching labels & Milestone `#5`) and squash-merging into `main` once all 5 CI/CodeQL checks pass; **zero live Firebase deployments executed**.
+- **Next step:** Test `#67` locally via `npm run dev:emulators`, `npm run seed:emulators`, and `npm run dev:local`, then proceed to **Issue `#68`** (`[P0][Expenses E1-2]`) via `/grill-me`.
+
 ## Expenses-Scoped 6-Role Capability RBAC, Volunteer Claimant Eligibility & Session Bridge (Issue #67 / Epic #89 / Master Epic #95) — 14 December 2026 (17:40 AEDT)
 
 User-approved after a 4-decision `/grill-me` session on branch `feature/67-expenses-rbac-session-bridge` (from synced `main` `7c8fb16`, Milestone `#2` — `1 · Expenses v0.1 — Foundation, RBAC & Claimant Evidence (UAT)`). Decisions: store Expenses roles, `portfolioIds`, and active-volunteer claimant eligibility in a single unified server-only collection keyed by normalized email and UAT-namespaced via `expensesNamespace.js` (`_expensesUat_access/{email}` -> `expenseAccess/{email}` at cutover); enforce fail-closed least privilege (`OWNER_EMAIL` receives `super_admin` technical/settings/roles/backup capabilities only — hard-barred `403` from approvals, payments, and unmasked Bank Transfer Statements unless explicitly holding `treasurer`/`president`/`secretary`, still enforcing anti-self-approval; other `adminAllowlist` users receive zero financial capabilities until explicitly assigned an Expenses role; `super_admin` and `treasurer` manage roles with anti-self-escalation); wire `isExpenseClaimant` (Google-only verified auth + `#55` `sessionAllowed` guardrails + 30s re-sync) into `syncAdminAccess` and `AuthContext.jsx`, explicitly blocking `/admin-login` modules for non-admin claimants while mounting a lightweight UAT-badged `/expenses/` sign-in shell (keeping `adminModules.json` `"expenses": { "live": false }` untouched); add server-only `firestore.rules` denies via `firestore-rules-author`; open PR under `abulhasanlakhani` referencing `Closes #67` + Milestone `#2` + `#67`'s 7 labels, squash-merge once all 5 CI/CodeQL checks pass, and hold all live Firebase deployments.
@@ -25,7 +43,7 @@ User-approved after a 4-decision `/grill-me` session on branch `feature/67-expen
   - `npm --prefix Website test`: **103 tests, 101 passed, 0 failed** (`2` emulator-only skipped, incl. Admin Team owner/read-only & `ExpensesEntry`/`AdminEntry` SSR render checks).
   - `npm --prefix "Centralised Calendar" test`: **99 tests, 99 passed, 0 failed** (incl. Admin Team owner/read-only render check).
   - `npm --prefix Website run build`: passed (`ExpensesEntry-BBylEall.js` `2.72 kB` / `1.01 kB` gzip; `index-qW7VIsrI.js` `65.67 kB` / `22.75 kB` gzip; embedded Calendar `index-D_0jOGzF.js` `200.71 kB` / `61.41 kB` gzip).
-- **Git & Deployment status:** Opening PR on `feature/67-expenses-rbac-session-bridge` referencing `Closes #67` (with `#67`'s 7 labels & Milestone `#2`) and squash-merging into `main` once all 5 GitHub Actions & CodeQL checks pass. **Zero live Firebase deployments executed** (held per user decision). Note: while `dev-mwasyd` remains shadow-flagged by GitHub, `#67` will need manual closing once GitHub Support unflags `dev-mwasyd`.
+- **Git & Deployment status:** All 5 GitHub Actions & CodeQL checks passed green on PR `#152` (`Hygiene & Production Build` 39s, `Frontend Unit & SSR Render Tests` 49s, `Cloud Functions & Firestore Emulator Tests` 1m16s, `CodeQL (JavaScript)` 1m11s, and `CodeQL` 2s). PR `#152` (with `#67`'s 7 labels & Milestone `#2`) squash-merged into `main` as `83bdf94`, remote and local `feature/67-expenses-rbac-session-bridge` deleted, and local checkout synced to `main` (`83bdf94`). **Zero live Firebase deployments executed** (held per user decision). Note: while `dev-mwasyd` remains shadow-flagged by GitHub, `#67` will need manual closing once GitHub Support unflags `dev-mwasyd`.
 - **Next step:** Proceed to **Issue `#68`** (`[P0][Expenses E1-2]` Canonical Firestore schema, composite indexes, UAT namespace router, `firestore.rules` & `financeAudit`) via `/grill-me`.
 
 ## Live Batched Production Deployment Verified for `#54`–`#57` (Phase 1 `P1` Security Hardening Complete) — 14 December 2026 (07:45 AEDT)
