@@ -184,8 +184,9 @@ test('eligibility tags and tenure countdowns appear only for verified member vie
     benefits: []
   });
   assert.match(member, /3 months remaining/);
-  assert.match(member, /Not yet eligible to vote in EC elections/);
-  assert.match(member, /Eligible to hold office · review required/);
+  assert.match(member, /EC Election Vote: Not yet eligible\./);
+  assert.match(member, /Hold Office: Review required\./);
+  assert.match(member, /data-state="not_yet_eligible"/);
   assert.match(member, /2027-03-12/);
   const outsider = render({
     kind: 'non-member',
@@ -193,7 +194,7 @@ test('eligibility tags and tenure countdowns appear only for verified member vie
     action: 'apply',
     governance
   });
-  assert.doesNotMatch(outsider, /3 months remaining|Your eligibility|Eligible to hold office/);
+  assert.doesNotMatch(outsider, /3 months remaining|Your eligibility|Hold Office/);
 });
 
 test('renewal forecasts are member-only and cannot display a joining charge or payment control', () => {

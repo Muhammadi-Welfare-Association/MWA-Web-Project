@@ -1,8 +1,21 @@
 import React, { useEffect, useState } from 'react';
+import { Check, Landmark, Shield, Users, Vote } from 'lucide-react';
 const titles = {
   voting: 'Eligible to vote',
   ecElectionVoting: 'Eligible to vote in EC elections',
   officeHolding: 'Eligible to hold office'
+};
+// Compact badge titles shown under each shield.
+const badges = {
+  voting: ['AGM / EGM Vote', Users],
+  ecElectionVoting: ['EC Election Vote', Vote],
+  officeHolding: ['Hold Office', Landmark]
+};
+const stateText = {
+  eligible: 'Eligible',
+  not_eligible: 'Not eligible',
+  not_yet_eligible: 'Not yet eligible',
+  review_required: 'Review required'
 };
 const reasons = {
   'standing-history-review-required': 'Recorded suspensions or membership gaps need review.',
@@ -64,7 +77,7 @@ export default function MembershipEligibility({ data, onRefresh, viewer = 'membe
       aria-label={viewer === 'officer' ? 'Member eligibility' : 'Your membership eligibility'}
     >
       <h3>{viewer === 'officer' ? 'Member eligibility' : 'Your eligibility'}</h3>
-      <ul>
+      <ul className="membership-eligibility-badges">
         {entries.map(([key, title]) => {
           const value =
               expired || !data
@@ -74,49 +87,65 @@ export default function MembershipEligibility({ data, onRefresh, viewer = 'membe
               value.status
             )
               ? value.status
-              : 'review_required';
+              : 'review_required',
+            [label, Icon] = badges[key],
+            detail =
+              state === 'eligible'
+                ? title + '.'
+                : [
+                    stateText[state] + '.',
+                    state === 'not_yet_eligible' && countdown(value)
+                      ? countdown(value) +
+                        ' remaining to meet the ' +
+                        (key === 'officeHolding' ? 'office-holding' : 'voting') +
+                        ' tenure requirement.'
+                      : '',
+                    reasons[value.reason] || 'Eligibility needs review.',
+                    value.eligibleFrom ? 'Earliest date: ' + value.eligibleFrom + '.' : ''
+                  ]
+                    .filter(Boolean)
+                    .join(' ');
           return (
-            <li key={key}>
-              <span className="membership-eligibility-tag" data-state={state}>
-                {state === 'eligible'
-                  ? title
-                  : state === 'not_yet_eligible'
-                    ? 'Not yet ' + title.charAt(0).toLowerCase() + title.slice(1)
-                    : state === 'not_eligible'
-                      ? 'Not ' + title.charAt(0).toLowerCase() + title.slice(1)
-                      : title + ' · review required'}
+            <li key={key} className="membership-badge-item" data-state={state} title={detail}>
+              <span className="membership-shield" aria-hidden="true">
+                <Shield className="membership-shield-shape" size={64} strokeWidth={1.5} />
+                <Icon className="membership-shield-icon" size={24} strokeWidth={2} />
+                {state === 'eligible' && (
+                  <span className="membership-shield-tick">
+                    <Check size={12} strokeWidth={3} />
+                  </span>
+                )}
               </span>
-              {state === 'not_yet_eligible' && countdown(value) && (
-                <p className="membership-eligibility-countdown">
-                  {countdown(value)} remaining to meet the{' '}
-                  {key === 'officeHolding' ? 'office-holding' : 'voting'} tenure requirement.
-                </p>
-              )}
-              {state !== 'eligible' && (
-                <p>
-                  {reasons[value.reason] || 'Eligibility needs review.'}
-                  {value.eligibleFrom && ` Earliest date: ${value.eligibleFrom}.`}
-                </p>
+              <span className="membership-badge-title">{label}</span>
+              <span className="visually-hidden">
+                {label}: {detail}
+              </span>
+              {viewer === 'officer' && state !== 'eligible' && (
+                <span className="membership-badge-reason">{detail}</span>
               )}
             </li>
           );
         })}
       </ul>
-      <p>
-        AGM/general-meeting and EC-election voting use the same 12-month and all-dues-paid rule.
-        Office eligibility requires two consecutive years in good standing and financial membership.
-      </p>
-      {data?.reviewedAt && (
+      <details className="membership-eligibility-about">
+        <summary>About eligibility</summary>
         <p>
-          Reviewed:{' '}
-          {new Date(data.reviewedAt).toLocaleString('en-AU', { timeZone: 'Australia/Sydney' })}{' '}
-          (Sydney).
+          AGM/general-meeting and EC-election voting use the same 12-month and all-dues-paid rule.
+          Office eligibility requires two consecutive years in good standing and financial
+          membership.
         </p>
-      )}
-      <p>
-        These tags report membership criteria as at the latest check. Election, nomination and
-        office-appointment checks still apply; eligibility must be checked on the relevant date.
-      </p>
+        {data?.reviewedAt && (
+          <p>
+            Reviewed:{' '}
+            {new Date(data.reviewedAt).toLocaleString('en-AU', { timeZone: 'Australia/Sydney' })}{' '}
+            (Sydney).
+          </p>
+        )}
+        <p>
+          These badges report membership criteria as at the latest check. Election, nomination and
+          office-appointment checks still apply; eligibility must be checked on the relevant date.
+        </p>
+      </details>
       {expired && (
         <p role="status">The eligibility review has expired. Refresh your membership status.</p>
       )}

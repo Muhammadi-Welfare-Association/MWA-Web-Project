@@ -184,6 +184,13 @@
   - Local fixture screenshots at 800 px and 375 px: grouped header, both rows sliding on mobile, Manage drawer, sign-in card, signed-in panel, mobile sign-in view. The drawer no-wrap bug the fixture exposed was fixed.
   - Not verified: real Firebase sign-in, the hosted site, and the Calendar app's own menus visually.
   - Next: create the issue and PR once `gh` is signed in, and get user review. A Hosting-only redeploy to the prelaunch project needs separate approval.
+- **14 Dec — My MWA eligibility badges (local only, not deployed).** Same branch `feature/membership-ui-consistency`. `MembershipEligibility.jsx` now shows three achievement-style shield badges with compact titles: **AGM / EGM Vote**, **EC Election Vote**, **Hold Office**.
+  - Eligible badges are full green with a gold tick. Not eligible, not yet eligible and review required are greyed out.
+  - Only the title is visible. The status, reason, countdown and earliest date go in the badge tooltip and in screen-reader text (state not by colour alone). The officer view (Membership Management → Election eligibility) also shows the reason under each greyed badge.
+  - The explanatory rules and reviewed date moved into an "About eligibility" disclosure.
+  - CSS is in `membership.css`. `my-mwa-render.test.mjs` assertions were updated to the new badge text and `data-state`. The fixture gained mixed eligibility data.
+  - Verified: `npm test` 116/116, `test:admin-team` 2/2, build clean. Local fixture screenshot shows one eligible and two greyed badges.
+  - GitHub CLI is signed in as `MWAWEBPROJECT` with a fine-grained token that has only metadata-read, so issue creation was refused. The user is adding Issues/Pull requests/Contents write permission to that token.
 
 ### Audit publication and main-history reconciliation — 14 December 2026
 
