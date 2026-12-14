@@ -46,6 +46,9 @@
   - No `MWA_MEMBERSHIP_*`, `MWA_COMMUNITY_*_ENABLED`, `MWA_NOTIFICATION_SETTINGS_ENABLED` or `MWA_MEMBERSHIP_PRELAUNCH_*` key is set on any function.
   - Every Website function now carries all six non-secret `.env` keys (the five live ones plus `MWA_COMMUNITY_AUTH_SERVICE_ACCOUNT`); previously some had a subset. Values are unchanged.
   - **Inventory correction:** the inventory listed 11 new Website functions, but there are 12. `membershipPaymentWorker` (in `membership-payment-runtime.js` since `91365ed`) is a 2-minute scheduled Stripe event worker that returns `{disabled:true}` unless `MWA_MEMBERSHIP_STRIPE_ENABLED=true`, so it is inert. It is bound to `MWA_MEMBERSHIP_STRIPE_SECRET_KEY`.
+- **Stage 3 complete (Calendar functions), from `92d5b1f`.** `firebase deploy --only functions --non-interactive` in `Centralised Calendar`, exit 0: 40 updated, 1 created (`sendConfiguredBookingNotices`). Live total is 69 functions, all ACTIVE, and all updated on 14 December. This also ships Issue `#54`, which `main` had already put live on 13 December.
+  - `sendConfiguredBookingNotices` has no environment flag. It runs every 15 minutes and sends only when `_notificationRules/booking.reminder` or `_notificationRules/booking.pending-digest` exists, is valid and is enabled (`explicit && enabled`).
+  - Read-only Firestore check: both documents return 404, so it takes no action. The collection holds one other rule document, which this function does not read. Without those documents, the existing `sendBookingReminders`/`sendPendingDigest` keep their legacy behaviour.
 
 ### Audit publication and main-history reconciliation — 14 December 2026
 
