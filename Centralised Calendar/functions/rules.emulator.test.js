@@ -242,5 +242,33 @@ test(
         await assertFails(getDocs(collection(guest, 'events')));
       }
     );
+
+    await t.test(
+      'Expenses access registry and financeAudit collections are strictly server-only (UAT & prod)',
+      async () => {
+        await seed({
+          '_expensesUat_access/vol@example.org': { status: 'active', roles: ['volunteer'] },
+          'expenseAccess/vol@example.org': { status: 'active', roles: ['volunteer'] },
+          '_expensesUat_financeAudit/a1': { action: 'access.created' },
+          'financeAudit/a1': { action: 'access.created' }
+        });
+        const guest = environment.unauthenticatedContext().firestore();
+        const ownerDb = context('owner-uid', ownerEmail);
+        const volDb = environment
+          .authenticatedContext('vol-uid', { email: 'vol@example.org', email_verified: true })
+          .firestore();
+        for (const path of [
+          '_expensesUat_access/vol@example.org',
+          'expenseAccess/vol@example.org',
+          '_expensesUat_financeAudit/a1',
+          'financeAudit/a1'
+        ]) {
+          await assertFails(getDoc(doc(guest, path)));
+          await assertFails(getDoc(doc(volDb, path)));
+          await assertFails(getDoc(doc(ownerDb, path)));
+          await assertFails(setDoc(doc(ownerDb, path), { tampered: true }));
+        }
+      }
+    );
   }
 );

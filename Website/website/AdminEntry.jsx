@@ -62,6 +62,28 @@ export default function AdminEntry() {
         <p>Opening your workspace…</p>
       </div>
     );
+  if (session.isExpenseClaimant && !session.isAdmin)
+    return (
+      <section className="admin-console" aria-labelledby="expense-admin-blocked">
+        <AdminBackButton />
+        <div className="admin-console-intro">
+          <div className="eyebrow">ACCESS RESTRICTED · 403</div>
+          <h1 id="expense-admin-blocked">Admin Console access is not permitted.</h1>
+          <p role="alert">
+            Volunteer Expenses accounts cannot open Admin Console modules. Continue to the Expenses
+            Claimant Portal instead, or sign out to switch accounts.
+          </p>
+          <div style={{ display: 'flex', gap: '12px', flexWrap: 'wrap', marginTop: '16px' }}>
+            <a className="btn" href="/expenses/">
+              Open Expenses Portal
+            </a>
+            <button className="btn alt" type="button" onClick={() => session.logout?.()}>
+              Sign out
+            </button>
+          </div>
+        </div>
+      </section>
+    );
   const Module = session.isResponseViewer ? modules['form-builder'] : modules[query.get('module')];
   if (session.isResponseViewer || (session.isAdmin && Module)) return <Module />;
   if (session.isAdmin) return <AdminConsole email={session.user?.email} />;

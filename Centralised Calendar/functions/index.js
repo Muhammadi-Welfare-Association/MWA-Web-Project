@@ -1803,6 +1803,12 @@ exports.syncAdminAccess = onCall(async (request) => {
   if (auth) {
     const viewer = await require('./responseViewer').resolveViewer(db, auth.uid, auth.token);
     if (viewer) return { admin: false, viewer: true };
+    const claimant = await require('./expenseClaimant').resolveExpenseClaimant(
+      db,
+      auth.uid,
+      auth.token
+    );
+    if (claimant) return { admin: false, expenseClaimant: true, environment: claimant.environment };
   }
   if (!auth) throw new HttpsError('unauthenticated', 'Sign in first.');
   const email = normalizeEmail(auth.token.email);
