@@ -243,6 +243,22 @@
     - A's flag and exception are left in place as evidence; clearing them is a separate reviewed finance step.
   - **Close-down 09:45 UTC:** env restored to baseline (byte-identical to the saved copy), webhook and worker redeployed exit 0, and an unauthenticated webhook POST returns 503.
   - **MWA-V2-065 stays open.** Still needed: genuine Stripe-sent failed/expired sessions (card-only checkout cannot go async), wrong account from a real second account, concurrent webhook + manual receipt, and crash recovery mid-transaction.
+- **14 Dec — Option (a) and replay fix implemented (user-approved; branch `feature/123-synthetic-renewal-reinstatement`, not deployed).**
+  - **Replay fix.** New `settledReplay()` in `membership-test-activation.js`, called only when the test gate fails in `membership-stripe.js`, `membership-renewal-stripe.js` and `membership-reinstatement-stripe.js`. An exact already-verified redelivery returns a replay result (application: `active`/`replayed`; renewal/reinstatement: `test-authorisation-required`) instead of `hold()`, which had flagged the checkout and the verified period.
+    - The test in `membership-test-activation.emulator.test.js` now asserts no exception and no flag after revocation. It fails on the old code (checked) and passes with the fix.
+  - **Synthetic renewal billing.**
+    - `my-mwa-model.js` exports `paidCurrentPeriod()`, the underlying verified-payment check; `membershipProjection` is unchanged in behaviour.
+    - `renewalBillable()` requires mode test, the server UID allowlist on the canonical project (`allowTestActivation` elsewhere), and an active, in-window (≤7 days), unchanged synthetic fixture whose uid, person and membership match. It returns `{fixtureId, testOnly}`.
+    - `membership-renewal-billing.js` `source()` accepts it only via officer `preview`/`issue` (`syntheticTest:true`); automatic issuance still holds.
+    - The bill decision, period and audit carry `syntheticTestBilling`. `membership-notification-plan.js` `candidates()` returns `synthetic-test` (no reminders) for such periods.
+    - New emulator cases: no fixture, revoked or expired fixture, and the automatic path are all refused; the officer path issues and marks the bill; no reminders.
+  - **Reinstatement: not feasible honestly on the hosted project, even with option (a).** Dues assessment (`membership-reinstatement.js`) refuses charges dated after the cessation and needs real overdue-period dates. A synthetic cessation now would need back-dated periods, so nothing was built; it stays emulator-covered (see `MEMBERSHIP.md`).
+  - **A's spurious flags remain.** Yesterday's window-3 replay also set `financialReviewRequired` on SYN-A001's current period (via `hold()`). No reviewed clearing workflow exists yet (MWA-V2-063 / D21), so A cannot be billed for renewal. A hosted renewal test needs a fresh synthetic member C, a temporary 2027–28 opening-days change (approved) and a window with the user.
+  - **Checks:**
+    - functions unit: 347 pass, 0 fail.
+    - full Website emulator suites (CI command): 73 pass, 2 skip, 0 fail.
+    - eslint: 0 errors (1 warning already present in `membership-notification-plan.js`).
+    - prettier: clean.
 
 ### Audit publication and main-history reconciliation — 14 December 2026
 

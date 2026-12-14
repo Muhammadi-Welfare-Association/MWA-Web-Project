@@ -94,8 +94,13 @@ async function fulfill(
       prelaunchTestActivation,
       now
     }))
-  )
+  ) {
+    // A settled replay may still owe officer-approved reinstatement, which needs current
+    // authority, so report that rather than turning the verified payment into an exception.
+    if (await require('./membership-test-activation').settledReplay(db, key, checkout, proof))
+      return { activated: false, status: 'test-authorisation-required', replayed: true };
     return hold(db, key, checkout, 'test-payment-cannot-verify-here');
+  }
   try {
     return await db.runTransaction(async (tx) => {
       const testEvidence = await require('./membership-test-activation').check(db, tx, checkout, {

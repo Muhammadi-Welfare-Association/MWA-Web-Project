@@ -242,6 +242,62 @@ test(
         paymentStatus: 'unpaid'
       });
       await assert.rejects(preview(arrears), { status: 409 });
+      // Pre-launch synthetic test members: billable only by officer review with a live fixture.
+      const T = require('./membership-test-activation');
+      async function synthetic(id, fixtureOverrides = {}) {
+        const s = await seed(id),
+          evidence = { testOnly: true, fixtureId: T.fixtureId(s.uid), permitId: 'permit-' + id };
+        await db.doc('memberships/' + s.memberId).update({ syntheticTestActivation: evidence });
+        const person = (await db.doc('communityPeople/' + s.personId).get()).data(),
+          account = (await db.doc('_communityAccountLinks/' + s.uid).get()).data();
+        if (fixtureOverrides !== null)
+          await db.doc('_membershipTestFixtures/' + evidence.fixtureId).set({
+            schema: 'mwa-synthetic-membership-fixture-v1',
+            active: true,
+            synthetic: true,
+            projectId: db.projectId,
+            uid: s.uid,
+            personId: s.personId,
+            membershipId: s.memberId,
+            approvedBy: 'mwa-infra-op-1',
+            approvedAt: new Date(now - 3600000).toISOString(),
+            expiresAt: new Date(now + 86400000).toISOString(),
+            identityHash: T.identityHash(person, account),
+            ...fixtureOverrides
+          });
+        return s;
+      }
+      await assert.rejects(preview(await synthetic('syn-nofixture', null)), { status: 409 });
+      await assert.rejects(preview(await synthetic('syn-revoked', { active: false })), {
+        status: 409
+      });
+      await assert.rejects(
+        preview(await synthetic('syn-expired', { expiresAt: new Date(now - 1).toISOString() })),
+        { status: 409 }
+      );
+      const syn = await synthetic('syn-ok'),
+        sp = await preview(syn);
+      assert.equal(sp.feeSnapshot.totalCents > 0, true);
+      // Automatic issuance never bills a synthetic member.
+      await assert.rejects(
+        db.runTransaction((tx) => B.source(db, tx, { membershipId: syn.memberId }, now)),
+        { status: 409 }
+      );
+      const issued = await B.issue(db, actor, input(syn, sp), { now, enabled: true }),
+        synPeriod = (await db.doc('membershipPeriods/' + issued.periodId).get()).data(),
+        synBill = (await db.doc('_membershipDecisions/' + issued.billingDecisionId).get()).data();
+      assert.equal(synPeriod.syntheticTestBilling.testOnly, true);
+      assert.equal(synBill.syntheticTestBilling.fixtureId, T.fixtureId(syn.uid));
+      assert.equal(
+        require('./membership-notification-plan').candidates(
+          { ...syn.member, membershipId: syn.memberId },
+          synPeriod,
+          synBill,
+          [],
+          { now, opensOn: '2027-04-01' }
+        ).reason,
+        'synthetic-test'
+      );
       const original = await seed('imported');
       await db
         .doc('_membershipDecisions/' + original.member.admissionDecisionId)

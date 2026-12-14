@@ -18,7 +18,7 @@ const audit = (db, tx, uid, action, details, now) =>
 const hold = (code, message, status = 409) => {
   throw Object.assign(Error(message), { status, renewalReason: code });
 };
-async function source(db, tx, input, now) {
+async function source(db, tx, input, now, { syntheticTest = false } = {}) {
   const membershipId = valid(input.membershipId),
     ref = db.doc('memberships/' + membershipId),
     raw = (await tx.get(ref)).data(),
@@ -73,10 +73,29 @@ async function source(db, tx, input, now) {
     )
       hold('account-review-required', 'Resolve the linked account identity before renewal.');
   }
-  if (
-    Portal.membershipProjection(member, decision, member.personId, current, now).financialStatus !==
-    'paid-current-period'
-  )
+  const financialStatus = Portal.membershipProjection(
+    member,
+    decision,
+    member.personId,
+    current,
+    now
+  ).financialStatus;
+  // Officer-reviewed pre-launch exception: a synthetic test member whose underlying current
+  // period is verified may be billed, and the bill stays permanently classified as a test.
+  const syntheticTestBilling =
+    syntheticTest &&
+    financialStatus === 'test-payment-only' &&
+    Portal.paidCurrentPeriod(member, decision, member.personId, current, now) &&
+    ownerDoc.exists
+      ? await require('./membership-test-activation').renewalBillable(
+          db,
+          tx,
+          member,
+          ownerDoc.data().uid,
+          now
+        )
+      : null;
+  if (financialStatus !== 'paid-current-period' && !syntheticTestBilling)
     hold(
       'current-payment-review-required',
       'Review current-year financial evidence before issuing next-year renewal.'
@@ -138,13 +157,14 @@ async function source(db, tx, input, now) {
     membershipHash: E.hash(raw),
     feeSnapshot: quote.fee,
     window: quote.window,
-    periodId
+    periodId,
+    ...(syntheticTestBilling ? { syntheticTestBilling } : {})
   };
   return { member, person, proposal, proposalHash: E.hash(proposal) };
 }
 async function prepare(db, tx, actor, input, now) {
   await Access.requireAccess(db, actor, ['membership-finance'], tx);
-  return source(db, tx, input, now);
+  return source(db, tx, input, now, { syntheticTest: true });
 }
 const reviewRef = (db, membershipId, year) =>
   db.doc('_membershipRenewalReviews/' + E.hash([membershipId, year]));
@@ -163,6 +183,9 @@ async function writeBill(db, tx, c, { actorUid, notes, automatic = false }, now)
     feeSnapshot,
     previousCurrentPeriodId: c.member.currentPeriodId,
     admissionDecisionId: c.member.admissionDecisionId,
+    ...(c.proposal.syntheticTestBilling
+      ? { syntheticTestBilling: c.proposal.syntheticTestBilling }
+      : {}),
     issuanceMode: automatic ? 'automatic-clear-renewal' : 'officer-reviewed',
     ...(automatic
       ? { issuedBy: actorUid, policyId: 'automatic-clear-renewals-v1' }
@@ -181,6 +204,9 @@ async function writeBill(db, tx, c, { actorUid, notes, automatic = false }, now)
     paymentStatus: 'awaiting-payment',
     allocationIds: [],
     billingDecisionId,
+    ...(c.proposal.syntheticTestBilling
+      ? { syntheticTestBilling: c.proposal.syntheticTestBilling }
+      : {}),
     createdAt
   });
   if (oldReview.exists)
@@ -201,7 +227,8 @@ async function writeBill(db, tx, c, { actorUid, notes, automatic = false }, now)
       membershipId: c.member.id,
       periodId,
       billingDecisionId,
-      issuanceMode: automatic ? 'automatic-clear-renewal' : 'officer-reviewed'
+      issuanceMode: automatic ? 'automatic-clear-renewal' : 'officer-reviewed',
+      ...(c.proposal.syntheticTestBilling ? { syntheticTest: true } : {})
     },
     now
   );

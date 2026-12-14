@@ -69,11 +69,12 @@ function admissionVerified(record, decision, personId) {
     decision.membershipId === record.id
   );
 }
-function membershipProjection(record, decision, personId, period, now = Date.now()) {
+// Underlying verified current-year payment, before any synthetic-test classification.
+function paidCurrentPeriod(record, decision, personId, period, now = Date.now()) {
   const category = record?.category,
     approved = admissionVerified(record, decision, personId);
   const today = require('./membership-fees-model').sydneyDate(now);
-  const current =
+  return (
     approved &&
     category === 'ordinary' &&
     record.status === 'active' &&
@@ -88,7 +89,13 @@ function membershipProjection(record, decision, personId, period, now = Date.now
     period.expectedCents === period.verifiedPaidCents &&
     period.financialReviewRequired !== true &&
     period.startDate <= today &&
-    period.endDate >= today;
+    period.endDate >= today
+  );
+}
+function membershipProjection(record, decision, personId, period, now = Date.now()) {
+  const category = record?.category,
+    approved = admissionVerified(record, decision, personId);
+  const current = paidCurrentPeriod(record, decision, personId, period, now);
   // Configured benefits and governance eligibility remain separate from payment status.
   return approved
     ? {
@@ -121,6 +128,7 @@ module.exports = {
   identity,
   registration,
   membershipProjection,
+  paidCurrentPeriod,
   admissionVerified,
   RECENT_AUTH_SECONDS
 };

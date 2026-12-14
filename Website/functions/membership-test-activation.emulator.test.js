@@ -336,10 +336,34 @@ test(
       assert.equal(benefits.size, 1);
       const permit = db.doc('_membershipTestActivationPermits/' + T.permitId(row.checkout));
       await permit.update({ active: false });
+      // Redelivery after the window closes is a replay of the verified payment: no exception,
+      // no review flag on the checkout or the verified period (hosted finding, 14 Dec 2026).
+      const replay = await S.fulfill(
+        db,
+        row.checkout.applicationId,
+        row.session,
+        row.checkout,
+        options
+      );
+      assert.equal(replay.replayed, true);
       assert.equal(
-        (await S.fulfill(db, row.checkout.applicationId, row.session, row.checkout, options))
-          .activated,
-        false
+        (
+          await db
+            .collection('_membershipPaymentExceptions')
+            .where('applicationId', '==', row.checkout.applicationId)
+            .get()
+        ).size,
+        0
+      );
+      assert.notEqual(
+        (await db.doc('_membershipStripeCheckouts/' + row.checkout.applicationId).get()).data()
+          .financialReviewRequired,
+        true
+      );
+      assert.notEqual(
+        (await db.doc('membershipPeriods/' + member.currentPeriodId).get()).data()
+          .financialReviewRequired,
+        true
       );
       assert.equal(
         (
