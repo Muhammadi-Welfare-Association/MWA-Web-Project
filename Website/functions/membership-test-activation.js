@@ -191,8 +191,68 @@ function mark(db, tx, evidence, membershipId) {
     { merge: true }
   );
 }
+// An exact redelivery of a test payment that was already verified for this attempt is a
+// replay, not a new payment. Once the test window closes it must not raise a financial
+// exception or flag the verified period. Returns the stored checkout, or null.
+async function settledReplay(db, checkoutId, checkout, proof) {
+  if (!M.validId(checkoutId) || typeof proof?.reference !== 'string' || !proof.reference)
+    return null;
+  const current = (await db.doc('_membershipStripeCheckouts/' + checkoutId).get()).data();
+  return current &&
+    ['activated', 'settled'].includes(current.status) &&
+    current.attemptId === checkout?.attemptId &&
+    current.sessionId === proof.sessionId &&
+    current.verifiedReference === proof.reference
+    ? current
+    : null;
+}
+// Pre-launch only: may an officer issue a renewal bill to this synthetic test member?
+// Requires the server allowlist and a live, unchanged synthetic fixture for the member's own
+// account. Returns permanent test provenance for the bill, or null (the caller then holds).
+async function renewalBillable(db, tx, member, ownerUid, now, options) {
+  let policy;
+  try {
+    policy = options || require('./membership-payment-config').configuration();
+  } catch {
+    return null;
+  }
+  const evidence = member?.syntheticTestActivation;
+  if (
+    policy.mode !== 'test' ||
+    !M.validId(member?.id) ||
+    !M.validId(ownerUid) ||
+    evidence?.testOnly !== true ||
+    !M.validId(evidence.fixtureId) ||
+    evidence.fixtureId !== fixtureId(ownerUid)
+  )
+    return null;
+  if (db.projectId === PRODUCTION_PROJECT) {
+    const p = policy.prelaunchTestActivation;
+    if (p?.projectId !== PRODUCTION_PROJECT || !Array.isArray(p.uids) || !p.uids.includes(ownerUid))
+      return null;
+  } else if (policy.allowTestActivation !== true) return null;
+  const fixture = (await tx.get(db.doc('_membershipTestFixtures/' + evidence.fixtureId))).data();
+  if (
+    fixture?.schema !== 'mwa-synthetic-membership-fixture-v1' ||
+    fixture.active !== true ||
+    fixture.synthetic !== true ||
+    fixture.projectId !== db.projectId ||
+    fixture.uid !== ownerUid ||
+    fixture.membershipId !== member.id ||
+    fixture.personId !== member.personId ||
+    !M.validId(fixture.approvedBy) ||
+    !windowValid(fixture, now, 7 * 86400000)
+  )
+    return null;
+  const person = (await tx.get(db.doc('communityPeople/' + fixture.personId))).data(),
+    account = (await tx.get(db.doc('_communityAccountLinks/' + ownerUid))).data();
+  if (!person || fixture.identityHash !== identityHash(person, account)) return null;
+  return { fixtureId: evidence.fixtureId, testOnly: true };
+}
 module.exports = {
   check,
+  renewalBillable,
+  settledReplay,
   permitted,
   recheck,
   mark,

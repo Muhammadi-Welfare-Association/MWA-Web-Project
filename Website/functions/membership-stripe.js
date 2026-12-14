@@ -252,8 +252,19 @@ async function fulfill(
       prelaunchTestActivation,
       now
     }))
-  )
+  ) {
+    const replay = await require('./membership-test-activation').settledReplay(
+      db,
+      applicationId,
+      checkout,
+      proof
+    );
+    if (replay)
+      return replay.financialReviewRequired
+        ? { activated: false, status: 'payment-review-required', replayed: true }
+        : { activated: true, status: 'active', replayed: true };
     return hold(db, applicationId, proof, 'test-payment-cannot-activate-here');
+  }
   try {
     return await db.runTransaction(async (tx) => {
       const testEvidence = await require('./membership-test-activation').check(db, tx, checkout, {

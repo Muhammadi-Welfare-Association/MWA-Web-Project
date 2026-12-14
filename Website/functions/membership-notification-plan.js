@@ -51,6 +51,9 @@ function eligibility(member, period, billing, { now = Date.now() } = {}) {
   };
 }
 function candidates(member, period, billing, rules, { now = Date.now(), opensOn } = {}) {
+  // Synthetic pre-launch test bills never generate member reminders.
+  if (period?.syntheticTestBilling || billing?.syntheticTestBilling)
+    return { items: [], reason: 'synthetic-test' };
   const result = eligibility(member, period, billing, { now });
   if (!result.eligible) return { items: [], reason: result.reason };
   const today = Schedule.local(now).date;

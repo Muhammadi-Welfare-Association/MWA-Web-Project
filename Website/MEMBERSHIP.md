@@ -132,6 +132,17 @@ Canonical test receipts/allocations and the member retain `syntheticTestActivati
 
 Hosted prerequisites currently identified: Membership feature functions are not deployed, and `MWA_MEMBERSHIP_STRIPE_SECRET_KEY` / `MWA_MEMBERSHIP_STRIPE_WEBHOOK_SECRET` resources are absent. Existing donation sandbox secret resources are present; their values were not read or reused. Membership needs reviewed test-only credentials/bindings and its own correctly signed webhook configuration. Keep all secret values out of chat, source and logs. Native Google Cloud CLI credentials need reauthentication; the separate Firebase CLI login can perform metadata reads. These facts are deployment/test prerequisites, not a completed hosted test.
 
+**Synthetic renewal billing (added 14 December 2026).** A synthetic test member is always `test-payment-only`, so ordinary renewal billing holds them. An officer-reviewed renewal bill (preview/issue, never automatic issuance) may still be issued to one when all of these hold:
+- the underlying current-year period is verified and fully paid (`paidCurrentPeriod`);
+- the member's own account is on the pre-launch UID allowlist (or the run is a local test/emulator project);
+- a live, unchanged synthetic fixture binds that account, person and membership (`renewalBillable`).
+
+The bill decision, the new period and the audit record carry permanent `syntheticTestBilling` provenance, and such periods never generate member reminders. Payment then uses the existing renewal-target permit.
+
+**Reinstatement cannot be tested this way.** It needs a verified nonpayment cessation produced by the standing automation after real dates, and dues are assessed from real period dates. A hosted synthetic cessation would need back-dated periods (fabricated history), so reinstatement stays covered by emulator tests until real dates allow, or until a separate isolated project exists.
+
+**Replay after a test window closes.** An exact redelivery of an already-verified test payment (same attempt, session and verified reference) returns a replay result instead of creating a `test-payment-cannot-*` exception or flagging the checkout or period. Renewal and reinstatement replays report `test-authorisation-required`, because any delayed rollover or reinstatement still needs current authority.
+
 #### Hosted synthetic-test deployment inventory (prepared 13 December 2026, not executed)
 
 Taken from the source difference between this branch and `main` `028d110`. Nothing below has been deployed, created, granted or configured. Every action still needs its own approval at the moment it is taken.
