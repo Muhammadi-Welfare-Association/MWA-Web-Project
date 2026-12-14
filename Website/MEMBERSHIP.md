@@ -242,6 +242,51 @@ Historical native person bindings after controlled merge: fresh source review ma
 Recruitment contact privacy: every eligibility/list/report/outreach transaction uses a complete canonical contact view, including people with no recruitment case or legacy contact index. Shared/protected/foreign assigned contacts suppress contact details and progress; existing consent/history and verified conversion checks remain mandatory. Above5000 canonical people the contact review fails explicitly, without a partial recipient list; opt-outs/declines can still be recorded. Protected outreach exports re-evaluate the exact current consenting recipient projection in the final transaction after XLSX encoding. Consent/contact/identity/conversion changes block delivery of the stale workbook. No provider queue or message is sent, and finance permissions are unchanged.
 
 
+## Policy decisions recorded 14 December 2026 (MWA-V2-098/099)
+
+The user confirmed **no scope change** and answered the open decisions (workbook `Project Documentation/2. Tech Docs/Membership V2 Decisions - 2026-12-14.xlsx`, kept locally). These are settled; do not re-interview them.
+
+- **Delivery and testing**
+  - **D01:** merge the newer `main` commits (#55–#57) into the Membership branch without force, re-run all suites, and record conflict choices.
+  - **D02:** standing approval for synthetic test windows on the prelaunch project only, with synthetic data and Stripe test mode. No live payments, real imports or member messages. Each window is closed and logged.
+  - **D03:** real test emails go only to inboxes the user owns, supplied when the email tests start and recorded by role only.
+  - **D04:** role-matrix tests use the existing admin accounts with temporary role changes, restored after each window.
+- **Identity**
+  - **D05:** self-registration for My MWA after contact verification is confirmed. A new profile is created only when nothing collides; shared or ambiguous matches go to assisted review.
+  - **D06:** all modules feed the Community Database and My MWA activity: donations, event registrations/attendees, venue requests, volunteers, reciters, EC/former EC, other EOIs.
+  - **D07:** historical and EC lists come in by staged spreadsheet upload, reviewed before commit.
+  - **D08:** new activity is auto-linked only on a unique exact match of verified contact + name; everything else is queued for review, and people are never merged automatically.
+  - **D09:** conflicting/bound duplicates are quarantined and resolved by the Secretary with Super Admin approval. Logins are never deleted or auto-merged.
+  - **D10:** scale target is up to 5,000 people; imports above 500 rows still need batched, resumable jobs.
+- **Accounts and security**
+  - **D11:** lost-mobile replacement is approved by the Secretary or Super Admin after confirmation from the verified email. Without one, an in-person ID check is recorded with the date and officer.
+  - **D12:** MFA is required for President, Secretary, Treasurer and Super Admin (Google 2-Step Verification).
+  - **D16:** minimum age is 18, per the constitution (`membership-policy.json`).
+  - **D17:** shared email/mobile between people is **not allowed**; each person needs their own contact.
+  - **D18:** a community profile requires first name, last name, suburb and one verified email or mobile. An application adds date of birth, full address and a privacy acknowledgement.
+- **Recruitment and privacy**
+  - **D13:** the eight brief stages are adopted.
+  - **D14:** invitations are email only; the Secretary prepares them, and the Secretary or President confirms each send after seeing the count. SMS stays deferred.
+  - **D15:** recruitment needs express opt-in, an unsubscribe link in every message, and suppression of under-18s and do-not-contact.
+  - **D30:** the Secretary signs off the privacy/Spam Act review before bulk sending.
+- **Applications**
+  - **D19:** drafts are kept 90 days; withdrawal is allowed before the EC decision; withdrawn applications are kept 2 years.
+  - **D20:** the Secretary assigns assistance cases, with first follow-up due within **7 days** and weekly overdue reminders.
+  - **D33:** for uncertain historical continuity, the Secretary assembles the evidence (old registers, receipts, EC minutes) and the EC rules; the ruling is recorded.
+- **Finance**
+  - **D21:** exceptions need two people: the Treasurer proposes and the President or Secretary approves.
+  - **D22:** bank transfers are accepted. The Treasurer imports the CBA statement CSV; the reference format is `MWA-<membership number>-<year>`, and ambiguous lines go to manual review.
+  - **D23:** MWA is not a DGR and has no accounting software. The module issues uniquely numbered PDF receipts with a receipt register and no tax-deductible wording.
+  - **D24:** Stripe refunds are made in the Stripe dashboard. The app records and reconciles them from the webhook, with two-person approval.
+  - **D25:** the system of record for donations is the website Stripe donations plus manual cash/bank entry in the Treasurer's Dashboard. There is no parallel ledger.
+  - **D26:** anonymous donor names are visible to finance admins only; annual statements are issued each July.
+- **Reports, email and operations**
+  - **D27:** reports come as XLSX and CSV; the annual EC summary, receipts and statements also come as PDF.
+  - **D28:** the full set of member emails is sent from `info@muhammadiwelfare.org.au`. Template wording is approved by the Secretary by default.
+  - **D29:** retention periods go to the committee; they are built as changeable settings with the recommended defaults (financial/audit 7 years, rejected/withdrawn applications 2 years, uploads 7 days).
+  - **D31:** backups are owned by the Super Admin: daily exports kept 35 days plus monthly copies kept 12 months, RPO 24 hours, RTO 48 hours, and a quarterly restore test in a separate Firebase project.
+  - **D32:** alerts are emailed to the Super Admin, and payment alerts also to the Treasurer.
+
 ## Approved excess return policy
 
 Application payments follow EC approval; rejected applications do not normally have a payment to return. Constitution5.4(b) remains relevant if money was actually collected before rejection. Verified duplicates/overpayments are returned only to the extent settled funds exceed actual authorised dues, after accounting for prior returns/chargebacks. Preserve the valid annual fee, membership standing and original receipt, with separate return evidence and recorded payment authority. No automatic donation, future-year credit or processing-fee deduction. General valid annual-fee refunds remain outside this policy.

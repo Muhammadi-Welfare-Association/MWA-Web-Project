@@ -206,6 +206,9 @@
   - Settled policies are listed as not re-asked: fees, renewal, late fees, referees, protected finance, excess returns, module name.
   - The Summary counts use COUNTIF formulas; they could not be pre-calculated because LibreOffice is unavailable on this Windows machine, and Excel calculates them on open.
   - Next: collect answers (workbook or one-by-one), record them in the policy register (MWA-V2-098), then proceed with the main reconciliation (002) and hosted test windows.
+- **14 Dec — All 33 policy decisions answered (documentation only).** The user answered D01–D33 through the questionnaire. Answers are written into the local workbook and recorded as the policy register in `Website/MEMBERSHIP.md` → "Policy decisions recorded 14 December 2026" (closes the open section 15 self-registration question; MWA-V2-098/099 evidence).
+  - Differences from my recommendations: D04 uses existing admin accounts; D10 targets up to 5,000 people; D16 is 18+ per the constitution; D17 shared contacts are **not allowed**; D20 follow-up is 7 days; D23 not DGR, no accounting software; D28 all emails go from info@muhammadiwelfare.org.au; D29 retention goes to the committee, built as settings with defaults.
+  - Next: D01 merge of main into the Membership branch. PR #151 (UI) should land on `feature/123-membership-completion` first so the handover history doesn't fork; that needs the user's review/approval of #151.
 
 ### Audit publication and main-history reconciliation — 14 December 2026
 
