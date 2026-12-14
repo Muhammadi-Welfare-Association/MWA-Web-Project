@@ -39,6 +39,13 @@
   - Both Membership Stripe secrets have an empty IAM policy. The existing pattern, for example `STRIPE_SANDBOX_SECRET_KEY`, is `roles/secretmanager.secretAccessor` for the shared runtime `178942309467-compute@developer.gserviceaccount.com` on that secret only. The CLI would have added this binding itself if allowed.
   - **Blocker:** this needs a user-approved IAM grant. Either (a) an admin grants `roles/secretmanager.secretAccessor` on those two secrets only to `178942309467-compute@…`, then Stage 2 is rerun unchanged; or (b) a different arrangement. Not done.
   - Consequence to note: on the shared runtime, every function running as that account can read these Membership test secrets. This matches how the donation sandbox secrets already work.
+- **Secret access granted (user-approved, 14 December 2026).** As `admin@muhammadiwelfare.org.au`, granted `roles/secretmanager.secretAccessor` to `178942309467-compute@developer.gserviceaccount.com` on `MWA_MEMBERSHIP_STRIPE_SECRET_KEY` and `MWA_MEMBERSHIP_STRIPE_WEBHOOK_SECRET` only. Each secret's policy now has exactly that binding.
+- **Stage 2 complete (Website functions), from `8770ca4`; function source is identical to `d399131`.** Rerun of `firebase deploy --only functions:mwa-website --non-interactive`, exit 0: 16 updated, 12 created.
+  - Live total is 68 functions (was 56). All 28 `mwa-website` functions are ACTIVE.
+  - `communityPasswordApi` runs as `mwa-community-auth`; every other function runs as the shared compute account.
+  - No `MWA_MEMBERSHIP_*`, `MWA_COMMUNITY_*_ENABLED`, `MWA_NOTIFICATION_SETTINGS_ENABLED` or `MWA_MEMBERSHIP_PRELAUNCH_*` key is set on any function.
+  - Every Website function now carries all six non-secret `.env` keys (the five live ones plus `MWA_COMMUNITY_AUTH_SERVICE_ACCOUNT`); previously some had a subset. Values are unchanged.
+  - **Inventory correction:** the inventory listed 11 new Website functions, but there are 12. `membershipPaymentWorker` (in `membership-payment-runtime.js` since `91365ed`) is a 2-minute scheduled Stripe event worker that returns `{disabled:true}` unless `MWA_MEMBERSHIP_STRIPE_ENABLED=true`, so it is inert. It is bound to `MWA_MEMBERSHIP_STRIPE_SECRET_KEY`.
 
 ### Audit publication and main-history reconciliation — 14 December 2026
 
