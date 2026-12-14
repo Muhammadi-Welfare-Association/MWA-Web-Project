@@ -9,7 +9,7 @@ User-approved after a 3-decision `/grill-me` session on branch `chore/local-fire
 
 - **Affected files:**
   - `Centralised Calendar/src/firebase/emulatorConfig.mjs` & `Centralised Calendar/src/firebase/firebase.js`: Double-gated emulator connections (`auth: 9099`, `firestore: 8080`, `functions: 5001` on `127.0.0.1`) behind `import.meta.env.DEV && VITE_USE_FIREBASE_EMULATORS === 'true'` (skipping App Check in emulator mode and dead-code-eliminating the emulator branch from production builds).
-  - `scripts/seed-local-emulators.mjs`: Local-only seed script (strictly refusing any non-`127.0.0.1`/non-`localhost` host) seeding 4 deterministic test personas into Auth + Firestore Emulators (`admin@muhammadiwelfare.org.au` Super Admin, `treasurer.local@mwa.test` Treasurer, `volunteer.local@mwa.test` Active Volunteer in `_expensesUat_access`, and `suspended.local@mwa.test` Suspended Volunteer).
+  - `scripts/seed-local-emulators.mjs`: Local-only seed script (strictly refusing any non-`127.0.0.1`/non-`localhost` host) seeding 4 deterministic test personas into Auth + Firestore Emulators (`admin@muhammadiwelfare.org.au` Super Admin, `treasurer.local@mwa.test` Treasurer, `volunteer.local@mwa.test` Active Volunteer in `_expensesUat_access`, and `suspended.local@mwa.test` Suspended Volunteer). Follow-up `#155` switched Auth seeding to idempotent `accounts:batchDelete` + `accounts:batchCreate` so `providerUserInfo` (`google.com`) is preserved in the Auth Emulator IDP Login Widget.
   - `package.json`: Added `dev:emulators`, `seed:emulators`, and `dev:local` convenience scripts and wired `scripts/seed-local-emulators.test.mjs` into `lint:syntax` and `test`.
   - `Centralised Calendar/src/firebase/emulatorConfig.test.mjs` & `scripts/seed-local-emulators.test.mjs`: Added unit tests verifying production-stripping emulator guards and localhost-only seed safety.
 - **Verification:**
@@ -18,7 +18,7 @@ User-approved after a 3-decision `/grill-me` session on branch `chore/local-fire
   - `npm --prefix "Centralised Calendar" test`: **100 tests, 100 passed, 0 failed** (incl. Admin Team owner/read-only render check).
   - `npm --prefix Website test`: **103 tests, 101 passed, 0 failed** (`2` emulator-only skipped).
   - `npm --prefix Website run build`: passed (production bundle strips emulator branch via `import.meta.env.DEV`).
-- **Git & Deployment status:** Opening PR on `chore/local-firebase-emulator-dev-mode` closing `#153` (with matching labels & Milestone `#5`) and squash-merging into `main` once all 5 CI/CodeQL checks pass; **zero live Firebase deployments executed**.
+- **Git & Deployment status:** All 5 GitHub Actions & CodeQL checks passed green on PR `#154` (`Hygiene & Production Build` 51s, `Frontend Unit & SSR Render Tests` 39s, `Cloud Functions & Firestore Emulator Tests` 1m37s, `CodeQL (JavaScript)` 1m11s, and `CodeQL` 5s). PR `#154` (with `#153`'s labels & Milestone `#5`) squash-merged into `main` as `f5a3663` (closing `#153`), remote and local `chore/local-firebase-emulator-dev-mode` deleted, and local checkout synced to `main` (`f5a3663`). **Zero live Firebase deployments executed**.
 - **Next step:** Test `#67` locally via `npm run dev:emulators`, `npm run seed:emulators`, and `npm run dev:local`, then proceed to **Issue `#68`** (`[P0][Expenses E1-2]`) via `/grill-me`.
 
 ## Expenses-Scoped 6-Role Capability RBAC, Volunteer Claimant Eligibility & Session Bridge (Issue #67 / Epic #89 / Master Epic #95) — 14 December 2026 (17:40 AEDT)

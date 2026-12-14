@@ -139,31 +139,53 @@ export function buildSeedDocuments(now = new Date().toISOString()) {
   return docs;
 }
 
-async function seedAuthPersona(authHost, projectId, persona) {
-  const baseUrl = `http://${authHost}/identitytoolkit.googleapis.com/v1/projects/${encodeURIComponent(projectId)}/accounts`;
+export function buildAuthBatchPayload(personas = LOCAL_PERSONAS) {
+  return {
+    users: personas.map((persona) => ({
+      localId: persona.uid,
+      email: persona.email,
+      displayName: persona.displayName,
+      emailVerified: true,
+      providerUserInfo: [
+        {
+          providerId: 'google.com',
+          rawId: `google-${persona.uid}`,
+          email: persona.email,
+          displayName: persona.displayName
+        }
+      ]
+    }))
+  };
+}
+
+async function seedAuthPersonas(authHost, projectId, personas = LOCAL_PERSONAS) {
+  const base = `http://${authHost}/identitytoolkit.googleapis.com/v1/projects/${encodeURIComponent(projectId)}`;
   const headers = {
     'Content-Type': 'application/json',
     Authorization: 'Bearer owner'
   };
-  const body = {
-    localId: persona.uid,
-    email: persona.email,
-    displayName: persona.displayName,
-    emailVerified: true,
-    providerUserInfo: [
-      {
-        providerId: 'google.com',
-        rawId: `google-${persona.uid}`,
-        email: persona.email,
-        displayName: persona.displayName
-      }
-    ]
-  };
-  const res = await fetch(baseUrl, { method: 'POST', headers, body: JSON.stringify(body) });
-  if (res.ok) return 'created';
+  // Delete existing seeded local UIDs first so re-running seed:emulators is idempotent
+  // and always refreshes providerUserInfo for the Google.com IDP picker.
+  await fetch(`${base}/accounts:batchDelete`, {
+    method: 'POST',
+    headers,
+    body: JSON.stringify({ localIds: personas.map((p) => p.uid), force: true })
+  }).catch(() => {});
+
+  const res = await fetch(`${base}/accounts:batchCreate`, {
+    method: 'POST',
+    headers,
+    body: JSON.stringify(buildAuthBatchPayload(personas))
+  });
   const text = await res.text();
-  if (text.includes('DUPLICATE_LOCAL_ID') || text.includes('EMAIL_EXISTS')) return 'exists';
-  throw new Error(`Auth Emulator seed failed for ${persona.email} (${res.status}): ${text}`);
+  if (!res.ok) {
+    throw new Error(`Auth Emulator batchCreate failed (${res.status}): ${text}`);
+  }
+  const parsed = text ? JSON.parse(text) : {};
+  if (Array.isArray(parsed.error) && parsed.error.length > 0) {
+    throw new Error(`Auth Emulator batchCreate returned errors: ${JSON.stringify(parsed.error)}`);
+  }
+  return personas.length;
 }
 
 async function seedFirestoreDoc(firestoreHost, projectId, docPath, data) {
@@ -201,9 +223,9 @@ export async function runSeed(env = process.env) {
     'Firestore Emulator'
   );
 
+  await seedAuthPersonas(authHost, projectId, LOCAL_PERSONAS);
   for (const persona of LOCAL_PERSONAS) {
-    const state = await seedAuthPersona(authHost, projectId, persona);
-    console.log(`[auth] ${persona.key} (${persona.email}): ${state}`);
+    console.log(`[auth] ${persona.key} (${persona.email}): seeded (google.com)`);
   }
 
   const docs = buildSeedDocuments();

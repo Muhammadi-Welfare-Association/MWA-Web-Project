@@ -3,6 +3,7 @@ import assert from 'node:assert/strict';
 import {
   LOCAL_PERSONAS,
   assertLocalEmulatorHost,
+  buildAuthBatchPayload,
   buildSeedDocuments
 } from './seed-local-emulators.mjs';
 
@@ -26,4 +27,14 @@ test('buildSeedDocuments seeds all 4 personas into adminAllowlist and _expensesU
   assert.equal(docs['_expensesUat_access/volunteer.local@mwa.test'].status, 'active');
   assert.equal(docs['adminAllowlist/volunteer.local@mwa.test'], undefined);
   assert.equal(docs['_expensesUat_access/suspended.local@mwa.test'].status, 'suspended');
+});
+
+test('buildAuthBatchPayload attaches google.com providerUserInfo to every local persona', () => {
+  const payload = buildAuthBatchPayload();
+  assert.equal(payload.users.length, 4);
+  for (const user of payload.users) {
+    assert.equal(user.emailVerified, true);
+    assert.equal(user.providerUserInfo[0].providerId, 'google.com');
+    assert.equal(user.providerUserInfo[0].email, user.email);
+  }
 });
