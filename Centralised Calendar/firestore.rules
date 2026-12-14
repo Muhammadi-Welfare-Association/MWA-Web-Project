@@ -153,6 +153,12 @@ service cloud.firestore {
     match /websiteImages/{path=**} { allow read, write: if false; }
     match /niazAnnualCarryover/{path=**} { allow read, write: if false; }
 
+    // Expenses Management (server-only).
+    match /_expensesUat_access/{path=**} { allow read, write: if false; }
+    match /expenseAccess/{path=**} { allow read, write: if false; }
+    match /_expensesUat_financeAudit/{path=**} { allow read, write: if false; }
+    match /financeAudit/{path=**} { allow read, write: if false; }
+
     // ── Audit log ────────────────────────────────────────────────────────────
     // Admin-only, and only ever written by Cloud Functions (Admin SDK).
     match /auditLog/{entryId} {

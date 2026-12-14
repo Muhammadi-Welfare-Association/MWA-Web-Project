@@ -33,6 +33,7 @@ const DENIED_MESSAGES = {
 export function AuthProvider({ children }) {
   const [user, setUser] = useState(null);
   const [isResponseViewer, setResponseViewer] = useState(false);
+  const [isExpenseClaimant, setExpenseClaimant] = useState(false);
   const [teamState, setTeamState] = useState({ email: '', entry: null });
   const [clock, setClock] = useState(Date.now());
   const [profile, setProfile] = useState(null); // users/{uid} doc, has .role
@@ -69,6 +70,7 @@ export function AuthProvider({ children }) {
       const signedOut = hadSession.current && !u;
       setUser(u);
       setResponseViewer(false);
+      setExpenseClaimant(false);
       setProfile(null);
       setLoading(!!u);
       setSyncing(false);
@@ -133,13 +135,21 @@ export function AuthProvider({ children }) {
       if (!current()) return;
       if (res?.viewer) {
         setResponseViewer(true);
+        setExpenseClaimant(false);
+        setAuthError('');
+        hadSession.current = true;
+      } else if (res?.expenseClaimant) {
+        setResponseViewer(false);
+        setExpenseClaimant(true);
         setAuthError('');
         hadSession.current = true;
       } else if (res && res.admin === false) {
+        setExpenseClaimant(false);
         setAuthError(DENIED_MESSAGES[res.reason] || DENIED_MESSAGES['not-listed']);
         await signOut(auth);
       } else {
         setResponseViewer(false);
+        setExpenseClaimant(false);
         setAuthError('');
       }
     } catch (error) {
@@ -176,10 +186,10 @@ export function AuthProvider({ children }) {
   }, [user]);
 
   useEffect(() => {
-    if (!isResponseViewer) return;
+    if (!isResponseViewer && !isExpenseClaimant) return;
     const timer = setInterval(() => runSync(true), 30000);
     return () => clearInterval(timer);
-  }, [isResponseViewer, user?.uid]);
+  }, [isResponseViewer, isExpenseClaimant, user?.uid]);
   const email = (user?.email || '').toLowerCase();
   useEffect(() => {
     if (!user || !email) return;
@@ -266,6 +276,7 @@ export function AuthProvider({ children }) {
     } catch {}
     setUser(null);
     setResponseViewer(false);
+    setExpenseClaimant(false);
     setProfile(null);
     setTeamState({ email: '', entry: null });
     setPendingLink(null);
@@ -318,6 +329,7 @@ export function AuthProvider({ children }) {
         profile,
         isAdmin,
         isResponseViewer,
+        isExpenseClaimant,
         isOwner,
         modules,
         canAccess,
