@@ -26,6 +26,10 @@
   - Hosting `mwa-community-web` release `1797194430465000`;
   - 56 Cloud Run revisions, for example `websitecmsapi-00034-bim` and `submitbooking-00027-qes`;
   - source rollback: `main` `7c8fb16`.
+- **Stage 1 complete (rules and indexes), 00:49 UTC on 14 December 2026, from `169ad3d`.** Ran `firebase deploy --only firestore:rules,firestore:indexes --non-interactive`, with no `--force`. Exit 0.
+  - New live ruleset `f2474529-322b-411e-b5b0-a189385546e8`, identical to the branch `firestore.rules` (compared as UTF-8).
+  - Indexes went from 38 to 44, with none removed. Immediately afterwards, 38 were READY and 6 CREATING.
+  - The CLI kept 2 project indexes and 1 field override that are absent from the branch file. The runbook expected the two competition indexes; the field override was not mentioned, and it was kept unchanged.
 
 ### Audit publication and main-history reconciliation — 14 December 2026
 
