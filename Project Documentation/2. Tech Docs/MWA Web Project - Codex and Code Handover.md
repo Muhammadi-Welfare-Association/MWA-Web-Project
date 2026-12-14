@@ -89,6 +89,12 @@
     - referees R1 `Synthetic Test Referee-One` and R2 `Synthetic Test Referee-Two`, created only through the historical-import certification path.
   - System IDs (UIDs, person, membership and application IDs) will be added here once they exist.
   - **Execution constraint:** the assistant may not type passwords, SMS/test verification codes or card numbers on the live domains, because they are not local or test-labelled hosts. The user performs those browser steps (A/B password setup and verification codes, the Stripe test card) and signs in to admin. The assistant prepares and verifies everything else.
+- **Firebase Auth test phone numbers added (approved), 14 December 2026.** As `admin@…`, via the Identity Toolkit admin config (`updateMask=signIn.phoneNumber.testPhoneNumbers`), added +61491570156 and +61491570157 with random six-digit codes. The existing test number +61481898189 and its code were kept unchanged; phone sign-in stays enabled. The codes are kept only in the deployer's local scratch file, not in Git or the handovers. Remove both numbers at close-down.
+- **Window 1 (registration plus referee certification) live, 14 December 2026, about 02:30 UTC.**
+  - The baseline `.env` copies were saved locally. The functions `.env` added `MWA_FIREBASE_WEB_API_KEY` (public web key), `MWA_COMMUNITY_PASSWORD_GATEWAY_ENABLED`, `MWA_COMMUNITY_MOBILE_PASSWORD_ENABLED`, `MWA_MEMBERSHIP_IMPORT_STAGING_ENABLED`, `MWA_MEMBERSHIP_IMPORT_COMMIT_ENABLED` and `MWA_MEMBERSHIP_HISTORICAL_ADMISSION_ENABLED`, all `true`. The client `.env.local` added `VITE_MWA_MOBILE_REGISTRATION_ENABLED=true`.
+  - `mwa-website` functions: 28 updated, 0 errors; `websiteCmsApi` shows exactly those flags. Hosting rebuilt and released as `1797215390132000`.
+  - Stripe and pre-launch activation flags are still off. Synthetic referee workbook prepared locally: 2 rows, `SYN-T001`/`SYN-T002`, no contacts, notes mark them synthetic.
+  - Next: the user signs in to admin, uploads the workbook, then preview, commit and certification.
 
 ### Audit publication and main-history reconciliation — 14 December 2026
 
