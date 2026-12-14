@@ -82,6 +82,13 @@
   - #56: the live `/assets/index-CE_0Ls3O.js` and `/calendar-app/assets/index-CXkfmOI3.js` contain `sessionStorage.clear()`; the website bundle contains the `donation_cancelled` return-parameter cleanup.
   - #57: `GET /api/donations/status` with a synthetic ID, with or without a token, returns 400.
   - Remaining for 002: one sandbox donation run end to end to prove the fulfilment lease.
+- **Smoke-test plan approved by the user (14 December 2026): "Yes, approved, go ahead".** This covers the plan in `Website/MEMBERSHIP.md`, including two Firebase test phone numbers, the flag-on and flag-off redeploys, and the user as fixture operator `mwa-infra-op-1`.
+  - **Synthetic inventory, recorded before creation.** All names are prefixed `Synthetic Test`, and the mobile numbers are Australian ACMA numbers reserved for fiction:
+    - applicant A, `Synthetic Test Applicant-A`, +61 491 570 156 (approved for activation);
+    - applicant B, `Synthetic Test Applicant-B`, +61 491 570 157 (unapproved control);
+    - referees R1 `Synthetic Test Referee-One` and R2 `Synthetic Test Referee-Two`, created only through the historical-import certification path.
+  - System IDs (UIDs, person, membership and application IDs) will be added here once they exist.
+  - **Execution constraint:** the assistant may not type passwords, SMS/test verification codes or card numbers on the live domains, because they are not local or test-labelled hosts. The user performs those browser steps (A/B password setup and verification codes, the Stripe test card) and signs in to admin. The assistant prepares and verifies everything else.
 
 ### Audit publication and main-history reconciliation — 14 December 2026
 
