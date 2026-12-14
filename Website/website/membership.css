@@ -1,9 +1,15 @@
 .membership-admin{color:var(--ink)}
-.membership-admin nav,.membership-actions{display:flex;flex-wrap:wrap;align-items:end;gap:1em;margin-block:1em}
-.membership-admin button,.membership-admin input{font:inherit;color:var(--ink);background:var(--surface);border:1px solid var(--line);border-radius:.5em;padding:.65em .85em;max-width:100%;min-width:0}
-.membership-admin button{cursor:pointer}
-.membership-admin button[aria-current="page"]{background:var(--primary);color:var(--on-primary)}
-.membership-admin button:disabled{opacity:.6;cursor:wait}
+.membership-actions{display:flex;flex-wrap:wrap;align-items:end;gap:10px;margin-block:1em}
+/* Buttons follow the shared module design language: submit = primary (filled), other buttons = secondary (outlined). */
+.membership-admin :where(button:not(.mwa-admin-back,.mwa-password-toggle,.btn)){display:inline-flex;align-items:center;justify-content:center;gap:8px;min-height:42px;box-sizing:border-box;padding:10px 16px;border:1px solid var(--line);border-radius:9px;background:var(--surface);color:var(--ink);font:inherit;font-size:13px;font-weight:600;line-height:1.3;cursor:pointer;max-width:100%;min-width:0;text-align:center;transition:background .15s,border-color .15s}
+.membership-admin :where(button:not([type=button],[type=reset],.mwa-admin-back,.mwa-password-toggle,.btn,[aria-pressed])){background:var(--action-background,#176446);border-color:var(--action-background,#176446);color:#fff}
+.membership-admin :where(button[type=button]:not(.mwa-admin-back,.mwa-password-toggle,.btn,[aria-pressed])):hover:not(:disabled){background:var(--soft);border-color:var(--accent)}
+.membership-admin :where(button:not(.mwa-admin-back,.mwa-password-toggle,.btn,[aria-pressed])):disabled{opacity:.6;cursor:not-allowed}
+.membership-admin input:not([type=checkbox],[type=radio]){font:inherit;color:var(--ink);background:var(--surface);border:1px solid var(--line);border-radius:9px;padding:.65em .85em;max-width:100%;min-width:0;min-height:42px;box-sizing:border-box}
+/* Checkboxes and radios sit on the same line as their label text. */
+.membership-admin :is(input[type=checkbox],input[type=radio]){flex:0 0 auto;width:18px;height:18px;margin:2px 0 0;accent-color:var(--action-background,#176446)}
+.membership-admin label:has(>input:is([type=checkbox],[type=radio])){display:flex;align-items:flex-start;gap:.6em}
+.membership-admin .mwa-admin-back{margin-bottom:16px}
 .membership-admin :is(button,input,summary):focus-visible{outline:2px solid var(--primary);outline-offset:3px}
 .membership-admin label{display:grid;gap:.4em;min-width:0}
 .membership-admin details{border:1px solid var(--line);border-radius:.6em;background:var(--surface);padding:1em;margin-block:1.5em}
@@ -55,3 +61,28 @@
 .membership-bulk-corrections :is(p,h4){overflow-wrap:anywhere}
 
 .membership-admin .membership-excess-returns :is(p, summary) { overflow-wrap: anywhere; }
+
+/* Grouped navigation: one row of areas, then one row of sections for the active area. */
+.membership-admin .membership-groups{margin-bottom:8px}
+.membership-admin .membership-sections{margin-top:0;padding:8px 10px;background:transparent}
+.membership-admin .membership-sections button{min-height:38px;padding:8px 12px;font-size:12.5px}
+
+/* Community people: compact table with a per-row Manage drawer. */
+.membership-people table{min-width:40em;font-size:13.5px}
+.membership-people th{background:var(--soft);font-size:12px;letter-spacing:.02em;text-transform:uppercase;color:var(--muted)}
+.membership-people :is(th,td){padding:.65em .8em;vertical-align:middle}
+.membership-people td>span,.membership-people td>small{display:block}
+.membership-people td small{color:var(--muted);font-size:11.5px;margin-top:2px}
+.membership-people code{font-size:12px;background:var(--soft);border-radius:6px;padding:2px 6px}
+.membership-people tr:not(.membership-drawer)>td:last-child{text-align:end;white-space:nowrap;width:1%}
+.membership-people code{white-space:nowrap}
+.membership-people tr.is-open>td{background:color-mix(in srgb,var(--primary) 7%,var(--surface));border-bottom-color:transparent}
+.membership-people .membership-row-toggle{min-height:34px;padding:6px 12px;font-size:12.5px}
+.membership-people .membership-row-toggle[aria-expanded=true]{background:var(--soft);border-color:var(--accent)}
+.membership-badge{display:inline-block;margin-inline-start:8px;border:1px solid var(--line);border-radius:20px;padding:1px 9px;background:var(--soft);font-size:11px;font-weight:600;color:var(--ink);vertical-align:middle}
+.membership-drawer>td{background:color-mix(in srgb,var(--primary) 4%,var(--surface));padding:4px 14px 16px!important;box-shadow:inset 3px 0 var(--action-background,#176446)}
+.membership-drawer .mwa-module-menu{margin:8px 0 4px}
+.membership-drawer-id{margin:8px 0 0;font-size:12px;color:var(--muted);overflow-wrap:anywhere}
+.membership-admin details.membership-embedded{margin-block:12px 0;border-radius:10px}
+.membership-admin details.membership-embedded>summary{display:none}
+.membership-admin .visually-hidden{position:absolute;width:1px;height:1px;padding:0;margin:-1px;overflow:hidden;clip:rect(0,0,0,0);white-space:nowrap;border:0}

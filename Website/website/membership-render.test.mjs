@@ -61,8 +61,14 @@ test('community and register scopes render independently in the existing admin s
     const html = renderToStaticMarkup(React.createElement(module.exports.default));
     assert.match(html, /Membership Management/);
     assert.equal(html.includes('Save person'), grants.includes('membership-community'));
-    assert.equal(html.includes('Import &amp; review'), grants.length === 2);
-    assert.equal(html.includes('Duplicate management'), grants.length === 2);
+    // Grouped navigation: People is the default area; Admissions appears only with register access.
+    assert.equal(html.includes('Duplicates</button>'), grants.length === 2);
+    assert.equal(html.includes('Admissions</button>'), grants.includes('membership-admin'));
+    assert.equal(
+      html.includes('Community Database</button>'),
+      grants.includes('membership-community')
+    );
+    assert.match(html, /aria-label="Membership areas"/);
   }
   delete globalThis.__membershipSession;
 });

@@ -1,5 +1,5 @@
 import React, { useEffect, useRef, useState } from 'react';
-export default function MembershipRespondentBridge({ person, request, onSaved }) {
+export default function MembershipRespondentBridge({ person, request, onSaved, embedded }) {
   const [id, setId] = useState(''),
     [data, setData] = useState(null),
     [notes, setNotes] = useState(''),
@@ -64,7 +64,7 @@ export default function MembershipRespondentBridge({ person, request, onSaved })
     }
   }
   return (
-    <details>
+    <details open={embedded || undefined} className={embedded ? 'membership-embedded' : undefined}>
       <summary>Bridge a reviewed Form Insights identity</summary>
       <p>
         Review the respondent and their existing linked responses in Form Insights first. This

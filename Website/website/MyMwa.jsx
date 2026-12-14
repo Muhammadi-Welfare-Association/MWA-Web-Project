@@ -20,7 +20,24 @@ import {
   existingAdminGoogle,
   mobileRegistrationAvailable
 } from './community-auth.js';
+import {
+  Activity,
+  ArrowLeft,
+  IdCard,
+  LogOut,
+  Mail,
+  Receipt,
+  RefreshCw,
+  LogIn,
+  MailCheck,
+  RotateCcw,
+  ShieldCheck,
+  Smartphone,
+  UserPlus,
+  UserRound
+} from 'lucide-react';
 import './membership.css';
+import './my-mwa.css';
 import MembershipApplication from './MembershipApplication.jsx';
 import MembershipPayment from './MembershipPayment.jsx';
 import MembershipReinstatement from './MembershipReinstatement.jsx';
@@ -32,6 +49,7 @@ import CommunityEmailContact from './CommunityEmailContact.jsx';
 import MembershipOwnHistory from './MembershipOwnHistory.jsx';
 import MembershipOwnActivity from './MembershipOwnActivity.jsx';
 import { MembershipCard, MembershipCardVerification } from './MembershipCard.jsx';
+import PasswordInput from './PasswordInput.jsx';
 const empty = () => ({ firstName: '', lastName: '', preferredName: '', suburb: '' });
 export function MembershipStatus({ data, uid, onSubmitted }) {
   if (
@@ -166,7 +184,8 @@ function MyMwaAccount() {
     [busy, setBusy] = useState(false),
     [error, setError] = useState(''),
     [notice, setNotice] = useState(''),
-    [refresh, setRefresh] = useState(0);
+    [refresh, setRefresh] = useState(0),
+    [view, setView] = useState('membership');
   const epoch = useRef(0),
     controller = useRef(null),
     credentialRetry = useRef(null);
@@ -370,142 +389,205 @@ function MyMwaAccount() {
       setMobilePassword('');
     }
   }
+  const active = data?.accountStatus === 'active',
+    historyEnabled = import.meta.env?.VITE_MWA_OWN_HISTORY_ENABLED === 'true',
+    activityEnabled = import.meta.env?.VITE_MWA_OWN_ACTIVITY_ENABLED === 'true',
+    emailEnabled = import.meta.env?.VITE_MWA_EMAIL_CONTACT_ENABLED === 'true';
   return (
     <main id="my-mwa-main" className="membership-admin admin-console">
-      <a href="/" className="btn alt small">
-        Home
+      <a href="/" className="mwa-admin-back" aria-label="Back to Home" title="Back to Home">
+        <ArrowLeft size={22} aria-hidden="true" />
       </a>
       <div className="eyebrow">MWA · COMMUNITY</div>
       <h1>My MWA</h1>
-      {error && <p role="alert">{error}</p>}
-      {notice && <p role="status">{notice}</p>}
-      {(!ready || busy) && <p role="status">Please wait…</p>}
+      {!(ready && !user && communityAuth) && error && <p role="alert">{error}</p>}
+      {!(ready && !user && communityAuth) && notice && <p role="status">{notice}</p>}
+      {(!ready || busy) && !(ready && !user && communityAuth) && <p role="status">Please wait…</p>}
       {ready && !user && communityAuth && (
-        <>
-          <p>
+        <div className="mwa-admin-auth my-mwa-auth">
+          <p className="my-mwa-auth-intro">
             Sign in or create a community account. Membership requires a separate application and
             approval.
           </p>
-          <nav aria-label="Account options">
-            <button
-              type="button"
-              disabled={busy}
-              aria-current={mode === 'signin' ? 'page' : undefined}
-              onClick={() => setMode('signin')}
-            >
-              Sign in
-            </button>
-            <button
-              type="button"
-              disabled={busy}
-              aria-current={mode === 'register' ? 'page' : undefined}
-              onClick={() => setMode('register')}
-            >
-              Create account
-            </button>
-            <button type="button" disabled={busy} onClick={() => setMode('verify')}>
-              Continue email verification
-            </button>
-            {mobileRegistrationAvailable && (
-              <>
-                <button type="button" disabled={busy} onClick={() => setMode('mobile')}>
-                  Register with mobile
-                </button>
-                <button type="button" disabled={busy} onClick={() => setMode('recoverMobile')}>
-                  Recover mobile-only account
-                </button>
-              </>
-            )}
-          </nav>
-          {['mobile', 'recoverMobile'].includes(mode) ? (
-            <CommunityMobileEntry key={mode} recovery={mode === 'recoverMobile'} />
-          ) : (
-            <>
-              <form onSubmit={authenticate}>
-                <div className="membership-fields">
-                  <label>
-                    {mode === 'signin' ? 'Verified email or mobile' : 'Email'}
-                    <input
-                      type={mode === 'signin' ? 'text' : 'email'}
-                      value={email}
-                      autoComplete="username"
-                      required
-                      maxLength={254}
-                      onChange={(e) => setEmail(e.target.value)}
-                    />
-                  </label>
-                  {mode !== 'register' && (
-                    <label>
-                      Password
-                      <input
-                        type="password"
-                        value={password}
-                        autoComplete="current-password"
-                        required
-                        onChange={(e) => {
-                          setPassword(e.target.value);
-                          credentialRetry.current = null;
-                          setCredentialConfirmed(false);
-                        }}
-                      />
-                    </label>
-                  )}
+          <section className="login-shell">
+            <div className="login-panel">
+              <div className="login-hero">
+                <div className="login-badge" aria-hidden="true">
+                  <UserRound size={26} />
                 </div>
-                <div className="membership-actions">
-                  <button disabled={busy}>
-                    {mode === 'register'
-                      ? 'Create account'
-                      : mode === 'verify'
-                        ? 'Continue verification'
-                        : 'Sign in'}
+                <h2 className="login-title">
+                  {mode === 'register'
+                    ? 'Create your account'
+                    : mode === 'verify'
+                      ? 'Continue verification'
+                      : mode === 'mobile'
+                        ? 'Register with mobile'
+                        : mode === 'recoverMobile'
+                          ? 'Recover mobile account'
+                          : 'My MWA sign in'}
+                </h2>
+                <p className="login-sub">MWA community account</p>
+              </div>
+              <div className="login-form-area">
+                <div className="my-mwa-auth-tabs" role="group" aria-label="Account options">
+                  <button
+                    type="button"
+                    disabled={busy}
+                    aria-pressed={mode === 'signin'}
+                    onClick={() => setMode('signin')}
+                  >
+                    <LogIn size={16} aria-hidden="true" />
+                    Sign in
                   </button>
                   <button
                     type="button"
                     disabled={busy}
-                    onClick={() => {
-                      setPassword('');
-                      setEmail('');
-                      setError('');
-                    }}
+                    aria-pressed={mode === 'register'}
+                    onClick={() => setMode('register')}
                   >
-                    Clear
-                  </button>
-                  <button
-                    type="button"
-                    disabled={busy || !email.includes('@')}
-                    onClick={() =>
-                      perform(async () => {
-                        await sendPasswordResetEmail(communityAuth, email.trim());
-                        setNotice(
-                          'If recovery is available, check your verified email for instructions.'
-                        );
-                      })
-                    }
-                  >
-                    Reset password
+                    <UserPlus size={16} aria-hidden="true" />
+                    Create account
                   </button>
                 </div>
-              </form>
-              <p>
-                Email registration starts with verification. You will choose your password after
-                activating your community profile. A linked mobile uses the same password.
-              </p>
-            </>
-          )}
-          <button
-            type="button"
-            disabled={busy}
-            onClick={() =>
-              perform(async () => {
-                await existingAdminGoogle();
-                setUser(communityAuth.currentUser);
-                setRefresh((n) => n + 1);
-              })
-            }
-          >
-            Use existing MWA admin Google sign-in
-          </button>
-        </>
+                {error && (
+                  <div className="err login-err" role="alert">
+                    {error}
+                  </div>
+                )}
+                {notice && (
+                  <p className="my-mwa-auth-notice" role="status">
+                    {notice}
+                  </p>
+                )}
+                {busy && <p role="status">Please wait…</p>}
+                {['mobile', 'recoverMobile'].includes(mode) ? (
+                  <CommunityMobileEntry key={mode} recovery={mode === 'recoverMobile'} />
+                ) : (
+                  <form onSubmit={authenticate}>
+                    <div className="field">
+                      <label htmlFor="my-mwa-username">
+                        {mode === 'signin' ? 'Verified email or mobile' : 'Email'}
+                      </label>
+                      <input
+                        id="my-mwa-username"
+                        type={mode === 'signin' ? 'text' : 'email'}
+                        value={email}
+                        autoComplete="username"
+                        required
+                        maxLength={254}
+                        onChange={(e) => setEmail(e.target.value)}
+                      />
+                    </div>
+                    {mode !== 'register' && (
+                      <div className="field">
+                        <label htmlFor="my-mwa-password">Password</label>
+                        <PasswordInput
+                          id="my-mwa-password"
+                          value={password}
+                          autoComplete="current-password"
+                          required
+                          onChange={(e) => {
+                            setPassword(e.target.value);
+                            credentialRetry.current = null;
+                            setCredentialConfirmed(false);
+                          }}
+                        />
+                      </div>
+                    )}
+                    {mode !== 'register' && (
+                      <div className="my-mwa-auth-links">
+                        <button
+                          type="button"
+                          className="link-btn"
+                          disabled={busy || !email.includes('@')}
+                          title={email.includes('@') ? undefined : 'Enter your email first'}
+                          onClick={() =>
+                            perform(async () => {
+                              await sendPasswordResetEmail(communityAuth, email.trim());
+                              setNotice(
+                                'If recovery is available, check your verified email for instructions.'
+                              );
+                            })
+                          }
+                        >
+                          Forgot password?
+                        </button>
+                      </div>
+                    )}
+                    <button className="btn pri login-submit" disabled={busy}>
+                      {mode === 'register'
+                        ? 'Create account'
+                        : mode === 'verify'
+                          ? 'Continue verification'
+                          : 'Sign in'}
+                    </button>
+                    {mode === 'register' && (
+                      <p className="muted login-footnote">
+                        Email registration starts with verification. You will choose your password
+                        after activating your community profile. A linked mobile uses the same
+                        password.
+                      </p>
+                    )}
+                  </form>
+                )}
+                <details className="login-alt">
+                  <summary>Other sign-in options</summary>
+                  <div className="my-mwa-auth-options">
+                    <button
+                      type="button"
+                      className="btn alt"
+                      disabled={busy}
+                      aria-pressed={mode === 'verify'}
+                      onClick={() => setMode('verify')}
+                    >
+                      <MailCheck size={16} aria-hidden="true" />
+                      Continue email verification
+                    </button>
+                    {mobileRegistrationAvailable && (
+                      <>
+                        <button
+                          type="button"
+                          className="btn alt"
+                          disabled={busy}
+                          aria-pressed={mode === 'mobile'}
+                          onClick={() => setMode('mobile')}
+                        >
+                          <Smartphone size={16} aria-hidden="true" />
+                          Register with mobile
+                        </button>
+                        <button
+                          type="button"
+                          className="btn alt"
+                          disabled={busy}
+                          aria-pressed={mode === 'recoverMobile'}
+                          onClick={() => setMode('recoverMobile')}
+                        >
+                          <RotateCcw size={16} aria-hidden="true" />
+                          Recover mobile-only account
+                        </button>
+                      </>
+                    )}
+                    <button
+                      type="button"
+                      className="btn alt"
+                      disabled={busy}
+                      onClick={() =>
+                        perform(async () => {
+                          await existingAdminGoogle();
+                          setUser(communityAuth.currentUser);
+                          setRefresh((n) => n + 1);
+                        })
+                      }
+                    >
+                      <ShieldCheck size={16} aria-hidden="true" />
+                      Use existing MWA admin Google sign-in
+                    </button>
+                  </div>
+                </details>
+              </div>
+            </div>
+          </section>
+        </div>
       )}
       {user && (
         <>
@@ -513,14 +595,56 @@ function MyMwaAccount() {
             Signed in as{' '}
             {user.emailVerified ? user.email : user.phoneNumber || 'your verified account'}
           </p>
-          <button
-            type="button"
-            disabled={busy}
-            onClick={() => perform(() => signOut(communityAuth))}
-          >
-            Sign out
-          </button>
-          <CommunityEmailContact key={user.uid} uid={user.uid} />
+          <div className="mwa-module-menu my-mwa-menu" role="group" aria-label="My MWA">
+            {[
+              [true, 'membership', 'My membership', IdCard],
+              [active && historyEnabled, 'history', 'Payments', Receipt],
+              [active && activityEnabled, 'activity', 'Activity', Activity],
+              [emailEnabled, 'email', 'Email', Mail],
+              [
+                active && data.security?.canLinkMobile !== false,
+                'mobile',
+                'Mobile sign-in',
+                Smartphone
+              ]
+            ]
+              .filter(([show]) => show)
+              .map(([, id, label, Icon]) => (
+                <button
+                  type="button"
+                  key={id}
+                  aria-pressed={view === id}
+                  onClick={() => setView(id)}
+                >
+                  <Icon size={16} aria-hidden="true" />
+                  {label}
+                </button>
+              ))}
+            <button
+              type="button"
+              className="btn alt"
+              disabled={busy}
+              onClick={() => setRefresh((n) => n + 1)}
+            >
+              <RefreshCw size={16} aria-hidden="true" />
+              Refresh
+            </button>
+            <button
+              type="button"
+              className="btn alt"
+              disabled={busy}
+              onClick={() =>
+                perform(async () => {
+                  await signOut(communityAuth);
+                  setView('membership');
+                })
+              }
+            >
+              <LogOut size={16} aria-hidden="true" />
+              Sign out
+            </button>
+          </div>
+          {view === 'email' && <CommunityEmailContact key={user.uid} uid={user.uid} embedded />}
           {!user.emailVerified && !user.phoneNumber ? (
             <>
               <h2>Verify your email</h2>
@@ -566,8 +690,7 @@ function MyMwaAccount() {
                       (mode === 'recoverMobile' && !user.emailVerified)
                         ? 'Choose your account password'
                         : 'Password'}
-                      <input
-                        type="password"
+                      <PasswordInput
                         required
                         value={password}
                         autoComplete={
@@ -588,8 +711,7 @@ function MyMwaAccount() {
                       <>
                         <label>
                           Confirm your account password
-                          <input
-                            type="password"
+                          <PasswordInput
                             autoComplete="new-password"
                             required
                             minLength={12}
@@ -714,7 +836,7 @@ function MyMwaAccount() {
                   </p>
                 </>
               )}
-              {data?.accountStatus === 'active' && (
+              {active && view === 'membership' && (
                 <>
                   <h2>Welcome, {data.profile?.preferredName || data.profile?.firstName}</h2>
                   {!data.canReadMemberDetails && data.identityAssistancePending && (
@@ -728,8 +850,6 @@ function MyMwaAccount() {
                     data.financialStatus === 'paid-current-period' && (
                       <MembershipCard key={user.uid} uid={user.uid} />
                     )}
-                  <MembershipOwnHistory key={user.uid} uid={user.uid} />
-                  <MembershipOwnActivity key={user.uid} uid={user.uid} />
                   <MembershipStatus
                     data={data}
                     uid={user.uid}
@@ -737,9 +857,16 @@ function MyMwaAccount() {
                   />
                 </>
               )}
-              {data?.accountStatus === 'active' && data.security?.canLinkMobile !== false && (
-                <details>
+              {active && view === 'history' && (
+                <MembershipOwnHistory key={user.uid} uid={user.uid} embedded />
+              )}
+              {active && view === 'activity' && (
+                <MembershipOwnActivity key={user.uid} uid={user.uid} embedded />
+              )}
+              {active && view === 'mobile' && data.security?.canLinkMobile !== false && (
+                <details open className="membership-embedded">
                   <summary>Link a mobile to this account</summary>
+                  <h2>Mobile sign-in</h2>
                   <p>
                     Verify the mobile with SMS and confirm your password. It will use this same
                     account and password.
@@ -749,8 +876,7 @@ function MyMwaAccount() {
                       <p>Verified account mobile: {user.phoneNumber}</p>
                       <label>
                         Account password
-                        <input
-                          type="password"
+                        <PasswordInput
                           value={mobilePassword}
                           autoComplete="current-password"
                           onChange={(e) => setMobilePassword(e.target.value)}
@@ -781,8 +907,7 @@ function MyMwaAccount() {
                         </label>
                         <label>
                           Account password
-                          <input
-                            type="password"
+                          <PasswordInput
                             value={mobilePassword}
                             autoComplete="current-password"
                             onChange={(e) => setMobilePassword(e.target.value)}
@@ -805,8 +930,7 @@ function MyMwaAccount() {
                           </label>
                           <label>
                             Account password
-                            <input
-                              type="password"
+                            <PasswordInput
                               value={mobilePassword}
                               autoComplete="current-password"
                               onChange={(e) => setMobilePassword(e.target.value)}
@@ -820,9 +944,6 @@ function MyMwaAccount() {
                   )}
                 </details>
               )}
-              <button type="button" disabled={busy} onClick={() => setRefresh((n) => n + 1)}>
-                Refresh status
-              </button>
             </>
           )}
         </>

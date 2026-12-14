@@ -2,6 +2,33 @@ import React, { useEffect, useRef, useState } from 'react';
 import { useAuth } from '@calendar/contexts/AuthContext.jsx';
 import { auth } from '@calendar/firebase/firebase.js';
 import AdminBackButton from '@calendar/components/AdminBackButton.jsx';
+import {
+  ArrowLeftRight,
+  BadgeCheck,
+  BarChart3,
+  BookUser,
+  Copy,
+  CreditCard,
+  Database,
+  Download,
+  Ellipsis,
+  FileSearch,
+  FileText,
+  Gift,
+  History,
+  LifeBuoy,
+  Megaphone,
+  PencilLine,
+  Receipt,
+  RotateCcw,
+  Search,
+  ShieldCheck,
+  Upload,
+  UserPlus,
+  Users,
+  Vote,
+  Wallet
+} from 'lucide-react';
 import './membership.css';
 import MembershipApplications from './MembershipApplications.jsx';
 import MembershipClaims from './MembershipClaims.jsx';
@@ -89,7 +116,8 @@ export default function MembershipAdmin() {
     [error, setError] = useState(''),
     [notice, setNotice] = useState(''),
     [busy, setBusy] = useState(false),
-    [reload, setReload] = useState(0);
+    [reload, setReload] = useState(0),
+    [openPerson, setOpenPerson] = useState(null);
   const generation = useRef(0),
     request = useRef(null),
     writeId = useRef(null);
@@ -252,6 +280,83 @@ export default function MembershipAdmin() {
       setTimeout(() => URL.revokeObjectURL(url), 1000);
     });
   }
+  const groups = [
+    {
+      id: 'people',
+      label: 'People',
+      Icon: Users,
+      items: [
+        [community, 'community', 'Community Database', Database],
+        [register, 'register', 'Membership Register', BookUser],
+        [community && sourceKinds.length > 0, 'sources', 'Sources', Search],
+        [community && register, 'duplicates', 'Duplicates', Copy],
+        [community, 'claims', 'Identity help', LifeBuoy]
+      ]
+    },
+    {
+      id: 'admissions',
+      label: 'Admissions',
+      Icon: UserPlus,
+      items: [
+        [register || approval, 'applications', 'Applications & referrals', FileText],
+        [approval, 'historical', 'Historical admissions', History],
+        [community && register, 'migration', 'Import & review', Upload]
+      ]
+    },
+    {
+      id: 'finance',
+      label: 'Finance',
+      Icon: Wallet,
+      items: [
+        [finance, 'fees', 'Fees', Receipt],
+        [finance, 'payments', 'Payments & activation', CreditCard],
+        [finance, 'benefits', 'Benefits', Gift]
+      ]
+    },
+    {
+      id: 'standing',
+      label: 'Standing',
+      Icon: BadgeCheck,
+      items: [
+        [finance, 'reinstatements', 'Reinstatements', RotateCcw],
+        [finance && approval, 'eligibility', 'Eligibility reviews', ShieldCheck]
+      ]
+    },
+    {
+      id: 'engagement',
+      label: 'Engagement',
+      Icon: Megaphone,
+      items: [
+        [election, 'election', 'Election eligibility & history', Vote],
+        [drive, 'drive', 'Membership Drive', Megaphone]
+      ]
+    },
+    {
+      id: 'reports',
+      label: 'Reports',
+      Icon: BarChart3,
+      items: [
+        [register || finance || drive, 'reports', 'Reports', BarChart3],
+        [exporter, 'exports', 'Exports', Download]
+      ]
+    }
+  ]
+    .map((group) => ({
+      ...group,
+      items: group.items
+        .filter(([show]) => show)
+        .map(([, id, label, Icon]) => ({ id, label, Icon }))
+    }))
+    .filter((group) => group.items.length);
+  const activeGroup = groups.find((group) => group.items.some((item) => item.id === tab));
+  function open(id) {
+    generation.current++;
+    request.current?.abort();
+    setBusy(false);
+    setTab(id);
+    setError('');
+    setNotice('');
+  }
   const allowed = community || register || approval || finance || election || drive || exporter;
   return (
     <section className="membership-admin admin-console">
@@ -263,45 +368,41 @@ export default function MembershipAdmin() {
       ) : (
         <>
           <p>Maintain community identities, review applications and manage membership records.</p>
-          <nav aria-label="Membership sections">
-            {[
-              [community, 'community', 'Community Database'],
-              [register, 'register', 'Membership Register'],
-              [community && register, 'migration', 'Import & review'],
-              [approval, 'historical', 'Historical admissions'],
-              [community && register, 'duplicates', 'Duplicate management'],
-              [register || approval, 'applications', 'Applications & referrals'],
-              [community, 'claims', 'Identity assistance'],
-              [finance, 'fees', 'Membership fees'],
-              [finance, 'benefits', 'Membership benefits'],
-              [finance, 'payments', 'Payments & activation'],
-              [finance, 'reinstatements', 'Reinstatements'],
-              [finance && approval, 'eligibility', 'Eligibility reviews'],
-              [election, 'election', 'Election eligibility & history'],
-              [drive, 'drive', 'Membership Drive'],
-              [exporter, 'exports', 'Exports'],
-              [register || finance || drive, 'reports', 'Reports']
-            ]
-              .filter(([show]) => show)
-              .map(([, id, label]) => (
+          <nav className="mwa-module-menu membership-groups" aria-label="Membership areas">
+            {groups.map(({ id, label, Icon, items: options }) => (
+              <button
+                type="button"
+                key={id}
+                aria-pressed={activeGroup?.id === id}
+                aria-controls="membership-section-menu"
+                onClick={() => open(options[0].id)}
+              >
+                <Icon size={17} aria-hidden="true" />
+                {label}
+              </button>
+            ))}
+          </nav>
+          {activeGroup && (
+            <nav
+              id="membership-section-menu"
+              className="mwa-module-menu membership-sections"
+              aria-label={activeGroup.label + ' sections'}
+            >
+              {activeGroup.items.map(({ id, label, Icon }) => (
                 <button
                   type="button"
                   key={id}
+                  aria-pressed={tab === id}
                   aria-current={tab === id ? 'page' : undefined}
-                  onClick={() => {
-                    generation.current++;
-                    request.current?.abort();
-                    setBusy(false);
-                    setTab(id);
-                    setError('');
-                    setNotice('');
-                  }}
+                  onClick={() => open(id)}
                 >
+                  <Icon size={16} aria-hidden="true" />
                   {label}
                 </button>
               ))}
-          </nav>
-          {tab === 'community' && community && (
+            </nav>
+          )}
+          {tab === 'sources' && community && sourceKinds.length > 0 && (
             <MembershipSourceInventory
               key={(session.user?.uid || '') + sourceKinds.join(':')}
               kinds={sourceKinds}
@@ -399,54 +500,138 @@ export default function MembershipAdmin() {
                 </button>
               </form>
               <p>Contacts shown here are not proof of account ownership.</p>
-              <div className="membership-table">
+              <div className="membership-table membership-people">
                 <table>
                   <caption>Community people</caption>
                   <thead>
                     <tr>
                       <th>Name</th>
-                      <th>Email</th>
-                      <th>Mobile</th>
+                      <th>Contact</th>
                       <th>Suburb</th>
                       <th>Person ID</th>
+                      <th>
+                        <span className="visually-hidden">Actions</span>
+                      </th>
                     </tr>
                   </thead>
                   <tbody>
-                    {items.map((p) => (
-                      <tr key={p.personId}>
-                        <td>
-                          {p.profile?.firstName} {p.profile?.lastName}
-                          {p.mergedInto ? ' (merged)' : ''}
-                        </td>
-                        <td>{p.profile?.email || '—'}</td>
-                        <td>{p.profile?.mobile || '—'}</td>
-                        <td>{p.profile?.suburb || '—'}</td>
-                        <td>
-                          {p.personId}
-                          <p>Profile revision: {p.revision ?? 0}</p>
-                          {session.canAccess('form-insights-people') && (
-                            <MembershipRespondentBridge
-                              key={(session.user?.uid || '') + p.personId + ':' + p.revision}
-                              person={p}
-                              request={api}
-                              onSaved={() => setReload((n) => n + 1)}
-                            />
+                    {items.map((p) => {
+                      const expanded = openPerson?.id === p.personId,
+                        actions = [
+                          ...(session.canAccess('form-insights-people')
+                            ? [['bridge', 'Bridge', ArrowLeftRight]]
+                            : []),
+                          ...(sourceKinds.length ? [['source', 'Source', FileSearch]] : []),
+                          ['correction', 'Correction', PencilLine]
+                        ];
+                      return (
+                        <React.Fragment key={p.personId}>
+                          <tr className={expanded ? 'is-open' : undefined}>
+                            <td>
+                              <strong>
+                                {p.profile?.firstName} {p.profile?.lastName}
+                              </strong>
+                              {p.mergedInto && <span className="membership-badge">Merged</span>}
+                            </td>
+                            <td>
+                              {p.profile?.email || p.profile?.mobile ? (
+                                <>
+                                  {p.profile?.email && <span>{p.profile.email}</span>}
+                                  {p.profile?.mobile && <span>{p.profile.mobile}</span>}
+                                </>
+                              ) : (
+                                '—'
+                              )}
+                            </td>
+                            <td>{p.profile?.suburb || '—'}</td>
+                            <td>
+                              <code title={p.personId}>{p.personId.slice(0, 8)}…</code>
+                              <small>Revision {p.revision ?? 0}</small>
+                            </td>
+                            <td>
+                              <button
+                                type="button"
+                                className="membership-row-toggle"
+                                aria-expanded={expanded}
+                                aria-controls={'person-' + p.personId}
+                                onClick={() =>
+                                  setOpenPerson(expanded ? null : { id: p.personId, action: '' })
+                                }
+                              >
+                                <Ellipsis size={16} aria-hidden="true" />
+                                Manage
+                              </button>
+                            </td>
+                          </tr>
+                          {expanded && (
+                            <tr className="membership-drawer" id={'person-' + p.personId}>
+                              <td colSpan={5}>
+                                <p className="membership-drawer-id">Person ID: {p.personId}</p>
+                                <div
+                                  className="mwa-module-menu"
+                                  role="group"
+                                  aria-label={
+                                    'Actions for ' +
+                                    [p.profile?.firstName, p.profile?.lastName]
+                                      .filter(Boolean)
+                                      .join(' ')
+                                  }
+                                >
+                                  {actions.map(([id, label, Icon]) => (
+                                    <button
+                                      type="button"
+                                      key={id}
+                                      aria-pressed={openPerson.action === id}
+                                      onClick={() =>
+                                        setOpenPerson({
+                                          id: p.personId,
+                                          action: openPerson.action === id ? '' : id
+                                        })
+                                      }
+                                    >
+                                      <Icon size={16} aria-hidden="true" />
+                                      {label}
+                                    </button>
+                                  ))}
+                                </div>
+                                {openPerson.action === 'bridge' &&
+                                  session.canAccess('form-insights-people') && (
+                                    <MembershipRespondentBridge
+                                      key={
+                                        (session.user?.uid || '') + p.personId + ':' + p.revision
+                                      }
+                                      embedded
+                                      person={p}
+                                      request={api}
+                                      onSaved={() => setReload((n) => n + 1)}
+                                    />
+                                  )}
+                                {openPerson.action === 'source' && (
+                                  <MembershipSourceReview
+                                    key={
+                                      (session.user?.uid || '') + sourceKinds.join(':') + p.personId
+                                    }
+                                    embedded
+                                    personId={p.personId}
+                                    kinds={sourceKinds}
+                                    request={api}
+                                    onSaved={() => setReload((n) => n + 1)}
+                                  />
+                                )}
+                                {openPerson.action === 'correction' && (
+                                  <MembershipProfileCorrection
+                                    embedded
+                                    personId={p.personId}
+                                    request={api}
+                                    onSaved={() => setReload((n) => n + 1)}
+                                  />
+                                )}
+                              </td>
+                            </tr>
                           )}
-                          <MembershipSourceReview
-                            key={(session.user?.uid || '') + sourceKinds.join(':') + p.personId}
-                            personId={p.personId}
-                            kinds={sourceKinds}
-                            request={api}
-                            onSaved={() => setReload((n) => n + 1)}
-                          />
-                          <MembershipProfileCorrection
-                            personId={p.personId}
-                            request={api}
-                            onSaved={() => setReload((n) => n + 1)}
-                          />
-                        </td>
-                      </tr>
-                    ))}
+                        </React.Fragment>
+                      );
+                    })}
                   </tbody>
                 </table>
               </div>

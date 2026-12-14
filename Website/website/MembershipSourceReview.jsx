@@ -11,7 +11,8 @@ export default function MembershipSourceReview({
   request,
   onSaved,
   initialKind,
-  initialSourceId
+  initialSourceId,
+  embedded
 }) {
   const [kind, setKind] = useState(initialKind || kinds[0] || ''),
     [sourceId, setSourceId] = useState(initialSourceId || ''),
@@ -89,7 +90,7 @@ export default function MembershipSourceReview({
     }
   }
   return (
-    <details>
+    <details open={embedded || undefined} className={embedded ? 'membership-embedded' : undefined}>
       <summary>Review a source identity</summary>
       <p>
         Choose an existing source record from your assigned module. Independently verify the same

@@ -49,11 +49,12 @@ export default function MembershipSourceInventory({ kinds, request, onSaved }) {
   }
   if (!kinds.length || !kinds.includes(kind)) return null;
   return (
-    <details className="membership-source-inventory">
-      <summary>Find existing source records for identity review</summary>
+    <section className="membership-source-inventory" aria-labelledby="membership-sources-title">
+      <h2 id="membership-sources-title">Sources</h2>
       <p>
-        Browse 25 original records at a time. Contact matches are suggestions requiring independent
-        review. No person is selected, created or linked automatically.
+        Find existing source records for identity review. Browse 25 original records at a time.
+        Contact matches are suggestions requiring independent review. No person is selected, created
+        or linked automatically.
       </p>
       <label>
         Browse source type
@@ -192,6 +193,6 @@ export default function MembershipSourceInventory({ kinds, request, onSaved }) {
           />
         </section>
       )}
-    </details>
+    </section>
   );
 }

@@ -2,7 +2,8 @@ import React, { useEffect, useRef, useState } from 'react';
 import { communityAuth, portalApi } from './community-auth.js';
 export default function MembershipOwnHistory({
   uid,
-  enabled = import.meta.env?.VITE_MWA_OWN_HISTORY_ENABLED === 'true'
+  enabled = import.meta.env?.VITE_MWA_OWN_HISTORY_ENABLED === 'true',
+  embedded
 }) {
   const [data, setData] = useState(null),
     [busy, setBusy] = useState(false),
@@ -58,7 +59,7 @@ export default function MembershipOwnHistory({
       'requires-review': 'Source review required'
     };
   return (
-    <details>
+    <details open={embedded || undefined} className={embedded ? 'membership-embedded' : undefined}>
       <summary>Your membership payment history</summary>
       <p>
         Only payments allocated to your own linked person are shown. A payment record does not

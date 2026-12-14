@@ -15,7 +15,7 @@
 .niaz-context p{margin:4px 0;color:var(--muted)}
 .niaz-context>p{margin:0}
 .niaz-error{border-left-color:var(--danger,#b94141);color:var(--danger,#b94141);display:flex;align-items:flex-start;gap:9px;font-weight:600}.niaz-error svg{flex:none;margin-top:2px}.niaz-import-error{color:var(--danger,#b94141);font-weight:600}
-.niaz-tabs{display:flex;flex-wrap:wrap;gap:8px;margin:28px 0 16px}
+.niaz-tabs{display:flex;flex-wrap:nowrap;gap:8px;margin:28px 0 16px}
 .niaz-tabs button{display:inline-flex;align-items:center;justify-content:center;gap:8px;padding:11px 14px;border:1px solid var(--line);border-radius:10px;background:var(--surface);color:var(--ink);font:inherit;font-size:13px;cursor:pointer;min-height:44px}
 .niaz-tabs button[aria-pressed=true]{background:var(--primary);border-color:var(--primary);color:var(--on-primary,#fff)}
 .niaz-tabs button:hover:not(:disabled):not([aria-pressed=true]){background:var(--soft);border-color:var(--accent)}
@@ -88,9 +88,9 @@
 @media(max-width:760px){
  .niaz-heading{flex-direction:column;gap:8px;margin:20px 0}
  .niaz-access{max-width:none;justify-content:flex-start;padding:0}
- .niaz-tabs{display:grid;grid-template-columns:repeat(2,minmax(0,1fr));gap:7px}
- .niaz-tabs button{justify-content:flex-start;text-align:left;padding:10px;font-size:12px}
- .niaz-tabs button svg{flex-shrink:0;width:16px}
+ .niaz-tabs{gap:7px}
+ .niaz-tabs button{padding:10px;font-size:12px}
+ .niaz-tabs button svg{width:16px}
  .niaz-filters{grid-template-columns:1fr 1fr;padding:16px;gap:12px}
  .niaz-filters label:first-child{grid-column:1/-1}
  .niaz-section-heading,.niaz-record-heading{flex-wrap:wrap;gap:8px}
