@@ -18,6 +18,15 @@
 - **Not done:** no rules, index, function or Hosting deployment, IAM change, fixture, permit, flag or Stripe test. Hosted smoke tests and payment activation need the deployment first, then separately enabled flags.
 - **Next action:** confirm PR #127 CI is green on the new head. Resolve the `actAs` decision. Then run runbook Stages 1–5 unchanged, with the now-satisfied premise that the branch contains `main` `7c8fb16`.
 
+### Branch deployment stage log — 14 December 2026 (newest last)
+
+- **Stage 0 complete.** The user chose option (a). As `admin@muhammadiwelfare.org.au`, granted `roles/iam.serviceAccountUser` on `mwa-community-auth` only (no project-level grant) to the Firebase CLI identity. The account policy now has exactly two bindings: self Token Creator and this one. PR #127 CI on `c8060c1`: all five checks passed (Hygiene & Production Build, Frontend Unit & SSR, Cloud Functions & Firestore Emulator Tests, CodeQL, CodeQL JavaScript). Rollback references before Stage 1:
+  - Firestore ruleset `d20abf2d-bac2-41d2-a3d5-fd60c00b110a` (equals `main` `7c8fb16`);
+  - 38 composite indexes;
+  - Hosting `mwa-community-web` release `1797194430465000`;
+  - 56 Cloud Run revisions, for example `websitecmsapi-00034-bim` and `submitbooking-00027-qes`;
+  - source rollback: `main` `7c8fb16`.
+
 ### Audit publication and main-history reconciliation — 14 December 2026
 
 Audit commit `05ea10d` was pushed on `docs/codex-code-handover-145`. Draft PR [#146](https://github.com/Muhammadi-Welfare-Association/MWA-Web-Project/pull/146) title/body were visibly updated to “Rename shared handover and audit Membership release readiness”, preserving `Closes #145` and adding `Part of #123` without claiming Membership acceptance. New main `7c8fb16` caused a remote mergeability conflict; it was merged into this documentation branch without manual conflicts, carrying its #55–#57 handover history into the renamed file. Application files on the resulting documentation branch match that main snapshot; no independent application change was made. This does not integrate those security fixes into the separate Membership branch. The 99-item checklist remains identical in both documents and all boxes remain open. Final whitespace/history/scope checks passed; no application tests or hosted acceptance were rerun for documentation. The merge/publication checkpoint is committed and pushed on the documentation branch only; PR remains draft/unmerged, with current CI to be refreshed before approval. No deployment, provider/IAM/secret/data change or outgoing member message.
