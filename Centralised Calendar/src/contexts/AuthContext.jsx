@@ -261,6 +261,9 @@ export function AuthProvider({ children }) {
   const clearAdminWorkspace = () => {
     sessionGeneration.current++;
     bootstrapCheck.current.reset();
+    try {
+      window.sessionStorage?.clear();
+    } catch {}
     setUser(null);
     setResponseViewer(false);
     setProfile(null);

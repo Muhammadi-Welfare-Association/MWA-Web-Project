@@ -8,15 +8,10 @@ const { validateContent } = require('./validateContent');
 const model = require('./content-model.json');
 const { sessionAllowed } = require('./adminAccess');
 const { sources, selectedPosts, setVisibility, cleanVisibility } = require('./socialModeration');
+const { buildWebsiteCorsOrigins } = require('./corsOrigins');
 initializeApp();
 const db = getFirestore();
-const origins = new Set([
-  'https://refreshed.muhammadiwelfare.org.au',
-  'https://mwa-community-web.web.app',
-  'https://mwa-community-web.firebaseapp.com',
-  'http://127.0.0.1:5174',
-  'http://localhost:5174'
-]);
+const origins = buildWebsiteCorsOrigins();
 async function editorFor(req, moduleId = 'website-cms') {
   try {
     const match = /^Bearer (.+)$/.exec(req.get('Authorization') || '');
@@ -226,7 +221,7 @@ exports.websiteCmsApi = onRequest(
         return require('./enquiries-api').handle(req, res, { db, getAuth, origins });
       const socialRoute = req.path.replace(/\/$/, '').endsWith('/social-moderation');
       if (socialRoute) {
-        const actor = await editorFor(req, 'tools-automation');
+        const actor = await editorFor(req, 'social-media');
         if (!actor)
           return res.status(401).json({ error: 'Sign in with an approved MWA admin account.' });
         if (req.method === 'GET') {

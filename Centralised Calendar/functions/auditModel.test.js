@@ -53,17 +53,19 @@ test('change details retain before/after values and deletions', () => {
     { name: { before: 'Before', after: 'After' }, active: { before: true, after: null } }
   );
 });
-test('Form Builder activity retains its own module and can be filtered independently', () => {
-  const entry = auditEntry({
-    module: 'form-builder',
-    entityType: 'registration-form',
-    entityId: 'form',
-    action: 'registration.published',
-    userId: 'forms-admin'
-  });
-  assert.equal(entry.module, 'form-builder');
-  assert.equal(matchesAudit(entry, auditFilters({ module: 'form-builder' })), true);
-  assert.equal(matchesAudit(entry, auditFilters({ module: 'website-cms' })), false);
+test('Form Builder, Form Insights, Gallery, and Competitions retain their own modules', () => {
+  for (const mod of ['form-builder', 'form-insights', 'gallery', 'competitions']) {
+    const entry = auditEntry({
+      module: mod,
+      entityType: 'record',
+      entityId: 'rec-1',
+      action: `${mod}.updated`,
+      userId: 'module-admin'
+    });
+    assert.equal(entry.module, mod);
+    assert.equal(matchesAudit(entry, auditFilters({ module: mod })), true);
+    assert.equal(matchesAudit(entry, auditFilters({ module: 'events-bookings' })), false);
+  }
 });
 test('substantive changes are visible by default while access activity remains searchable', () => {
   const merge = { module: 'events-bookings', action: 'events_merged', userEmail: 'admin@mwa.au' };

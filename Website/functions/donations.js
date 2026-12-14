@@ -271,48 +271,8 @@ async function rateLimit(db, ip) {
     tx.set(ref, { count: count + 1, expiresAt: new Date(Date.now() + 7200000) });
   });
 }
-async function paymentStatus(db, stripe, id) {
-  const ref = db.doc('_stripeSandboxDonations/' + id);
-  let d = (await ref.get()).data();
-  if (!d) throw fault('Donation reference not found.', 404);
+function statusProjection(d) {
   const setupOnly = d.donationMode === 'recurring_only';
-  if (setupOnly) {
-    if (!d.setupVerifiedAt && d.sessionId) {
-      const session = await stripe.checkout.sessions.retrieve(
-        d.sessionId,
-        { expand: ['setup_intent'] },
-        { timeout: 10000, maxNetworkRetries: 0 }
-      );
-      const verified = require('./donation-verification').verifySession(session, d, id);
-      if (verified.ready) {
-        await ref.update({
-          setupVerifiedAt: new Date().toISOString(),
-          status: 'setup_authorised',
-          fulfillmentPending: true
-        });
-        d = (await ref.get()).data();
-      }
-    }
-    // Fulfil the saved-card schedule immediately on return; idempotency keys also protect concurrent worker retries.
-    if (d.setupVerifiedAt && d.fulfillmentPending) {
-      await require('./donations-worker').complete(db, stripe, ref);
-      d = (await ref.get()).data();
-    }
-  } else if (d.status !== 'paid' && !d.paymentVerifiedAt && d.sessionId) {
-    const session = await stripe.checkout.sessions.retrieve(
-      d.sessionId,
-      {},
-      { timeout: 10000, maxNetworkRetries: 0 }
-    );
-    if (require('./donation-verification').verifySession(session, d, id).ready) {
-      await ref.update({
-        paymentVerifiedAt: new Date().toISOString(),
-        status: 'paid',
-        fulfillmentPending: true
-      });
-      d = (await ref.get()).data();
-    }
-  }
   return {
     status: setupOnly ? d.status : d.status === 'paid' || d.paymentVerifiedAt ? 'paid' : d.status,
     donationMode: d.donationMode || (d.recurring ? 'both' : 'one_off'),
@@ -322,12 +282,86 @@ async function paymentStatus(db, stripe, id) {
     sandbox: true
   };
 }
-function apiHandler({ db, stripe }) {
+async function paymentStatus(db, id) {
+  const ref = db.doc('_stripeSandboxDonations/' + id);
+  const d = (await ref.get()).data();
+  if (!d) throw fault('Donation reference not found.', 404);
+  return statusProjection(d);
+}
+async function reconcilePayment(db, stripe, id, { manageSecret } = {}) {
+  const ref = db.doc('_stripeSandboxDonations/' + id);
+  let d = (await ref.get()).data();
+  if (!d) throw fault('Donation reference not found.', 404);
+  const worker = require('./donations-worker');
+  const leaseId = await worker.acquireFulfillmentLease(db, ref);
+  if (!leaseId) {
+    d = (await ref.get()).data();
+    return statusProjection(d);
+  }
+  try {
+    d = (await ref.get()).data();
+    if (!d) throw fault('Donation reference not found.', 404);
+    const setupOnly = d.donationMode === 'recurring_only';
+    if (setupOnly) {
+      if (!d.setupVerifiedAt && d.sessionId) {
+        const session = await stripe.checkout.sessions.retrieve(
+          d.sessionId,
+          { expand: ['setup_intent'] },
+          { timeout: 10000, maxNetworkRetries: 0 }
+        );
+        const verified = require('./donation-verification').verifySession(session, d, id);
+        if (verified.ready) {
+          await ref.update({
+            setupVerifiedAt: new Date().toISOString(),
+            status: 'setup_authorised',
+            fulfillmentPending: true
+          });
+          d = (await ref.get()).data();
+        }
+      }
+      if (d.setupVerifiedAt && d.fulfillmentPending) {
+        await worker.complete(db, stripe, ref, { leaseHeld: true, manageSecret });
+        d = (await ref.get()).data();
+      }
+    } else if (d.status !== 'paid' && !d.paymentVerifiedAt && d.sessionId) {
+      const session = await stripe.checkout.sessions.retrieve(
+        d.sessionId,
+        {},
+        { timeout: 10000, maxNetworkRetries: 0 }
+      );
+      if (require('./donation-verification').verifySession(session, d, id).ready) {
+        await ref.update({
+          paymentVerifiedAt: new Date().toISOString(),
+          status: 'paid',
+          fulfillmentPending: true
+        });
+        d = (await ref.get()).data();
+      }
+    }
+    return statusProjection(d);
+  } finally {
+    await worker.releaseFulfillmentLease(db, ref, leaseId);
+  }
+}
+const ALLOWED_DONATION_ORIGINS = [
+  SITE,
+  'https://mwa-community-web.web.app',
+  'https://mwa-community-web.firebaseapp.com'
+];
+function apiHandler({ db, stripe, manageSecret }) {
   return async (req, res) => {
     res.set('Cache-Control', 'no-store');
     try {
       const path = req.path.split('/').pop();
-      if (await require('./donation-management').handle(req, res, { db, stripe, path })) return;
+      if (
+        await require('./donation-management').handle(req, res, {
+          db,
+          stripe,
+          path,
+          manageSecret
+        })
+      )
+        return;
       if (req.method === 'GET' && path === 'events')
         return res.json({
           events: await require('./donation-records').eventList(db, String(req.query.date || ''))
@@ -335,17 +369,19 @@ function apiHandler({ db, stripe }) {
       if (req.method === 'GET' && path === 'status') {
         const id = String(req.query.id || '');
         if (!/^[a-f0-9-]{36}$/.test(id)) throw fault('Invalid donation reference.');
-        return res.json(await paymentStatus(db, stripe, id));
+        return res.json(await paymentStatus(db, id));
+      }
+      if (req.method === 'POST' && path === 'reconcile') {
+        if (!ALLOWED_DONATION_ORIGINS.includes(req.get('Origin')))
+          throw fault('Open checkout from the MWA website.', 403);
+        if (!req.is('application/json')) throw fault('Use JSON.', 415);
+        const id = String(req.body?.id || '');
+        if (!/^[a-f0-9-]{36}$/.test(id)) throw fault('Invalid donation reference.');
+        return res.json(await reconcilePayment(db, stripe, id, { manageSecret }));
       }
       if (req.method !== 'POST' || path !== 'checkout')
         return res.status(405).json({ error: 'Method not allowed.' });
-      if (
-        ![
-          SITE,
-          'https://mwa-community-web.web.app',
-          'https://mwa-community-web.firebaseapp.com'
-        ].includes(req.get('Origin'))
-      )
+      if (!ALLOWED_DONATION_ORIGINS.includes(req.get('Origin')))
         throw fault('Open checkout from the MWA website.', 403);
       if (!req.is('application/json')) throw fault('Use JSON.', 415);
       const d = validate(req.body),
@@ -403,6 +439,7 @@ function apiHandler({ db, stripe }) {
 }
 module.exports = {
   paymentStatus,
+  reconcilePayment,
   emailAddress,
   SITE,
   TEST_EMAIL,

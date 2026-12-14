@@ -142,12 +142,15 @@ function register({ db, onCall, HttpsError, requireAdmin, FieldValue }) {
       const before = snap.exists ? snap.data().overrides || [] : [];
       overrides = before.filter((o) => Number(o.hYear) !== hYear || Number(o.hMonth) !== hMonth);
       if (!remove) overrides.push({ hYear, hMonth, gDate });
+      const clearLegacyActor =
+        typeof FieldValue?.delete === 'function'
+          ? { adjustedBy: FieldValue.delete(), updatedBy: FieldValue.delete() }
+          : {};
       tx.set(
         ref,
         {
           overrides,
-          adjustedBy: actor.email,
-          updatedBy: actor.uid,
+          ...clearLegacyActor,
           updatedAt: new Date().toISOString()
         },
         { merge: true }

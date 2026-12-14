@@ -37,7 +37,9 @@ service cloud.firestore {
     }
 
     // ── Events / bookings ───────────────────────────────────────────────────
-    // All reads/writes to the real collection require an authenticated admin.
+    // Only single-document `get` is permitted for `events-bookings` admins
+    // (e.g. BookingEmailAction lookups); collection listing and all writes go
+    // through Cloud Functions (Admin SDK).
     // Public visitors never read or write this collection directly:
     //  - submitting a booking goes through the submitBooking Cloud Function
     //    (Admin SDK, server-side conflict check, forces status=pending)
@@ -45,7 +47,7 @@ service cloud.firestore {
     //    the /v1/events REST endpoint, which returns only public+confirmed
     //    fields with private contact/notes stripped out.
     match /events/{eventId} {
-      allow read:  if hasModule('events-bookings');
+      allow get:   if hasModule('events-bookings');
       allow write: if false; // writes only via Cloud Functions (Admin SDK)
     }
 
@@ -67,9 +69,11 @@ service cloud.firestore {
     }
 
     // ── Calendar settings (Hijri adjustment etc.) ───────────────────────────
-    // Public read so the calendar can render correct Hijri dates for guests.
+    // Public single-document `get` is allowlisted to non-sensitive settings docs
+    // (auth flags, Hijri adjustment, website appearance); collection listing and
+    // admin-only docs (e.g. socialModeration) are denied.
     match /calendarSettings/{docId} {
-      allow read:  if true;
+      allow get:   if docId in ['auth', 'hijri', 'websiteAppearance'];
       // Settings writes use audited Cloud Functions / the CMS.
       allow write: if false;
     }
@@ -194,6 +198,35 @@ service cloud.firestore {
     match /_membershipImportStaging/{path=**} { allow read, write: if false; }
     match /_membershipImportLimits/{path=**} { allow read, write: if false; }
     match /_membershipNumbers/{path=**} { allow read, write: if false; }
+
+    // Booking verification & idempotency (server-only).
+    match /_bookingEmailActions/{path=**} { allow read, write: if false; }
+    match /_bookingSubmissionJobs/{path=**} { allow read, write: if false; }
+    match /_bookingSubmissionKeys/{path=**} { allow read, write: if false; }
+    match /_bookingVerificationChallenges/{path=**} { allow read, write: if false; }
+    match /_bookingVerificationRateLimits/{path=**} { allow read, write: if false; }
+    match /_bookingVerificationSessions/{path=**} { allow read, write: if false; }
+
+    // Registrations / insights / viewers (server-only).
+    match /_responseViewers/{path=**} { allow read, write: if false; }
+    match /_insightsState/{path=**} { allow read, write: if false; }
+    match /_registrationInsights/{path=**} { allow read, write: if false; }
+
+    // Donations / Stripe (server-only).
+    match /_stripeSandboxDonations/{path=**} { allow read, write: if false; }
+    match /_stripeSandboxEvents/{path=**} { allow read, write: if false; }
+    match /_stripeSandboxLimits/{path=**} { allow read, write: if false; }
+    match /_stripeSandboxMail/{path=**} { allow read, write: if false; }
+    match /_stripeSandboxPrivate/{path=**} { allow read, write: if false; }
+
+    // AI / Feeds / Website CMS / Niaz carryover (server-only).
+    match /_mwaAiUsage/{path=**} { allow read, write: if false; }
+    match /_publicFeeds/{path=**} { allow read, write: if false; }
+    match /_websiteImageUploadLimits/{path=**} { allow read, write: if false; }
+    match /websiteContent/{path=**} { allow read, write: if false; }
+    match /websiteImages/{path=**} { allow read, write: if false; }
+    match /niazAnnualCarryover/{path=**} { allow read, write: if false; }
+
     // ── Audit log ────────────────────────────────────────────────────────────
     // Admin-only, and only ever written by Cloud Functions (Admin SDK).
     match /auditLog/{entryId} {

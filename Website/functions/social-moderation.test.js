@@ -1,6 +1,9 @@
 const test = require('node:test'),
   assert = require('node:assert/strict');
+const { readFileSync } = require('node:fs');
+const path = require('node:path');
 const { postKey, cleanVisibility, setVisibility } = require('./socialModeration');
+const { buildWebsiteCorsOrigins } = require('./corsOrigins');
 test('post identities ignore tracking parameters but reject external or unsafe URLs', () => {
   assert.equal(
     postKey('https://www.facebook.com/123/?utm_source=a'),
@@ -39,6 +42,7 @@ test('hiding and restoring preserve other hidden posts and atomically audit the 
   assert.deepEqual(state.hiddenPostIds, ['b'.repeat(64), id]);
   assert.equal(audit.userId, 'verified-user');
   assert.equal(audit.userEmail, 'admin@example.test');
+  assert.equal(audit.module, 'social-media');
   assert.equal(audit.action, 'social.post_hidden');
   await setVisibility(db, actor, { id, hidden: false });
   assert.deepEqual(state.hiddenPostIds, ['b'.repeat(64)]);
@@ -55,4 +59,21 @@ test('distinct YouTube video IDs remain independently moderatable', () => {
     postKey('https://www.youtube.com/watch?v=abc&si=tracking'),
     postKey('https://www.youtube.com/watch?v=abc')
   );
+});
+
+test('Website CORS allowlist excludes localhost in production and includes it only in emulator', () => {
+  const prod = buildWebsiteCorsOrigins({});
+  assert.equal(prod.has('https://refreshed.muhammadiwelfare.org.au'), true);
+  assert.equal(prod.has('http://localhost:5174'), false);
+  assert.equal(prod.has('http://127.0.0.1:5174'), false);
+
+  const emu = buildWebsiteCorsOrigins({ FUNCTIONS_EMULATOR: 'true' });
+  assert.equal(emu.has('https://refreshed.muhammadiwelfare.org.au'), true);
+  assert.equal(emu.has('http://localhost:5174'), true);
+  assert.equal(emu.has('http://127.0.0.1:5174'), true);
+
+  const indexSource = readFileSync(path.join(__dirname, 'index.js'), 'utf8');
+  assert.match(indexSource, /buildWebsiteCorsOrigins\(\)/);
+  assert.doesNotMatch(indexSource, /http:\/\/(?:localhost|127\.0\.0\.1):5174/);
+  assert.match(indexSource, /editorFor\(req,\s*'social-media'\)/);
 });

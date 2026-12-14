@@ -1898,7 +1898,7 @@ exports.syncAdminAccess = onCall(async (request) => {
     });
     if (!passwordLoginDisabled && shouldDisablePasswordLogin({ email, provider })) {
       await AUTH_SETTINGS_DOC().set(
-        { passwordLoginDisabled: true, disabledAt: now, disabledBy: email },
+        { passwordLoginDisabled: true, disabledAt: now, disabledBy: FieldValue.delete() },
         { merge: true }
       );
       await writeAudit({

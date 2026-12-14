@@ -1,19 +1,39 @@
 const test = require('node:test'),
   assert = require('node:assert/strict');
-const { cancelRecurring, validToken, handle } = require('./donation-management');
+const {
+  deriveManageToken,
+  managementLink,
+  cancelRecurring,
+  validToken,
+  handle
+} = require('./donation-management');
 const { renderHtml, buildRaw } = require('./donation-email');
+const TEST_SECRET = 'test-donation-manage-secret-at-least-32-chars';
 function fixture(status = 'not_started') {
   const data = {
     scheduleId: 'sched',
     customerId: 'cus',
     email: 'admin@muhammadiwelfare.org.au',
-    manageToken: 'a'.repeat(64)
+    manageTokenVersion: 1
   };
   const calls = [],
     mail = new Map();
   const ref = {
     id: '12345678-1234-1234-1234-123456789abc',
-    get: async () => ({ data: () => data })
+    get: async () => ({ data: () => ({ ...data }) }),
+    update: async (v) => Object.assign(data, v)
+  };
+  ref.firestore = {
+    runTransaction: async (fn) =>
+      fn({
+        get: async () => ({ data: () => ({ ...data }) }),
+        update: (_, patch) => {
+          for (const [k, v] of Object.entries(patch)) {
+            if (v && v.constructor?.name === 'DeleteTransform') delete data[k];
+            else data[k] = v;
+          }
+        }
+      })
   };
   const db = {
     doc: (id) =>
@@ -51,12 +71,32 @@ function fixture(status = 'not_started') {
       cancel: async (...args) => calls.push(args)
     }
   };
-  return { data, ref, db, stripe, calls, mail, schedule };
+  const token = deriveManageToken(ref.id, 1, TEST_SECRET);
+  return { data, ref, db, stripe, calls, mail, schedule, token, manageSecret: TEST_SECRET };
 }
-test('private token must match exactly', () => {
-  assert.ok(validToken('a'.repeat(64), 'a'.repeat(64)));
+test('HMAC manageToken validates versioned tokens, supports rotation, and rejects legacy plaintext', async () => {
+  const id = '12345678-1234-1234-1234-123456789abc';
+  const v1 = deriveManageToken(id, 1, TEST_SECRET);
+  const v2 = deriveManageToken(id, 2, TEST_SECRET);
+  assert.notEqual(v1, v2);
+  assert.equal(validToken(id, { manageTokenVersion: 1 }, v1, TEST_SECRET), true);
+  assert.equal(validToken(id, { manageTokenVersion: 2 }, v1, TEST_SECRET), false);
+  assert.equal(validToken(id, { manageTokenVersion: 2 }, v2, TEST_SECRET), true);
+  // Fail closed on legacy plaintext manageToken without manageTokenVersion
+  assert.equal(validToken(id, { manageToken: 'a'.repeat(64) }, 'a'.repeat(64), TEST_SECRET), false);
   for (const t of ['', undefined, 'b'.repeat(64), 'a'])
-    assert.equal(validToken('a'.repeat(64), t), false);
+    assert.equal(validToken(id, { manageTokenVersion: 1 }, t, TEST_SECRET), false);
+
+  // managementLink stores only manageTokenVersion and strips any legacy plaintext manageToken
+  const f = fixture();
+  delete f.data.manageTokenVersion;
+  f.data.manageToken = 'a'.repeat(64);
+  const link1 = await managementLink(f.ref, TEST_SECRET);
+  const link2 = await managementLink(f.ref, TEST_SECRET);
+  assert.equal(link1, link2);
+  assert.equal(f.data.manageTokenVersion, 1);
+  assert.equal('manageToken' in f.data, false);
+  assert.match(link1, new RegExp(`#donation-manage=${f.ref.id}\\.${v1}$`));
 });
 for (const state of ['not_started', 'active', 'released'])
   test('cancel ' + state + ' without final invoice or proration', async () => {
@@ -91,9 +131,7 @@ test('opening management link never cancels and confirm is mandatory', async () 
     method: 'GET',
     query: { id: f.ref.id },
     get: (k) =>
-      k === 'Authorization'
-        ? 'Bearer ' + f.data.manageToken
-        : 'https://refreshed.muhammadiwelfare.org.au',
+      k === 'Authorization' ? 'Bearer ' + f.token : 'https://refreshed.muhammadiwelfare.org.au',
     is: () => true
   };
   let result;

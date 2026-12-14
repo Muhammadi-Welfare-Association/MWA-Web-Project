@@ -16,6 +16,14 @@ const allowed = {
   'household-size': ['number']
 };
 const storageKey = 'mwa-insights-mapping-scans';
+export function serializeScanState({ formId, revision, copyFrom, jobs }) {
+  const minimalJobs = Object.fromEntries(
+    Object.entries(jobs || {})
+      .filter(([, job]) => job?.jobId)
+      .map(([key, job]) => [key, { jobId: job.jobId, scanned: job.scanned ?? 0 }])
+  );
+  return JSON.stringify({ formId, revision, copyFrom, jobs: minimalJobs });
+}
 function restored() {
   try {
     return JSON.parse(sessionStorage.getItem(storageKey) || '{}');
@@ -67,7 +75,7 @@ export default function InsightsMapping({ api }) {
   const target = jobs.target?.status === 'complete' ? jobs.target.result : null;
   useEffect(() => {
     try {
-      sessionStorage.setItem(storageKey, JSON.stringify({ formId, revision, copyFrom, jobs }));
+      sessionStorage.setItem(storageKey, serializeScanState({ formId, revision, copyFrom, jobs }));
     } catch {
       /* Recovery storage is optional. */
     }
