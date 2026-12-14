@@ -96,7 +96,8 @@ test('checkout pricing is derived solely from approved snapshot and zero fees st
   const { checkout } = fixture(),
     parameters = S.parameters(checkout);
   assert.equal(parameters.line_items[0].price_data.unit_amount, 14000);
-  assert.deepEqual(parameters.payment_method_types, ['card']);
+  assert.deepEqual(parameters.allowed_payment_method_types, ['card']);
+  assert.equal(parameters.payment_method_types, undefined);
   assert.equal(parameters.mode, 'payment');
   assert.equal(parameters.metadata.integration, S.TAG);
   assert.equal(parameters.metadata.uid, undefined);
@@ -144,4 +145,61 @@ test('expired unpaid checkout with a captured or processing intent cannot be cla
   session.payment_intent.status = 'canceled';
   session.payment_intent.latest_charge = null;
   assert.equal(S.verifySession(session, checkout).expired, true);
+});
+
+function fakeCheckoutDb(record) {
+  const store = { record: record ? { ...record } : undefined };
+  return {
+    store,
+    doc: (path) => ({ path }),
+    runTransaction: async (fn) =>
+      fn({
+        get: async () => ({ data: () => store.record }),
+        update: (ref, values) => {
+          store.record = { ...store.record, ...values };
+        }
+      })
+  };
+}
+function stripeError(type, statusCode) {
+  return Object.assign(Error(type), { type, statusCode });
+}
+
+test('only Stripe request rejections prove that no checkout session exists', () => {
+  assert.equal(S.rejectedBeforeSession(stripeError('StripeInvalidRequestError', 400)), true);
+  assert.equal(S.rejectedBeforeSession(stripeError('StripeIdempotencyError', 400)), true);
+  assert.equal(S.rejectedBeforeSession(stripeError('StripeAuthenticationError', 401)), true);
+  assert.equal(S.rejectedBeforeSession(stripeError('StripePermissionError', 403)), true);
+  assert.equal(S.rejectedBeforeSession(stripeError('StripeConnectionError', undefined)), false);
+  assert.equal(S.rejectedBeforeSession(stripeError('StripeAPIError', 500)), false);
+  assert.equal(S.rejectedBeforeSession(stripeError('StripeRateLimitError', 429)), false);
+  assert.equal(S.rejectedBeforeSession(Error('boom')), false);
+});
+
+test('a rejected session create retires the attempt so a new attempt can start', async () => {
+  const creating = { applicationId: 'app-1', attemptId: 'attempt-1', status: 'creating' },
+    db = fakeCheckoutDb(creating),
+    rejected = stripeError('StripeInvalidRequestError', 400),
+    stripe = { checkout: { sessions: { create: async () => Promise.reject(rejected) } } };
+  await assert.rejects(S.createSession(db, stripe, creating, {}, 'key-1'), rejected);
+  assert.equal(db.store.record.status, 'expired-unpaid');
+  assert.equal(db.store.record.creationFailure, 'stripe-request-rejected');
+  assert.ok(Number.isFinite(Date.parse(db.store.record.creationFailedAt)));
+  await assert.rejects(S.ensureSession(db, stripe, db.store.record), { status: 409 });
+});
+
+test('uncertain or superseded session create failures do not retire the attempt', async () => {
+  const creating = { applicationId: 'app-1', attemptId: 'attempt-1', status: 'creating' };
+  for (const [record, error] of [
+    [creating, stripeError('StripeConnectionError', undefined)],
+    [creating, stripeError('StripeAPIError', 500)],
+    [{ ...creating, attemptId: 'attempt-2' }, stripeError('StripeInvalidRequestError', 400)],
+    [{ ...creating, sessionId: 'cs_test_1' }, stripeError('StripeInvalidRequestError', 400)],
+    [{ ...creating, status: 'open' }, stripeError('StripeInvalidRequestError', 400)]
+  ]) {
+    const db = fakeCheckoutDb(record),
+      stripe = { checkout: { sessions: { create: async () => Promise.reject(error) } } };
+    await assert.rejects(S.createSession(db, stripe, creating, {}, 'key-1'), error);
+    assert.deepEqual(db.store.record, record);
+  }
 });

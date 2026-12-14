@@ -379,7 +379,7 @@ function parameters(checkout) {
     });
   return {
     mode: 'payment',
-    payment_method_types: ['card'],
+    allowed_payment_method_types: ['card'],
     client_reference_id: checkout.applicationId,
     metadata,
     payment_intent_data: { metadata },
@@ -389,7 +389,48 @@ function parameters(checkout) {
     expires_at: checkout.expiresUnix
   };
 }
+// Stripe rejected the request itself (validation, idempotency, auth or permission), so no
+// session can exist for this attempt. Network errors and 5xx stay uncertain and are rethrown
+// without retiring the attempt.
+function rejectedBeforeSession(error) {
+  return (
+    [400, 401, 403].includes(error?.statusCode) &&
+    [
+      'StripeInvalidRequestError',
+      'StripeIdempotencyError',
+      'StripeAuthenticationError',
+      'StripePermissionError'
+    ].includes(error?.type)
+  );
+}
+// Create a Checkout Session for a persisted attempt. If Stripe rejects the request, retire the
+// attempt as unpaid so the next checkout uses a new attempt and idempotency key instead of
+// replaying the stored rejection.
+async function createSession(db, stripe, checkout, values, idempotencyKey) {
+  try {
+    return await stripe.checkout.sessions.create(values, { idempotencyKey });
+  } catch (error) {
+    if (rejectedBeforeSession(error))
+      await db.runTransaction(async (tx) => {
+        const ref = db.doc('_membershipStripeCheckouts/' + checkout.applicationId),
+          current = (await tx.get(ref)).data();
+        if (
+          current?.attemptId === checkout.attemptId &&
+          current.status === 'creating' &&
+          !current.sessionId
+        )
+          tx.update(ref, {
+            status: 'expired-unpaid',
+            creationFailure: 'stripe-request-rejected',
+            creationFailedAt: new Date().toISOString()
+          });
+      });
+    throw error;
+  }
+}
 async function ensureSession(db, stripe, checkout) {
+  if (checkout.creationFailure && !checkout.sessionId)
+    M.fail(409, 'No Stripe checkout was created for this attempt. Start a new payment.');
   if (checkout.target === 'reinstatement')
     return require('./membership-reinstatement-stripe').ensure(db, stripe, checkout);
   if (checkout.sessionId)
@@ -401,9 +442,13 @@ async function ensureSession(db, stripe, checkout) {
       409,
       'This checkout requires financial reconciliation before another session can be created.'
     );
-  let session = await stripe.checkout.sessions.create(parameters(checkout), {
-    idempotencyKey: 'mwa-membership-' + checkout.attemptId
-  });
+  let session = await createSession(
+    db,
+    stripe,
+    checkout,
+    parameters(checkout),
+    'mwa-membership-' + checkout.attemptId
+  );
   if (session.status === 'complete')
     session = await stripe.checkout.sessions.retrieve(session.id, {
       expand: ['payment_intent.latest_charge']
@@ -535,6 +580,21 @@ async function closeUnpaid(db, actor, stripe, applicationId, options = {}) {
   const ref = db.doc('_membershipStripeCheckouts/' + applicationId),
     doc = await ref.get();
   if (!doc.exists) return { status: 'closed-unpaid' };
+  if (doc.data().creationFailure && !doc.data().sessionId) {
+    // Stripe rejected the create request, so there is no session or payment to reconcile.
+    await db.runTransaction(async (tx) => {
+      await Store.requireAccess(db, actor, ['membership-finance'], tx);
+      const current = (await tx.get(ref)).data();
+      if (current?.attemptId !== doc.data().attemptId || current.sessionId)
+        M.fail(409, 'Checkout changed.');
+      tx.update(ref, {
+        status: 'closed-unpaid',
+        closedBy: actor.uid,
+        closedAt: new Date().toISOString()
+      });
+    });
+    return { status: 'closed-unpaid' };
+  }
   let session = await ensureSession(db, stripe, doc.data());
   if (session.status === 'open') {
     try {
@@ -582,5 +642,7 @@ module.exports = {
   fulfill,
   closeUnpaid,
   ensureSession,
+  createSession,
+  rejectedBeforeSession,
   modeMatches
 };

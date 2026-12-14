@@ -177,6 +177,8 @@ async function fulfill(
   }
 }
 async function ensure(db, stripe, checkout) {
+  if (checkout.creationFailure && !checkout.sessionId)
+    M.fail(409, 'No Stripe checkout was created for this attempt. Start a new payment.');
   if (checkout.sessionId)
     return stripe.checkout.sessions.retrieve(checkout.sessionId, {
       expand: ['payment_intent.latest_charge']
@@ -208,10 +210,13 @@ async function ensure(db, stripe, checkout) {
       },
       quantity: 1
     });
-  let session = await stripe.checkout.sessions.create(
+  let session = await provider().createSession(
+    db,
+    stripe,
+    checkout,
     {
       mode: 'payment',
-      payment_method_types: ['card'],
+      allowed_payment_method_types: ['card'],
       client_reference_id: checkout.applicationId,
       metadata,
       payment_intent_data: { metadata },
@@ -220,7 +225,7 @@ async function ensure(db, stripe, checkout) {
       success_url: checkout.successUrl,
       cancel_url: checkout.cancelUrl
     },
-    { idempotencyKey: 'mwa-reinstatement-' + checkout.attemptId }
+    'mwa-reinstatement-' + checkout.attemptId
   );
   if (session.status === 'complete')
     session = await stripe.checkout.sessions.retrieve(session.id, {

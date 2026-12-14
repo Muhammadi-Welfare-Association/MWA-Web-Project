@@ -111,6 +111,21 @@
   - Password fields need a show/hide toggle.
   - My MWA buttons should follow the design language of the other modules.
   - Deferred until after the smoke test. No code changed.
+- **Payment window opened and a checkout defect found and fixed, 14 December 2026, about 03:15–03:45 UTC.**
+  - Both applicants approved: B `3da76dac-1178-4568-ba62-10ff1e6aaf1f` (uid `9vaWxa3x…`, membership number `SYN-B001`); A as above. Each reserves a $140.00 2026-2027 fee.
+  - Window-2 env: import flags removed; `MWA_MEMBERSHIP_STRIPE_ENABLED=true` (test mode by default); PRELAUNCH enabled and project set; UIDS `["FTOK0r1DIFPLkRllmpDn1r304B52"]` (A only). Window-1 copy saved in scratch.
+  - `configuration()` checked locally against the file: test mode, generic test activation off, pre-launch allowlist A only.
+  - `firebase deploy --only functions:mwa-website`: 28 updated, exit 0. Live `websitecmsapi-00037-vic` and `membershippaymentapi-00003-zed` env confirmed.
+  - Fixture committed with operator ADC (the user refreshed `gcloud auth application-default login` after an `invalid_rapt` failure). Fixture `746a642e…` for A, approved by `mwa-infra-op-1`, window 14 Dec 03:17 to 15 Dec 03:17 UTC.
+  - **Defect:** B's first checkout returned 503 "My MWA is temporarily unavailable". The `_membershipStripeCheckouts/3da76dac…` record stayed `creating` with no session.
+    - Reproduced locally with the same restricted test key (format checked only, never printed): Stripe API `2026-10-28.endive` rejects `payment_method_types` on Checkout Session create (400 `StripeInvalidRequestError`). Stripe stores that rejection under the attempt's idempotency key, so every retry also fails, and the admin close path used the same create.
+    - Donations were unaffected; they already use `excluded_payment_method_types`.
+  - **Fix (Issue #123):**
+    - `membership-stripe.js` and `membership-reinstatement-stripe.js` now send `allowed_payment_method_types: ['card']`.
+    - New `createSession()`: when Stripe rejects the request (400/401/403 invalid-request, idempotency, auth or permission), the still-`creating` attempt is retired as `expired-unpaid` with `creationFailure: 'stripe-request-rejected'`, so the next checkout starts a new attempt and key. Connection errors, 5xx and 429 are not retired, since their outcome is uncertain.
+    - `ensureSession`/`ensure` return 409 for retired attempts; finance `closeUnpaid` closes them without calling Stripe.
+    - 3 new unit tests. Checks: functions unit 412 tests, 0 failed; emulator payments/reinstatement/renewal-payments/test-activation 4/4; prettier and eslint clean.
+  - The emulator payment tests stub Stripe, so they could not catch an API-version parameter removal. Stripe parameter compatibility for the pinned API version needs a sandbox contract check before release; recorded as a release-readiness gap.
 
 ### Audit publication and main-history reconciliation — 14 December 2026
 
