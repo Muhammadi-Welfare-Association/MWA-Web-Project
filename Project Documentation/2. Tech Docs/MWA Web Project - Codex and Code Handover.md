@@ -100,6 +100,17 @@
   - Each identity row was confirmed with evidence text naming it synthetic, then certified under **Historical admissions** (ordinary, joined 2020-07-01, "current formal member — finances unverified", evidence `SYNTHETIC-TEST-WORKBOOK-SYN-T00n`). The UI reported "no payment was created".
   - Read-only Firestore check: `memberships/historical_19c18ce2…` (`SYN-T001`) and `historical_f1abd0f9…` (`SYN-T002`) are `approved`/ordinary. Each has an approved `_membershipDecisions` record whose person and membership IDs match, which satisfies `admissionVerified`.
   - The import flags stay on until the window-2 redeploy. The staged workbook expires 21 December 2026.
+- **Applicant A registered, applied and approved, 14 December 2026, about 03:02–03:25 UTC.**
+  - The user registered A in My MWA with Firebase test number +61491570156 and set the password themselves.
+  - Records: `_communityAccountLinks/FTOK0r1DIFPLkRllmpDn1r304B52` (active) → person `bba83d0a-db18-43d2-b68e-0e61aff05d6d` ("Synthetic Applicant-A").
+  - Claude submitted the ordinary application in the signed-in My MWA tab (two-known pathway, nominees SYN-T001 and SYN-T002). Application `cacd9141-5baf-4fd2-8b9f-0ca53aaf90a7` showed "in person review required".
+  - Owner Super Admin, using the documented first-run exception: Secretary meeting recorded for 2026-12-14 (state became "pending referral verification"); both referees verified ("ready for approval"); approved with synthetic membership number `SYN-A001`. The state is now `approved pending payment`.
+  - Code check: checkout requires `approved_pending_payment` (`membership-stripe.js`), so control applicant B also needs approval. B stays off the UID allowlist with no fixture or permit, as in plan step 6.
+- **UI feedback from the user (14 December 2026), to raise as a GitHub issue; the `gh` CLI is unavailable on this machine.**
+  - Checkboxes in My MWA and Membership forms are misaligned.
+  - Password fields need a show/hide toggle.
+  - My MWA buttons should follow the design language of the other modules.
+  - Deferred until after the smoke test. No code changed.
 
 ### Audit publication and main-history reconciliation — 14 December 2026
 
