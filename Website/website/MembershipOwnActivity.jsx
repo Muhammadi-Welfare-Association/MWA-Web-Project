@@ -2,7 +2,8 @@ import React, { useEffect, useRef, useState } from 'react';
 import { communityAuth, portalApi } from './community-auth.js';
 export default function MembershipOwnActivity({
   uid,
-  enabled = import.meta.env?.VITE_MWA_OWN_ACTIVITY_ENABLED === 'true'
+  enabled = import.meta.env?.VITE_MWA_OWN_ACTIVITY_ENABLED === 'true',
+  embedded
 }) {
   const [data, setData] = useState(null),
     [busy, setBusy] = useState(false),
@@ -54,7 +55,10 @@ export default function MembershipOwnActivity({
       ? new Intl.NumberFormat('en-AU', { style: 'currency', currency: 'AUD' }).format(n / 100)
       : 'Needs source review';
   return (
-    <details className="membership-own-activity">
+    <details
+      open={embedded || undefined}
+      className={'membership-own-activity' + (embedded ? ' membership-embedded' : '')}
+    >
       <summary>Your linked MWA activity</summary>
       <p>
         Only activity independently reviewed for your own account is shown. Other family members’

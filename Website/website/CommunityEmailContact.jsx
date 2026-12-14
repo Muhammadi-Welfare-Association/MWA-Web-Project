@@ -1,9 +1,11 @@
 import React, { useEffect, useRef, useState } from 'react';
 import { verifyBeforeUpdateEmail, reload, signOut } from 'firebase/auth';
 import { communityAuth, passwordLogin, portalApi } from './community-auth.js';
+import PasswordInput from './PasswordInput.jsx';
 export default function CommunityEmailContact({
   uid,
-  enabled = import.meta.env?.VITE_MWA_EMAIL_CONTACT_ENABLED === 'true'
+  enabled = import.meta.env?.VITE_MWA_EMAIL_CONTACT_ENABLED === 'true',
+  embedded
 }) {
   const [email, setEmail] = useState(''),
     [password, setPassword] = useState(''),
@@ -69,7 +71,7 @@ export default function CommunityEmailContact({
     }
   }
   return (
-    <details>
+    <details open={embedded || undefined} className={embedded ? 'membership-embedded' : undefined}>
       <summary>Add or change your verified email</summary>
       <p>
         Keep the same account, person ID and password. Verify the new email, then finish here. If
@@ -98,8 +100,7 @@ export default function CommunityEmailContact({
         </label>
         <label>
           Current account password
-          <input
-            type="password"
+          <PasswordInput
             autoComplete="current-password"
             required
             value={password}

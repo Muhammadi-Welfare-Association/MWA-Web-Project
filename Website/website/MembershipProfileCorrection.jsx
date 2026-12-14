@@ -11,7 +11,7 @@ const fields = [
   'state',
   'postcode'
 ];
-export default function MembershipProfileCorrection({ personId, request, onSaved }) {
+export default function MembershipProfileCorrection({ personId, request, onSaved, embedded }) {
   const [data, setData] = useState(null),
     [field, setField] = useState('preferredName'),
     [value, setValue] = useState(''),
@@ -87,7 +87,7 @@ export default function MembershipProfileCorrection({ personId, request, onSaved
     }
   }
   return (
-    <details>
+    <details open={embedded || undefined} className={embedded ? 'membership-embedded' : undefined}>
       <summary>Review profile correction</summary>
       <p>
         Use explicit set or clear actions. Verified login contacts require secure identity

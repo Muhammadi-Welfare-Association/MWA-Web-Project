@@ -169,6 +169,46 @@
     2. My MWA shows generic "temporarily unavailable" text for checkout failures and the server does not log the cause.
     3. UI feedback (checkbox alignment, password reveal toggle, button design) is awaiting a GitHub issue.
     4. PR #127 has not been updated with these results; the `gh` CLI is unavailable on this machine.
+- **14 Dec — Membership and My MWA UI consistency (local only, not deployed).** Branch `feature/membership-ui-consistency`, cut from `feature/123-membership-completion`. The GitHub CLI (2.107.0, signed by GitHub) is installed for the user at `%LOCALAPPDATA%\Programs\gh\bin`. It is **not signed in yet**, so the planned tracking issue (linked to #123) and the PR into the #123 branch are still to be created; the user runs `gh auth login`. Decisions agreed with the user:
+  - Six Membership header groups (People, Admissions, Finance, Standing, Engagement, Reports), each opening a second compact icon row.
+  - "Find existing source records…" becomes a **Sources** option under People.
+  - Community people: compact table, a per-row **Manage** drawer, and Bridge / Source / Correction as icon buttons.
+  - The module keeps the name **Membership Management**. No "Membership Administration" label exists in code; that is only the docs folder name, which stays.
+  - My MWA sign-in uses the Admin login card (Sign in / Create account tabs, "Forgot password?", other routes under "Other sign-in options"). Signed-in My MWA has a Niaz-style icon panel (My membership, Payments*, Activity*, Email*, Mobile sign-in, Refresh, Sign out; *only when its existing feature flag is on).
+  - Shared password field with a show/hide toggle (My MWA, email-contact change, Admin login). Checkboxes and radios sit on the label line.
+  - Membership buttons use the module design language: submit is filled, other buttons are outlined. The Membership-only button styling no longer squares off the round back button; My MWA uses the same round back control.
+  - **Site-wide rule:** header/menu panels (`.mwa-module-menu`, `.niaz-tabs`, `.eq-tabs`, `.admin-menu`, `.bookings-menu` in `Website/shared/admin-ui.css`) stay one row and scroll sideways on mobile and desktop; Niaz's two-column mobile grid and Enquiries' mobile wrap were removed.
+  - The "Clear" button on the My MWA sign-in form was dropped (the fields can still be edited).
+  - Files: `Website/shared/admin-ui.css`; in `Website/website/`, `MembershipAdmin.jsx`, `MembershipSourceInventory.jsx`, `MembershipSourceReview.jsx`, `MembershipRespondentBridge.jsx`, `MembershipProfileCorrection.jsx`, `MembershipOwnHistory.jsx`, `MembershipOwnActivity.jsx`, `CommunityEmailContact.jsx`, `MyMwa.jsx`, `AdminLoginCard.jsx`, the new `PasswordInput.jsx` + `password-input.css`, the new `my-mwa.css`, `membership.css`, `niaz.css`, `enquiries.css`, `membership-render.test.mjs` (nav assertions updated for groups), and the new local-only `membership-ui-browser-fixture.mjs` (synthetic data, no Firebase).
+  - Verified: `npm test` 116/116, `npm run test:admin-team` 2/2, build clean, eslint showed no new errors.
+  - Local fixture screenshots at 800 px and 375 px: grouped header, both rows sliding on mobile, Manage drawer, sign-in card, signed-in panel, mobile sign-in view. The drawer no-wrap bug the fixture exposed was fixed.
+  - Not verified: real Firebase sign-in, the hosted site, and the Calendar app's own menus visually.
+  - Next: create the issue and PR once `gh` is signed in, and get user review. A Hosting-only redeploy to the prelaunch project needs separate approval.
+- **14 Dec — My MWA eligibility badges (local only, not deployed).** Same branch `feature/membership-ui-consistency`. `MembershipEligibility.jsx` now shows three achievement-style shield badges with compact titles: **AGM / EGM Vote**, **EC Election Vote**, **Hold Office**.
+  - Eligible badges are full green with a gold tick. Not eligible, not yet eligible and review required are greyed out.
+  - Only the title is visible. The status, reason, countdown and earliest date go in the badge tooltip and in screen-reader text (state not by colour alone). The officer view (Membership Management → Election eligibility) also shows the reason under each greyed badge.
+  - The explanatory rules and reviewed date moved into an "About eligibility" disclosure.
+  - CSS is in `membership.css`. `my-mwa-render.test.mjs` assertions were updated to the new badge text and `data-state`. The fixture gained mixed eligibility data.
+  - Verified: `npm test` 116/116, `test:admin-team` 2/2, build clean. Local fixture screenshot shows one eligible and two greyed badges.
+  - GitHub CLI is signed in as `MWAWEBPROJECT` with a fine-grained token that has only metadata-read, so issue creation was refused. The user is adding Issues/Pull requests/Contents write permission to that token.
+- **14 Dec — GitHub tracking done.** `gh` is signed in as `MWAWEBPROJECT` with a classic token (`repo`, `read:org`, `workflow`).
+  - Created issue **#150** (labels enhancement, area:website, accessibility, priority:p1-short-term; milestone "4 · Queued Next (P1)") as a sub-issue of #123.
+  - Opened **PR #151** (`feature/membership-ui-consistency` → `feature/123-membership-completion`), unmerged, awaiting review.
+  - CI/CodeQL only run on PRs into `main`, so #151 shows no checks; these changes get CI when #127 targets `main`. Local verification is listed in the PR.
+  - Posted the hosted smoke-test results and outstanding release items as a comment on draft PR #127.
+- **14 Dec — Hosting-only redeploy of the UI branch (user-approved).** Built from `feature/membership-ui-consistency` at `b342231` (Website `.env.local` baseline, prelaunch project id, no `VITE_MWA_*` flags). Ran `firebase deploy --only hosting:website --project project-7a4fb531-414f-4ade-88e`: exit 0, "Deploy complete".
+  - Functions, rules, indexes and env were untouched; Membership rollout flags stay off.
+  - Verified in the browser as the signed-in Super Admin: the live Membership Management page shows the six-group header, the People section row (incl. Sources) and the compact Community people table with synthetic records.
+  - The user closed issue #150 as completed; PR #151 is still open and unmerged.
+  - Checklist status unchanged: 2 of 99 ticked (MWA-V2-001, 003), 97 open (P 3, H 35, R 57, D 2).
+- **14 Dec — Decisions workbook (documentation only).** The user confirmed **no scope change**: every checklist item is to be delivered as planned, as soon as possible. I created `Project Documentation/2. Tech Docs/Membership V2 Decisions - 2026-12-14.xlsx` (a local file; `*.xlsx` is git-ignored, so it is not committed).
+  - It holds 33 decisions with options, a recommended answer, what each unblocks, who decides, and yellow answer columns. They are batched: A (5, unblock now), B (21, before building), C (7, before release).
+  - Settled policies are listed as not re-asked: fees, renewal, late fees, referees, protected finance, excess returns, module name.
+  - The Summary counts use COUNTIF formulas; they could not be pre-calculated because LibreOffice is unavailable on this Windows machine, and Excel calculates them on open.
+  - Next: collect answers (workbook or one-by-one), record them in the policy register (MWA-V2-098), then proceed with the main reconciliation (002) and hosted test windows.
+- **14 Dec — All 33 policy decisions answered (documentation only).** The user answered D01–D33 through the questionnaire. Answers are written into the local workbook and recorded as the policy register in `Website/MEMBERSHIP.md` → "Policy decisions recorded 14 December 2026" (closes the open section 15 self-registration question; MWA-V2-098/099 evidence).
+  - Differences from my recommendations: D04 uses existing admin accounts; D10 targets up to 5,000 people; D16 is 18+ per the constitution; D17 shared contacts are **not allowed**; D20 follow-up is 7 days; D23 not DGR, no accounting software; D28 all emails go from info@muhammadiwelfare.org.au; D29 retention goes to the committee, built as settings with defaults.
+  - Next: D01 merge of main into the Membership branch. PR #151 (UI) should land on `feature/123-membership-completion` first so the handover history doesn't fork; that needs the user's review/approval of #151.
 
 ### Audit publication and main-history reconciliation — 14 December 2026
 
