@@ -244,29 +244,85 @@ test(
     );
 
     await t.test(
-      'Expenses access registry and financeAudit collections are strictly server-only (UAT & prod)',
+      'all 42 UAT and production Expenses & bank collections are strictly server-only (including _expensePayeeVault for Super Admin)',
       async () => {
-        await seed({
-          '_expensesUat_access/vol@example.org': { status: 'active', roles: ['volunteer'] },
-          'expenseAccess/vol@example.org': { status: 'active', roles: ['volunteer'] },
-          '_expensesUat_financeAudit/a1': { action: 'access.created' },
-          'financeAudit/a1': { action: 'access.created' }
-        });
+        const allExpensesCollections = [
+          '_expensesUat_access',
+          'expenseAccess',
+          '_expensesUat_expenses',
+          'expenses',
+          '_expensesUat_lineItems',
+          'expenseLineItems',
+          '_expensesUat_attachments',
+          'expenseAttachments',
+          '_expensesUat_approvalPolicies',
+          'expenseApprovalPolicies',
+          '_expensesUat_approvalActions',
+          'expenseApprovalActions',
+          '_expensesUat_purchaseRequests',
+          'expensePurchaseRequests',
+          '_expensesUat_suppliers',
+          'expenseSuppliers',
+          '_expensesUat_payeeVault',
+          '_expensePayeeVault',
+          '_expensesUat_payments',
+          'expensePayments',
+          '_expensesUat_paymentAllocations',
+          'expensePaymentAllocations',
+          '_expensesUat_bankImports',
+          'bankImports',
+          '_expensesUat_bankTransactions',
+          'bankTransactions',
+          '_expensesUat_reconciliationAllocations',
+          'reconciliationAllocations',
+          '_expensesUat_budgets',
+          'expenseBudgets',
+          '_expensesUat_budgetAllocations',
+          'expenseBudgetAllocations',
+          '_expensesUat_financeAudit',
+          'financeAudit',
+          '_expensesUat_settings',
+          'expenseSettings',
+          '_expensesUat_exportJobs',
+          'expenseExportJobs',
+          '_expensesUat_outbox',
+          '_expenseOutbox',
+          '_expensesUat_idempotency',
+          '_expenseIdempotency'
+        ];
+        assert.equal(allExpensesCollections.length, 42);
+
+        const seedDocs = {
+          'users/expenses-admin-uid': { role: 'admin', email: 'finance@example.org' },
+          'adminAllowlist/finance@example.org': grant('expenses-admin-uid', [
+            'expenses',
+            'donations'
+          ])
+        };
+        for (const colName of allExpensesCollections) {
+          seedDocs[`${colName}/doc-1`] = {
+            claimantUid: 'vol-uid',
+            claimantEmail: 'vol@example.org',
+            portfolioId: 'youth',
+            status: 'submitted'
+          };
+        }
+        await seed(seedDocs);
+
         const guest = environment.unauthenticatedContext().firestore();
         const ownerDb = context('owner-uid', ownerEmail);
-        const volDb = environment
-          .authenticatedContext('vol-uid', { email: 'vol@example.org', email_verified: true })
-          .firestore();
-        for (const path of [
-          '_expensesUat_access/vol@example.org',
-          'expenseAccess/vol@example.org',
-          '_expensesUat_financeAudit/a1',
-          'financeAudit/a1'
-        ]) {
-          await assertFails(getDoc(doc(guest, path)));
-          await assertFails(getDoc(doc(volDb, path)));
-          await assertFails(getDoc(doc(ownerDb, path)));
-          await assertFails(setDoc(doc(ownerDb, path), { tampered: true }));
+        const financeAdminDb = context('expenses-admin-uid', 'finance@example.org');
+        const volDb = context('vol-uid', 'vol@example.org');
+        const otherVolDb = context('other-vol-uid', 'other-vol@example.org');
+
+        for (const colName of allExpensesCollections) {
+          const docPath = `${colName}/doc-1`;
+          for (const clientDb of [guest, volDb, otherVolDb, financeAdminDb, ownerDb]) {
+            await assertFails(getDoc(doc(clientDb, docPath)));
+            await assertFails(getDocs(collection(clientDb, colName)));
+            await assertFails(setDoc(doc(clientDb, docPath), { tampered: true }));
+            await assertFails(deleteDoc(doc(clientDb, docPath)));
+          }
         }
       }
     );
