@@ -201,6 +201,11 @@
   - Verified in the browser as the signed-in Super Admin: the live Membership Management page shows the six-group header, the People section row (incl. Sources) and the compact Community people table with synthetic records.
   - The user closed issue #150 as completed; PR #151 is still open and unmerged.
   - Checklist status unchanged: 2 of 99 ticked (MWA-V2-001, 003), 97 open (P 3, H 35, R 57, D 2).
+- **14 Dec — Decisions workbook (documentation only).** The user confirmed **no scope change**: every checklist item is to be delivered as planned, as soon as possible. I created `Project Documentation/2. Tech Docs/Membership V2 Decisions - 2026-12-14.xlsx` (a local file; `*.xlsx` is git-ignored, so it is not committed).
+  - It holds 33 decisions with options, a recommended answer, what each unblocks, who decides, and yellow answer columns. They are batched: A (5, unblock now), B (21, before building), C (7, before release).
+  - Settled policies are listed as not re-asked: fees, renewal, late fees, referees, protected finance, excess returns, module name.
+  - The Summary counts use COUNTIF formulas; they could not be pre-calculated because LibreOffice is unavailable on this Windows machine, and Excel calculates them on open.
+  - Next: collect answers (workbook or one-by-one), record them in the policy register (MWA-V2-098), then proceed with the main reconciliation (002) and hosted test windows.
 
 ### Audit publication and main-history reconciliation — 14 December 2026
 
