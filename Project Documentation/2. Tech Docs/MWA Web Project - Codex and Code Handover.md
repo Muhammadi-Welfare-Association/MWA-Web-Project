@@ -219,6 +219,30 @@
     - Calendar emulator suite 44/44; Website emulator suites 73 pass/2 skip, 0 fail (run as CI does).
     - lint: 0 errors; Prettier clean; build clean.
   - Note: main's Expenses work changed `Centralised Calendar/firestore.rules` and `AdminEntry.jsx`. The next shared rules/Hosting deployment from this branch will include those changes.
+- **14 Dec — Hosted test window 3: Stripe webhook failure cases (MWA-V2-065, partial), 09:38–09:45 UTC. User approved all three proposed steps; only step 3 could run.**
+  - **Renewal and reinstatement targets (steps 1–2) are blocked by design, not just by date. Nothing was changed: the fee schedule was not edited.**
+    - **Renewal:** `membership-renewal-billing.js` holds a renewal bill unless the current year projects as `paid-current-period`. `my-mwa-model.js` always projects a `syntheticTestActivation` member as `test-payment-only`. So no synthetic member can ever be billed for renewal on the hosted project, whatever the opening window. The 365-day opening change was therefore pointless and was not made.
+    - **Reinstatement:** `membership-reinstatement.js` needs a verified annual-fee nonpayment cessation decision. Only `membership-standing-automation.js` creates one, after the real suspension/cessation dates of an unpaid year (earliest late 2027). Historical import creates no cessation.
+    - The emulator tests reach both targets by seeding prior verified periods and cessations directly. Doing that on the shared project would fabricate financial or lifecycle evidence, contrary to policy.
+    - Options for a later decision: (a) a reviewed code change letting the pre-launch exception bill and settle a renewal (and reach reinstatement) for an allowlisted synthetic member, with the synthetic provenance carried forward; (b) a separate isolated test project; (c) wait for real dates. Until then the renewal and reinstatement parts of MWA-V2-064/066 stay open.
+  - **Window:** baseline Website functions env + `MWA_MEMBERSHIP_STRIPE_ENABLED=true` only (test mode; PRELAUNCH test activation off). Only `membershipStripeWebhook` and `membershipPaymentWorker` were deployed, exit 0.
+  - The gcloud CLI needs `gcloud auth login` (reauthentication). Application Default Credentials still worked and were used: the webhook secret was read into memory only and never printed, and deliveries went through `https://refreshed.muhammadiwelfare.org.au/api/membership/stripe-webhook`.
+  - **Signed deliveries (synthetic, all IDs labelled `evt_mwa_w3_*`), against applicant A's paid session and control B's held session:**
+    - No signature: 400. Wrong signing secret: 400. `livemode:true`: 400 "Wrong payment mode". None was stored.
+    - Unhandled type `customer.created`: 200, not stored.
+    - `async_payment_failed` and `expired` arriving after A was paid: stored and completed; the provider session was re-retrieved as paid, and membership and allocation were unchanged.
+    - Forged body `amount_total:1`, `currency:usd`: completed; the body was ignored in favour of provider retrieval, and nothing new was allocated.
+    - Same event ID sent twice concurrently, plus a second ID at the same time: one stored doc per ID, no duplicate allocation.
+    - Unknown session `cs_test_mwa_w3_unknown_session` (also stands in for wrong-account/unretrievable): stored, worker retrieval failed, retained `pending` with attempts=1 and backoff (no crash, no completion). It stays pending and inert while the flag is off.
+    - B's held payment re-sent: stays `payment-review-required`; its exception was updated in place, not duplicated.
+  - **Totals after:** references 1, allocations 1, activation history 1, SYN-A001 `active/verified` (not modified).
+  - **Defect found (fails safe):** after test activation is switched off, re-delivering A's already-activated synthetic payment set `financialReviewRequired:true` on checkout `cacd9141…` and created a second `needs-review` exception `992fb43e…` (`test-payment-cannot-activate-here`).
+    - Cause: `membership-stripe.js` `fulfill()` runs the `membership-test-activation.permitted()` gate before the in-transaction "same verified reference = replay" no-op.
+    - Renewal/reinstatement Stripe fulfil have the same order, partly by design (delayed rollover and replay must recheck authorisation).
+    - Proposed fix for a reviewed change: for an exact already-activated or settled replay with no state change, return the replay result before the test gate. Keep the recheck wherever a replay would still activate something.
+    - A's flag and exception are left in place as evidence; clearing them is a separate reviewed finance step.
+  - **Close-down 09:45 UTC:** env restored to baseline (byte-identical to the saved copy), webhook and worker redeployed exit 0, and an unauthenticated webhook POST returns 503.
+  - **MWA-V2-065 stays open.** Still needed: genuine Stripe-sent failed/expired sessions (card-only checkout cannot go async), wrong account from a real second account, concurrent webhook + manual receipt, and crash recovery mid-transaction.
 
 ### Audit publication and main-history reconciliation — 14 December 2026
 
