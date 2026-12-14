@@ -126,6 +126,12 @@
     - `ensureSession`/`ensure` return 409 for retired attempts; finance `closeUnpaid` closes them without calling Stripe.
     - 3 new unit tests. Checks: functions unit 412 tests, 0 failed; emulator payments/reinstatement/renewal-payments/test-activation 4/4; prettier and eslint clean.
   - The emulator payment tests stub Stripe, so they could not catch an API-version parameter removal. Stripe parameter compatibility for the pinned API version needs a sandbox contract check before release; recorded as a release-readiness gap.
+- **Control applicant B held, not activated: MWA-V2-064/066 negative case passed, 14 December 2026, 03:31–03:33 UTC.**
+  - After the fix deploy (`dfc0a02`), B's first retry retired the stuck pre-fix attempt as designed (`expired-unpaid`, `creationFailure: stripe-request-rejected`, one more 503). The second click created a Sandbox Checkout Session (A$140.00, new attempt `c6fec9e7…`).
+  - The user paid with Stripe's published test card in Sandbox, entered by the user.
+  - The webhook stored `checkout.session.completed` as `pending` at 03:31:35. `membershipPaymentWorker` completed it at about 03:33.
+  - Result: `_membershipStripeCheckouts/3da76dac…` is `payment-review-required` with `financialReviewRequired`. `_membershipPaymentExceptions` holds one `needs-review` entry, reason `test-payment-cannot-activate-here`, mode test. Application and membership `aafd43b6…` remain `approved_pending_payment`, with no `syntheticTestActivation` and no `_membershipPaymentReferences` allocation.
+  - Synthetic test hold. Cleanup or close-out is a separate reviewed step, not done.
 
 ### Audit publication and main-history reconciliation — 14 December 2026
 
