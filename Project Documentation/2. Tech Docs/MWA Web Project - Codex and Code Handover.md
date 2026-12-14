@@ -30,6 +30,11 @@
   - New live ruleset `f2474529-322b-411e-b5b0-a189385546e8`, identical to the branch `firestore.rules` (compared as UTF-8).
   - Indexes went from 38 to 44, with none removed. Immediately afterwards, 38 were READY and 6 CREATING.
   - The CLI kept 2 project indexes and 1 field override that are absent from the branch file. The runbook expected the two competition indexes; the field override was not mentioned, and it was kept unchanged.
+- **Stage 2 preparation: runbook correction and a Windows `setup-env` fix.**
+  - `Website` has no `setup-env:prod` script; it exists only at the repository root. The equivalent is `npm run setup-env -- --env=prod` in `Website`.
+  - On Windows that failed with "Firebase CLI query (apps:list) failed", even though `firebase apps:list` worked when run directly. Cause: `runFirebaseJsonCommand` in `scripts/setup-env.mjs` passed a quoted command to `cmd.exe /s /c`, and Node escaped the quotes as `\"`.
+  - Fix: `windowsVerbatimArguments: true` on both `cmd.exe` calls, plus an outer quote pair for `/s`. This tooling runs only locally and is not deployed.
+  - Checks: `scripts/setup-env.test.mjs` 6/6 passed, Prettier passed, eslint 0 errors (one existing unused-import warning). `setup-env --env=prod` then wrote both `.env.local` files: Firebase web/App Check keys from app `central-cal`, values redacted, and no `VITE_MWA_*` flag (all off).
 
 ### Audit publication and main-history reconciliation — 14 December 2026
 
