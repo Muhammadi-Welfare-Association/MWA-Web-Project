@@ -49,7 +49,7 @@ async function fixture(
       if (id === '\0phone-phone-test/auth')
         return (
           state +
-          `export const getAuth=app=>{state.calls.push('getAuth');return {app};},inMemoryPersistence='memory',setPersistence=async()=>{state.calls.push('setPersistence');},signInWithPhoneNumber=async()=>{state.calls.push('signInWithPhoneNumber');return {confirm:async()=>({user:{getIdToken:async()=> 'synthetic-token'}})};},signOut=async()=>{state.calls.push('signOut');},onAuthStateChanged=()=>()=>{};export class RecaptchaVerifier{constructor(){state.calls.push('RecaptchaVerifier');}clear(){state.calls.push('clear');}}`
+          `export const getAuth=app=>{state.calls.push('getAuth');return {app};},initializeAuth=(app,options)=>{state.calls.push('initializeAuth');state.authOptions=options;return {app};},inMemoryPersistence='memory',signInWithPhoneNumber=async()=>{state.calls.push('signInWithPhoneNumber');return {confirm:async()=>({user:{getIdToken:async()=>{if(state.failToken)throw Error('Token failed');return 'synthetic-token';}}})};},signOut=async()=>{state.calls.push('signOut');},onAuthStateChanged=()=>()=>{};export class RecaptchaVerifier{constructor(){state.calls.push('RecaptchaVerifier');}clear(){state.calls.push('clear');}}`
         );
       if (id === '\0phone-config')
         return `export const firebaseConfig=${JSON.stringify(apiKey ? { apiKey } : {})};`;
@@ -124,9 +124,10 @@ test('phone service and BookingModal imports do not initialise phone App Check; 
       service.sendBookingPhoneCode('+61412345679')
     ]);
     assert.equal(state.calls.filter((value) => value === 'initializeAppCheck').length, 1);
-    assert.equal(state.calls.filter((value) => value === 'setPersistence').length, 1);
-    assert.ok(state.calls.indexOf('getAuth') < state.calls.indexOf('initializeAppCheck'));
-    assert.ok(state.calls.indexOf('initializeAppCheck') < state.calls.indexOf('setPersistence'));
+    assert.equal(state.calls.filter((value) => value === 'initializeAuth').length, 1);
+    assert.equal(state.calls.includes('getAuth'), false);
+    assert.deepEqual(state.authOptions, { persistence: 'memory' });
+    assert.ok(state.calls.indexOf('initializeAuth') < state.calls.indexOf('initializeAppCheck'));
     assert.ok(state.calls.indexOf('initializeAppCheck') < state.calls.indexOf('RecaptchaVerifier'));
     assert.ok(
       state.calls.indexOf('initializeAppCheck') < state.calls.indexOf('signInWithPhoneNumber')
@@ -160,11 +161,20 @@ test('failed phone App Check initialisation surfaces the error, blocks Auth requ
   await fixture({ failInit: true }, async ({ service, state }) => {
     await assert.rejects(service.sendBookingPhoneCode('0412345678'), /Synthetic App Check failure/);
     assert.equal(state.calls.includes('signInWithPhoneNumber'), false);
-    assert.equal(state.calls.includes('setPersistence'), false);
     state.failInit = false;
     await service.sendBookingPhoneCode('0412345678');
     assert.equal(state.calls.filter((value) => value === 'initializeAppCheck').length, 2);
     assert.equal(state.calls.filter((value) => value === 'signInWithPhoneNumber').length, 1);
+  });
+});
+
+test('confirmBookingPhoneCode always signs out secondary phone auth and clears recaptcha on error', async () => {
+  await fixture({}, async ({ service, state }) => {
+    const confirmation = await service.sendBookingPhoneCode('0412345678');
+    state.failToken = true;
+    await assert.rejects(service.confirmBookingPhoneCode(confirmation, '123456'), /Token failed/);
+    assert.equal(state.calls.filter((value) => value === 'signOut').length, 1);
+    assert.equal(state.calls.filter((value) => value === 'clear').length, 1);
   });
 });
 test('unconfigured Firebase API key rejects phone SMS send without initialising Firebase', async () => {

@@ -86,7 +86,7 @@ async function setVisibility(db, actor, input) {
     if (after.length > 5000) throw new Error('The moderation list is full.');
     tx.set(ref, { hiddenPostIds: after }, { merge: true });
     tx.set(db.collection('auditLog').doc(), {
-      module: 'tools-automation',
+      module: 'social-media',
       entityType: 'socialPost',
       entityId: id,
       action: hidden ? 'social.post_hidden' : 'social.post_restored',

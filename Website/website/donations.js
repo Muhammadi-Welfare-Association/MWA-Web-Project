@@ -106,10 +106,24 @@ const saveWatch = (value) => {
   } catch {}
 };
 const returnedId = query.get('donation_result');
+const cancelled = query.has('donation_cancelled');
 let watch = readWatch();
 if (returnedId && watch?.id !== returnedId) {
   watch = { id: returnedId, startedAt: Date.now(), dismissed: false, announced: false };
   saveWatch(watch);
+}
+if (returnedId || cancelled) {
+  try {
+    const cleanQuery = new URLSearchParams(location.search);
+    cleanQuery.delete('donation_result');
+    cleanQuery.delete('donation_cancelled');
+    const nextSearch = cleanQuery.toString();
+    const nextUrl =
+      (location.pathname || '/') + (nextSearch ? '?' + nextSearch : '') + (location.hash || '');
+    if (typeof history !== 'undefined' && typeof history.replaceState === 'function') {
+      history.replaceState(null, '', nextUrl);
+    }
+  } catch {}
 }
 const id = returnedId || watch?.id;
 let activeToast;
@@ -142,7 +156,7 @@ function confirmedToast() {
   activeToast = toast;
   document.body.append(toast);
 }
-if (id || query.has('donation_cancelled')) {
+if (id || cancelled) {
   const dialog = document.createElement('dialog');
   dialog.className = 'donation-result-dialog';
   dialog.setAttribute('aria-labelledby', 'donation-result-title');
@@ -175,15 +189,22 @@ if (id || query.has('donation_cancelled')) {
     if (watch && Date.now() - watch.startedAt < 30 * 60 * 1000)
       timer = setTimeout(poll, attempts++ < 15 ? 4000 : 15000);
   };
-  const poll = async () => {
+  const poll = async (reconcile = false) => {
     if (busy) return;
     busy = true;
     retry.disabled = true;
     clearTimeout(timer);
     try {
-      const response = await fetch('/api/donations/status?id=' + encodeURIComponent(id), {
-        signal: AbortSignal.timeout(15000)
-      });
+      const response = reconcile
+        ? await fetch('/api/donations/reconcile', {
+            method: 'POST',
+            headers: { 'Content-Type': 'application/json' },
+            body: JSON.stringify({ id }),
+            signal: AbortSignal.timeout(15000)
+          })
+        : await fetch('/api/donations/status?id=' + encodeURIComponent(id), {
+            signal: AbortSignal.timeout(15000)
+          });
       const d = await response.json();
       if (!response.ok) throw Error('Unavailable');
       if (
@@ -272,7 +293,7 @@ if (id || query.has('donation_cancelled')) {
   };
   retry.onclick = () => {
     attempts = 0;
-    poll();
+    poll(true);
   };
   if (id) {
     show(
@@ -280,7 +301,7 @@ if (id || query.has('donation_cancelled')) {
       'We are verifying your payment or recurring authorisation with Stripe. Please do not submit it again.'
     );
     if (returnedId && !watch?.dismissed) dialog.showModal();
-    poll();
+    poll(!!returnedId);
   } else {
     show(
       'Checkout cancelled',

@@ -1,28 +1,60 @@
-const { randomBytes, timingSafeEqual } = require('node:crypto');
+const { createHmac, timingSafeEqual } = require('node:crypto');
+const { FieldValue } = require('firebase-admin/firestore');
 const { getAuth } = require('firebase-admin/auth');
 const { resolveAdmin } = require('./moduleAccess');
 const { SITE, TEST_EMAIL } = require('./donations');
 const fault = (message, status = 400) => Object.assign(Error(message), { status });
 const idOf = (v) => (typeof v === 'string' ? v : v?.id);
-async function managementLink(ref) {
-  let token;
+function resolveSecret(secret) {
+  const value =
+    typeof secret === 'string' && secret ? secret : process.env.DONATION_MANAGE_SECRET || '';
+  if (value.length < 32) throw Error('DONATION_MANAGE_SECRET must be at least 32 characters.');
+  return value;
+}
+function deriveManageToken(donationId, version, secret) {
+  if (typeof donationId !== 'string' || !donationId) throw Error('Invalid donation reference.');
+  if (!Number.isInteger(version) || version < 1) throw Error('Invalid token version.');
+  return createHmac('sha256', resolveSecret(secret))
+    .update(`${donationId}:${version}`)
+    .digest('hex');
+}
+async function managementLink(ref, secret) {
+  let version = 1;
   await ref.firestore.runTransaction(async (tx) => {
     const snap = await tx.get(ref);
-    token = snap.data()?.manageToken;
-    if (!token) {
-      token = randomBytes(32).toString('hex');
-      tx.update(ref, { manageToken: token });
+    const data = snap.data() || {};
+    version =
+      Number.isInteger(data.manageTokenVersion) && data.manageTokenVersion >= 1
+        ? data.manageTokenVersion
+        : 1;
+    const needsVersion = data.manageTokenVersion !== version;
+    const hasLegacyPlaintext = Object.hasOwn(data, 'manageToken');
+    if (needsVersion || hasLegacyPlaintext) {
+      tx.update(ref, {
+        manageTokenVersion: version,
+        ...(hasLegacyPlaintext ? { manageToken: FieldValue.delete() } : {})
+      });
     }
   });
+  const token = deriveManageToken(ref.id, version, secret);
   return SITE + '/#donation-manage=' + ref.id + '.' + token;
 }
-function validToken(stored, provided) {
-  return (
-    typeof stored === 'string' &&
-    /^[a-f0-9]{64}$/.test(provided || '') &&
-    stored.length === provided.length &&
-    timingSafeEqual(Buffer.from(stored), Buffer.from(provided))
-  );
+function validToken(donationId, record, provided, secret) {
+  if (
+    typeof donationId !== 'string' ||
+    !donationId ||
+    !record ||
+    !Number.isInteger(record.manageTokenVersion) ||
+    record.manageTokenVersion < 1 ||
+    !/^[a-f0-9]{64}$/.test(provided || '')
+  )
+    return false;
+  try {
+    const expected = deriveManageToken(donationId, record.manageTokenVersion, secret);
+    return timingSafeEqual(Buffer.from(expected, 'hex'), Buffer.from(provided, 'hex'));
+  } catch {
+    return false;
+  }
 }
 async function cancelRecurring(db, stripe, ref, actor) {
   const d = (await ref.get()).data();
@@ -81,7 +113,7 @@ async function cancelRecurring(db, stripe, ref, actor) {
 async function handle(
   req,
   res,
-  { db, stripe, path, verifyToken = (token) => getAuth().verifyIdToken(token, true) }
+  { db, stripe, path, manageSecret, verifyToken = (token) => getAuth().verifyIdToken(token, true) }
 ) {
   if (!['manage', 'cancel', 'admin', 'admin-cancel', 'admin-export'].includes(path)) return false;
   if (!['GET', 'POST'].includes(req.method)) throw fault('Method not allowed.', 405);
@@ -138,7 +170,7 @@ async function handle(
   const ref = db.doc('_stripeSandboxDonations/' + id),
     d = (await ref.get()).data();
   if (!d) throw fault('Donation not found.', 404);
-  if (!admin && !validToken(d.manageToken, bearer))
+  if (!admin && !validToken(id, d, bearer, manageSecret))
     throw fault('This private management link is invalid. Contact MWA for help.', 403);
   if (path === 'manage' && req.method === 'GET') {
     res.json({
@@ -166,4 +198,4 @@ async function handle(
   res.json(await cancelRecurring(db, stripe, ref, actor));
   return true;
 }
-module.exports = { managementLink, validToken, cancelRecurring, handle };
+module.exports = { deriveManageToken, managementLink, validToken, cancelRecurring, handle };
