@@ -196,6 +196,11 @@
   - Opened **PR #151** (`feature/membership-ui-consistency` → `feature/123-membership-completion`), unmerged, awaiting review.
   - CI/CodeQL only run on PRs into `main`, so #151 shows no checks; these changes get CI when #127 targets `main`. Local verification is listed in the PR.
   - Posted the hosted smoke-test results and outstanding release items as a comment on draft PR #127.
+- **14 Dec — Hosting-only redeploy of the UI branch (user-approved).** Built from `feature/membership-ui-consistency` at `b342231` (Website `.env.local` baseline, prelaunch project id, no `VITE_MWA_*` flags). Ran `firebase deploy --only hosting:website --project project-7a4fb531-414f-4ade-88e`: exit 0, "Deploy complete".
+  - Functions, rules, indexes and env were untouched; Membership rollout flags stay off.
+  - Verified in the browser as the signed-in Super Admin: the live Membership Management page shows the six-group header, the People section row (incl. Sources) and the compact Community people table with synthetic records.
+  - The user closed issue #150 as completed; PR #151 is still open and unmerged.
+  - Checklist status unchanged: 2 of 99 ticked (MWA-V2-001, 003), 97 open (P 3, H 35, R 57, D 2).
 
 ### Audit publication and main-history reconciliation — 14 December 2026
 
