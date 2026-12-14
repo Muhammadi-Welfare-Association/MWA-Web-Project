@@ -12,6 +12,7 @@ import { auth, db, firebaseConfigured } from '@calendar/firebase/firebase.js';
 import { AuthProvider, useAuth } from '@calendar/contexts/AuthContext.jsx';
 const MyMwa = lazy(() => import('./MyMwa.jsx'));
 const AdminLogin = lazy(() => import('./AdminEntry.jsx'));
+const ExpensesEntry = lazy(() => import('./ExpensesEntry.jsx'));
 const EnquiriesPage = lazy(() => import('./EnquiriesPage.jsx'));
 const Registrations = lazy(() => import('./Registrations.jsx'));
 const NiazEOI = lazy(() => import('./NiazEOI.jsx'));
@@ -133,6 +134,7 @@ if (location.pathname.replace(/\/$/, '') === '/enquiries') {
   document.querySelector('.skip')?.setAttribute('href', '#enquiries-main');
 }
 const niazRoute = location.pathname.replace(/\/$/, '') === '/niaz';
+const expensesRoute = /^\/expenses(?:\/|$)/.test(location.pathname);
 const registrationsRoute = location.pathname.replace(/\/$/, '') === '/registrations';
 const mediaRoute =
   /^\/media(?:\/|$)/.test(location.pathname) || location.pathname.replace(/\/$/, '') === '/gallery';
@@ -164,6 +166,13 @@ if (communityRoute) {
   root.id = 'my-mwa-root';
   document.querySelector('#main').after(root);
   document.querySelector('.skip')?.setAttribute('href', '#my-mwa-main');
+}
+if (expensesRoute) {
+  document.querySelector('#main').hidden = true;
+  const main = document.createElement('main');
+  main.id = 'expenses-main';
+  document.querySelector('#main').after(main);
+  document.querySelector('.skip')?.setAttribute('href', '#expenses-main');
 }
 
 function WebsiteSession() {
@@ -267,6 +276,7 @@ function WebsiteSession() {
       {communityRoute && createPortal(<MyMwa />, document.querySelector('#my-mwa-root'))}
       {registrationsRoute &&
         createPortal(<Registrations />, document.querySelector('#registrations-main'))}
+      {expensesRoute && createPortal(<ExpensesEntry />, document.querySelector('#expenses-main'))}
       {mediaRoute && createPortal(<MediaHubPage />, document.querySelector('#media-root'))}
       {location.pathname === '/' &&
         createPortal(
