@@ -95,6 +95,11 @@
   - `mwa-website` functions: 28 updated, 0 errors; `websiteCmsApi` shows exactly those flags. Hosting rebuilt and released as `1797215390132000`.
   - Stripe and pre-launch activation flags are still off. Synthetic referee workbook prepared locally: 2 rows, `SYN-T001`/`SYN-T002`, no contacts, notes mark them synthetic.
   - Next: the user signs in to admin, uploads the workbook, then preview, commit and certification.
+- **Synthetic referees certified, 14 December 2026, about 02:55–03:10 UTC; owner Super Admin session in the Claude browser pane.**
+  - The user uploaded the 2-row workbook in **Create only** mode. Preview: 2 rows, no-match/propose-create, 0 invalid, compared with 0 people.
+  - Each identity row was confirmed with evidence text naming it synthetic, then certified under **Historical admissions** (ordinary, joined 2020-07-01, "current formal member — finances unverified", evidence `SYNTHETIC-TEST-WORKBOOK-SYN-T00n`). The UI reported "no payment was created".
+  - Read-only Firestore check: `memberships/historical_19c18ce2…` (`SYN-T001`) and `historical_f1abd0f9…` (`SYN-T002`) are `approved`/ordinary. Each has an approved `_membershipDecisions` record whose person and membership IDs match, which satisfies `admissionVerified`.
+  - The import flags stay on until the window-2 redeploy. The staged workbook expires 21 December 2026.
 
 ### Audit publication and main-history reconciliation — 14 December 2026
 
