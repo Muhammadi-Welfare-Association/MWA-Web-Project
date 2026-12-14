@@ -68,7 +68,7 @@
   - Synthetic Firebase Auth accounts and person records, plus an approved application. This requires the application/approval flow and admin office roles for synthetic officers.
   - Fixture/permit/history writes. No operator tooling exists in the repository; only `identityHash`/ID builders in `membership-test-activation.js`. The documented rule requires an independently approved infrastructure operator to review the fixture inventory.
   - A Stripe test-card checkout in a browser.
-- **Next unfinished checklist item:** MWA-V2-002 hosted proof, then MWA-V2-004 and MWA-V2-005, then the smoke-test plan for MWA-V2-064/065/066.
+- **Next unfinished checklist item:** MWA-V2-002 hosted proof, then MWA-V2-004 and MWA-V2-005. The application-target payment smoke test (MWA-V2-064/065/066 partial) ran and was closed down on 14 December 2026; renewal and reinstatement targets and the remaining event cases are still open (see the stage log).
 - **Operator tool and draft smoke-test plan (14 December 2026; code on Issue #123).** The user approved writing the fixture/permit operator script and drafting the synthetic test plan before any account is created or flag is turned on.
   - **New:** `scripts/membership-test-fixture.mjs` with commands `fixture`, `permit`, `revoke` and `show`. It is a dry run unless `--commit` is given, never overwrites, accepts only the canonical project or a loopback emulator, and prints redacted output.
   - **New:** `scripts/membership-test-fixture.test.mjs`, with 4 tests. It proves the written evidence passes the real `membership-test-activation.check()`, that an unapproved account is refused, and that duplicates, unsafe windows, non-open/live checkouts, wrong source bindings, revocation and identity changes are held.
@@ -141,6 +141,34 @@
   - `_membershipPaymentReferences` has exactly one entry: test mode, 14000 cents, carrying synthetic evidence. `_membershipTestActivationHistory` has one entry. B's single hold exception is unchanged.
   - My MWA shows A as an active Ordinary member `SYN-A001` with "Financial eligibility has not yet been confirmed" (the `test-payment-only` financial status), and voting/office eligibility not yet met.
   - Replay check pending: the user is to resend the event from the Stripe Sandbox dashboard.
+- **Webhook replay added nothing; smoke test closed down, 14 December 2026, 03:49–04:05 UTC.**
+  - **Replay.** The Stripe Dashboard showed no Resend control to the user. Two correctly signed deliveries were therefore sent to the live `membershipstripewebhook` endpoint. Each was signed in memory with the webhook secret (never printed) using the Stripe SDK test-header helper; the body carried only id, type, livemode false and session id.
+    - (1) An exact resend of `evt_1UmQ8sBz9zJqipPBr0v4Syzk`: HTTP 200, deduped on receipt. The event doc is unchanged (`receivedAt` 03:41:39, updated 03:43:03).
+    - (2) A distinct labelled event `evt_mwareplay_syntheticA_20261214` for A's paid session: HTTP 200, stored pending, completed by the worker at 03:51:03.
+    - Afterwards the checkout, `memberships/4163edf4…` and the single `_membershipPaymentReferences` doc all keep their 03:43:03 update time. Counts are unchanged: references 1, activation history 1, exceptions 1 (B's hold).
+  - **Close-down.**
+    - Permit `8bbc7479…` revoked at 03:51:32 and fixture `746a642e…` at 03:51:38 (dry run, then `--commit`, `mwa-infra-op-1`); `show` confirms `active:false`.
+    - Baseline `Website/functions/.env.project-…` restored (AI and R2 keys plus the auth service account only) and `Website/.env.local` restored (no `VITE_MWA_*` flags). Window copies kept in scratch.
+    - `firebase deploy --only functions:mwa-website`: 20 of 28 updated, including payment API, webhook and worker. 8 failed with a bare "Failed to make request" (transient). The retry hit a transient "service identity for pubsub" error, then `websiteCmsApi` alone succeeded and the remaining 7 succeeded (exit 0). All 28 are on the baseline env.
+    - `npm run build` and `firebase deploy --only hosting:website` both exit 0; the live release is 14 December 2026 03:55 UTC.
+    - Auth test phone numbers `+61491570156` and `+61491570157` removed (Identity Toolkit config PATCH 200). The pre-existing `+61481898189` and phone sign-in stay enabled. The scratch codes file was deleted.
+  - **Verified after close-down:**
+    - 69 Cloud Run services, none carrying a Membership Stripe, PRELAUNCH, import or historical flag, or a community gateway or mobile-password flag.
+    - Unauthenticated POST `/api/my-mwa/payment/checkout` returns 403; the webhook POST returns 503 (disabled).
+  - **Synthetic records retained, all test-only and clearly named:**
+    - Referees `SYN-T001` and `SYN-T002`.
+    - Applicant A: active `SYN-A001` with `syntheticTestActivation`, financial status `test-payment-only`.
+    - Applicant B: approved pending payment, test payment held as `needs-review`.
+    - Two Auth users, now without test phone numbers.
+    - The staged workbook, which expires 21 December 2026.
+    - Cleanup of these records is a separately reviewed step; not done.
+  - **Checklist status.** MWA-V2-064, 065 and 066 stay **open**. This run is partial evidence for the **approved-application target only**: authoritative $140 fee-snapshot checkout, signed Sandbox events with provider retrieval, once-only allocation, hold for a non-permitted account, duplicate and replayed delivery, fixture and permit order and revocation.
+    - Renewal and reinstatement targets, wrong signature, account, mode, currency or amount, pending, failed or expired sessions, out-of-order and concurrent delivery, crash recovery, and permit expiry and races are not yet tested.
+  - **Release-readiness findings:**
+    1. The Stripe API-version incompatibility (fixed in `dfc0a02`) was invisible to stubbed tests; a Sandbox contract check is needed before release.
+    2. My MWA shows generic "temporarily unavailable" text for checkout failures and the server does not log the cause.
+    3. UI feedback (checkbox alignment, password reveal toggle, button design) is awaiting a GitHub issue.
+    4. PR #127 has not been updated with these results; the `gh` CLI is unavailable on this machine.
 
 ### Audit publication and main-history reconciliation — 14 December 2026
 
