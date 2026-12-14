@@ -132,6 +132,15 @@
   - The webhook stored `checkout.session.completed` as `pending` at 03:31:35. `membershipPaymentWorker` completed it at about 03:33.
   - Result: `_membershipStripeCheckouts/3da76dac…` is `payment-review-required` with `financialReviewRequired`. `_membershipPaymentExceptions` holds one `needs-review` entry, reason `test-payment-cannot-activate-here`, mode test. Application and membership `aafd43b6…` remain `approved_pending_payment`, with no `syntheticTestActivation` and no `_membershipPaymentReferences` allocation.
   - Synthetic test hold. Cleanup or close-out is a separate reviewed step, not done.
+- **Applicant A activated exactly once: MWA-V2-064/066 positive case, 14 December 2026, 03:37–03:43 UTC.**
+  - A opened a Sandbox Checkout (attempt `4ba46a67…`, A$140.00).
+  - Permit dry run, then `--commit` (approvedBy `mwa-infra-op-1`, 2 h, expires 05:37 UTC). Permit `8bbc7479…` is bound to the application, attempt, session and fixture `746a642e…`.
+  - The user paid with the Stripe test card via "Pay without Link". Stripe Link had remembered B's sandbox email in this browser; the payment is matched by application ID, not email.
+  - Event `evt_1UmQ8sBz9zJqipPBr0v4Syzk` was received at 03:41:39 and completed by the worker at 03:43:03.
+  - Result: checkout `activated`; application `approved`; `memberships/4163edf4…` (`SYN-A001`) `active` with `paymentState: verified` and `syntheticTestActivation {testOnly: true, fixtureId, permitId}`.
+  - `_membershipPaymentReferences` has exactly one entry: test mode, 14000 cents, carrying synthetic evidence. `_membershipTestActivationHistory` has one entry. B's single hold exception is unchanged.
+  - My MWA shows A as an active Ordinary member `SYN-A001` with "Financial eligibility has not yet been confirmed" (the `test-payment-only` financial status), and voting/office eligibility not yet met.
+  - Replay check pending: the user is to resend the event from the Stripe Sandbox dashboard.
 
 ### Audit publication and main-history reconciliation — 14 December 2026
 
