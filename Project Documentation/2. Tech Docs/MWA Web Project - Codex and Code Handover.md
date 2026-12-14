@@ -191,6 +191,11 @@
   - CSS is in `membership.css`. `my-mwa-render.test.mjs` assertions were updated to the new badge text and `data-state`. The fixture gained mixed eligibility data.
   - Verified: `npm test` 116/116, `test:admin-team` 2/2, build clean. Local fixture screenshot shows one eligible and two greyed badges.
   - GitHub CLI is signed in as `MWAWEBPROJECT` with a fine-grained token that has only metadata-read, so issue creation was refused. The user is adding Issues/Pull requests/Contents write permission to that token.
+- **14 Dec — GitHub tracking done.** `gh` is signed in as `MWAWEBPROJECT` with a classic token (`repo`, `read:org`, `workflow`).
+  - Created issue **#150** (labels enhancement, area:website, accessibility, priority:p1-short-term; milestone "4 · Queued Next (P1)") as a sub-issue of #123.
+  - Opened **PR #151** (`feature/membership-ui-consistency` → `feature/123-membership-completion`), unmerged, awaiting review.
+  - CI/CodeQL only run on PRs into `main`, so #151 shows no checks; these changes get CI when #127 targets `main`. Local verification is listed in the PR.
+  - Posted the hosted smoke-test results and outstanding release items as a comment on draft PR #127.
 
 ### Audit publication and main-history reconciliation — 14 December 2026
 
