@@ -99,8 +99,9 @@ async function activate(db, who, input) {
       verifiedAt: createdAt,
       createdAt,
       status: 'active',
-      passwordRequired: true,
-      passwordSetupRequired: !who.passwordAuthenticated && !who.personalAdminGoogle
+      passwordRequired: !who.googleAuthenticated,
+      passwordSetupRequired: !Model.accountAuthenticated(who),
+      ...(who.googleAuthenticated ? { signInProvider: 'google.com' } : {})
     });
     tx.create(db.doc('_communityPersonAccounts/' + personId), {
       uid: who.uid,
@@ -140,9 +141,10 @@ async function session(db, who) {
     };
   }
   const account = link.data();
-  if (who.passwordAuthenticated !== true && who.personalAdminGoogle !== true)
+  if (!Model.accountAuthenticated(who))
     return {
       accountStatus: 'password-required',
+      useGoogle: account.signInProvider === 'google.com',
       passwordSetupRequired: account.passwordSetupRequired === true,
       kind: 'non-member',
       canReadMemberDetails: false,
@@ -287,14 +289,18 @@ async function session(db, who) {
       lastName: data.lastName || '',
       preferredName: data.preferredName || ''
     },
-    security: { canLinkMobile: who.passwordAuthenticated === true },
+    security: { canLinkMobile: Model.accountAuthenticated(who) },
+    contacts: {
+      email: account.verifiedContacts?.email || '',
+      mobile: account.verifiedContacts?.mobile || ''
+    },
     identityAssistancePending: account.identityAssistancePending === true,
     ...projection
   };
 }
 async function linkMobile(db, who) {
-  if (!who.passwordAuthenticated || !who.mobile)
-    M.fail(403, 'Sign in with your password and verify the mobile on this same account.');
+  if (!Model.accountAuthenticated(who) || !who.mobile)
+    M.fail(403, 'Confirm your sign-in and verify the mobile on this same account.');
   return db.runTransaction(async (tx) => {
     const ref = linkRef(db, who.uid),
       link = await tx.get(ref),
@@ -376,8 +382,8 @@ async function credentialReady(db, who) {
   });
 }
 async function requestAssistance(db, who, input) {
-  if (!who.passwordAuthenticated)
-    M.fail(403, 'Confirm your password before requesting contact assistance.');
+  if (!Model.accountAuthenticated(who))
+    M.fail(403, 'Confirm your sign-in before requesting contact assistance.');
   const mobile = M.mobile(input?.mobile);
   if (!mobile) M.fail(400, 'Choose a valid mobile for review.');
   return db.runTransaction(async (tx) => {

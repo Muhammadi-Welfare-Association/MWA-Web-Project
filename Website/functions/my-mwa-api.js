@@ -13,6 +13,8 @@ async function handle(
     gatewayConfig,
     allowPasswordLogin = false,
     allowPayments = false,
+    allowEmailCode = false,
+    emailCode = {},
     stripe,
     paymentOptions
   }
@@ -42,6 +44,8 @@ async function handle(
       M.fail(404, 'Use the dedicated membership payment service.');
     if (path === '/mobile-password' && !allowPasswordLogin)
       M.fail(404, 'Use the dedicated community credential service.');
+    if (path.startsWith('/email-code/') && !allowEmailCode)
+      M.fail(404, 'Use the dedicated email code service.');
     if (path === '/password-login' && req.method === 'POST') {
       if (!allowPasswordLogin) M.fail(404, 'My MWA action not found.');
       return res.json(
@@ -67,6 +71,22 @@ async function handle(
       user = await getAuth().getUser(token.uid);
     } catch {
       M.fail(401, 'Sign in again to continue.');
+    }
+    if (path.startsWith('/email-code/')) {
+      if (req.method !== 'POST') M.fail(405, 'Use POST.');
+      const account = Model.emailCodeIdentity(token, user),
+        Code = require('./community-email-code');
+      await Store.limit(db, account.uid);
+      if (path === '/email-code/send')
+        return res.json(
+          await Code.send(db, account, req.body || {}, {
+            ...emailCode,
+            network: require('./clientIp').extractClientIp(req, { fallback: '' })
+          })
+        );
+      if (path === '/email-code/confirm')
+        return res.json(await Code.confirm(db, getAuth(), account, req.body || {}, emailCode));
+      M.fail(404, 'My MWA action not found.');
     }
     const who = Model.identity(token, user, {
       recent: [

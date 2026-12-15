@@ -124,3 +124,34 @@ test('Honorary category needs verified award evidence; unknown categories cannot
     false
   );
 });
+test('Google proves its own email without an MWA password; SMS alone never opens an account', () => {
+  const google = M.identity({ ...token, firebase: { sign_in_provider: 'google.com' } }, user);
+  assert.equal(google.googleAuthenticated, true);
+  assert.equal(M.accountAuthenticated(google), true);
+  const sms = M.identity(
+    { ...token, phone_number: '+61412345678', firebase: { sign_in_provider: 'phone' } },
+    { ...user, phoneNumber: '+61412345678' }
+  );
+  assert.equal(M.accountAuthenticated(sms), false);
+  assert.equal(M.accountAuthenticated(M.identity(token, user)), false);
+  assert.throws(
+    () =>
+      M.identity(
+        { ...token, email_verified: false, firebase: { sign_in_provider: 'google.com' } },
+        user
+      ),
+    { status: 403 }
+  );
+});
+test('an unverified sign-up can only prove its own address', () => {
+  const pending = { ...user, emailVerified: false },
+    fresh = { ...token, email_verified: false };
+  assert.deepEqual(M.emailCodeIdentity(fresh, pending), { uid: 'u', pendingEmail: user.email });
+  for (const [t, u] of [
+    [fresh, { ...pending, disabled: true }],
+    [fresh, { ...pending, email: 'other@example.invalid' }],
+    [{ ...fresh, uid: 'x' }, pending],
+    [{ ...fresh, firebase: { sign_in_provider: 'anonymous' } }, pending]
+  ])
+    assert.throws(() => M.emailCodeIdentity(t, u));
+});

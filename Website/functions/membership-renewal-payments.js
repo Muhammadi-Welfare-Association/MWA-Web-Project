@@ -380,7 +380,7 @@ function settle(db, tx, c, allocationIds, actorUid, now = Date.now()) {
 }
 async function owned(db, who, { now = Date.now() } = {}) {
   if (!flag()) M.fail(503, 'Annual renewal payments have not been released.');
-  if (!who?.passwordAuthenticated && !who?.personalAdminGoogle)
+  if (!require('./my-mwa-model').accountAuthenticated(who))
     M.fail(403, 'Complete secure sign-in before paying.');
   const account = (await db.doc('_communityAccountLinks/' + id(who.uid)).get()).data();
   if (

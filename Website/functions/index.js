@@ -160,6 +160,32 @@ exports.communityPasswordApi = onRequest(
     });
   }
 );
+// Emailed verification codes: mailbox and code-signing secrets only, no CMS, payment or R2 access.
+const emailCodeKey = defineSecret('BOOKING_OTP_HMAC_KEY');
+exports.communityEmailCodeApi = onRequest(
+  {
+    region: 'australia-southeast1',
+    maxInstances: 2,
+    concurrency: 10,
+    timeoutSeconds: 60,
+    secrets: [...require('./enquiries-gmail').mailSecrets, emailCodeKey]
+  },
+  async (req, res) => {
+    if (!['/api/my-mwa/email-code/send', '/api/my-mwa/email-code/confirm'].includes(req.path))
+      return res.status(404).json({ error: 'My MWA action not found.' });
+    return require('./my-mwa-api').handle(req, res, {
+      db,
+      getAuth,
+      origins,
+      allowEmailCode: true,
+      emailCode: {
+        key: emailCodeKey.value(),
+        deliver: (message) =>
+          require('./enquiries-gmail').sendServiceNotice(db, { ...message, service: 'membership' })
+      }
+    });
+  }
+);
 // Isolated Expenses Management API (#174 / #175): binds ONLY Expenses secrets.
 const expensesPayeeKey = defineSecret('MWA_EXPENSES_PAYEE_KEY');
 exports.expensesApi = onRequest(

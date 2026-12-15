@@ -225,4 +225,4 @@ async function complete(
   await auth.revokeRefreshTokens(who.uid);
   return result;
 }
-module.exports = { input, prepare, complete };
+module.exports = { input, prepare, complete, context };

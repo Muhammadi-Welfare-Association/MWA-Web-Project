@@ -85,14 +85,16 @@ test('registration rejects missing App Check, anonymous/unverified identity and 
   }
 });
 
-test('CMS cannot broker member Stripe checkout or reconciliation', async () => {
+test('CMS cannot broker member Stripe checkout, reconciliation or emailed codes', async () => {
   for (const path of [
     '/renewal/payment/checkout',
     '/renewal/payment/reconcile',
     '/payment/checkout',
     '/payment/reconcile',
     '/reinstatement/payment/checkout',
-    '/reinstatement/payment/reconcile'
+    '/reinstatement/payment/reconcile',
+    '/email-code/send',
+    '/email-code/confirm'
   ]) {
     const e = env();
     e.req.path = '/api/my-mwa' + path;

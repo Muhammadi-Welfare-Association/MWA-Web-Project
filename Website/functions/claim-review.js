@@ -209,8 +209,14 @@ async function resolve(db, actor, input, auth) {
         verifiedAt: timestamp,
         createdAt: timestamp,
         status: 'active',
-        passwordRequired: true,
-        passwordSetupRequired: true,
+        // A Google account signs in with Google; everyone else still chooses an MWA password.
+        ...(user.providerData?.some((p) => p.providerId === 'google.com')
+          ? {
+              passwordRequired: false,
+              passwordSetupRequired: false,
+              signInProvider: 'google.com'
+            }
+          : { passwordRequired: true, passwordSetupRequired: true }),
         identityReviewId: d.review.id
       });
       tx.create(db.doc('_communityPersonAccounts/' + d.person.id), {

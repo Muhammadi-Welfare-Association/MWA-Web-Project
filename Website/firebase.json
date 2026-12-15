@@ -60,6 +60,13 @@
           }
         },
         {
+          "source": "/api/my-mwa/email-code/**",
+          "function": {
+            "functionId": "communityEmailCodeApi",
+            "region": "australia-southeast1"
+          }
+        },
+        {
           "source": "/api/my-mwa/mobile-password",
           "function": {
             "functionId": "communityPasswordApi",

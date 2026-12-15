@@ -6,6 +6,8 @@ import {
   PhoneAuthProvider,
   RecaptchaVerifier,
   linkWithCredential,
+  reauthenticateWithCredential,
+  reauthenticateWithPopup,
   GoogleAuthProvider,
   signInWithPopup
 } from 'firebase/auth';
@@ -28,7 +30,8 @@ const appCheck =
 export const communityReady = communityAuth
   ? setPersistence(communityAuth, browserLocalPersistence)
   : Promise.resolve();
-export async function existingAdminGoogle() {
+export const emailCodeAvailable = import.meta.env.VITE_MWA_EMAIL_CODE_ENABLED === 'true';
+export async function googleSignIn() {
   await communityReady;
   return signInWithPopup(communityAuth, new GoogleAuthProvider());
 }
@@ -47,6 +50,29 @@ export async function passwordLogin(identifier, password) {
   if (!response.ok) throw Error(data.error || 'Sign-in could not be completed.');
   return signInWithCustomToken(communityAuth, data.customToken);
 }
+/** How this session was opened: 'google.com', 'custom' (MWA password), 'phone' or 'password'. */
+export async function sessionProvider() {
+  return (await communityAuth?.currentUser?.getIdTokenResult())?.signInProvider || '';
+}
+let googleProof = null;
+/** Prove the owner is present before changing a sign-in contact. Run directly from a click. */
+async function confirmOwner(identifier, password) {
+  const user = communityAuth.currentUser,
+    uid = user.uid;
+  googleProof = null;
+  if ((await sessionProvider()) === 'google.com')
+    googleProof = GoogleAuthProvider.credentialFromResult(
+      await reauthenticateWithPopup(user, new GoogleAuthProvider())
+    );
+  else await passwordLogin(identifier, password);
+  if (communityAuth.currentUser?.uid !== uid) throw Error('Your session changed.');
+}
+export async function sendEmailCode(email, password) {
+  // A mobile-first account confirms its password; a new email sign-up has nothing to confirm yet.
+  if (password) await passwordLogin(communityAuth.currentUser.phoneNumber, password);
+  return portalApi('/email-code/send', { email });
+}
+export const confirmEmailCode = (code) => portalApi('/email-code/confirm', { code });
 let mobileVerifier = null;
 let pendingMobile = '';
 export function clearMobileVerifier() {
@@ -93,10 +119,7 @@ export async function confirmMobileSignIn(verificationId, code) {
 }
 export async function sendMobileLinkCode(mobile, password) {
   if (!communityAuth?.currentUser) throw Error('Sign in first.');
-  const uid = communityAuth.currentUser.uid,
-    email = communityAuth.currentUser.email;
-  await passwordLogin(email, password);
-  if (communityAuth.currentUser.uid !== uid) throw Error('Your session changed.');
+  await confirmOwner(communityAuth.currentUser.email, password);
   let number = String(mobile || '')
     .trim()
     .replace(/[\s().-]/g, '');
@@ -126,7 +149,9 @@ export async function confirmMobileLink(verificationId, code, password) {
       PhoneAuthProvider.credential(verificationId, code)
     );
     if (communityAuth.currentUser.uid !== uid) throw Error('Your session changed.');
-    await passwordLogin(email, password);
+    // Linking leaves an SMS session; return to the Google or password session that owns the account.
+    if (googleProof) await reauthenticateWithCredential(communityAuth.currentUser, googleProof);
+    else await passwordLogin(email, password);
     if (communityAuth.currentUser.uid !== uid) throw Error('Your session changed.');
     return await portalApi('/link-mobile', {});
   } catch (error) {
@@ -150,8 +175,7 @@ export async function enableExistingMobile(password) {
       ? communityAuth.currentUser.email
       : communityAuth.currentUser?.phoneNumber;
   if (!uid || !identifier) throw Error('Sign in again.');
-  await passwordLogin(identifier, password);
-  if (communityAuth.currentUser.uid !== uid) throw Error('Your session changed.');
+  await confirmOwner(identifier, password);
   return portalApi('/link-mobile', {});
 }
 export async function portalApi(path, body, signal) {

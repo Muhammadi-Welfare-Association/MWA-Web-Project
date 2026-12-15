@@ -39,7 +39,39 @@ function identity(token, user, { recent = false, now = Date.now() } = {}) {
     (!passwordAuthenticated || proofAge < -60 || proofAge > RECENT_AUTH_SECONDS)
   )
     M.fail(401, 'Confirm your password again before changing account identity.');
-  return { uid: token.uid, email, mobile, passwordAuthenticated };
+  return {
+    uid: token.uid,
+    email,
+    mobile,
+    passwordAuthenticated,
+    // Google proves the mailbox itself, so these accounts need no separate MWA password.
+    googleAuthenticated: provider === 'google.com' && !!email
+  };
+}
+/** SMS or an emailed link alone never opens an account; a password or Google sign-in does. */
+function accountAuthenticated(who) {
+  return (
+    who?.passwordAuthenticated === true ||
+    who?.googleAuthenticated === true ||
+    who?.personalAdminGoogle === true
+  );
+}
+/** A new email sign-up may only prove its own address; everyone else needs a recent sign-in. */
+function emailCodeIdentity(token, user, options = {}) {
+  const email = M.email(user?.email);
+  if (
+    token?.firebase?.sign_in_provider === 'password' &&
+    M.validId(token.uid) &&
+    user?.uid === token.uid &&
+    !user.disabled &&
+    !user.emailVerified &&
+    !user.phoneNumber &&
+    email &&
+    M.email(token.email) === email &&
+    !email.endsWith('@mwa-login.invalid')
+  )
+    return { uid: token.uid, pendingEmail: email };
+  return identity(token, user, { ...options, recent: true });
 }
 function registration(input, who) {
   if (input?.privacyAccepted !== true)
@@ -126,6 +158,8 @@ function membershipProjection(record, decision, personId, period, now = Date.now
 }
 module.exports = {
   identity,
+  accountAuthenticated,
+  emailCodeIdentity,
   registration,
   membershipProjection,
   paidCurrentPeriod,
