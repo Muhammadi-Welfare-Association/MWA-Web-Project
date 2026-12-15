@@ -785,6 +785,28 @@ test(
         '_stripeSandboxEvents'
       ])
         assert.equal((await db.collection(collection).get()).size, 0);
+      // Approved without a meeting (Issue #196): payable only while no meeting was required.
+      const direct = await seed('no-meeting'),
+        directApp = db.doc('membershipApplications/no-meeting');
+      await directApp.update({
+        secretaryMeeting: null,
+        meetingRequired: false,
+        referrals: direct.a.referrals.map((r) => ({ ...r, meetingRevision: null }))
+      });
+      // The EC decision still cites a meeting the application no longer has.
+      await assert.rejects(P.verifyManual(db, actor, input('no-meeting'), { enabled: true, now }), {
+        status: 409
+      });
+      await db.doc('_membershipDecisions/ec-no-meeting').update({ secretaryMeeting: null });
+      await directApp.update({ meetingRequired: true });
+      await assert.rejects(P.verifyManual(db, actor, input('no-meeting'), { enabled: true, now }), {
+        status: 409
+      });
+      await directApp.update({ meetingRequired: false });
+      assert.equal(
+        (await P.verifyManual(db, actor, input('no-meeting'), { enabled: true, now })).activated,
+        true
+      );
     } finally {
       await db.terminate();
       await deleteApp(app);

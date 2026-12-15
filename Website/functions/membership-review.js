@@ -63,7 +63,11 @@ async function list(db, actor, after = '') {
         applicationId: doc.id,
         applicantPersonId: a.applicantPersonId,
         revision: a.revision,
-        state: a.state,
+        state:
+          a.state === 'in_person_review_required'
+            ? nextState(a.referrals || [], a.secretaryMeeting, Meeting.required(a))
+            : a.state,
+        meetingRequired: Meeting.required(a),
         category: a.category || null,
         submittedAt: a.submittedAt,
         name: [p.firstName, p.lastName].filter(Boolean).join(' '),
@@ -145,14 +149,23 @@ async function meeting(db, actor, input) {
             }
           : r
       ),
-      state = nextState(referrals, secretaryMeeting),
+      // Withdrawing meeting evidence always calls for a new meeting.
+      meetingRequired = action === 'invalidate' || Meeting.required(app),
+      state = nextState(referrals, secretaryMeeting, meetingRequired),
       revision = app.revision + 1;
     await Secretary.authority(db, actor, tx);
-    tx.update(ref, { secretaryMeeting, referrals, state, revision, updatedAt: timestamp });
+    tx.update(ref, {
+      secretaryMeeting,
+      meetingRequired,
+      referrals,
+      state,
+      revision,
+      updatedAt: timestamp
+    });
     tx.set(db.doc('_membershipApplicantIndex/' + app.applicantPersonId), {
       applicationId,
       state,
-      inPersonReviewRequired: !Meeting.complete(secretaryMeeting),
+      inPersonReviewRequired: meetingRequired && !Meeting.complete(secretaryMeeting),
       updatedAt: timestamp
     });
     tx.create(ref.collection('history').doc(), {
@@ -202,12 +215,12 @@ async function referral(db, actor, input) {
       others = app.referrals.filter((r) => r.slot !== slot);
     if (!old || (memberId && others.some((r) => r.referrerMembershipId === memberId)))
       M.fail(400, 'Choose two distinct nominees.');
-    if (
-      (status === 'verified' || (memberId && old.referrerMembershipId !== memberId)) &&
-      !Meeting.complete(app.secretaryMeeting)
-    )
-      M.fail(409, 'Record the Secretary in-person meeting before arranging or verifying referees.');
-    if (old.referrerMembershipId !== memberId && status === 'verified')
+    const changed = old.referrerMembershipId !== memberId;
+    if (memberId && changed && !Meeting.complete(app.secretaryMeeting))
+      M.fail(409, 'Record the in-person meeting before arranging a different referee.');
+    if (status === 'verified' && !Meeting.satisfied(app))
+      M.fail(409, 'This application needs an in-person meeting before referees can be verified.');
+    if (changed && status === 'verified')
       M.fail(409, 'Save the replacement nominee first, then verify it separately.');
     let referrerNameSnapshot = null,
       referrerPersonId = null,
@@ -256,7 +269,8 @@ async function referral(db, actor, input) {
         referrerNameSnapshot,
         referrerPersonId,
         referrerMembershipNumber,
-        meetingRevision: status === 'verified' ? app.secretaryMeeting.revision : null,
+        meetingRevision:
+          status === 'verified' ? Meeting.evidenceRevision(app.secretaryMeeting) : null,
         verificationStatus: status,
         nominationSource:
           old.referrerMembershipId === memberId ? old.nominationSource : 'secretary',
@@ -267,14 +281,15 @@ async function referral(db, actor, input) {
         verifiedAt: status === 'verified' ? stamp : null
       };
     const referrals = [...others, next].sort((a, b) => a.slot - b.slot),
-      state = nextState(referrals, app.secretaryMeeting),
+      meetingRequired = Meeting.required(app) || changed || !memberId || status === 'not_verified',
+      state = nextState(referrals, app.secretaryMeeting, meetingRequired),
       revision = app.revision + 1;
     await Secretary.authority(db, actor, tx);
-    tx.update(ref, { referrals, state, revision, updatedAt: stamp });
+    tx.update(ref, { referrals, meetingRequired, state, revision, updatedAt: stamp });
     tx.set(db.doc('_membershipApplicantIndex/' + app.applicantPersonId), {
       applicationId,
       state,
-      inPersonReviewRequired: !Meeting.complete(app.secretaryMeeting),
+      inPersonReviewRequired: meetingRequired && !Meeting.complete(app.secretaryMeeting),
       updatedAt: stamp
     });
     tx.create(ref.collection('history').doc(), {
@@ -294,14 +309,27 @@ async function decide(db, actor, input) {
   const applicationId = id(input.applicationId),
     decision = input.decision,
     reason = notes(input.reason),
-    number = typeof input.membershipNumber === 'string' ? input.membershipNumber.trim() : '';
+    number = typeof input.membershipNumber === 'string' ? input.membershipNumber.trim() : '',
+    ecReference =
+      typeof input.ecResolutionReference === 'string' ? input.ecResolutionReference.trim() : '';
   if (
     !['approve', 'reject'].includes(decision) ||
     (decision === 'approve' && (!number || number.length > 80 || M.hasControl(number)))
   )
     M.fail(400, 'Choose a decision and preserve the membership number as text.');
+  if (
+    !Meeting.validDate(input.ecResolutionDate) ||
+    !ecReference ||
+    ecReference.length > 120 ||
+    M.hasControl(ecReference)
+  )
+    M.fail(
+      400,
+      'Record the Executive Committee resolution date (not a future date) and its reference (up to 120 characters).'
+    );
+  const ecResolution = { date: input.ecResolutionDate, reference: ecReference };
   return db.runTransaction(async (tx) => {
-    await Store.requireAccess(db, actor, ['membership-approval'], tx);
+    const recordedAuthority = await Secretary.authority(db, actor, tx);
     const ref = db.doc('membershipApplications/' + applicationId),
       snapshot = await tx.get(ref),
       app = snapshot.data();
@@ -336,12 +364,15 @@ async function decide(db, actor, input) {
       if (account.data()?.identityAssistancePending === true)
         M.fail(409, 'Resolve the pending identity assistance before approval.');
       if (
-        !Meeting.complete(app.secretaryMeeting) ||
-        !Secretary.valid(app.secretaryMeeting.recordedAuthority)
+        !Meeting.satisfied(app) ||
+        (Meeting.complete(app.secretaryMeeting) &&
+          !Secretary.valid(app.secretaryMeeting.recordedAuthority))
       )
-        M.fail(409, 'The Secretary must record the in-person meeting before approval.');
+        M.fail(409, 'An authorised officer must record the in-person meeting before approval.');
       if (
         app.state !== 'ready_for_approval' ||
+        nextState(app.referrals || [], app.secretaryMeeting, Meeting.required(app)) !==
+          'ready_for_approval' ||
         !Array.isArray(app.referrals) ||
         app.referrals.length !== 2 ||
         new Set(app.referrals.map((r) => r.slot)).size !== 2 ||
@@ -357,10 +388,10 @@ async function decide(db, actor, input) {
             typeof r.verifiedAt !== 'string' ||
             !Number.isFinite(Date.parse(r.verifiedAt)) ||
             !r.referrerNameSnapshot ||
-            r.meetingRevision !== app.secretaryMeeting.revision
+            (r.meetingRevision ?? null) !== Meeting.evidenceRevision(app.secretaryMeeting)
         )
       )
-        M.fail(409, 'Two distinct Secretary-verified, eligible referrals are required.');
+        M.fail(409, 'Two distinct officer-verified, eligible referrals are required.');
       const people = new Set();
       let ordinaryReferee = false;
       for (const r of app.referrals) {
@@ -441,13 +472,17 @@ async function decide(db, actor, input) {
         membershipId: memberId,
         applicationId,
         reason,
-        secretaryMeeting: {
-          method: 'in-person',
-          meetingDate: app.secretaryMeeting.meetingDate,
-          recordedBy: app.secretaryMeeting.recordedBy,
-          recordedAt: app.secretaryMeeting.recordedAt,
-          revision: app.secretaryMeeting.revision
-        },
+        ecResolution,
+        recordedAuthority,
+        secretaryMeeting: Meeting.complete(app.secretaryMeeting)
+          ? {
+              method: 'in-person',
+              meetingDate: app.secretaryMeeting.meetingDate,
+              recordedBy: app.secretaryMeeting.recordedBy,
+              recordedAt: app.secretaryMeeting.recordedAt,
+              revision: app.secretaryMeeting.revision
+            }
+          : null,
         referees: app.referrals.map((r) => ({
           membershipId: r.referrerMembershipId,
           personId: r.referrerPersonId,
@@ -470,13 +505,20 @@ async function decide(db, actor, input) {
       revision: app.revision + 1,
       membershipId: memberId || null,
       ...(feeSnapshot ? { feeSnapshot } : {}),
-      decision: { action: decision, reason, actorUid: actor.uid, createdAt: stamp }
+      decision: {
+        action: decision,
+        reason,
+        ecResolution,
+        recordedAuthority,
+        actorUid: actor.uid,
+        createdAt: stamp
+      }
     });
     tx.set(db.doc('_membershipApplicantIndex/' + app.applicantPersonId), {
       applicationId,
       state: newState,
       membershipId: memberId || null,
-      inPersonReviewRequired: !Meeting.complete(app.secretaryMeeting),
+      inPersonReviewRequired: !Meeting.satisfied(app),
       ...(feeSnapshot
         ? {
             paymentDue: {
@@ -494,6 +536,8 @@ async function decide(db, actor, input) {
     audit(db, tx, actor, 'membership.application_' + newState, {
       applicationId,
       personId: app.applicantPersonId,
+      recordedAuthority,
+      ecResolution,
       ...(memberId ? { membershipId: memberId } : {})
     });
     return { applicationId, state: newState, membershipId: memberId || null, replayed: false };

@@ -1,13 +1,20 @@
 import React, { useEffect, useRef, useState } from 'react';
-function SecretaryMeeting({ app, busy, onSave, canVerify }) {
+export function SecretaryMeeting({ app, busy, onSave, canVerify }) {
   const [action, setAction] = useState('record');
+  if (!app.meetingRequired && !app.secretaryMeeting)
+    return (
+      <p>
+        No in-person meeting is needed: the applicant named two existing members. A meeting becomes
+        required if either referee is refused, removed or replaced.
+      </p>
+    );
   return (
     <section>
-      <h4>Secretary in-person meeting</h4>
+      <h4>In-person meeting</h4>
       <p>
         {app.inPersonReviewComplete
-          ? `Recorded meeting: ${app.secretaryMeeting.meetingDate} · Secretary ${app.secretaryMeeting.recordedBy}`
-          : 'The applicant must come to MWA personally. The Secretary must meet and get to know the applicant before organising or verifying referees.'}
+          ? `Recorded meeting: ${app.secretaryMeeting.meetingDate} · ${app.secretaryMeeting.recordedAuthority} ${app.secretaryMeeting.recordedBy}`
+          : 'A personal meeting at MWA is required because the applicant does not have two accepted referees. Meet the applicant before arranging or verifying referees.'}
       </p>
       {canVerify && !['approved', 'approved_pending_payment', 'rejected'].includes(app.state) && (
         <form
@@ -63,14 +70,14 @@ function SecretaryMeeting({ app, busy, onSave, canVerify }) {
             numbers.
           </p>
           <button disabled={busy}>
-            {action === 'record' ? 'Record Secretary meeting' : 'Invalidate meeting evidence'}
+            {action === 'record' ? 'Record in-person meeting' : 'Invalidate meeting evidence'}
           </button>
         </form>
       )}
     </section>
   );
 }
-function RefereeReview({ app, referral: r, busy, request, onSave, canVerify }) {
+export function RefereeReview({ app, referral: r, busy, request, onSave, canVerify }) {
   const [query, setQuery] = useState(''),
     [results, setResults] = useState([]),
     [error, setError] = useState(''),
@@ -112,23 +119,31 @@ function RefereeReview({ app, referral: r, busy, request, onSave, canVerify }) {
       {r.referrerMembershipNumber && <p>Membership number: {r.referrerMembershipNumber}</p>}
       <p>Verification: {r.verificationStatus.replaceAll('_', ' ')}</p>
       {canVerify &&
-        app.inPersonReviewComplete &&
+        (app.inPersonReviewComplete || !app.meetingRequired) &&
         !['approved', 'approved_pending_payment', 'rejected'].includes(app.state) && (
           <>
             {error && <p role="alert">{error}</p>}
-            <form className="membership-actions" onSubmit={search}>
-              <label>
-                Find referee {r.slot} by name or membership number
-                <input
-                  required
-                  minLength={3}
-                  maxLength={100}
-                  value={query}
-                  onChange={(e) => setQuery(e.target.value)}
-                />
-              </label>
-              <button disabled={busy || searching}>Find referee {r.slot}</button>
-            </form>
+            {app.inPersonReviewComplete && (
+              <form className="membership-actions" onSubmit={search}>
+                <label>
+                  Find referee {r.slot} by name or membership number
+                  <input
+                    required
+                    minLength={3}
+                    maxLength={100}
+                    value={query}
+                    onChange={(e) => setQuery(e.target.value)}
+                  />
+                </label>
+                <button disabled={busy || searching}>Find referee {r.slot}</button>
+              </form>
+            )}
+            {!app.inPersonReviewComplete && (
+              <p>
+                If you refuse or remove this referee, an in-person meeting is required before the
+                application can continue, even if you verify the same referee later.
+              </p>
+            )}
             <ul>
               {results.map((row) => (
                 <li key={row.membershipId}>
@@ -212,6 +227,75 @@ function RefereeReview({ app, referral: r, busy, request, onSave, canVerify }) {
     </section>
   );
 }
+export function EcDecision({ app, busy, onSave }) {
+  const [decision, setDecision] = useState('');
+  if (['approved', 'approved_pending_payment', 'rejected'].includes(app.state)) return null;
+  return (
+    <form
+      onSubmit={(e) => {
+        e.preventDefault();
+        const fields = new FormData(e.currentTarget);
+        onSave('/application/decision', {
+          applicationId: app.applicationId,
+          revision: app.revision,
+          decision,
+          membershipNumber: fields.get('number') || '',
+          ecResolutionDate: fields.get('ecResolutionDate'),
+          ecResolutionReference: fields.get('ecResolutionReference'),
+          reason: fields.get('reason')
+        });
+      }}
+    >
+      <h4>Executive Committee decision</h4>
+      <p>
+        The Executive Committee approves or rejects each application. Record its resolution here;
+        this form does not replace it.
+      </p>
+      <div className="membership-fields">
+        <label>
+          EC decision
+          <select required value={decision} onChange={(e) => setDecision(e.target.value)}>
+            <option value="" disabled>
+              Select the EC decision
+            </option>
+            <option value="reject">Rejected by the EC</option>
+            <option value="approve" disabled={app.state !== 'ready_for_approval'}>
+              Approved by the EC (needs two verified referees)
+            </option>
+          </select>
+        </label>
+        <label>
+          EC resolution date
+          <input name="ecResolutionDate" type="date" required />
+        </label>
+        <label>
+          EC resolution reference
+          <input
+            name="ecResolutionReference"
+            required
+            maxLength={120}
+            placeholder="For example, EC minutes item 4"
+          />
+        </label>
+        {decision === 'approve' && (
+          <label>
+            Membership number
+            <input name="number" required maxLength={80} />
+          </label>
+        )}
+        <label>
+          Internal note (not shown to the applicant)
+          <input name="reason" required maxLength={1200} />
+        </label>
+      </div>
+      <p>
+        Approval reserves the membership record and amount due on the existing person/account.
+        Activation and member benefits wait for verified payment.
+      </p>
+      <button disabled={busy}>Record EC decision</button>
+    </form>
+  );
+}
 export default function MembershipApplications({ request, session }) {
   const [items, setItems] = useState([]),
     [next, setNext] = useState(null),
@@ -222,8 +306,7 @@ export default function MembershipApplications({ request, session }) {
   const active = useRef(true),
     epoch = useRef(0),
     canAdmin = session.canAccess('membership-admin'),
-    canVerify = canAdmin && secretaryAllowed,
-    canApprove = session.canAccess('membership-approval');
+    canVerify = canAdmin && secretaryAllowed;
   useEffect(() => {
     active.current = true;
     const stamp = ++epoch.current;
@@ -249,7 +332,7 @@ export default function MembershipApplications({ request, session }) {
       active.current = false;
       epoch.current++;
     };
-  }, [session.user?.uid, canAdmin, canApprove, reload]);
+  }, [session.user?.uid, canAdmin, reload]);
   async function save(path, body) {
     const stamp = epoch.current;
     setBusy(true);
@@ -286,14 +369,13 @@ export default function MembershipApplications({ request, session }) {
     <section>
       <h2>Membership applications</h2>
       <p>
-        New applicants must meet the Secretary personally at MWA. The Secretary manually organises,
-        enters and verifies two distinct referees. Approval waits until both named referees are
-        verified. Final approval is a separate assigned permission and does not establish financial
-        eligibility.
+        Check that both named referees are existing eligible members. When both are verified, the
+        application goes to the Executive Committee. An in-person meeting is required only when the
+        applicant does not have two accepted referees.
       </p>
       <p>
-        Meeting and referee changes require the assigned Secretary office or Super Admin. Final
-        approval stays separate.
+        Only the Secretary, President, Treasurer or Super Admin can record meetings, verify referees
+        and record the Executive Committee decision. Officers also need Membership Admin access.
       </p>
       <button type="button" disabled={busy} onClick={() => setReload((n) => n + 1)}>
         Refresh applications
@@ -324,54 +406,7 @@ export default function MembershipApplications({ request, session }) {
               canVerify={canVerify}
             />
           ))}
-          {canApprove &&
-            !['approved', 'approved_pending_payment', 'rejected'].includes(app.state) && (
-              <form
-                onSubmit={(e) => {
-                  e.preventDefault();
-                  const fields = new FormData(e.currentTarget);
-                  save('/application/decision', {
-                    applicationId: app.applicationId,
-                    revision: app.revision,
-                    decision: fields.get('decision'),
-                    membershipNumber: fields.get('number'),
-                    reason: fields.get('reason')
-                  });
-                }}
-              >
-                <h4>Authorised decision</h4>
-                <div className="membership-fields">
-                  <label>
-                    Decision
-                    <select name="decision" required defaultValue="">
-                      <option value="" disabled>
-                        Select a decision
-                      </option>
-                      <option value="reject">Reject</option>
-                      <option
-                        value="approve"
-                        disabled={app.state !== 'ready_for_approval' || !app.inPersonReviewComplete}
-                      >
-                        Approve after in-person review and two verified referees
-                      </option>
-                    </select>
-                  </label>
-                  <label>
-                    Membership number (required for approval)
-                    <input name="number" maxLength={80} />
-                  </label>
-                  <label>
-                    Decision reason
-                    <input name="reason" required maxLength={1200} />
-                  </label>
-                </div>
-                <p>
-                  Approval reserves the membership record and amount due on the existing
-                  person/account. Activation and member benefits wait for verified payment.
-                </p>
-                <button disabled={busy}>Record membership decision</button>
-              </form>
-            )}
+          {canVerify && <EcDecision app={app} busy={busy} onSave={save} />}
         </article>
       ))}
       {next && (

@@ -137,10 +137,10 @@ export default function MembershipApplication({ onSubmitted }) {
         </>
       )}
       <p>
-        Two referees are mandatory. You can submit with zero or one nomination to request
-        assistance, then come to MWA personally to meet the Secretary. After getting to know you,
-        the Secretary will manually organise and enter your referees. Approval waits until both
-        names are entered and both referees are verified.
+        Two referees are mandatory. If you name two existing members, the Secretary will check them
+        and you do not need to attend a meeting. If you name fewer than two, or a referee is not
+        accepted, please come to MWA personally so the Secretary can meet you and help arrange your
+        referees. The Executive Committee decides every application.
       </p>
       <form onSubmit={submit}>
         <label>

@@ -148,6 +148,13 @@ export function MembershipStatus({ data, uid, onSubmitted }) {
                     onUpdated={onSubmitted}
                   />
                 )}
+              {data.application.state === 'pending_referral_verification' &&
+                data.application.inPersonReviewRequired === false && (
+                  <p>
+                    MWA is checking your two referees. You do not need to do anything now. The
+                    Executive Committee decides your application after both are verified.
+                  </p>
+                )}
               {data.application.inPersonReviewRequired !== false &&
                 !['approved_pending_payment', 'rejected', 'withdrawn'].includes(
                   data.application.state

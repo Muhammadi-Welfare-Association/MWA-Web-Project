@@ -1,0 +1,75 @@
+import test from 'node:test';
+import assert from 'node:assert/strict';
+import { build } from 'esbuild';
+import { createRequire } from 'node:module';
+import path from 'node:path';
+import { fileURLToPath } from 'node:url';
+import React from 'react';
+import { renderToStaticMarkup } from 'react-dom/server';
+const built = await build({
+  entryPoints: [
+    path.join(path.dirname(fileURLToPath(import.meta.url)), 'MembershipApplications.jsx')
+  ],
+  bundle: true,
+  write: false,
+  platform: 'node',
+  format: 'cjs',
+  jsx: 'automatic',
+  packages: 'external'
+});
+const module = { exports: {} };
+new Function('require', 'module', 'exports', built.outputFiles[0].text)(
+  createRequire(import.meta.url),
+  module,
+  module.exports
+);
+const { SecretaryMeeting, RefereeReview, EcDecision } = module.exports;
+const render = (component, props) =>
+  renderToStaticMarkup(React.createElement(component, { busy: false, onSave() {}, ...props }));
+const referral = {
+  slot: 1,
+  referrerMembershipId: 'member-1',
+  referrerNameSnapshot: 'Synthetic Referee',
+  verificationStatus: 'pending'
+};
+const app = {
+  applicationId: 'a',
+  revision: 1,
+  state: 'pending_referral_verification',
+  meetingRequired: false,
+  inPersonReviewComplete: false,
+  secretaryMeeting: null
+};
+test('two applicant nominees can be verified without a meeting form', () => {
+  const meeting = render(SecretaryMeeting, { app, canVerify: true });
+  assert.match(meeting, /No in-person meeting is needed/);
+  assert.doesNotMatch(meeting, /<form/);
+  const referee = render(RefereeReview, { app, referral, canVerify: true });
+  assert.match(referee, /Verify existing nominee/);
+  assert.doesNotMatch(referee, /Find referee 1 by name/);
+});
+test('a required meeting is recorded before referees can be reviewed or replaced', () => {
+  const waiting = { ...app, state: 'in_person_review_required', meetingRequired: true };
+  assert.match(render(SecretaryMeeting, { app: waiting, canVerify: true }), /Record in-person/);
+  assert.doesNotMatch(
+    render(RefereeReview, { app: waiting, referral, canVerify: true }),
+    /Verify existing nominee/
+  );
+  const met = { ...waiting, inPersonReviewComplete: true };
+  assert.match(
+    render(RefereeReview, { app: met, referral, canVerify: true }),
+    /Find referee 1 by name/
+  );
+});
+test('officers without authority get no controls and EC decisions require resolution evidence', () => {
+  assert.doesNotMatch(render(RefereeReview, { app, referral, canVerify: false }), /<form/);
+  const pending = render(EcDecision, { app });
+  assert.match(pending, /<input(?=[^>]*required)[^>]*name="ecResolutionDate"/);
+  assert.match(pending, /<input(?=[^>]*required)[^>]*name="ecResolutionReference"/);
+  assert.match(pending, /<option value="approve" disabled/);
+  assert.doesNotMatch(
+    render(EcDecision, { app: { ...app, state: 'ready_for_approval' } }),
+    /<option value="approve" disabled/
+  );
+  assert.equal(render(EcDecision, { app: { ...app, state: 'rejected' } }), '');
+});

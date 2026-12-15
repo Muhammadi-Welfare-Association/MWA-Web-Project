@@ -8,7 +8,7 @@ const Secretary = require('./membership-secretary'),
   Meeting = require('./membership-meeting'),
   { OWNER_EMAIL } = require('./adminAccess');
 test(
-  'only current Secretary office plus explicit admin grant can verify; module-only and forged offices stay read-only',
+  'only a current protected office plus explicit admin grant can verify; module-only and forged offices stay read-only',
   { skip: !process.env.FIRESTORE_EMULATOR_HOST },
   async () => {
     const app = initializeApp({ projectId: 'demo-mwa-secretary' }, 'secretary-' + randomUUID()),
@@ -45,8 +45,7 @@ test(
       });
       for (const entry of [
         { modules: ['membership-admin'] },
-        { modules: ['membership-admin'], membershipOffice: 'president' },
-        { modules: ['membership-admin'], membershipOffice: 'treasurer' },
+        { modules: ['membership-admin'], membershipOffice: 'chairman' },
         { modules: ['membership-approval'], membershipOffice: 'secretary' },
         { membershipOffice: 'secretary' },
         { modules: ['members'], membershipOffice: 'secretary' },
@@ -88,9 +87,16 @@ test(
       assert.equal((await Review.list(db, actor)).secretaryActionsAllowed, true);
       await Review.meeting(db, actor, meeting);
       assert.equal((await appRef.get()).data().secretaryMeeting.recordedAuthority, 'secretary');
-      await ref.update({ membershipOffice: 'treasurer' });
+      await ref.update({ membershipOffice: '' });
       await assert.rejects(Review.meeting(db, actor, { ...meeting, revision: 2 }), { status: 403 });
       assert.equal((await appRef.get()).data().revision, 2);
+      let revision = 2;
+      for (const office of ['president', 'treasurer']) {
+        await ref.update({ membershipOffice: office });
+        assert.equal((await Review.list(db, actor)).secretaryActionsAllowed, true);
+        await Review.meeting(db, actor, { ...meeting, revision: revision++ });
+        assert.equal((await appRef.get()).data().secretaryMeeting.recordedAuthority, office);
+      }
       const owner = {
         uid: 'synthetic-owner',
         token: {
@@ -101,7 +107,7 @@ test(
       };
       await db.doc('users/' + owner.uid).set({ role: 'admin', email: OWNER_EMAIL });
       assert.equal(await Secretary.authority(db, owner), 'super-admin');
-      await Review.meeting(db, owner, { ...meeting, revision: 2 });
+      await Review.meeting(db, owner, { ...meeting, revision });
       assert.equal((await appRef.get()).data().secretaryMeeting.recordedAuthority, 'super-admin');
     } finally {
       await db.terminate();
