@@ -46,6 +46,7 @@ Branch `feature/58-appcheck-rollout-env` → PR into `main`. Plan agreed with th
   - Prettier clean; ESLint 0 errors.
   - `npm run build` exit 0, and the bundle still contains `mwaAiChat`. A build with `VITE_MWA_AI_ENABLED` blank stopped with the guard error (exit 1).
   - Not verified: a real reCAPTCHA token from the hosted site, because nothing is deployed.
+- **Git status:** the user accepted the merge of PR #165 on 15 Dec. `main` (handover conflict only, both entries kept) was merged into the branch, and the PR is squash-merged into `main` once CI is green again; the branch is then deleted.
 - **Not deployed.** Next steps after review:
   - with approval, deploy the functions (monitor is the default, so no env change is needed) and Hosting to prelaunch;
   - read the `app-check` logs;
