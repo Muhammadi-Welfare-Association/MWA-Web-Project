@@ -78,7 +78,7 @@ export const WORKSPACE_TABS = Object.freeze([
     id: 'overview',
     label: 'Overview',
     liveInSlice: 'VS-3',
-    live: false,
+    live: true,
     summary:
       'Operational KPIs, pending approval counts, bank reconciliation health banner, and quick actions.',
     requiredAnyCapabilities: null
@@ -87,7 +87,7 @@ export const WORKSPACE_TABS = Object.freeze([
     id: 'new-expense',
     label: 'New Expense',
     liveInSlice: 'VS-3',
-    live: false,
+    live: true,
     summary:
       'Submit a 3-mode expense claim (Personal Reimbursement, Direct Supplier Invoice, or MWA Paid / Petty Cash Acquittal) with receipt uploads or No-Receipt Declarations.',
     requiredAnyCapabilities: ['claims.submit']
@@ -96,7 +96,7 @@ export const WORKSPACE_TABS = Object.freeze([
     id: 'my-expenses',
     label: 'My Expenses',
     liveInSlice: 'VS-3',
-    live: false,
+    live: true,
     summary:
       'Track your submitted claims, status timelines, return/correction requests, and downloadable Certificates of Expense.',
     requiredAnyCapabilities: ['claims.read_own']
@@ -239,4 +239,86 @@ export function summarizeAuditChange(entry) {
     parts.push(`Portfolios: ${after.portfolioIds.join(', ')}`);
   }
   return parts.join(' · ') || 'Record updated';
+}
+
+export const DEFAULT_EXPENSE_CATEGORIES = Object.freeze([
+  'Catering & Hospitality',
+  'Venue & Equipment Hire',
+  'Printing & Stationery',
+  'Transport & Fuel',
+  'Supplies & Consumables',
+  'Utilities & Maintenance',
+  'Software & Subscriptions',
+  'Youth & Education Materials',
+  'Other'
+]);
+
+export const SETTLEMENT_MODE_META = Object.freeze({
+  personal_reimbursement: {
+    label: 'Personal Reimbursement',
+    short: 'Reimbursement',
+    description: 'You paid personally and require reimbursement to your verified bank account.'
+  },
+  direct_supplier_invoice: {
+    label: 'Direct Supplier Invoice',
+    short: 'Supplier Invoice',
+    description: 'Unpaid supplier invoice for MWA to pay directly to the supplier.'
+  },
+  already_paid_acquittal: {
+    label: 'Already Paid / Petty Cash Acquittal',
+    short: 'Acquittal',
+    description: 'Already paid via MWA card or petty cash — recording evidence and acquittal only.'
+  }
+});
+
+export const CLAIM_STATUS_META = Object.freeze({
+  draft: { label: 'Draft', tone: 'inactive' },
+  submitted: { label: 'Submitted', tone: 'uat' },
+  returned_for_correction: { label: 'Returned for Correction', tone: 'suspended' },
+  under_portfolio_review: { label: 'Portfolio Review', tone: 'uat' },
+  pending_approval: { label: 'Pending Approval', tone: 'uat' },
+  approved: { label: 'Approved', tone: 'active' },
+  payable: { label: 'Payable', tone: 'active' },
+  payment_initiated: { label: 'Payment Initiated', tone: 'active' },
+  partially_paid: { label: 'Partially Paid', tone: 'uat' },
+  paid: { label: 'Paid', tone: 'active' },
+  reconciled: { label: 'Reconciled', tone: 'active' },
+  rejected: { label: 'Rejected', tone: 'suspended' },
+  withdrawn: { label: 'Withdrawn', tone: 'inactive' },
+  voided: { label: 'Voided', tone: 'inactive' }
+});
+
+// Pure integer-cents AUD parser/formatter (zero float multiplication).
+export function parseAudDollarsToCents(raw) {
+  if (typeof raw !== 'string') return null;
+  const trimmed = raw.trim();
+  if (!trimmed) return null;
+  const match = /^\$?\s*([0-9][0-9,]*)(?:\.([0-9]{1,2}))?$/.exec(trimmed);
+  if (!match) return null;
+  const dollars = match[1].replace(/,/g, '');
+  if (dollars.length > 10) return null;
+  const cents = (match[2] || '').padEnd(2, '0');
+  return Number(dollars) * 100 + Number(cents);
+}
+
+export function formatAudCents(cents) {
+  const n = Number.isSafeInteger(cents) ? cents : 0;
+  const neg = n < 0;
+  const abs = Math.abs(n);
+  const whole = String(Math.trunc(abs / 100)).replace(/\B(?=(\d{3})+(?!\d))/g, ',');
+  const frac = String(abs % 100).padStart(2, '0');
+  return `${neg ? '-' : ''}$${whole}.${frac}`;
+}
+
+export function centsToInputString(cents) {
+  const n = Number.isSafeInteger(cents) ? cents : 0;
+  const abs = Math.abs(n);
+  const whole = String(Math.trunc(abs / 100));
+  const frac = String(abs % 100).padStart(2, '0');
+  return `${whole}.${frac}`;
+}
+
+export function computeGst10Cents(amountCents) {
+  const n = Number.isSafeInteger(amountCents) && amountCents > 0 ? amountCents : 0;
+  return Math.floor((n + 5) / 11);
 }

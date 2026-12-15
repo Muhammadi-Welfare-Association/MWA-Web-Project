@@ -17,6 +17,15 @@ const {
   listPayeeVaultRecords,
   verifyOrRejectPayee
 } = require('./expensesPayeeVault');
+const {
+  EXPENSE_CATEGORIES,
+  saveClaim,
+  withdrawClaim,
+  listClaims,
+  getClaimDetail,
+  getOverviewSummary,
+  loadCalendarEvents
+} = require('./expensesClaims');
 
 const ALLOWED_AUDIT_ENTITY_TYPES = new Set([
   'all',
@@ -161,7 +170,167 @@ async function handle(req, res, { db, getAuth, origins, payeeKey = null, env = p
       return res.json({
         principal,
         environment,
-        portfolios
+        portfolios,
+        categories: EXPENSE_CATEGORIES
+      });
+    }
+
+    if (subPath === '/events') {
+      if (req.method !== 'GET') return res.status(405).json({ error: 'Method not allowed.' });
+      const items = await loadCalendarEvents(db);
+      return res.json({
+        items,
+        environment
+      });
+    }
+
+    if (subPath === '/overview') {
+      if (req.method !== 'GET') return res.status(405).json({ error: 'Method not allowed.' });
+      const summary = await getOverviewSummary(db, principal, { env });
+      return res.json({
+        summary,
+        environment
+      });
+    }
+
+    if (subPath === '/claims') {
+      if (req.method === 'GET') {
+        const scope = req.query?.scope === 'mine' ? 'mine' : 'scoped';
+        const portfolioId =
+          typeof req.query?.portfolioId === 'string' ? req.query.portfolioId.trim() : null;
+        const status = typeof req.query?.status === 'string' ? req.query.status.trim() : null;
+        const limit = Number.parseInt(String(req.query?.limit ?? '50'), 10);
+        const items = await listClaims(db, principal, {
+          scope,
+          portfolioId: portfolioId || null,
+          status: status || null,
+          limit: Number.isFinite(limit) ? limit : 50,
+          env
+        });
+        return res.json({
+          items,
+          environment
+        });
+      }
+
+      if (req.method === 'POST') {
+        if (!origin || !origins.has(origin)) {
+          return res.status(403).json({ error: 'Request origin is not allowed.' });
+        }
+        if (!req.is('application/json')) {
+          return res.status(415).json({ error: 'Use a JSON request body.' });
+        }
+        const body = req.body && typeof req.body === 'object' ? req.body : {};
+        const expectedVersion =
+          body.expectedVersion === null || body.expectedVersion === undefined
+            ? null
+            : Number(body.expectedVersion);
+        if (
+          expectedVersion !== null &&
+          (!Number.isInteger(expectedVersion) || expectedVersion < 0)
+        ) {
+          return res
+            .status(400)
+            .json({ error: 'expectedVersion must be a non-negative integer or null.' });
+        }
+
+        const result = await saveClaim(db, {
+          actor: principal,
+          claimId: body.claimId || null,
+          mode: body.mode === 'submit' ? 'submit' : 'draft',
+          settlementMode: body.settlementMode || 'personal_reimbursement',
+          portfolioId: body.portfolioId,
+          eventId: body.eventId || null,
+          description: body.description,
+          incurredDate: body.incurredDate,
+          invoiceNumber: body.invoiceNumber || null,
+          supplierName: body.supplierName || '',
+          paymentMethodNote: body.paymentMethodNote || '',
+          lineItems: body.lineItems || [],
+          displayName: body.displayName || '',
+          expectedVersion,
+          idempotencyKey: body.idempotencyKey || null,
+          env
+        });
+        return res.json({
+          ok: true,
+          ...result,
+          environment
+        });
+      }
+
+      return res.status(405).json({ error: 'Method not allowed.' });
+    }
+
+    const claimActionMatch = /^\/claims\/([a-zA-Z0-9._:-]+)\/(withdraw|resubmit)$/.exec(subPath);
+    if (claimActionMatch) {
+      if (req.method !== 'POST') return res.status(405).json({ error: 'Method not allowed.' });
+      if (!origin || !origins.has(origin)) {
+        return res.status(403).json({ error: 'Request origin is not allowed.' });
+      }
+      if (!req.is('application/json')) {
+        return res.status(415).json({ error: 'Use a JSON request body.' });
+      }
+      const [, claimId, action] = claimActionMatch;
+      const body = req.body && typeof req.body === 'object' ? req.body : {};
+      const expectedVersion =
+        body.expectedVersion === null || body.expectedVersion === undefined
+          ? null
+          : Number(body.expectedVersion);
+      if (expectedVersion !== null && (!Number.isInteger(expectedVersion) || expectedVersion < 1)) {
+        return res
+          .status(400)
+          .json({ error: 'expectedVersion must be a positive integer or null.' });
+      }
+
+      if (action === 'withdraw') {
+        const claim = await withdrawClaim(db, {
+          actor: principal,
+          claimId,
+          reason: body.reason || '',
+          expectedVersion,
+          idempotencyKey: body.idempotencyKey || null,
+          env
+        });
+        return res.json({
+          ok: true,
+          claim,
+          environment
+        });
+      }
+
+      const result = await saveClaim(db, {
+        actor: principal,
+        claimId,
+        mode: 'submit',
+        settlementMode: body.settlementMode || 'personal_reimbursement',
+        portfolioId: body.portfolioId,
+        eventId: body.eventId || null,
+        description: body.description,
+        incurredDate: body.incurredDate,
+        invoiceNumber: body.invoiceNumber || null,
+        supplierName: body.supplierName || '',
+        paymentMethodNote: body.paymentMethodNote || '',
+        lineItems: body.lineItems || [],
+        displayName: body.displayName || '',
+        expectedVersion,
+        idempotencyKey: body.idempotencyKey || null,
+        env
+      });
+      return res.json({
+        ok: true,
+        ...result,
+        environment
+      });
+    }
+
+    const claimDetailMatch = /^\/claims\/([a-zA-Z0-9._:-]+)$/.exec(subPath);
+    if (claimDetailMatch) {
+      if (req.method !== 'GET') return res.status(405).json({ error: 'Method not allowed.' });
+      const detail = await getClaimDetail(db, principal, claimDetailMatch[1], { env });
+      return res.json({
+        ...detail,
+        environment
       });
     }
 

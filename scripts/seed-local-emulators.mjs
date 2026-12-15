@@ -106,7 +106,21 @@ export function buildSeedDocuments(now = new Date().toISOString()) {
     },
     'departments/dept-events': { name: 'Events & Programs', color: '#0f766e' },
     'departments/dept-youth': { name: 'Youth & Education', color: '#2563eb' },
-    'departments/dept-facilities': { name: 'Facilities & Maintenance', color: '#b45309' }
+    'departments/dept-facilities': { name: 'Facilities & Maintenance', color: '#b45309' },
+    'events/evt-community-dinner': {
+      title: 'Community Dinner & Majlis',
+      startDate: '2026-12-20',
+      departmentId: 'dept-events',
+      visibility: 'public',
+      status: 'confirmed'
+    },
+    'events/evt-youth-workshop': {
+      title: 'Youth Leadership Workshop',
+      startDate: '2026-12-27',
+      departmentId: 'dept-youth',
+      visibility: 'public',
+      status: 'confirmed'
+    }
   };
 
   for (const p of LOCAL_PERSONAS) {
