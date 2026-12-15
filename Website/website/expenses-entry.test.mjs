@@ -7,11 +7,24 @@ import path from 'node:path';
 import { fileURLToPath } from 'node:url';
 import React from 'react';
 import { renderToStaticMarkup } from 'react-dom/server';
+import {
+  WORKSPACE_TABS,
+  filterVisibleTabs,
+  resolveDefaultTab,
+  summarizeAuditChange
+} from './expenses-model.mjs';
+import { adminReturnTarget } from './admin-entry-route.mjs';
 
 const root = path.resolve(path.dirname(fileURLToPath(import.meta.url)), '..');
 const output = await build({
   stdin: {
-    contents: `export { default as AdminEntry } from './website/AdminEntry.jsx'; export { default as ExpensesEntry } from './website/ExpensesEntry.jsx';`,
+    contents: `
+      export { default as AdminEntry } from './website/AdminEntry.jsx';
+      export { default as ExpensesEntry } from './website/ExpensesEntry.jsx';
+      export { default as TreasurerDashboard } from './website/TreasurerDashboard.jsx';
+      export { default as ExpensesAdmin } from './website/ExpensesAdmin.jsx';
+      export { default as ExpensesRolesSettings } from './website/ExpensesRolesSettings.jsx';
+    `,
     resolveDir: root,
     loader: 'jsx'
   },
@@ -61,7 +74,8 @@ new Function('require', 'module', 'exports', output.outputFiles[0].text)(
   mod,
   mod.exports
 );
-const { AdminEntry, ExpensesEntry } = mod.exports;
+const { AdminEntry, ExpensesEntry, TreasurerDashboard, ExpensesAdmin, ExpensesRolesSettings } =
+  mod.exports;
 
 test('AdminEntry blocks non-admin Expense Claimants (403) from Admin Console modules', () => {
   globalThis.location = { search: '?module=donations', pathname: '/admin-login' };
@@ -78,7 +92,7 @@ test('AdminEntry blocks non-admin Expense Claimants (403) from Admin Console mod
   assert.match(html, /href="\/expenses\/"/);
 });
 
-test('ExpensesEntry renders Google-only sign-in when signed out and UAT verified session when signed in', () => {
+test('ExpensesEntry renders Google-only sign-in when signed out and UAT Claimant shell when signed in', () => {
   globalThis.__expensesSession = {
     loading: false,
     isAdmin: false,
@@ -102,6 +116,113 @@ test('ExpensesEntry renders Google-only sign-in when signed out and UAT verified
   assert.match(signedInHtml, /MWA · UAT TEST ENVIRONMENT/);
   assert.match(signedInHtml, /vol@example\.org/);
   assert.match(signedInHtml, /Active Volunteer Claimant/);
+  assert.match(signedInHtml, /My Expenses/);
+  assert.match(signedInHtml, /New Expense/);
+  assert.match(signedInHtml, /Payee Bank Details/);
+  assert.doesNotMatch(signedInHtml, /Open Admin Expenses/);
+});
+
+test('TreasurerDashboard renders clickable UAT Preview Expenses link for expenses-authorised admins', () => {
+  globalThis.__expensesSession = {
+    loading: false,
+    isAdmin: true,
+    canAccess: (id) => id === 'donations' || id === 'expenses',
+    user: { email: 'treasurer@mwa.test' }
+  };
+  const html = renderToStaticMarkup(React.createElement(TreasurerDashboard));
+  assert.match(html, /href="\/admin-login\?module=expenses"/);
+  assert.match(html, /UAT Preview/);
+});
+
+test('ExpensesAdmin renders UAT banner when authorised and access alert when not authorised', () => {
+  globalThis.location = { search: '?module=expenses', pathname: '/admin-login' };
+  globalThis.__expensesSession = {
+    loading: false,
+    isAdmin: true,
+    canAccess: () => false,
+    user: { email: 'other@mwa.test' }
+  };
+  const deniedHtml = renderToStaticMarkup(React.createElement(ExpensesAdmin));
+  assert.match(deniedHtml, /does not have access to Expenses Administration/);
+
+  globalThis.__expensesSession = {
+    loading: false,
+    isAdmin: true,
+    canAccess: (id) => id === 'expenses',
+    user: { email: 'admin@muhammadiwelfare.org.au' }
+  };
+  const okHtml = renderToStaticMarkup(React.createElement(ExpensesAdmin));
+  assert.match(okHtml, /MWA · UAT TEST ENVIRONMENT/);
+  assert.match(okHtml, /UAT Preview · VS-1/);
+  assert.match(okHtml, /Expenses Administration/);
+});
+
+test('ExpensesRolesSettings renders Add person for managers and read-only notice for auditors', () => {
+  const noopApi = async () => ({ items: [], portfolios: [], canManage: false });
+  const managerHtml = renderToStaticMarkup(
+    React.createElement(ExpensesRolesSettings, {
+      api: noopApi,
+      principal: {
+        email: 'treasurer@mwa.test',
+        roles: ['treasurer'],
+        capabilities: ['roles.manage', 'audit.read']
+      }
+    })
+  );
+  assert.match(managerHtml, /Roles &amp; Volunteer Claimants/);
+  assert.match(managerHtml, /Add person/);
+  assert.match(managerHtml, /Immutable Access Audit History/);
+
+  const auditorHtml = renderToStaticMarkup(
+    React.createElement(ExpensesRolesSettings, {
+      api: noopApi,
+      principal: {
+        email: 'auditor@mwa.test',
+        roles: ['auditor'],
+        capabilities: ['audit.read']
+      }
+    })
+  );
+  assert.match(auditorHtml, /Read-only view/);
+  assert.doesNotMatch(auditorHtml, /Add person/);
+});
+
+test('expenses-model filters the 11 Brief §4 tabs by capability and defaults to live Settings in VS-1', () => {
+  assert.equal(WORKSPACE_TABS.length, 11);
+
+  const superTabs = filterVisibleTabs({
+    roles: ['super_admin'],
+    capabilities: ['settings.manage', 'roles.manage', 'backups.export', 'audit.read']
+  });
+  const superIds = superTabs.map((t) => t.id);
+  assert.ok(superIds.includes('settings'));
+  assert.ok(superIds.includes('reports'));
+  assert.ok(!superIds.includes('pending-approvals'));
+  assert.ok(!superIds.includes('payments'));
+  assert.equal(resolveDefaultTab(superTabs), 'settings');
+  assert.equal(resolveDefaultTab(superTabs, 'reports'), 'reports');
+
+  const summary = summarizeAuditChange({
+    after: {
+      status: 'active',
+      claimantEligible: true,
+      roles: ['portfolio_manager'],
+      portfolioIds: ['dept-events']
+    }
+  });
+  assert.match(summary, /Status: active/);
+  assert.match(summary, /Claimant: Eligible/);
+  assert.match(summary, /Portfolio Mgr/);
+  assert.match(summary, /dept-events/);
+});
+
+test('adminReturnTarget allows /admin-login?module=expenses and valid tab deep links', () => {
+  assert.equal(adminReturnTarget('/admin-login?module=expenses'), '/admin-login?module=expenses');
+  assert.equal(
+    adminReturnTarget('/admin-login?module=expenses&tab=settings'),
+    '/admin-login?module=expenses&tab=settings'
+  );
+  assert.equal(adminReturnTarget('/admin-login?module=expenses&tab=evil'), null);
 });
 
 test('adminModules.json keeps expenses feature-flagged live: false until formal UAT sign-off', () => {

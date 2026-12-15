@@ -34,16 +34,21 @@ export default function TreasurerDashboard() {
             </a>
           )}
           {expenses && (
-            <article className="admin-module is-planned">
+            <a className="admin-module is-live" href="/admin-login?module=expenses">
               <div className="admin-module-top">
                 <span className="admin-module-icon">
                   <Wallet aria-hidden="true" />
                 </span>
-                <span className="admin-module-status">Coming soon</span>
+                <span className="admin-module-status">UAT Preview</span>
               </div>
-              <h2>Expenses</h2>
-              <p>Expense management will appear here when this module is ready.</p>
-            </article>
+              <h2>
+                Expenses <ArrowUpRight aria-hidden="true" />
+              </h2>
+              <p>
+                Manage Expenses roles, Volunteer claimants and UAT expense workflows in the isolated
+                sandbox.
+              </p>
+            </a>
           )}
         </div>
       )}

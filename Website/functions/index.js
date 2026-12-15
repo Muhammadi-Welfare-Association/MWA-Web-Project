@@ -59,6 +59,23 @@ exports.galleryUploadApi = onRequest(
     }
   }
 );
+// Isolated Expenses Management API (#174 / VS-1): zero websiteCmsApi secrets.
+exports.expensesApi = onRequest(
+  {
+    region: 'australia-southeast1',
+    maxInstances: 3
+  },
+  async (req, res) => {
+    try {
+      return await require('./expenses-api').handle(req, res, { db, getAuth, origins });
+    } catch (e) {
+      return res
+        .status(e?.status || 503)
+        .json({ error: e?.status ? e.message : 'Expenses service is temporarily unavailable.' });
+    }
+  }
+);
+
 exports.websiteCmsApi = onRequest(
   {
     region: 'australia-southeast1',

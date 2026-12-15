@@ -1,0 +1,242 @@
+// Pure frontend model for MWA Expenses Management (#174 / VS-1).
+// Defines the 11 Brief §4 workspace tabs, role/status metadata, role-filtered
+// navigation, default tab resolution, and audit summary formatting.
+
+export const ASSIGNABLE_ROLES = Object.freeze([
+  'volunteer',
+  'portfolio_manager',
+  'treasurer',
+  'president',
+  'secretary',
+  'auditor'
+]);
+
+export const OFFICE_BEARER_ROLES = Object.freeze(['treasurer', 'president', 'secretary']);
+
+export const CLAIMANT_STATUSES = Object.freeze(['active', 'suspended', 'inactive']);
+
+export const ROLE_META = Object.freeze({
+  super_admin: {
+    label: 'Super Admin',
+    short: 'Super Admin',
+    description:
+      'Technical configuration, role management, backups, and audit visibility only (Separation-of-Duties locked from approvals/payments).',
+    officeBearer: false
+  },
+  volunteer: {
+    label: 'Volunteer Claimant',
+    short: 'Volunteer',
+    description: 'Submit, view, withdraw, and correct own expense claims via /expenses/.',
+    officeBearer: false
+  },
+  portfolio_manager: {
+    label: 'Portfolio Manager',
+    short: 'Portfolio Mgr',
+    description:
+      'Review claims and purchase requests scoped to assigned MWA portfolios, and submit own claims.',
+    officeBearer: false
+  },
+  treasurer: {
+    label: 'Treasurer',
+    short: 'Treasurer',
+    description:
+      'Office bearer: approve claims, initiate manual payments, reconcile bank statements, manage suppliers, payees, settings, and roles.',
+    officeBearer: true
+  },
+  president: {
+    label: 'President',
+    short: 'President',
+    description:
+      'Office bearer: approve claims, generate restricted Bank Transfer Statements, verify payee bank details, and review reports/audit.',
+    officeBearer: true
+  },
+  secretary: {
+    label: 'Secretary',
+    short: 'Secretary',
+    description:
+      'Office bearer: approve claims, generate restricted Bank Transfer Statements, verify payee bank details, and record EC evidence.',
+    officeBearer: true
+  },
+  auditor: {
+    label: 'Auditor',
+    short: 'Auditor',
+    description:
+      'Read-only oversight across claims, evidence, reports, roles registry, and immutable financeAudit history.',
+    officeBearer: false
+  }
+});
+
+export const STATUS_META = Object.freeze({
+  active: { label: 'Active', tone: 'active' },
+  suspended: { label: 'Suspended', tone: 'suspended' },
+  inactive: { label: 'Inactive', tone: 'inactive' }
+});
+
+// Brief §4 — 11 role-filtered workspace tabs.
+export const WORKSPACE_TABS = Object.freeze([
+  {
+    id: 'overview',
+    label: 'Overview',
+    liveInSlice: 'VS-3',
+    live: false,
+    summary:
+      'Operational KPIs, pending approval counts, bank reconciliation health banner, and quick actions.',
+    requiredAnyCapabilities: null
+  },
+  {
+    id: 'new-expense',
+    label: 'New Expense',
+    liveInSlice: 'VS-3',
+    live: false,
+    summary:
+      'Submit a 3-mode expense claim (Personal Reimbursement, Direct Supplier Invoice, or MWA Paid / Petty Cash Acquittal) with receipt uploads or No-Receipt Declarations.',
+    requiredAnyCapabilities: ['claims.submit']
+  },
+  {
+    id: 'my-expenses',
+    label: 'My Expenses',
+    liveInSlice: 'VS-3',
+    live: false,
+    summary:
+      'Track your submitted claims, status timelines, return/correction requests, and downloadable Certificates of Expense.',
+    requiredAnyCapabilities: ['claims.read_own']
+  },
+  {
+    id: 'pending-approvals',
+    label: 'Pending Approvals',
+    liveInSlice: 'VS-8',
+    live: false,
+    summary:
+      'Portfolio Manager reviews, Office Bearer approvals, two-step constitutional authorisation evidence, and anti-self-approval safeguards.',
+    requiredAnyCapabilities: ['claims.review_portfolio', 'claims.approve']
+  },
+  {
+    id: 'payments',
+    label: 'Payments',
+    liveInSlice: 'VS-10',
+    live: false,
+    summary:
+      'Restricted vector Bank Transfer Statement PDFs, payee verification gates, manual payment initiation, and multi-claim allocations.',
+    requiredAnyCapabilities: [
+      'payments.initiate',
+      'transfer_statements.generate_unmasked',
+      'claims.read_all'
+    ]
+  },
+  {
+    id: 'bank-reconciliation',
+    label: 'Bank Reconciliation',
+    liveInSlice: 'VS-11',
+    live: false,
+    summary:
+      'CBA NetBank & CommBiz CSV/XLSX upload wizard, multi-factor auto-matching, partial/grouped/split debit allocations, and reversals.',
+    requiredAnyCapabilities: ['bank.import_reconcile', 'audit.read']
+  },
+  {
+    id: 'suppliers',
+    label: 'Suppliers',
+    liveInSlice: 'VS-15',
+    live: false,
+    summary:
+      'MWA supplier directory with ABN checksum validation, duplicate invoice detection, and dual-control payee bank verification.',
+    requiredAnyCapabilities: ['suppliers.manage', 'claims.read_all']
+  },
+  {
+    id: 'purchase-requests',
+    label: 'Purchase Requests',
+    liveInSlice: 'VS-16',
+    live: false,
+    summary:
+      'Optional pre-spend purchase requests linked to portfolios, events, and downstream expense claims.',
+    requiredAnyCapabilities: [
+      'purchase_requests.review_portfolio',
+      'claims.read_all',
+      'claims.submit'
+    ]
+  },
+  {
+    id: 'budgets',
+    label: 'Budgets',
+    liveInSlice: 'VS-16',
+    live: false,
+    summary:
+      'Three-level operational budget tracking across Annual, Portfolio, and Event allocations.',
+    requiredAnyCapabilities: ['claims.read_portfolio', 'claims.read_all', 'settings.manage']
+  },
+  {
+    id: 'reports',
+    label: 'Reports',
+    liveInSlice: 'VS-17',
+    live: false,
+    summary:
+      'Filtered operational reports with full-dataset server vector PDF export and configurable OBA CSV/XLSX exports.',
+    requiredAnyCapabilities: ['reports.read_filtered', 'audit.read']
+  },
+  {
+    id: 'settings',
+    label: 'Settings & Backups',
+    liveInSlice: 'VS-1',
+    live: true,
+    summary:
+      'Manage Expenses roles, Volunteer claimant eligibility, approval policy thresholds, declaration templates, and R2 ZIP backups.',
+    requiredAnyCapabilities: ['roles.manage', 'settings.manage', 'audit.read', 'backups.export']
+  }
+]);
+
+export function filterVisibleTabs(principal) {
+  if (!principal) return [];
+  const caps = new Set(principal.capabilities || []);
+  return WORKSPACE_TABS.filter((tab) => {
+    if (!tab.requiredAnyCapabilities) return true;
+    return tab.requiredAnyCapabilities.some((cap) => caps.has(cap));
+  });
+}
+
+export function resolveDefaultTab(visibleTabs, requestedTab = '') {
+  const clean = typeof requestedTab === 'string' ? requestedTab.trim().toLowerCase() : '';
+  if (clean && visibleTabs.some((t) => t.id === clean)) return clean;
+  // In VS-1, land directly on the live Settings & Backups tab when available.
+  const liveTab = visibleTabs.find((t) => t.live);
+  if (liveTab) return liveTab.id;
+  return visibleTabs[0]?.id || 'overview';
+}
+
+export function formatRoleLabel(role) {
+  return ROLE_META[role]?.label || role;
+}
+
+export function formatSydneyDateTime(iso) {
+  if (!iso) return '—';
+  const date = new Date(iso);
+  if (Number.isNaN(date.getTime())) return '—';
+  try {
+    return date.toLocaleString('en-AU', {
+      timeZone: 'Australia/Sydney',
+      year: 'numeric',
+      month: 'short',
+      day: 'numeric',
+      hour: '2-digit',
+      minute: '2-digit'
+    });
+  } catch {
+    return date.toISOString();
+  }
+}
+
+export function summarizeAuditChange(entry) {
+  const after = entry?.after || {};
+  const parts = [];
+  if (after.status) parts.push(`Status: ${after.status}`);
+  if (typeof after.claimantEligible === 'boolean') {
+    parts.push(after.claimantEligible ? 'Claimant: Eligible' : 'Claimant: Disabled');
+  }
+  if (Array.isArray(after.roles)) {
+    parts.push(
+      `Roles: ${after.roles.length ? after.roles.map((r) => ROLE_META[r]?.short || r).join(', ') : 'None'}`
+    );
+  }
+  if (Array.isArray(after.portfolioIds) && after.portfolioIds.length) {
+    parts.push(`Portfolios: ${after.portfolioIds.join(', ')}`);
+  }
+  return parts.join(' · ') || 'Record updated';
+}

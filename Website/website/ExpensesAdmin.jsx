@@ -1,0 +1,312 @@
+import React, { useCallback, useEffect, useMemo, useState } from 'react';
+import { useAuth } from '@calendar/contexts/AuthContext.jsx';
+import { auth } from '@calendar/firebase/firebase.js';
+import AdminBackButton from '@calendar/components/AdminBackButton.jsx';
+import {
+  Building2,
+  CheckSquare,
+  ClipboardList,
+  CreditCard,
+  FileBarChart2,
+  Landmark,
+  LayoutDashboard,
+  PieChart,
+  PlusCircle,
+  Receipt,
+  Settings,
+  ShieldAlert
+} from 'lucide-react';
+import { ROLE_META, filterVisibleTabs, resolveDefaultTab } from './expenses-model.mjs';
+import ExpensesRolesSettings from './ExpensesRolesSettings.jsx';
+import './expenses.css';
+
+const TAB_ICONS = {
+  overview: LayoutDashboard,
+  'new-expense': PlusCircle,
+  'my-expenses': Receipt,
+  'pending-approvals': CheckSquare,
+  payments: CreditCard,
+  'bank-reconciliation': Landmark,
+  suppliers: Building2,
+  'purchase-requests': ClipboardList,
+  budgets: PieChart,
+  reports: FileBarChart2,
+  settings: Settings
+};
+
+export default function ExpensesAdmin() {
+  const session = useAuth();
+  const allowed = session.isAdmin && session.canAccess('expenses');
+
+  const [principal, setPrincipal] = useState(null);
+  const [environment, setEnvironment] = useState('uat');
+  const [portfolios, setPortfolios] = useState([]);
+  const [loading, setLoading] = useState(true);
+  const [error, setError] = useState('');
+  const [activeTab, setActiveTab] = useState('');
+
+  const api = useCallback(async (subPath, options = {}) => {
+    const user = auth.currentUser;
+    if (!user) throw new Error('Sign in again.');
+    const headers = {
+      Authorization: 'Bearer ' + (await user.getIdToken()),
+      ...(options.body ? { 'Content-Type': 'application/json' } : {}),
+      ...(options.headers || {})
+    };
+    const response = await fetch('/api/expenses/' + subPath, {
+      ...options,
+      headers
+    });
+    let data = {};
+    try {
+      data = await response.json();
+    } catch {
+      data = {};
+    }
+    if (!response.ok) {
+      const err = new Error(data.error || 'Expenses request failed.');
+      err.status = response.status;
+      err.code = data.code || null;
+      throw err;
+    }
+    return data;
+  }, []);
+
+  useEffect(() => {
+    if (!allowed) {
+      setLoading(false);
+      setPrincipal(null);
+      return;
+    }
+    let cancelled = false;
+    setLoading(true);
+    setError('');
+    api('me')
+      .then((data) => {
+        if (cancelled) return;
+        setPrincipal(data.principal || null);
+        setEnvironment(data.environment || 'uat');
+        setPortfolios(Array.isArray(data.portfolios) ? data.portfolios : []);
+      })
+      .catch((err) => {
+        if (!cancelled) setError(err?.message || 'Could not load your Expenses profile.');
+      })
+      .finally(() => {
+        if (!cancelled) setLoading(false);
+      });
+    return () => {
+      cancelled = true;
+    };
+  }, [allowed, session.user?.uid, api]);
+
+  const visibleTabs = useMemo(() => filterVisibleTabs(principal), [principal]);
+
+  useEffect(() => {
+    if (visibleTabs.length === 0) return;
+    const requested =
+      typeof location !== 'undefined' ? new URLSearchParams(location.search).get('tab') || '' : '';
+    setActiveTab((prev) => {
+      if (prev && visibleTabs.some((t) => t.id === prev)) return prev;
+      return resolveDefaultTab(visibleTabs, requested);
+    });
+  }, [visibleTabs]);
+
+  function selectTab(tabId) {
+    setActiveTab(tabId);
+    if (typeof location !== 'undefined' && typeof history !== 'undefined') {
+      const url = new URL(location.href);
+      url.searchParams.set('tab', tabId);
+      history.replaceState(null, '', url.pathname + url.search);
+    }
+  }
+
+  if (!allowed) {
+    return (
+      <section className="expenses-shell" aria-labelledby="expenses-admin-title">
+        <AdminBackButton />
+        <div className="expenses-panel" style={{ marginTop: '16px' }}>
+          <div className="eyebrow">MWA · FINANCE</div>
+          <h1 id="expenses-admin-title">Expenses Administration</h1>
+          <p role="alert">Your account does not have access to Expenses Administration.</p>
+        </div>
+      </section>
+    );
+  }
+
+  const currentTab = visibleTabs.find((t) => t.id === activeTab) || visibleTabs[0] || null;
+  const isSuperOnly =
+    Boolean(principal?.roles?.includes('super_admin')) && !principal?.hasOfficeBearerRole;
+
+  return (
+    <section className="expenses-shell" aria-labelledby="expenses-admin-title">
+      <AdminBackButton />
+
+      <div className="expenses-uat-banner" role="status">
+        <div>
+          <strong>
+            {environment === 'production'
+              ? 'MWA · PRODUCTION FINANCE'
+              : 'MWA · UAT TEST ENVIRONMENT'}
+          </strong>
+          <div>
+            Isolated UAT sandbox (<code>_expensesUat_*</code> collections). Public module flag
+            remains <code>live: false</code> until Brief §10 sign-off.
+          </div>
+        </div>
+        <span className="expenses-badge is-uat">UAT Preview · VS-1</span>
+      </div>
+
+      <div className="expenses-header">
+        <div>
+          <div className="eyebrow">MWA · FINANCE · TREASURER’S DASHBOARD</div>
+          <h1 id="expenses-admin-title">Expenses Administration</h1>
+          <p>
+            Operational expense claims, configurable constitutional approvals, restricted Bank
+            Transfer Statements, and CBA bank reconciliation.
+          </p>
+        </div>
+        {principal && (
+          <div className="expenses-principal-meta" aria-label="Your Expenses roles">
+            {(principal.roles || []).length === 0 ? (
+              <span className="expenses-badge is-inactive">No Expenses role assigned</span>
+            ) : (
+              principal.roles.map((r) => (
+                <span key={r} className="expenses-badge is-active">
+                  {ROLE_META[r]?.short || r}
+                </span>
+              ))
+            )}
+            {isSuperOnly && (
+              <span
+                className="expenses-badge is-sod"
+                title="Super Admin is barred from approvals, payments, and unmasked Bank Transfer Statements unless also holding Treasurer, President, or Secretary."
+              >
+                <ShieldAlert size={13} aria-hidden="true" /> SoD Locked
+              </span>
+            )}
+          </div>
+        )}
+      </div>
+
+      {loading ? (
+        <div className="expenses-panel">
+          <div className="expenses-empty" role="status">
+            Loading Expenses workspace…
+          </div>
+        </div>
+      ) : error ? (
+        <div className="expenses-alert" role="alert">
+          <span>{error}</span>
+        </div>
+      ) : (
+        <>
+          <nav className="expenses-tabs" role="tablist" aria-label="Expenses workspace sections">
+            {visibleTabs.map((tab) => {
+              const Icon = TAB_ICONS[tab.id] || LayoutDashboard;
+              const selected = currentTab?.id === tab.id;
+              return (
+                <button
+                  key={tab.id}
+                  type="button"
+                  role="tab"
+                  aria-selected={selected}
+                  onClick={() => selectTab(tab.id)}
+                >
+                  <Icon size={16} aria-hidden="true" />
+                  <span>{tab.label}</span>
+                  <span className="expenses-tab-tag">{tab.live ? 'Live' : tab.liveInSlice}</span>
+                </button>
+              );
+            })}
+          </nav>
+
+          {currentTab?.id === 'settings' ? (
+            <>
+              <ExpensesRolesSettings
+                api={api}
+                principal={principal}
+                initialPortfolios={portfolios}
+              />
+              <div className="expenses-panel">
+                <div className="expenses-panel-head">
+                  <div>
+                    <h2>Upcoming Settings &amp; Governance Modules</h2>
+                    <p>
+                      Additional Brief §4 configuration sections lighting up in upcoming vertical
+                      slices.
+                    </p>
+                  </div>
+                </div>
+                <div className="expenses-placeholder-grid">
+                  <article className="expenses-placeholder-card">
+                    <span className="expenses-badge is-uat">VS-2</span>
+                    <h3>Payee Bank Verification</h3>
+                    <p>
+                      AES-256-GCM encrypted payee bank vault with dual-control officer verification
+                      and masked display.
+                    </p>
+                  </article>
+                  <article className="expenses-placeholder-card">
+                    <span className="expenses-badge is-uat">VS-5</span>
+                    <h3>No-Receipt Declaration Templates</h3>
+                    <p>
+                      Versioned v1 templates for Personal Reimbursement, Direct Supplier Invoice,
+                      and Petty Cash Acquittal.
+                    </p>
+                  </article>
+                  <article className="expenses-placeholder-card">
+                    <span className="expenses-badge is-uat">VS-7</span>
+                    <h3>Approval Policy &amp; Thresholds</h3>
+                    <p>
+                      Configurable two-step constitutional authorisation thresholds and officer
+                      sign-off bands.
+                    </p>
+                  </article>
+                  <article className="expenses-placeholder-card">
+                    <span className="expenses-badge is-uat">VS-18</span>
+                    <h3>R2 Evidence Backups</h3>
+                    <p>
+                      Server-side streaming ZIP + manifest.csv archive jobs for 7-year ACNC/NSW
+                      statutory retention.
+                    </p>
+                  </article>
+                </div>
+              </div>
+            </>
+          ) : currentTab ? (
+            <div className="expenses-panel" role="tabpanel">
+              <div className="expenses-panel-head">
+                <div>
+                  <span className="expenses-badge is-uat">
+                    Scheduled for {currentTab.liveInSlice}
+                  </span>
+                  <h2 style={{ marginTop: '10px' }}>{currentTab.label}</h2>
+                  <p>{currentTab.summary}</p>
+                </div>
+                {visibleTabs.some((t) => t.id === 'settings') && (
+                  <button type="button" className="btn" onClick={() => selectTab('settings')}>
+                    Open live Settings &amp; Roles
+                  </button>
+                )}
+              </div>
+              <p style={{ color: 'var(--muted)', fontSize: '14px', margin: 0 }}>
+                This workspace tab is wired into your role-filtered Expenses navigation shell in{' '}
+                <strong>VS-1</strong> and will light up with live API + UI functionality in{' '}
+                <strong>{currentTab.liveInSlice}</strong>.
+              </p>
+            </div>
+          ) : (
+            <div className="expenses-panel">
+              <p style={{ margin: 0 }}>
+                Your MWA admin account has access to the Expenses module, but no Expenses role has
+                been assigned to <strong>{principal?.email}</strong> yet. Ask the Super Admin or
+                Treasurer to assign your role in{' '}
+                <strong>Settings &rarr; Roles &amp; Claimants</strong>.
+              </p>
+            </div>
+          )}
+        </>
+      )}
+    </section>
+  );
+}
