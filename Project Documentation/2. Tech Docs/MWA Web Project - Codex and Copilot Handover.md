@@ -3,6 +3,25 @@
 
 # MWA Web Project — Codex / Copilot handover
 
+## Migrated Open Expenses & P3 RBAC Backlog (`#69`–`#96` -> `#166`–`#193`) to Visible Org-Owner Account (Issue #194 / Master Epic #166) — 15 December 2026 (09:49 AEDT)
+
+User-approved after a `/grill-me` check confirming `dev-mwasyd` remains shadow-flagged by GitHub (`GET /users/dev-mwasyd` -> `404`), which hid all `dev-mwasyd`-authored issues (`#67`–`#96`) from `abulhasanlakhani` in GitHub Web and the GitHub Mobile App. Migrated all 28 open issues (`#69`–`#96`) to visible org-owner account `abulhasanlakhani` (`#166`–`#193`) with updated Epic/task cross-links, cleared milestones + added `duplicate` + closed the legacy `dev-mwasyd` `#69`–`#96` copies as `not_planned` so Milestone `#2`–`#6` progress counts remain uninflated, and updated local architecture documentation and this handover.
+
+- **Canonical Visible GitHub Issue Mapping (`abulhasanlakhani`):**
+  - **Master Umbrella Epic:** **`#166`** *(supersedes `#95`, Milestone `#4`)*
+  - **Phase Epics (`M1`..`M6`):** **`#167`** *(supersedes `#89`)*, **`#168`** *(supersedes `#90`)*, **`#169`** *(supersedes `#91`)*, **`#170`** *(supersedes `#92`)*, **`#171`** *(supersedes `#93`)*, **`#172`** *(supersedes `#94`)*
+  - **P3 Platform-Wide RBAC Epic:** **`#173`** *(supersedes `#96`, Milestone `#6`)*
+  - **Milestone `#2` (`v0.1` Vertical Slices `VS-1`..`VS-6`):** **`#174`** (`VS-1`, was `#69`), **`#175`** (`VS-2`, was `#70`), **`#176`** (`VS-3`, was `#71`), **`#177`** (`VS-4`, was `#72`), **`#178`** (`VS-5`, was `#73`), **`#179`** (`VS-6`, was `#74`) — *(following completed PR `#152` / legacy `#67` and PR `#158` / legacy `#68`)*
+  - **Milestone `#3` (`v0.2` Vertical Slices `VS-7`..`VS-14`):** **`#180`** (`VS-7`, was `#75`), **`#181`** (`VS-8`, was `#76`), **`#182`** (`VS-9`, was `#77`), **`#183`** (`VS-10`, was `#78`), **`#184`** (`VS-11`, was `#79`), **`#185`** (`VS-12`, was `#80`), **`#186`** (`VS-13`, was `#81`), **`#187`** (`VS-14`, was `#82`)
+  - **Milestone `#4` (`v1.0` Vertical Slices `VS-15`..`VS-20`):** **`#188`** (`VS-15`, was `#83`), **`#189`** (`VS-16`, was `#84`), **`#190`** (`VS-17`, was `#85`), **`#191`** (`VS-18`, was `#86`), **`#192`** (`VS-19`, was `#87`), **`#193`** (`VS-20`, was `#88`)
+- **Verification:**
+  - `gh issue list --label "area:finance" --state open` as `abulhasanlakhani`: **27 visible open issues** (`#166`–`#172` + `#174`–`#193`), plus visible `#173` in Milestone `#6`.
+  - Milestone progress counts verified clean: Milestone `#2` (`8` open / `5` closed), Milestone `#3` (`10` open / `0` closed), Milestone `#4` (`9` open / `0` closed).
+- **Affected files:**
+  - `Project Documentation/3. Modules/Expenses Management/Expenses Management - Architecture and Delivery Plan.md` (local untracked module spec) & `Project Documentation/2. Tech Docs/MWA Web Project - Codex and Copilot Handover.md`: Updated to canonical visible issue IDs `#166`–`#193`.
+- **Git & Deployment status:** Opening docs PR on `docs/migrate-expenses-issues-visibility` (`Closes #194`, `Part of #166`, Milestone `#2`) and squash-merging into `main` once all 5 CI/CodeQL checks pass green; **zero live Firebase deployments executed**.
+- **Next step:** Start **Issue `#174` (`[P0][Expenses VS-1]` UAT Expenses Shell, isolated `expensesApi` scaffold & live `Settings -> Roles & Volunteer Claimants` UI, supersedes `#69`)** under Milestone `#2` / Epic `#167` via `/grill-me`.
+
 ## App Check Monitor-Mode Rollout & Khadim Build-Flag Guard (Issue #58) — 15 December 2026 (AEDT)
 
 Branch `feature/58-appcheck-rollout-env` → PR into `main`. Plan agreed with the user and recorded on #58. Also fixes why MWA Khadim disappeared from the prelaunch site.
@@ -45,7 +64,7 @@ User-approved after a `/grill-me` alignment session on branch `docs/expenses-ver
 - **Affected files:**
   - `Project Documentation/3. Modules/Expenses Management/Expenses Management - Architecture and Delivery Plan.md`: Updated roadmap matrix and decisions to the 20 `API + UI` vertical slices (`VS-1`..`VS-20`).
   - `Project Documentation/2. Tech Docs/MWA Web Project - Codex and Copilot Handover.md`: Recorded `#159` restructuring and updated `#68` merge SHA (`e56f9c9` via PR `#158`).
-- **Git & Deployment status:** Opening docs PR on `docs/expenses-vertical-slices-roadmap` (`Closes #159`, `Part of #95`, Milestone `#2`, matching labels) and squash-merging into `main` once all CI/CodeQL checks pass green; **zero live Firebase deployments executed**.
+- **Git & Deployment status:** All 5 GitHub Actions & CodeQL checks passed green on PR `#160`; squash-merged into `main` as `f60ba1f` (closing `#159`) and cleaned up `docs/expenses-vertical-slices-roadmap`; **zero live Firebase deployments executed**.
 - **Next step:** Start **Issue `#69` (`[P0][Expenses VS-1]` UAT Expenses Shell, isolated `expensesApi` scaffold & live `Settings -> Roles & Volunteer Claimants` UI)** under Milestone `#2` / Epic `#89` via `/grill-me`.
 
 ## Canonical Expenses Firestore Schema, Composite Indexes, UAT Namespace Router, `firestore.rules` & `financeAudit` (Issue #68 / Epic #89 / Master Epic #95) — 15 December 2026 (02:55 AEDT)
