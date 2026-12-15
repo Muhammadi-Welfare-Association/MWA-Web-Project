@@ -24,6 +24,7 @@ import ExpensesPayeeBankForm from './ExpensesPayeeBankForm.jsx';
 import ExpensesOverview from './ExpensesOverview.jsx';
 import ExpensesNewClaimForm from './ExpensesNewClaimForm.jsx';
 import ExpensesClaimsList from './ExpensesClaimsList.jsx';
+import ExpensesPendingApprovals from './ExpensesPendingApprovals.jsx';
 import './expenses.css';
 
 const TAB_ICONS = {
@@ -169,7 +170,7 @@ export default function ExpensesAdmin() {
             remains <code>live: false</code> until Brief §10 sign-off.
           </div>
         </div>
-        <span className="expenses-badge is-uat">UAT Preview · VS-7</span>
+        <span className="expenses-badge is-uat">UAT Preview · VS-8</span>
       </div>
 
       <div className="expenses-header">
@@ -284,6 +285,17 @@ export default function ExpensesAdmin() {
                 setEditingClaim({ claim, lineItems, attachments });
                 selectTab('new-expense');
               }}
+            />
+          ) : currentTab?.id === 'pending-approvals' ? (
+            <ExpensesPendingApprovals
+              api={api}
+              getIdToken={getIdToken}
+              principal={principal}
+              portfolios={portfolios}
+              onOpenPayeeVerification={
+                visibleTabs.some((t) => t.id === 'settings') ? () => selectTab('settings') : null
+              }
+              onQueueChanged={() => setClaimsRefresh((n) => n + 1)}
             />
           ) : currentTab?.id === 'settings' ? (
             <>

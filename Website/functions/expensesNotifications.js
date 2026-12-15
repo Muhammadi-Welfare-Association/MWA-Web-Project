@@ -17,6 +17,7 @@ const enquiriesGmail = require('./enquiries-gmail');
 const NOTIFICATION_TEMPLATES = Object.freeze({
   CLAIM_SUBMITTED: 'claim_submitted',
   CLAIM_RESUBMITTED: 'claim_resubmitted',
+  CLAIM_ENDORSED: 'claim_endorsed',
   CLAIM_RETURNED: 'claim_returned',
   CLAIM_REJECTED: 'claim_rejected',
   CLAIM_APPROVED: 'claim_approved',
@@ -26,6 +27,7 @@ const NOTIFICATION_TEMPLATES = Object.freeze({
 const TEMPLATE_LABELS = Object.freeze({
   claim_submitted: 'Claim submitted',
   claim_resubmitted: 'Claim resubmitted',
+  claim_endorsed: 'Portfolio endorsed for approval',
   claim_returned: 'Returned for correction',
   claim_rejected: 'Claim rejected',
   claim_approved: 'Claim approved',
@@ -185,6 +187,19 @@ function renderExpenseEmail({ template, audience = 'claimant', payload = {}, isU
         `Track live status and activity at: ${PORTAL_URLS.volunteer}`
       );
     }
+  } else if (template === NOTIFICATION_TEMPLATES.CLAIM_ENDORSED) {
+    rawSubject = `MWA Expenses — Portfolio endorsed for Office Bearer approval (${claimNumber})`;
+    lines.push(
+      `Expense claim ${claimNumber} (${totalFormatted}) has been endorsed by the Portfolio Manager for ${portfolioLabel} and is awaiting Office Bearer approval.`,
+      '',
+      `Claimant: ${claimantName}`,
+      `Settlement mode: ${modeText}`,
+      `Total amount: ${totalFormatted}`,
+      `Summary: ${description}`,
+      ...(reasonNote ? [`Endorsement note: ${reasonNote}`] : []),
+      '',
+      `Review in MWA Expenses Pending Approvals: ${PORTAL_URLS.admin}&tab=pending-approvals`
+    );
   } else if (template === NOTIFICATION_TEMPLATES.CLAIM_RETURNED) {
     rawSubject = `MWA Expenses — Action required: claim returned for correction (${claimNumber})`;
     lines.push(
@@ -363,6 +378,30 @@ async function resolveSubmitReviewerRecipients(
 
   const chosen = portfolioManagers.length > 0 ? portfolioManagers : treasurers;
   return [...new Set(chosen)].sort().slice(0, MAX_REVIEWER_RECIPIENTS);
+}
+
+async function resolveOfficeBearerRecipients(db, { excludeEmails = [], env = process.env } = {}) {
+  const excluded = new Set(
+    (Array.isArray(excludeEmails) ? excludeEmails : [excludeEmails])
+      .map((e) => normalizeEmail(e || ''))
+      .filter(Boolean)
+  );
+  const accessCol = expensesCollection('access', env);
+  const snap = await db.collection(accessCol).get();
+  const officeBearers = [];
+
+  snap.forEach((docSnap) => {
+    const data = docSnap.data() || {};
+    if (data.status !== 'active') return;
+    const email = normalizeEmail(data.email || docSnap.id);
+    if (!email || excluded.has(email)) return;
+    const roles = Array.isArray(data.roles) ? data.roles : [];
+    if (roles.includes('treasurer') || roles.includes('president') || roles.includes('secretary')) {
+      officeBearers.push(email);
+    }
+  });
+
+  return [...new Set(officeBearers)].sort().slice(0, MAX_REVIEWER_RECIPIENTS);
 }
 
 async function loadNotificationSettings(db, { env = process.env } = {}) {
@@ -744,6 +783,7 @@ module.exports = {
   buildSafeClaimNotificationPayload,
   enqueueClaimNotificationInTx,
   resolveSubmitReviewerRecipients,
+  resolveOfficeBearerRecipients,
   loadNotificationSettings,
   resolveDeliveryTarget,
   sendExpensesGmailMessage,

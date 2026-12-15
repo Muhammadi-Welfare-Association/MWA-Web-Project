@@ -1068,6 +1068,7 @@ module.exports = {
   BUDGET_STATUSES,
   EXPORT_JOB_STATES,
   OUTBOX_STATES,
+  assertIsoDateOnly,
   assertNoPlaintextBankSecrets,
   computeAustralianFinancialYear,
   computeStatutoryRetentionUntil,

@@ -27,6 +27,12 @@ const {
   loadCalendarEvents
 } = require('./expensesClaims');
 const { listApprovalPolicies, saveApprovalPolicyVersion } = require('./expensesApprovalPolicies');
+const {
+  listApprovalQueue,
+  reviewClaim,
+  bulkReviewClaims,
+  recordConstitutionalEvidence
+} = require('./expensesApprovals');
 
 const ALLOWED_AUDIT_ENTITY_TYPES = new Set([
   'all',
@@ -41,6 +47,7 @@ const ALLOWED_AUDIT_ENTITY_TYPES = new Set([
   'purchaseRequests',
   'budgets',
   'approvalPolicies',
+  'approvalActions',
   'settings',
   'exportJobs',
   'outbox'
@@ -333,6 +340,115 @@ async function handle(req, res, { db, getAuth, origins, payeeKey = null, env = p
       const detail = await getClaimDetail(db, principal, claimDetailMatch[1], { env });
       return res.json({
         ...detail,
+        environment
+      });
+    }
+
+    if (subPath === '/approvals') {
+      if (req.method !== 'GET') return res.status(405).json({ error: 'Method not allowed.' });
+      const view = typeof req.query?.view === 'string' ? req.query.view.trim() : 'needs_review';
+      const portfolioId =
+        typeof req.query?.portfolioId === 'string' ? req.query.portfolioId.trim() : null;
+      const bandId = typeof req.query?.bandId === 'string' ? req.query.bandId.trim() : null;
+      const settlementMode =
+        typeof req.query?.settlementMode === 'string' ? req.query.settlementMode.trim() : null;
+      const status = typeof req.query?.status === 'string' ? req.query.status.trim() : null;
+      const limit = Number.parseInt(String(req.query?.limit ?? '100'), 10);
+      const result = await listApprovalQueue(db, principal, {
+        view,
+        portfolioId: portfolioId || null,
+        bandId: bandId || null,
+        settlementMode: settlementMode || null,
+        status: status || null,
+        limit: Number.isFinite(limit) ? limit : 100,
+        env
+      });
+      return res.json({
+        ...result,
+        environment
+      });
+    }
+
+    if (subPath === '/approvals/bulk') {
+      if (req.method !== 'POST') return res.status(405).json({ error: 'Method not allowed.' });
+      if (!origin || !origins.has(origin)) {
+        return res.status(403).json({ error: 'Request origin is not allowed.' });
+      }
+      if (!req.is('application/json')) {
+        return res.status(415).json({ error: 'Use a JSON request body.' });
+      }
+      const body = req.body && typeof req.body === 'object' ? req.body : {};
+      const result = await bulkReviewClaims(db, {
+        actor: principal,
+        items: Array.isArray(body.items) ? body.items : [],
+        decision: body.decision,
+        note: body.note || '',
+        idempotencyKey: body.idempotencyKey || null,
+        env
+      });
+      return res.json({
+        ok: true,
+        ...result,
+        environment
+      });
+    }
+
+    const approvalActionMatch = /^\/approvals\/([a-zA-Z0-9._:-]+)\/(review|constitutional)$/.exec(
+      subPath
+    );
+    if (approvalActionMatch) {
+      if (req.method !== 'POST') return res.status(405).json({ error: 'Method not allowed.' });
+      if (!origin || !origins.has(origin)) {
+        return res.status(403).json({ error: 'Request origin is not allowed.' });
+      }
+      if (!req.is('application/json')) {
+        return res.status(415).json({ error: 'Use a JSON request body.' });
+      }
+      const [, claimId, action] = approvalActionMatch;
+      const body = req.body && typeof req.body === 'object' ? req.body : {};
+      const expectedVersion =
+        body.expectedVersion === null || body.expectedVersion === undefined
+          ? null
+          : Number(body.expectedVersion);
+      if (expectedVersion !== null && (!Number.isInteger(expectedVersion) || expectedVersion < 1)) {
+        return res
+          .status(400)
+          .json({ error: 'expectedVersion must be a positive integer or null.' });
+      }
+
+      if (action === 'review') {
+        const result = await reviewClaim(db, {
+          actor: principal,
+          claimId,
+          decision: body.decision,
+          note: body.note || '',
+          expectedVersion,
+          idempotencyKey: body.idempotencyKey || null,
+          env
+        });
+        return res.json({
+          ok: true,
+          ...result,
+          environment
+        });
+      }
+
+      const result = await recordConstitutionalEvidence(db, {
+        actor: principal,
+        claimId,
+        coAuthoriseExpenditure: Boolean(body.coAuthoriseExpenditure),
+        coAuthorisePayment: Boolean(body.coAuthorisePayment),
+        ecMinutesRef: body.ecMinutesRef ?? null,
+        ecMeetingDate: body.ecMeetingDate ?? null,
+        attachmentId: body.attachmentId ?? null,
+        note: body.note || '',
+        expectedVersion,
+        idempotencyKey: body.idempotencyKey || null,
+        env
+      });
+      return res.json({
+        ok: true,
+        ...result,
         environment
       });
     }

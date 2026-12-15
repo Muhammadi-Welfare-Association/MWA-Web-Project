@@ -105,10 +105,10 @@ export const WORKSPACE_TABS = Object.freeze([
     id: 'pending-approvals',
     label: 'Pending Approvals',
     liveInSlice: 'VS-8',
-    live: false,
+    live: true,
     summary:
       'Portfolio Manager reviews, Office Bearer approvals, two-step constitutional authorisation evidence, and anti-self-approval safeguards.',
-    requiredAnyCapabilities: ['claims.review_portfolio', 'claims.approve']
+    requiredAnyCapabilities: ['claims.review_portfolio', 'claims.approve', 'claims.read_all']
   },
   {
     id: 'payments',
@@ -291,8 +291,12 @@ export const CLAIM_STATUS_META = Object.freeze({
   returned_for_correction: { label: 'Returned for Correction', tone: 'suspended' },
   under_portfolio_review: { label: 'Portfolio Review', tone: 'uat' },
   pending_approval: { label: 'Pending Approval', tone: 'uat' },
-  approved: { label: 'Approved', tone: 'active' },
-  payable: { label: 'Payable', tone: 'active' },
+  approved: {
+    label: 'Approved — Awaiting Payability Gate',
+    shortLabel: 'Awaiting Gate',
+    tone: 'uat'
+  },
+  payable: { label: 'Payable', shortLabel: 'Payable', tone: 'active' },
   payment_initiated: { label: 'Payment Initiated', tone: 'active' },
   partially_paid: { label: 'Partially Paid', tone: 'uat' },
   paid: { label: 'Paid', tone: 'active' },
@@ -489,12 +493,20 @@ export const ACTIVITY_ACTION_LABELS = Object.freeze({
   'claim.submitted': 'Claim submitted',
   'claim.resubmitted': 'Claim resubmitted',
   'claim.withdrawn': 'Claim withdrawn',
+  'claim.portfolio_endorsed': 'Portfolio endorsed for approval',
+  'claim.approval_recorded': 'Office Bearer approval recorded',
   'claim.returned': 'Returned for correction',
   'claim.rejected': 'Claim rejected',
   'claim.approved': 'Claim approved',
+  'claim.constitutional_recorded': 'Constitutional evidence recorded',
+  'claim.promoted_to_payable': 'Promoted to Payable (Gate satisfied)',
+  'claim.payable_gated': 'Returned to Awaiting Payability Gate',
+  'claim.payee_status_synced': 'Payee verification synced',
   'claim.paid': 'Claim paid',
   'claim.no_receipt_certificate_generated': 'Certificate of Expense PDF generated',
+  'claim.constitutional_evidence_uploaded': 'Constitutional evidence document attached',
   'attachment.uploaded': 'Receipt / document uploaded',
+  'attachment.constitutional_evidence_uploaded': 'Constitutional evidence stored in R2',
   'attachment.certificate_generated': 'Certificate PDF stored',
   'attachment.removed': 'Draft attachment removed',
   'attachment.superseded': 'Attachment superseded (retained)',
@@ -606,3 +618,40 @@ export function evaluatePolicyGatePreview(
     dualSignatoryThresholdCents: dualPayThreshold
   };
 }
+
+export const APPROVAL_DECISION_LABELS = Object.freeze({
+  portfolio_endorsed: 'Portfolio Endorsed',
+  approved: 'Office Bearer Approved',
+  returned: 'Returned for Correction',
+  rejected: 'Rejected',
+  constitutional_recorded: 'Constitutional Evidence Recorded',
+  voided: 'Voided'
+});
+
+export const APPROVAL_QUEUE_VIEWS = Object.freeze([
+  {
+    id: 'needs_review',
+    label: 'Needs Review',
+    countKey: 'needsReview',
+    emptyText: 'No submitted claims are currently awaiting Portfolio or Office Bearer review.'
+  },
+  {
+    id: 'awaiting_gate',
+    label: 'Approved — Awaiting Gate',
+    countKey: 'awaitingGate',
+    emptyText:
+      'No approved claims are blocked on Constitutional Evidence or Payee Bank Verification.'
+  },
+  {
+    id: 'payable',
+    label: 'Payable / Ready',
+    countKey: 'payable',
+    emptyText: 'No claims are currently in Payable status.'
+  },
+  {
+    id: 'all',
+    label: 'All Claims',
+    countKey: 'all',
+    emptyText: 'No submitted or processed claims are visible for your role scope.'
+  }
+]);
