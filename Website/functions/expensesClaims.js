@@ -1,0 +1,765 @@
+// Core 3-mode Expense Claim Service (#176 / VS-3).
+// Implements draft creation/editing, submission, resubmission, withdrawal,
+// scoped reads, status timelines, sequential per-FY claim numbers, and Overview KPIs.
+// Uses pure integer AUD cents, balanced lineItems, optimistic `version`, and financeAudit.
+
+const { randomBytes } = require('node:crypto');
+const { FieldValue, Timestamp } = require('firebase-admin/firestore');
+const { normalizeEmail } = require('./adminAccess');
+const { expensesCollection } = require('./expensesNamespace');
+const { CAPABILITIES, canPerform } = require('./expensesRbac');
+const { assertCapability, httpError } = require('./expensesAccess');
+const { CURRENCY, assertAudCents, parseAudToCents, sumAudCents } = require('./expensesMoney');
+const {
+  SCHEMA_VERSION,
+  computeAustralianFinancialYear,
+  computeStatutoryRetentionUntil,
+  validateExpenseRecord,
+  validateLineItemRecord
+} = require('./expensesSchema');
+const {
+  buildIdempotencyDocId,
+  getScopedExpense,
+  hashIdempotencyPayload,
+  listScopedExpenses,
+  validateIdempotencyKey,
+  writeFinanceAuditInTx
+} = require('./expensesAudit');
+const { volunteerPayeeId } = require('./expensesPayeeVault');
+
+const EXPENSE_CATEGORIES = Object.freeze([
+  'Catering & Hospitality',
+  'Venue & Equipment Hire',
+  'Printing & Stationery',
+  'Transport & Fuel',
+  'Supplies & Consumables',
+  'Utilities & Maintenance',
+  'Software & Subscriptions',
+  'Youth & Education Materials',
+  'Other'
+]);
+
+const EDITABLE_STATUSES = new Set(['draft', 'returned_for_correction']);
+const WITHDRAWABLE_STATUSES = new Set([
+  'draft',
+  'submitted',
+  'returned_for_correction',
+  'under_portfolio_review',
+  'pending_approval'
+]);
+
+const IDEMPOTENCY_TTL_MS = 30 * 24 * 60 * 60 * 1000;
+
+// Pure integer ATO 1/11th GST calculation (no floating-point currency math).
+function computeGst10Cents(amountCents) {
+  const valid = assertAudCents(amountCents, {
+    field: 'amountCents',
+    allowZero: true,
+    allowNegative: false
+  });
+  return Math.floor((valid + 5) / 11);
+}
+
+function serializeTimestamp(value) {
+  if (!value) return null;
+  if (typeof value === 'string') return value;
+  if (typeof value.toDate === 'function') return value.toDate().toISOString();
+  if (value instanceof Date) return value.toISOString();
+  return null;
+}
+
+function serializeClaim(docData = {}) {
+  return {
+    id: docData.id || '',
+    claimNumber: docData.claimNumber || '',
+    claimantUid: docData.claimantUid || '',
+    claimantEmail: docData.claimantEmail || '',
+    claimantDisplayName: docData.claimantDisplayName || '',
+    portfolioId: docData.portfolioId || '',
+    eventId: docData.eventId || null,
+    supplierId: docData.supplierId || null,
+    supplierName: docData.supplierName || '',
+    invoiceNumber: docData.invoiceNumber || null,
+    paymentMethodNote: docData.paymentMethodNote || '',
+    payeeVaultId: docData.payeeVaultId || null,
+    purchaseRequestId: docData.purchaseRequestId || null,
+    settlementMode: docData.settlementMode || 'personal_reimbursement',
+    status: docData.status || 'draft',
+    currency: docData.currency || CURRENCY,
+    totalAmountCents: Number(docData.totalAmountCents ?? 0),
+    totalGstCents: Number(docData.totalGstCents ?? 0),
+    paidAmountCents: Number(docData.paidAmountCents ?? 0),
+    reconciledAmountCents: Number(docData.reconciledAmountCents ?? 0),
+    lineItemCount: Number(docData.lineItemCount ?? 0),
+    attachmentCount: Number(docData.attachmentCount ?? 0),
+    description: docData.description || '',
+    incurredDate: docData.incurredDate || '',
+    financialYear: docData.financialYear || '',
+    retentionUntil: docData.retentionUntil || '',
+    constitutionalGate: docData.constitutionalGate || {
+      payeeVerified: false,
+      expenditureAuthorised: false,
+      paymentAuthorised: false,
+      ecMinutesRef: null
+    },
+    withdrawnReason: docData.withdrawnReason || '',
+    returnReason: docData.returnReason || '',
+    voidReason: docData.voidReason || null,
+    version: Number(docData.version ?? 1),
+    submittedAt: serializeTimestamp(docData.submittedAt),
+    withdrawnAt: serializeTimestamp(docData.withdrawnAt),
+    createdAt: serializeTimestamp(docData.createdAt),
+    updatedAt: serializeTimestamp(docData.updatedAt)
+  };
+}
+
+function parseOptionalCents(rawCents, rawString, { field, allowZero = false }) {
+  if (rawCents !== undefined && rawCents !== null && rawCents !== '') {
+    return assertAudCents(Number(rawCents), { field, allowZero, allowNegative: false });
+  }
+  if (typeof rawString === 'string' && rawString.trim()) {
+    return parseAudToCents(rawString, { field, allowZero, allowNegative: false });
+  }
+  if (allowZero) return 0;
+  throw httpError(400, `${field} is required.`, 'invalid-money');
+}
+
+function normalizeLineItems(
+  rawItems,
+  { expenseId, portfolioId, eventId, incurredDate, version, isDraft }
+) {
+  if (!Array.isArray(rawItems)) {
+    throw httpError(400, 'lineItems must be an array.', 'invalid-line-items');
+  }
+  if (!isDraft && rawItems.length === 0) {
+    throw httpError(
+      400,
+      'Submitted claims must include at least one line item.',
+      'empty-line-items'
+    );
+  }
+  if (rawItems.length > 50) {
+    throw httpError(400, 'A claim can contain at most 50 line items.', 'too-many-line-items');
+  }
+
+  const validated = [];
+  for (let i = 0; i < rawItems.length; i += 1) {
+    const raw = rawItems[i] || {};
+    const amountCents = parseOptionalCents(raw.amountCents, raw.amount, {
+      field: `lineItems[${i}].amount`,
+      allowZero: false
+    });
+    let gstCents = 0;
+    if (raw.gstCents !== undefined && raw.gstCents !== null && raw.gstCents !== '') {
+      gstCents = assertAudCents(Number(raw.gstCents), {
+        field: `lineItems[${i}].gstCents`,
+        allowZero: true,
+        allowNegative: false
+      });
+    } else if (typeof raw.gstAmount === 'string' && raw.gstAmount.trim()) {
+      gstCents = parseAudToCents(raw.gstAmount, {
+        field: `lineItems[${i}].gstAmount`,
+        allowZero: true,
+        allowNegative: false
+      });
+    } else if (raw.includesGst === true) {
+      gstCents = computeGst10Cents(amountCents);
+    }
+
+    const lineId = `${expenseId}_li_${String(i + 1).padStart(2, '0')}`;
+    const item = validateLineItemRecord({
+      id: lineId,
+      expenseId,
+      lineIndex: i,
+      category: raw.category,
+      description: raw.description,
+      currency: CURRENCY,
+      amountCents,
+      gstCents,
+      incurredDate: raw.incurredDate || incurredDate,
+      portfolioId: raw.portfolioId || portfolioId,
+      eventId: raw.eventId || eventId || null,
+      supplierInvoiceRef: raw.supplierInvoiceRef || null,
+      version
+    });
+    validated.push(item);
+  }
+
+  const totalAmountCents = sumAudCents(validated, (x) => x.amountCents, 'lineItems.amountCents');
+  const totalGstCents = sumAudCents(validated, (x) => x.gstCents, 'lineItems.gstCents');
+  return { validated, totalAmountCents, totalGstCents };
+}
+
+function formatClaimNumber(fyLabel, seq) {
+  return `EXP-${fyLabel}-${String(seq).padStart(4, '0')}`;
+}
+
+async function saveClaim(
+  db,
+  {
+    actor,
+    claimId = null,
+    mode = 'draft',
+    settlementMode = 'personal_reimbursement',
+    portfolioId,
+    eventId = null,
+    description,
+    incurredDate,
+    invoiceNumber = null,
+    supplierName = '',
+    paymentMethodNote = '',
+    lineItems = [],
+    displayName = '',
+    expectedVersion = null,
+    idempotencyKey = null,
+    env = process.env
+  }
+) {
+  assertCapability(actor, CAPABILITIES.CLAIMS_SUBMIT);
+
+  const cleanMode = mode === 'submit' ? 'submit' : 'draft';
+  const isDraft = cleanMode === 'draft';
+  const email = normalizeEmail(actor.email);
+
+  const cleanSupplierName =
+    typeof supplierName === 'string' ? supplierName.trim().slice(0, 140) : '';
+  const cleanPaymentMethod =
+    typeof paymentMethodNote === 'string' ? paymentMethodNote.trim().slice(0, 140) : '';
+  const cleanDisplayName = typeof displayName === 'string' ? displayName.trim().slice(0, 120) : '';
+
+  const expensesCol = expensesCollection('expenses', env);
+  const lineItemsCol = expensesCollection('lineItems', env);
+  const settingsCol = expensesCollection('settings', env);
+  const payeeCol = expensesCollection('payeeVault', env);
+  const idemCol = expensesCollection('idempotency', env);
+
+  let cleanIdemKey = null;
+  let idemRef = null;
+  let payloadHash = null;
+  if (idempotencyKey) {
+    cleanIdemKey = validateIdempotencyKey(idempotencyKey);
+    const scope = `expenses:claim.${cleanMode}`;
+    payloadHash = hashIdempotencyPayload({
+      claimId,
+      mode: cleanMode,
+      settlementMode,
+      portfolioId,
+      eventId,
+      description,
+      incurredDate,
+      invoiceNumber,
+      supplierName: cleanSupplierName,
+      paymentMethodNote: cleanPaymentMethod,
+      lineItems,
+      expectedVersion
+    });
+    const idemDocId = buildIdempotencyDocId({
+      scope,
+      actorUid: actor.uid,
+      idempotencyKey: cleanIdemKey
+    });
+    idemRef = db.doc(`${idemCol}/${idemDocId}`);
+  }
+
+  return db.runTransaction(async (tx) => {
+    if (idemRef) {
+      const idemSnap = await tx.get(idemRef);
+      if (idemSnap.exists) {
+        const prev = idemSnap.data();
+        if (prev.payloadHash !== payloadHash) {
+          throw httpError(
+            409,
+            'Idempotency key has already been used with a different payload.',
+            'idempotency-payload-mismatch'
+          );
+        }
+        return prev.response;
+      }
+    }
+
+    const isUpdate = Boolean(claimId);
+    const expenseId = isUpdate ? String(claimId).trim() : `exp_${randomBytes(8).toString('hex')}`;
+    const expenseRef = db.doc(`${expensesCol}/${expenseId}`);
+
+    let before = null;
+    if (isUpdate) {
+      const snap = await tx.get(expenseRef);
+      if (!snap.exists) {
+        throw httpError(404, 'Expense claim not found.', 'not-found');
+      }
+      before = snap.data();
+      if (before.claimantUid !== actor.uid && normalizeEmail(before.claimantEmail) !== email) {
+        throw httpError(403, 'Forbidden: other-claimant-record', 'other-claimant-record');
+      }
+      if (!EDITABLE_STATUSES.has(before.status)) {
+        throw httpError(
+          400,
+          `Claims in status "${before.status}" cannot be edited.`,
+          'claim-not-editable'
+        );
+      }
+      const currentVersion = Number(before.version ?? 1);
+      if (expectedVersion !== null && expectedVersion !== currentVersion) {
+        throw httpError(
+          409,
+          'Claim changed since you loaded it. Refresh and retry.',
+          'version-conflict'
+        );
+      }
+    }
+
+    const nextVersion = before ? Number(before.version ?? 1) + 1 : 1;
+    const { validated, totalAmountCents, totalGstCents } = normalizeLineItems(lineItems, {
+      expenseId,
+      portfolioId,
+      eventId,
+      incurredDate,
+      version: nextVersion,
+      isDraft
+    });
+
+    const fy = computeAustralianFinancialYear(incurredDate);
+    let claimNumber = before?.claimNumber || null;
+    if (!claimNumber) {
+      const counterRef = db.doc(`${settingsCol}/claimCounter_${fy.label}`);
+      const counterSnap = await tx.get(counterRef);
+      const nextSeq = Number(counterSnap.exists ? (counterSnap.data()?.nextSeq ?? 0) : 0) + 1;
+      tx.set(counterRef, {
+        financialYear: fy.label,
+        nextSeq,
+        updatedAt: FieldValue.serverTimestamp()
+      });
+      claimNumber = formatClaimNumber(fy.label, nextSeq);
+    }
+
+    let payeeVaultId = before?.payeeVaultId || null;
+    let payeeVerified = Boolean(before?.constitutionalGate?.payeeVerified);
+    if (settlementMode === 'personal_reimbursement') {
+      const volPayeeId = volunteerPayeeId(email);
+      const payeeSnap = await tx.get(db.doc(`${payeeCol}/${volPayeeId}`));
+      if (payeeSnap.exists) {
+        payeeVaultId = volPayeeId;
+        payeeVerified = payeeSnap.data()?.verificationStatus === 'verified';
+      } else {
+        payeeVaultId = null;
+        payeeVerified = false;
+      }
+    } else {
+      payeeVaultId = null;
+      payeeVerified = false;
+    }
+
+    const nextStatus = isDraft ? 'draft' : 'submitted';
+    const retentionUntil = computeStatutoryRetentionUntil(incurredDate);
+
+    const validatedExpense = validateExpenseRecord(
+      {
+        schemaVersion: SCHEMA_VERSION,
+        id: expenseId,
+        claimNumber,
+        claimantUid: before?.claimantUid || actor.uid,
+        claimantEmail: before?.claimantEmail || email,
+        portfolioId,
+        eventId: eventId || null,
+        supplierId: before?.supplierId || null,
+        invoiceNumber: invoiceNumber || null,
+        payeeVaultId,
+        purchaseRequestId: before?.purchaseRequestId || null,
+        settlementMode,
+        status: nextStatus,
+        currency: CURRENCY,
+        totalAmountCents,
+        totalGstCents,
+        paidAmountCents: before?.paidAmountCents ?? 0,
+        reconciledAmountCents: before?.reconciledAmountCents ?? 0,
+        attachmentCount: before?.attachmentCount ?? 0,
+        description,
+        incurredDate,
+        financialYear: fy.label,
+        retentionUntil,
+        constitutionalGate: {
+          payeeVerified,
+          expenditureAuthorised: Boolean(before?.constitutionalGate?.expenditureAuthorised),
+          paymentAuthorised: Boolean(before?.constitutionalGate?.paymentAuthorised),
+          ecMinutesRef: before?.constitutionalGate?.ecMinutesRef || null
+        },
+        voidReason: null,
+        version: nextVersion
+      },
+      { lineItems: validated }
+    );
+
+    const serverNow = FieldValue.serverTimestamp();
+    const record = {
+      ...validatedExpense,
+      claimantDisplayName: cleanDisplayName || before?.claimantDisplayName || '',
+      supplierName: cleanSupplierName,
+      paymentMethodNote: cleanPaymentMethod,
+      returnReason: nextStatus === 'submitted' ? '' : before?.returnReason || '',
+      withdrawnReason: before?.withdrawnReason || '',
+      submittedAt: !isDraft ? serverNow : before?.submittedAt || null,
+      withdrawnAt: before?.withdrawnAt || null,
+      createdAt: before?.createdAt || serverNow,
+      updatedAt: serverNow
+    };
+
+    tx.set(expenseRef, record);
+
+    // Replace line items cleanly; remove any trailing slots if draft shrunk.
+    const previousLineCount = Number(before?.lineItemCount ?? 0);
+    for (const item of validated) {
+      tx.set(db.doc(`${lineItemsCol}/${item.id}`), {
+        ...item,
+        updatedAt: serverNow
+      });
+    }
+    for (let i = validated.length; i < previousLineCount; i += 1) {
+      const oldId = `${expenseId}_li_${String(i + 1).padStart(2, '0')}`;
+      if (typeof tx.delete === 'function') {
+        tx.delete(db.doc(`${lineItemsCol}/${oldId}`));
+      }
+    }
+
+    const action = !before
+      ? isDraft
+        ? 'claim.draft_created'
+        : 'claim.submitted'
+      : before.status === 'returned_for_correction' && !isDraft
+        ? 'claim.resubmitted'
+        : isDraft
+          ? 'claim.draft_updated'
+          : 'claim.submitted';
+
+    writeFinanceAuditInTx(
+      tx,
+      db,
+      {
+        entityType: 'expenses',
+        entityId: expenseId,
+        entityVersion: nextVersion,
+        action,
+        actor,
+        idempotencyKey: cleanIdemKey,
+        note: `${claimNumber} (${settlementMode})`,
+        before: before
+          ? {
+              status: before.status,
+              totalAmountCents: before.totalAmountCents,
+              totalGstCents: before.totalGstCents,
+              lineItemCount: before.lineItemCount,
+              version: before.version
+            }
+          : null,
+        after: {
+          status: record.status,
+          settlementMode: record.settlementMode,
+          portfolioId: record.portfolioId,
+          totalAmountCents: record.totalAmountCents,
+          totalGstCents: record.totalGstCents,
+          lineItemCount: record.lineItemCount,
+          version: nextVersion
+        },
+        timestamp: serverNow
+      },
+      env
+    );
+
+    const response = {
+      claim: serializeClaim(record),
+      lineItems: validated
+    };
+
+    if (idemRef) {
+      tx.set(idemRef, {
+        scope: `expenses:claim.${cleanMode}`,
+        actorUid: actor.uid,
+        payloadHash,
+        response,
+        createdAt: serverNow,
+        expiresAt: Timestamp.fromMillis(Date.now() + IDEMPOTENCY_TTL_MS)
+      });
+    }
+
+    return response;
+  });
+}
+
+async function withdrawClaim(
+  db,
+  { actor, claimId, reason = '', expectedVersion = null, idempotencyKey = null, env = process.env }
+) {
+  const cleanId = typeof claimId === 'string' ? claimId.trim() : '';
+  if (!cleanId || cleanId.includes('/')) {
+    throw httpError(400, 'Valid claimId is required.', 'invalid-claim-id');
+  }
+  const cleanReason = typeof reason === 'string' ? reason.trim().slice(0, 300) : '';
+  const expensesCol = expensesCollection('expenses', env);
+  const ref = db.doc(`${expensesCol}/${cleanId}`);
+
+  return db.runTransaction(async (tx) => {
+    const snap = await tx.get(ref);
+    if (!snap.exists) {
+      throw httpError(404, 'Expense claim not found.', 'not-found');
+    }
+    const before = snap.data();
+
+    assertCapability(actor, CAPABILITIES.CLAIMS_WITHDRAW_OWN, { claim: before });
+
+    if (!WITHDRAWABLE_STATUSES.has(before.status)) {
+      throw httpError(
+        400,
+        `Claims in status "${before.status}" cannot be withdrawn.`,
+        'claim-not-withdrawable'
+      );
+    }
+
+    const currentVersion = Number(before.version ?? 1);
+    if (expectedVersion !== null && expectedVersion !== currentVersion) {
+      throw httpError(
+        409,
+        'Claim changed since you loaded it. Refresh and retry.',
+        'version-conflict'
+      );
+    }
+
+    const nextVersion = currentVersion + 1;
+    const serverNow = FieldValue.serverTimestamp();
+    const validated = validateExpenseRecord({
+      ...before,
+      status: 'withdrawn',
+      version: nextVersion
+    });
+
+    const record = {
+      ...before,
+      ...validated,
+      withdrawnReason: cleanReason || 'Withdrawn by claimant',
+      withdrawnAt: serverNow,
+      updatedAt: serverNow
+    };
+
+    tx.set(ref, record);
+    writeFinanceAuditInTx(
+      tx,
+      db,
+      {
+        entityType: 'expenses',
+        entityId: cleanId,
+        entityVersion: nextVersion,
+        action: 'claim.withdrawn',
+        actor,
+        idempotencyKey: idempotencyKey || null,
+        note: cleanReason || 'Withdrawn by claimant',
+        before: { status: before.status, version: currentVersion },
+        after: { status: 'withdrawn', version: nextVersion },
+        timestamp: serverNow
+      },
+      env
+    );
+
+    return serializeClaim(record);
+  });
+}
+
+async function listClaims(
+  db,
+  principal,
+  { scope = 'scoped', portfolioId = null, status = null, limit = 50, env = process.env } = {}
+) {
+  if (!principal || !principal.email) {
+    throw httpError(403, 'Forbidden: unauthenticated', 'unauthenticated');
+  }
+  const safeLimit = Math.min(Math.max(Number(limit) || 50, 1), 200);
+
+  if (scope === 'mine') {
+    assertCapability(principal, CAPABILITIES.CLAIMS_READ_OWN);
+    const colRef = db.collection(expensesCollection('expenses', env));
+    let q = colRef.where('claimantUid', '==', principal.uid);
+    if (status) q = q.where('status', '==', status);
+    const snap = await q.orderBy('createdAt', 'desc').limit(safeLimit).get();
+    const rows = [];
+    snap.forEach((docSnap) => rows.push(serializeClaim({ id: docSnap.id, ...docSnap.data() })));
+    return portfolioId ? rows.filter((r) => r.portfolioId === portfolioId) : rows;
+  }
+
+  const raw = await listScopedExpenses(db, principal, {
+    portfolioId: portfolioId || null,
+    status: status || null,
+    limit: safeLimit,
+    env
+  });
+  return raw.map((r) => serializeClaim(r));
+}
+
+async function getClaimDetail(db, principal, claimId, { env = process.env } = {}) {
+  const cleanId = typeof claimId === 'string' ? claimId.trim() : '';
+  if (!cleanId || cleanId.includes('/')) {
+    throw httpError(400, 'Valid claimId is required.', 'invalid-claim-id');
+  }
+  const expense = await getScopedExpense(db, principal, cleanId, { env });
+
+  const lineItemsCol = expensesCollection('lineItems', env);
+  const auditCol = expensesCollection('financeAudit', env);
+
+  const [linesSnap, auditSnap] = await Promise.all([
+    db.collection(lineItemsCol).where('expenseId', '==', cleanId).orderBy('lineIndex', 'asc').get(),
+    db
+      .collection(auditCol)
+      .where('entityType', '==', 'expenses')
+      .where('entityId', '==', cleanId)
+      .orderBy('timestamp', 'desc')
+      .limit(30)
+      .get()
+  ]);
+
+  const lineItems = [];
+  linesSnap.forEach((docSnap) => lineItems.push({ id: docSnap.id, ...docSnap.data() }));
+
+  const timeline = [];
+  auditSnap.forEach((docSnap) => {
+    const d = docSnap.data() || {};
+    timeline.push({
+      id: docSnap.id,
+      action: d.action || '',
+      actorEmail: d.actorEmail || '',
+      entityVersion: d.entityVersion ?? null,
+      note: d.note || '',
+      afterStatus: d.after?.status || null,
+      timestamp: serializeTimestamp(d.timestamp)
+    });
+  });
+
+  return {
+    claim: serializeClaim(expense),
+    lineItems,
+    timeline
+  };
+}
+
+async function getOverviewSummary(db, principal, { env = process.env } = {}) {
+  const claims = await listClaims(db, principal, { scope: 'scoped', limit: 200, env });
+  const summary = {
+    totalClaims: claims.length,
+    draftCount: 0,
+    submittedCount: 0,
+    returnedCount: 0,
+    approvedCount: 0,
+    withdrawnCount: 0,
+    totalClaimedCents: 0,
+    submittedAmountCents: 0,
+    bySettlementMode: {
+      personal_reimbursement: 0,
+      direct_supplier_invoice: 0,
+      already_paid_acquittal: 0
+    },
+    pendingPayeeVerifications: null,
+    ownPayeeStatus: null,
+    recentClaims: claims.slice(0, 8)
+  };
+
+  for (const c of claims) {
+    if (c.status === 'draft') summary.draftCount += 1;
+    else if (
+      c.status === 'submitted' ||
+      c.status === 'under_portfolio_review' ||
+      c.status === 'pending_approval'
+    ) {
+      summary.submittedCount += 1;
+      summary.submittedAmountCents += c.totalAmountCents;
+    } else if (c.status === 'returned_for_correction') {
+      summary.returnedCount += 1;
+    } else if (
+      c.status === 'approved' ||
+      c.status === 'payable' ||
+      c.status === 'payment_initiated' ||
+      c.status === 'partially_paid' ||
+      c.status === 'paid' ||
+      c.status === 'reconciled'
+    ) {
+      summary.approvedCount += 1;
+    } else if (c.status === 'withdrawn') {
+      summary.withdrawnCount += 1;
+    }
+
+    if (c.status !== 'withdrawn' && c.status !== 'voided' && c.status !== 'rejected') {
+      summary.totalClaimedCents += c.totalAmountCents;
+    }
+    if (Object.hasOwn(summary.bySettlementMode, c.settlementMode)) {
+      summary.bySettlementMode[c.settlementMode] += 1;
+    }
+  }
+
+  if (
+    canPerform(principal, CAPABILITIES.PAYEES_VERIFY).allowed ||
+    canPerform(principal, CAPABILITIES.AUDIT_READ).allowed
+  ) {
+    const vaultSnap = await db.collection(expensesCollection('payeeVault', env)).get();
+    let pending = 0;
+    vaultSnap.forEach((docSnap) => {
+      if (docSnap.data()?.verificationStatus === 'pending_verification') pending += 1;
+    });
+    summary.pendingPayeeVerifications = pending;
+  }
+
+  if (canPerform(principal, CAPABILITIES.CLAIMS_SUBMIT).allowed) {
+    const ownPayeeSnap = await db
+      .doc(`${expensesCollection('payeeVault', env)}/${volunteerPayeeId(principal.email)}`)
+      .get();
+    summary.ownPayeeStatus = ownPayeeSnap.exists
+      ? ownPayeeSnap.data()?.verificationStatus || 'pending_verification'
+      : 'missing';
+  }
+
+  return summary;
+}
+
+async function loadCalendarEvents(db) {
+  try {
+    const snap = await db.collection('events').limit(100).get();
+    const items = [];
+    snap.forEach((docSnap) => {
+      const d = docSnap.data() || {};
+      if (d.visibility === 'private' || d.status === 'cancelled' || d.status === 'rejected') {
+        return;
+      }
+      const title =
+        typeof d.title === 'string' && d.title.trim()
+          ? d.title.trim()
+          : typeof d.name === 'string' && d.name.trim()
+            ? d.name.trim()
+            : docSnap.id;
+      const startDate =
+        typeof d.startDate === 'string'
+          ? d.startDate.slice(0, 10)
+          : typeof d.date === 'string'
+            ? d.date.slice(0, 10)
+            : '';
+      items.push({
+        id: docSnap.id,
+        title,
+        startDate,
+        departmentId: typeof d.departmentId === 'string' ? d.departmentId : ''
+      });
+    });
+    items.sort(
+      (a, b) =>
+        (b.startDate || '').localeCompare(a.startDate || '') || a.title.localeCompare(b.title)
+    );
+    return items;
+  } catch {
+    return [];
+  }
+}
+
+module.exports = {
+  EXPENSE_CATEGORIES,
+  computeGst10Cents,
+  formatClaimNumber,
+  serializeClaim,
+  saveClaim,
+  withdrawClaim,
+  listClaims,
+  getClaimDetail,
+  getOverviewSummary,
+  loadCalendarEvents
+};

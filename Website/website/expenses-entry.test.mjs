@@ -9,7 +9,10 @@ import React from 'react';
 import { renderToStaticMarkup } from 'react-dom/server';
 import {
   WORKSPACE_TABS,
+  computeGst10Cents,
   filterVisibleTabs,
+  formatAudCents,
+  parseAudDollarsToCents,
   resolveDefaultTab,
   summarizeAuditChange
 } from './expenses-model.mjs';
@@ -26,6 +29,9 @@ const output = await build({
       export { default as ExpensesRolesSettings } from './website/ExpensesRolesSettings.jsx';
       export { default as ExpensesPayeeBankForm } from './website/ExpensesPayeeBankForm.jsx';
       export { default as ExpensesPayeeVerification } from './website/ExpensesPayeeVerification.jsx';
+      export { default as ExpensesOverview } from './website/ExpensesOverview.jsx';
+      export { default as ExpensesNewClaimForm } from './website/ExpensesNewClaimForm.jsx';
+      export { default as ExpensesClaimsList } from './website/ExpensesClaimsList.jsx';
     `,
     resolveDir: root,
     loader: 'jsx'
@@ -83,7 +89,10 @@ const {
   ExpensesAdmin,
   ExpensesRolesSettings,
   ExpensesPayeeBankForm,
-  ExpensesPayeeVerification
+  ExpensesPayeeVerification,
+  ExpensesOverview,
+  ExpensesNewClaimForm,
+  ExpensesClaimsList
 } = mod.exports;
 
 test('AdminEntry blocks non-admin Expense Claimants (403) from Admin Console modules', () => {
@@ -162,8 +171,40 @@ test('ExpensesAdmin renders UAT banner when authorised and access alert when not
   };
   const okHtml = renderToStaticMarkup(React.createElement(ExpensesAdmin));
   assert.match(okHtml, /MWA · UAT TEST ENVIRONMENT/);
-  assert.match(okHtml, /UAT Preview · VS-2/);
+  assert.match(okHtml, /UAT Preview · VS-3/);
   assert.match(okHtml, /Expenses Administration/);
+});
+
+test('ExpensesOverview, ExpensesNewClaimForm, and ExpensesClaimsList render cleanly in SSR', () => {
+  const noopApi = async () => ({ items: [], summary: null });
+  const ovHtml = renderToStaticMarkup(
+    React.createElement(ExpensesOverview, {
+      api: noopApi,
+      principal: { roles: ['treasurer'], capabilities: ['claims.submit', 'roles.manage'] },
+      portfolios: [{ id: 'dept-events', name: 'Events & Programs' }]
+    })
+  );
+  assert.match(ovHtml, /Expenses Overview/);
+
+  const formHtml = renderToStaticMarkup(
+    React.createElement(ExpensesNewClaimForm, {
+      api: noopApi,
+      portfolios: [{ id: 'dept-events', name: 'Events & Programs' }]
+    })
+  );
+  assert.match(formHtml, /New Expense Claim/);
+  assert.match(formHtml, /Personal Reimbursement/);
+  assert.match(formHtml, /Direct Supplier Invoice/);
+  assert.match(formHtml, /Already Paid \/ Petty Cash Acquittal/);
+
+  const listHtml = renderToStaticMarkup(
+    React.createElement(ExpensesClaimsList, {
+      api: noopApi,
+      scope: 'mine',
+      portfolios: [{ id: 'dept-events', name: 'Events & Programs' }]
+    })
+  );
+  assert.match(listHtml, /My Expense Claims/);
 });
 
 test('ExpensesPayeeBankForm and ExpensesPayeeVerification render cleanly in SSR', () => {
@@ -226,8 +267,14 @@ test('expenses-model filters the 11 Brief §4 tabs by capability and defaults to
   assert.ok(superIds.includes('reports'));
   assert.ok(!superIds.includes('pending-approvals'));
   assert.ok(!superIds.includes('payments'));
-  assert.equal(resolveDefaultTab(superTabs), 'settings');
+  assert.equal(resolveDefaultTab(superTabs), 'overview');
   assert.equal(resolveDefaultTab(superTabs, 'reports'), 'reports');
+
+  assert.equal(parseAudDollarsToCents('125.50'), 12550);
+  assert.equal(parseAudDollarsToCents('$1,200.05'), 120005);
+  assert.equal(parseAudDollarsToCents('abc'), null);
+  assert.equal(formatAudCents(12550), '$125.50');
+  assert.equal(computeGst10Cents(1100), 100);
 
   const summary = summarizeAuditChange({
     after: {

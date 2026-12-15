@@ -3,38 +3,31 @@ import { useAuth } from '@calendar/contexts/AuthContext.jsx';
 import { auth } from '@calendar/firebase/firebase.js';
 import { Landmark, PlusCircle, Receipt } from 'lucide-react';
 import ExpensesPayeeBankForm from './ExpensesPayeeBankForm.jsx';
+import ExpensesNewClaimForm from './ExpensesNewClaimForm.jsx';
+import ExpensesClaimsList from './ExpensesClaimsList.jsx';
 import './expenses.css';
 
 const CLAIMANT_TABS = [
   {
-    id: 'payee-bank',
-    label: 'Payee Bank Details',
-    icon: Landmark,
-    slice: 'Live',
-    live: true,
-    title: 'My Reimbursement Bank Details',
-    description:
-      'Submit your BSB and account number securely into the AES-256-GCM encrypted payee vault for independent officer verification.'
-  },
-  {
     id: 'my-expenses',
     label: 'My Expenses',
     icon: Receipt,
-    slice: 'VS-3',
-    live: false,
-    title: 'My Expense Claims',
-    description:
-      'Track your submitted claims, review status timelines, respond to return/correction requests, and download Certificates of Expense.'
+    slice: 'Live',
+    live: true
   },
   {
     id: 'new-expense',
     label: 'New Expense',
     icon: PlusCircle,
-    slice: 'VS-3',
-    live: false,
-    title: 'Submit a New Expense Claim',
-    description:
-      'Submit Personal Reimbursements, Direct Supplier Invoices, or Petty Cash Acquittals with mobile camera receipt capture or No-Receipt Declarations.'
+    slice: 'Live',
+    live: true
+  },
+  {
+    id: 'payee-bank',
+    label: 'Payee Bank Details',
+    icon: Landmark,
+    slice: 'Live',
+    live: true
   }
 ];
 
@@ -42,7 +35,11 @@ export default function ExpensesEntry() {
   const session = useAuth();
   const [busy, setBusy] = useState(false);
   const [localError, setLocalError] = useState('');
-  const [activeTab, setActiveTab] = useState('payee-bank');
+  const [activeTab, setActiveTab] = useState('my-expenses');
+  const [portfolios, setPortfolios] = useState([]);
+  const [categories, setCategories] = useState([]);
+  const [editingClaim, setEditingClaim] = useState(null);
+  const [claimsRefresh, setClaimsRefresh] = useState(0);
 
   useEffect(() => {
     window.mwaPageReady?.();
@@ -74,6 +71,21 @@ export default function ExpensesEntry() {
     }
     return data;
   }, []);
+
+  useEffect(() => {
+    if (!(session.isExpenseClaimant || session.isAdmin) || !session.user?.uid) return;
+    let cancelled = false;
+    api('me')
+      .then((data) => {
+        if (cancelled) return;
+        setPortfolios(Array.isArray(data.portfolios) ? data.portfolios : []);
+        setCategories(Array.isArray(data.categories) ? data.categories : []);
+      })
+      .catch(() => {});
+    return () => {
+      cancelled = true;
+    };
+  }, [session.isExpenseClaimant, session.isAdmin, session.user?.uid, api]);
 
   async function handleGoogleSignIn() {
     setBusy(true);
@@ -130,7 +142,7 @@ export default function ExpensesEntry() {
               formal go-live.
             </div>
           </div>
-          <span className="expenses-badge is-uat">UAT Preview · VS-2</span>
+          <span className="expenses-badge is-uat">UAT Preview · VS-3</span>
         </div>
 
         <div className="expenses-header">
@@ -176,7 +188,10 @@ export default function ExpensesEntry() {
                 type="button"
                 role="tab"
                 aria-selected={selected}
-                onClick={() => setActiveTab(tab.id)}
+                onClick={() => {
+                  if (tab.id === 'new-expense') setEditingClaim(null);
+                  setActiveTab(tab.id);
+                }}
               >
                 <Icon size={16} aria-hidden="true" />
                 <span>{tab.label}</span>
@@ -186,25 +201,47 @@ export default function ExpensesEntry() {
           })}
         </nav>
 
-        {currentTab.id === 'payee-bank' ? (
-          <div role="tabpanel">
+        <div role="tabpanel">
+          {currentTab.id === 'payee-bank' ? (
             <ExpensesPayeeBankForm api={api} displayName={session.user?.displayName || ''} />
-          </div>
-        ) : (
-          <div className="expenses-panel" role="tabpanel">
-            <div className="expenses-panel-head">
-              <div>
-                <span className="expenses-badge is-uat">Scheduled for {currentTab.slice}</span>
-                <h2 style={{ marginTop: '10px' }}>{currentTab.title}</h2>
-                <p>{currentTab.description}</p>
-              </div>
-            </div>
-            <p style={{ color: 'var(--muted)', fontSize: '14px', margin: 0 }}>
-              Your verified Expenses session is active. 3-mode Claim Submission &amp; My Expenses
-              arrive in <strong>VS-3</strong>.
-            </p>
-          </div>
-        )}
+          ) : currentTab.id === 'new-expense' ? (
+            <ExpensesNewClaimForm
+              key={editingClaim?.claim?.id || 'new'}
+              api={api}
+              portfolios={portfolios}
+              categories={categories}
+              displayName={session.user?.displayName || ''}
+              initialClaim={editingClaim?.claim || null}
+              initialLineItems={editingClaim?.lineItems || null}
+              onCancelEdit={() => {
+                setEditingClaim(null);
+                setActiveTab('my-expenses');
+              }}
+              onOpenBankDetails={() => setActiveTab('payee-bank')}
+              onSaved={() => {
+                setEditingClaim(null);
+                setClaimsRefresh((n) => n + 1);
+                setActiveTab('my-expenses');
+              }}
+            />
+          ) : (
+            <ExpensesClaimsList
+              api={api}
+              scope="mine"
+              portfolios={portfolios}
+              currentUserEmail={session.user?.email || ''}
+              refreshToken={claimsRefresh}
+              onStartNew={() => {
+                setEditingClaim(null);
+                setActiveTab('new-expense');
+              }}
+              onEditClaim={(claim, lineItems) => {
+                setEditingClaim({ claim, lineItems });
+                setActiveTab('new-expense');
+              }}
+            />
+          )}
+        </div>
       </section>
     );
   }
