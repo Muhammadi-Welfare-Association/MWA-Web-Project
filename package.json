@@ -12,6 +12,7 @@
     "setup-env:test": "node scripts/setup-env.mjs --env=test",
     "setup-env:prod": "node scripts/setup-env.mjs --env=prod",
     "dev:emulators": "firebase emulators:start --only auth,firestore,functions --config \"Centralised Calendar/firebase.json\" --project project-7a4fb531-414f-4ade-88e",
+    "dev:expenses-api": "node -e \"process.env.FIREBASE_AUTH_EMULATOR_HOST='127.0.0.1:9099'; process.env.FIRESTORE_EMULATOR_HOST='127.0.0.1:8080'; require('node:child_process').spawnSync('firebase', ['emulators:start', '--only', 'functions', '--config', 'Website/firebase.json', '--project', 'project-7a4fb531-414f-4ade-88e'], { stdio: 'inherit', shell: true })\"",
     "seed:emulators": "node scripts/seed-local-emulators.mjs",
     "dev:local": "node -e \"process.env.VITE_USE_FIREBASE_EMULATORS='true'; require('node:child_process').spawnSync('npm', ['--prefix', 'Website', 'run', 'dev'], { stdio: 'inherit', shell: true })\"",
     "build": "npm --prefix Website run build",
