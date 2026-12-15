@@ -62,6 +62,19 @@ test(
       });
       return id;
     }
+    const form = {
+      address: { street: '1 PRIVATE-STREET', suburb: 'Kemps Creek', postcode: '2178' },
+      age: 40,
+      nswResidentSince: '2010-01-01',
+      previousMember: false,
+      expelled: true,
+      expulsionReason: 'PRIVATE-EXPULSION',
+      organisations: [],
+      declarations: Object.fromEntries(
+        require('./membership-application-form').DECLARATIONS.map((key) => [key, true])
+      ),
+      signedName: 'Synthetic Person'
+    };
     const ec = { ecResolutionDate: Meeting.sydneyToday(), ecResolutionReference: 'EC-TEST-1' };
     async function current(id) {
       return (await db.doc('membershipApplications/' + id).get()).data();
@@ -126,20 +139,29 @@ test(
           category: 'honorary',
           pathway: 'assistance_needed',
           referrerMembershipIds: [],
-          declarationAccepted: true
+          form
         }),
         { status: 400 }
       );
+      await assert.rejects(
+        A.submit(db, who('new'), {
+          pathway: 'assistance_needed',
+          referrerMembershipIds: [],
+          form: { ...form, age: 17 }
+        }),
+        { status: 400 }
+      );
+      assert.equal((await db.collection('membershipApplications').get()).size, 0);
       const zero = await A.submit(db, who('new'), {
         pathway: 'assistance_needed',
         referrerMembershipIds: [],
-        declarationAccepted: true
+        form
       });
       assert.equal(zero.state, 'referral_assistance_required');
       const again = await A.submit(db, who('new'), {
         pathway: 'assistance_needed',
         referrerMembershipIds: [],
-        declarationAccepted: true
+        form
       });
       assert.equal(again.applicationId, zero.applicationId);
       const first = await current(zero.applicationId);
@@ -346,7 +368,7 @@ test(
           await A.submit(db, who('one-path'), {
             pathway: 'one_known',
             referrerMembershipIds: [refs[0]],
-            declarationAccepted: true
+            form
           })
         ).state,
         'referral_assistance_required'
@@ -356,7 +378,7 @@ test(
           await A.submit(db, who('two-path'), {
             pathway: 'two_known',
             referrerMembershipIds: refs.slice(0, 2),
-            declarationAccepted: true
+            form
           })
         ).state,
         'pending_referral_verification'
@@ -421,7 +443,7 @@ test(
         await A.submit(db, who('refused-path'), {
           pathway: 'two_known',
           referrerMembershipIds: refs.slice(0, 2),
-          declarationAccepted: true
+          form
         })
       ).applicationId;
       await change(refused, 1, refs[0], 'verified', true);
@@ -458,7 +480,7 @@ test(
         await A.submit(db, who('race-path'), {
           pathway: 'two_known',
           referrerMembershipIds: refs.slice(0, 2),
-          declarationAccepted: true
+          form
         })
       ).applicationId;
       await change(race, 1, refs[0], 'verified', true);
@@ -480,7 +502,7 @@ test(
         A.submit(db, who('bad'), {
           pathway: 'two_known',
           referrerMembershipIds: [refs[0], refs[0]],
-          declarationAccepted: true
+          form
         }),
         { status: 400 }
       );
@@ -494,6 +516,18 @@ test(
       assert.equal(
         approvalList.items.some((row) => Object.hasOwn(row, 'email')),
         false
+      );
+      // Form answers stay with Membership Admin officers: not approvers, the applicant view or audit.
+      assert.doesNotMatch(JSON.stringify(approvalList), /PRIVATE-STREET|PRIVATE-EXPULSION/);
+      assert.equal((await current(zero.applicationId)).applicationForm.age, 40);
+      assert.doesNotMatch(
+        JSON.stringify(await S.session(db, who('two-path'))),
+        /PRIVATE-STREET|PRIVATE-EXPULSION/
+      );
+      const audits = await db.collection('auditLog').get();
+      assert.doesNotMatch(
+        JSON.stringify(audits.docs.map((d) => d.data())),
+        /PRIVATE-STREET|PRIVATE-EXPULSION/
       );
       assert.equal(
         approvalList.items.some((row) => row.secretaryMeeting?.notes),
@@ -509,6 +543,11 @@ test(
         membershipOffice: 'secretary',
         modules: ['membership-admin', 'membership-community']
       });
+      assert.ok(
+        (await R.list(db, actor)).items.some(
+          (row) => row.applicationForm?.expulsionReason === 'PRIVATE-EXPULSION'
+        )
+      );
       const claims = await R.claims(db, actor);
       assert.equal(claims.items.length, 1);
       assert.equal(claims.items[0].status, 'pending');
@@ -516,7 +555,7 @@ test(
         .collection('auditLog')
         .where('action', 'in', ['membership.applications_viewed', 'membership.claim_queue_viewed'])
         .get();
-      assert.equal(readAudits.size, 2);
+      assert.equal(readAudits.size, 3);
       for (const row of readAudits.docs)
         assert.equal(JSON.stringify(row.data()).includes('@example.invalid'), false);
       const onePath = (

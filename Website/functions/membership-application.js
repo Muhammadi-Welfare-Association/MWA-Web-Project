@@ -126,7 +126,7 @@ async function submit(db, who, input) {
     ids.some((id) => !M.validId(id))
   )
     M.fail(400, 'Choose the required number of distinct nominees for this pathway.');
-  if (input.declarationAccepted !== true) M.fail(400, 'Confirm your application declaration.');
+  const applicationForm = require('./membership-application-form').clean(input.form);
   const nominations = [];
   for (const id of ids) {
     const member = await nominee(db, id);
@@ -208,6 +208,7 @@ async function submit(db, who, input) {
       state,
       referralPathway: input.pathway,
       referrals,
+      applicationForm,
       meetingRequired,
       declarationAcceptedAt: createdAt,
       submittedAt: createdAt,
