@@ -148,7 +148,7 @@ export default function ExpensesEntry() {
               formal go-live.
             </div>
           </div>
-          <span className="expenses-badge is-uat">UAT Preview · VS-5</span>
+          <span className="expenses-badge is-uat">UAT Preview · VS-8</span>
         </div>
 
         <div className="expenses-header">

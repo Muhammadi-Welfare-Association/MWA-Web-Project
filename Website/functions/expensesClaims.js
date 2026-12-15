@@ -26,6 +26,18 @@ const {
   writeFinanceAuditInTx
 } = require('./expensesAudit');
 const { volunteerPayeeId } = require('./expensesPayeeVault');
+const {
+  NOTIFICATION_TEMPLATES,
+  enqueueClaimNotificationInTx,
+  resolveSubmitReviewerRecipients,
+  serializeOutboxNotification
+} = require('./expensesNotifications');
+const { loadActiveApprovalPolicy, evaluateClaimPolicyGate } = require('./expensesApprovalPolicies');
+const {
+  computeActorClaimPermissions,
+  serializeApprovalAction,
+  serializeApprovalSummary
+} = require('./expensesApprovals');
 
 const EXPENSE_CATEGORIES = Object.freeze([
   'Catering & Hospitality',
@@ -104,7 +116,12 @@ function serializeClaim(docData = {}) {
     },
     withdrawnReason: docData.withdrawnReason || '',
     returnReason: docData.returnReason || '',
+    rejectionReason: docData.rejectionReason || '',
     voidReason: docData.voidReason || null,
+    approvedByEmail: docData.approvedByEmail || null,
+    approvedAt: serializeTimestamp(docData.approvedAt),
+    payableAt: serializeTimestamp(docData.payableAt),
+    approvalSummary: serializeApprovalSummary(docData.approvalSummary),
     version: Number(docData.version ?? 1),
     submittedAt: serializeTimestamp(docData.submittedAt),
     withdrawnAt: serializeTimestamp(docData.withdrawnAt),
@@ -262,6 +279,31 @@ async function saveClaim(
     idemRef = db.doc(`${idemCol}/${idemDocId}`);
   }
 
+  let reviewerEmails = [];
+  let portfolioName = portfolioId || '';
+  if (!isDraft) {
+    try {
+      const [reviewers, deptSnap] = await Promise.all([
+        resolveSubmitReviewerRecipients(db, {
+          portfolioId,
+          excludeEmail: email,
+          env
+        }),
+        portfolioId ? db.doc(`departments/${portfolioId}`).get() : Promise.resolve(null)
+      ]);
+      reviewerEmails = reviewers;
+      if (
+        deptSnap?.exists &&
+        typeof deptSnap.data()?.name === 'string' &&
+        deptSnap.data().name.trim()
+      ) {
+        portfolioName = deptSnap.data().name.trim();
+      }
+    } catch {
+      reviewerEmails = [];
+    }
+  }
+
   return db.runTransaction(async (tx) => {
     if (idemRef) {
       const idemSnap = await tx.get(idemRef);
@@ -402,6 +444,35 @@ async function saveClaim(
       }
     }
 
+    const amountOrModeChanged =
+      Boolean(before) &&
+      (Number(before.totalAmountCents) !== totalAmountCents ||
+        before.settlementMode !== settlementMode);
+    const prevSummary = serializeApprovalSummary(before?.approvalSummary);
+    const nextApprovalSummary =
+      before?.status === 'returned_for_correction'
+        ? {
+            ...prevSummary,
+            endorsedByUid: null,
+            endorsedByEmail: null,
+            endorsedAt: null,
+            endorsementNote: '',
+            approvers: [],
+            ...(amountOrModeChanged
+              ? {
+                  coAuthorisedByUid: null,
+                  coAuthorisedByEmail: null,
+                  coAuthorisedRole: null,
+                  coAuthorisedAt: null,
+                  paymentAuthorisedByUid: null,
+                  paymentAuthorisedByEmail: null,
+                  paymentAuthorisedRole: null,
+                  paymentAuthorisedAt: null
+                }
+              : {})
+          }
+        : prevSummary;
+
     const validatedExpense = validateExpenseRecord(
       {
         schemaVersion: SCHEMA_VERSION,
@@ -429,9 +500,15 @@ async function saveClaim(
         retentionUntil,
         constitutionalGate: {
           payeeVerified,
-          expenditureAuthorised: Boolean(before?.constitutionalGate?.expenditureAuthorised),
-          paymentAuthorised: Boolean(before?.constitutionalGate?.paymentAuthorised),
-          ecMinutesRef: before?.constitutionalGate?.ecMinutesRef || null
+          expenditureAuthorised: amountOrModeChanged
+            ? false
+            : Boolean(before?.constitutionalGate?.expenditureAuthorised),
+          paymentAuthorised: amountOrModeChanged
+            ? false
+            : Boolean(before?.constitutionalGate?.paymentAuthorised),
+          ecMinutesRef: amountOrModeChanged
+            ? null
+            : before?.constitutionalGate?.ecMinutesRef || null
         },
         voidReason: null,
         version: nextVersion
@@ -446,7 +523,9 @@ async function saveClaim(
       supplierName: cleanSupplierName,
       paymentMethodNote: cleanPaymentMethod,
       returnReason: nextStatus === 'submitted' ? '' : before?.returnReason || '',
+      rejectionReason: before?.rejectionReason || '',
       withdrawnReason: before?.withdrawnReason || '',
+      approvalSummary: nextApprovalSummary,
       submittedAt: !isDraft ? serverNow : before?.submittedAt || null,
       withdrawnAt: before?.withdrawnAt || null,
       createdAt: before?.createdAt || serverNow,
@@ -514,9 +593,40 @@ async function saveClaim(
       env
     );
 
+    const queuedNotifications = [];
+    if (!isDraft) {
+      const template =
+        action === 'claim.resubmitted'
+          ? NOTIFICATION_TEMPLATES.CLAIM_RESUBMITTED
+          : NOTIFICATION_TEMPLATES.CLAIM_SUBMITTED;
+      queuedNotifications.push(
+        enqueueClaimNotificationInTx(tx, db, {
+          template,
+          claim: record,
+          recipientEmail: record.claimantEmail,
+          audience: 'claimant',
+          portfolioName,
+          env
+        })
+      );
+      for (const reviewerEmail of reviewerEmails) {
+        queuedNotifications.push(
+          enqueueClaimNotificationInTx(tx, db, {
+            template,
+            claim: record,
+            recipientEmail: reviewerEmail,
+            audience: 'reviewer',
+            portfolioName,
+            env
+          })
+        );
+      }
+    }
+
     const response = {
       claim: serializeClaim(record),
-      lineItems: validated
+      lineItems: validated,
+      notificationsQueued: queuedNotifications.length
     };
 
     if (idemRef) {
@@ -651,22 +761,50 @@ async function getClaimDetail(db, principal, claimId, { env = process.env } = {}
   const lineItemsCol = expensesCollection('lineItems', env);
   const attachmentsCol = expensesCollection('attachments', env);
   const auditCol = expensesCollection('financeAudit', env);
+  const outboxCol = expensesCollection('outbox', env);
+  const payeeCol = expensesCollection('payeeVault', env);
+  const actionsCol = expensesCollection('approvalActions', env);
 
-  const [linesSnap, attachmentsSnap, auditSnap] = await Promise.all([
-    db.collection(lineItemsCol).where('expenseId', '==', cleanId).orderBy('lineIndex', 'asc').get(),
-    db
-      .collection(attachmentsCol)
-      .where('expenseId', '==', cleanId)
-      .orderBy('createdAt', 'asc')
-      .get(),
-    db
-      .collection(auditCol)
-      .where('entityType', '==', 'expenses')
-      .where('entityId', '==', cleanId)
-      .orderBy('timestamp', 'desc')
-      .limit(30)
-      .get()
-  ]);
+  const payeeLookupId =
+    expense.payeeVaultId ||
+    (expense.settlementMode === 'personal_reimbursement' && expense.claimantEmail
+      ? volunteerPayeeId(expense.claimantEmail)
+      : null);
+
+  const [linesSnap, attachmentsSnap, auditSnap, outboxSnap, activePolicy, payeeSnap, actionsSnap] =
+    await Promise.all([
+      db
+        .collection(lineItemsCol)
+        .where('expenseId', '==', cleanId)
+        .orderBy('lineIndex', 'asc')
+        .get(),
+      db
+        .collection(attachmentsCol)
+        .where('expenseId', '==', cleanId)
+        .orderBy('createdAt', 'asc')
+        .get(),
+      db
+        .collection(auditCol)
+        .where('entityType', '==', 'expenses')
+        .where('entityId', '==', cleanId)
+        .orderBy('timestamp', 'desc')
+        .limit(30)
+        .get(),
+      db.collection(outboxCol).where('entityId', '==', cleanId).get(),
+      loadActiveApprovalPolicy(db, { env, autoSeed: false }).catch(() => null),
+      payeeLookupId
+        ? db
+            .doc(`${payeeCol}/${payeeLookupId}`)
+            .get()
+            .catch(() => null)
+        : null,
+      db
+        .collection(actionsCol)
+        .where('expenseId', '==', cleanId)
+        .orderBy('createdAt', 'asc')
+        .get()
+        .catch(() => null)
+    ]);
 
   const lineItems = [];
   linesSnap.forEach((docSnap) => lineItems.push({ id: docSnap.id, ...docSnap.data() }));
@@ -711,11 +849,46 @@ async function getClaimDetail(db, principal, claimId, { env = process.env } = {}
     });
   });
 
+  const notifications = [];
+  outboxSnap.forEach((docSnap) => {
+    const d = docSnap.data() || {};
+    if (d.entityType && d.entityType !== 'expenses') return;
+    notifications.push(serializeOutboxNotification({ id: docSnap.id, ...d }));
+  });
+  notifications.sort((a, b) =>
+    String(b.createdAt || b.nextAttempt || '').localeCompare(
+      String(a.createdAt || a.nextAttempt || '')
+    )
+  );
+
+  const payeeStatus = payeeSnap?.exists ? payeeSnap.data()?.verificationStatus || null : null;
+  const serializedClaim = serializeClaim(expense);
+  const policyGate = evaluateClaimPolicyGate(
+    {
+      totalAmountCents: serializedClaim.totalAmountCents,
+      settlementMode: serializedClaim.settlementMode,
+      constitutionalGate: serializedClaim.constitutionalGate,
+      payeeStatus
+    },
+    activePolicy || undefined
+  );
+
+  const approvalActions = [];
+  if (actionsSnap && typeof actionsSnap.forEach === 'function') {
+    actionsSnap.forEach((docSnap) => {
+      approvalActions.push(serializeApprovalAction({ id: docSnap.id, ...docSnap.data() }));
+    });
+  }
+
   return {
-    claim: serializeClaim(expense),
+    claim: serializedClaim,
     lineItems,
     attachments,
-    timeline
+    timeline,
+    notifications,
+    approvalActions,
+    policyGate,
+    actorPermissions: computeActorClaimPermissions(principal, serializedClaim, policyGate)
   };
 }
 
@@ -727,6 +900,9 @@ async function getOverviewSummary(db, principal, { env = process.env } = {}) {
     submittedCount: 0,
     returnedCount: 0,
     approvedCount: 0,
+    awaitingGateCount: 0,
+    payableCount: 0,
+    rejectedCount: 0,
     withdrawnCount: 0,
     totalClaimedCents: 0,
     submittedAmountCents: 0,
@@ -737,7 +913,15 @@ async function getOverviewSummary(db, principal, { env = process.env } = {}) {
     },
     pendingPayeeVerifications: null,
     ownPayeeStatus: null,
-    recentClaims: claims.slice(0, 8)
+    recentClaims: claims.slice(0, 8),
+    recentActivity: [],
+    notificationSummary: {
+      total: 0,
+      queued: 0,
+      sent: 0,
+      actionRequired: 0,
+      suppressed: 0
+    }
   };
 
   for (const c of claims) {
@@ -751,6 +935,8 @@ async function getOverviewSummary(db, principal, { env = process.env } = {}) {
       summary.submittedAmountCents += c.totalAmountCents;
     } else if (c.status === 'returned_for_correction') {
       summary.returnedCount += 1;
+    } else if (c.status === 'rejected') {
+      summary.rejectedCount += 1;
     } else if (
       c.status === 'approved' ||
       c.status === 'payable' ||
@@ -760,6 +946,8 @@ async function getOverviewSummary(db, principal, { env = process.env } = {}) {
       c.status === 'reconciled'
     ) {
       summary.approvedCount += 1;
+      if (c.status === 'approved') summary.awaitingGateCount += 1;
+      if (c.status === 'payable') summary.payableCount += 1;
     } else if (c.status === 'withdrawn') {
       summary.withdrawnCount += 1;
     }
@@ -791,6 +979,61 @@ async function getOverviewSummary(db, principal, { env = process.env } = {}) {
     summary.ownPayeeStatus = ownPayeeSnap.exists
       ? ownPayeeSnap.data()?.verificationStatus || 'pending_verification'
       : 'missing';
+  }
+
+  const canReadAllActivity =
+    canPerform(principal, CAPABILITIES.CLAIMS_READ_ALL).allowed ||
+    canPerform(principal, CAPABILITIES.AUDIT_READ).allowed;
+  const visibleClaimIds = new Set(claims.map((c) => c.id));
+  const claimNumberById = new Map(claims.map((c) => [c.id, c.claimNumber]));
+
+  try {
+    const auditCol = expensesCollection('financeAudit', env);
+    const outboxCol = expensesCollection('outbox', env);
+    const [auditSnap, outboxSnap] = await Promise.all([
+      db
+        .collection(auditCol)
+        .orderBy('timestamp', 'desc')
+        .limit(canReadAllActivity ? 15 : 50)
+        .get(),
+      db.collection(outboxCol).limit(200).get()
+    ]);
+
+    const activity = [];
+    auditSnap.forEach((docSnap) => {
+      const d = docSnap.data() || {};
+      if (!canReadAllActivity) {
+        if (d.entityType !== 'expenses' || !visibleClaimIds.has(d.entityId)) return;
+      }
+      if (activity.length >= 12) return;
+      activity.push({
+        id: docSnap.id,
+        entityType: d.entityType || '',
+        entityId: d.entityId || '',
+        claimNumber: claimNumberById.get(d.entityId) || null,
+        action: d.action || '',
+        actorEmail: d.actorEmail || '',
+        note: d.note || '',
+        afterStatus: d.after?.status || null,
+        timestamp: serializeTimestamp(d.timestamp)
+      });
+    });
+    summary.recentActivity = activity;
+
+    outboxSnap.forEach((docSnap) => {
+      const d = docSnap.data() || {};
+      if (!canReadAllActivity && !visibleClaimIds.has(d.entityId)) return;
+      const serialized = serializeOutboxNotification({ id: docSnap.id, ...d });
+      summary.notificationSummary.total += 1;
+      if (serialized.deliveryStatus === 'sent') summary.notificationSummary.sent += 1;
+      else if (serialized.deliveryStatus === 'action_required')
+        summary.notificationSummary.actionRequired += 1;
+      else if (serialized.deliveryStatus === 'suppressed')
+        summary.notificationSummary.suppressed += 1;
+      else summary.notificationSummary.queued += 1;
+    });
+  } catch {
+    // Non-fatal: keep KPI summary available if activity/outbox index is empty.
   }
 
   return summary;

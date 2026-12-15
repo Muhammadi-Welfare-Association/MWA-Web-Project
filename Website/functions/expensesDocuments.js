@@ -51,7 +51,15 @@ const DEFAULT_UPLOAD_POLICY = Object.freeze({
 });
 
 const USER_UPLOADABLE_KINDS = Object.freeze(['receipt', 'tax_invoice', 'supporting_document']);
+const ALL_UPLOADABLE_KINDS = Object.freeze([...USER_UPLOADABLE_KINDS, 'constitutional_evidence']);
 const EDITABLE_CLAIM_STATUSES = new Set(['draft', 'returned_for_correction']);
+const CONSTITUTIONAL_EVIDENCE_UPLOAD_STATUSES = new Set([
+  'submitted',
+  'under_portfolio_review',
+  'pending_approval',
+  'approved',
+  'payable'
+]);
 
 const HEIC_BRANDS = new Set(['heic', 'heix', 'hevc', 'hevx', 'heim', 'heis']);
 const HEIF_BRANDS = new Set(['mif1', 'msf1', 'heif']);
@@ -648,6 +656,40 @@ function isClaimOwner(actor, claim) {
   );
 }
 
+function assertUploadPermissionAndStatus(actor, expense, cleanKind) {
+  if (cleanKind === 'constitutional_evidence') {
+    assertCapability(actor, CAPABILITIES.GOVERNANCE_RECORD_EC_EVIDENCE);
+    if (isClaimOwner(actor, expense)) {
+      throw httpError(403, 'Forbidden: self-approval-blocked', 'self-approval-blocked');
+    }
+    if (!actor.hasOfficeBearerRole) {
+      assertCapability(actor, CAPABILITIES.CLAIMS_READ_PORTFOLIO, {
+        portfolioId: expense.portfolioId
+      });
+    }
+    if (!CONSTITUTIONAL_EVIDENCE_UPLOAD_STATUSES.has(expense.status)) {
+      throw httpError(
+        400,
+        `Constitutional evidence cannot be attached while claim is in status "${expense.status}".`,
+        'claim-not-reviewable'
+      );
+    }
+    return;
+  }
+
+  assertCapability(actor, CAPABILITIES.CLAIMS_SUBMIT);
+  if (!isClaimOwner(actor, expense)) {
+    throw httpError(403, 'Forbidden: other-claimant-record', 'other-claimant-record');
+  }
+  if (!EDITABLE_CLAIM_STATUSES.has(expense.status)) {
+    throw httpError(
+      400,
+      `Attachments cannot be added while claim is in status "${expense.status}".`,
+      'claim-not-editable'
+    );
+  }
+}
+
 async function uploadClaimAttachment(
   db,
   {
@@ -664,23 +706,28 @@ async function uploadClaimAttachment(
     heicDecoder = heicDecode
   }
 ) {
-  assertCapability(actor, CAPABILITIES.CLAIMS_SUBMIT);
   if (!store) {
     throw httpError(503, 'Expenses document storage is unavailable.', 'storage-not-configured');
+  }
+
+  const cleanKind = typeof kind === 'string' && kind.trim() ? kind.trim() : 'receipt';
+  if (!ALL_UPLOADABLE_KINDS.includes(cleanKind)) {
+    throw httpError(
+      400,
+      `Attachment kind must be one of: ${ALL_UPLOADABLE_KINDS.join(', ')}.`,
+      'invalid-attachment-kind'
+    );
+  }
+
+  if (cleanKind === 'constitutional_evidence') {
+    assertCapability(actor, CAPABILITIES.GOVERNANCE_RECORD_EC_EVIDENCE);
+  } else {
+    assertCapability(actor, CAPABILITIES.CLAIMS_SUBMIT);
   }
 
   const cleanClaimId = typeof claimId === 'string' ? claimId.trim() : '';
   if (!cleanClaimId || cleanClaimId.includes('/') || !/^[a-zA-Z0-9._:-]+$/.test(cleanClaimId)) {
     throw httpError(400, 'A valid claimId is required to attach a document.', 'invalid-claim-id');
-  }
-
-  const cleanKind = typeof kind === 'string' && kind.trim() ? kind.trim() : 'receipt';
-  if (!USER_UPLOADABLE_KINDS.includes(cleanKind)) {
-    throw httpError(
-      400,
-      `Attachment kind must be one of: ${USER_UPLOADABLE_KINDS.join(', ')}.`,
-      'invalid-attachment-kind'
-    );
   }
 
   const cleanLineItemId =
@@ -700,16 +747,7 @@ async function uploadClaimAttachment(
     throw httpError(404, 'Expense claim not found.', 'not-found');
   }
   const preExpense = preExpenseSnap.data();
-  if (!isClaimOwner(actor, preExpense)) {
-    throw httpError(403, 'Forbidden: other-claimant-record', 'other-claimant-record');
-  }
-  if (!EDITABLE_CLAIM_STATUSES.has(preExpense.status)) {
-    throw httpError(
-      400,
-      `Attachments cannot be added while claim is in status "${preExpense.status}".`,
-      'claim-not-editable'
-    );
-  }
+  assertUploadPermissionAndStatus(actor, preExpense, cleanKind);
 
   const policy = await loadUploadPolicy(db, env);
   const inspected = await detectAndValidateDocument(bytes, {
@@ -819,16 +857,7 @@ async function uploadClaimAttachment(
         throw httpError(404, 'Expense claim not found.', 'not-found');
       }
       const expense = expenseSnap.data();
-      if (!isClaimOwner(actor, expense)) {
-        throw httpError(403, 'Forbidden: other-claimant-record', 'other-claimant-record');
-      }
-      if (!EDITABLE_CLAIM_STATUSES.has(expense.status)) {
-        throw httpError(
-          400,
-          `Attachments cannot be added while claim is in status "${expense.status}".`,
-          'claim-not-editable'
-        );
-      }
+      assertUploadPermissionAndStatus(actor, expense, cleanKind);
 
       if (lineItemRef) {
         if (!lineItemSnap.exists || lineItemSnap.data()?.expenseId !== cleanClaimId) {
@@ -926,7 +955,10 @@ async function uploadClaimAttachment(
           entityType: 'attachments',
           entityId: attachmentId,
           entityVersion: 1,
-          action: 'attachment.uploaded',
+          action:
+            cleanKind === 'constitutional_evidence'
+              ? 'attachment.constitutional_evidence_uploaded'
+              : 'attachment.uploaded',
           actor,
           idempotencyKey: cleanIdemKey,
           note: `${safeFileName} (${inspected.mimeType}, ${inspected.sizeBytes} bytes)`,
@@ -953,10 +985,16 @@ async function uploadClaimAttachment(
           entityType: 'expenses',
           entityId: cleanClaimId,
           entityVersion: nextExpenseVersion,
-          action: 'claim.attachment_uploaded',
+          action:
+            cleanKind === 'constitutional_evidence'
+              ? 'claim.constitutional_evidence_uploaded'
+              : 'claim.attachment_uploaded',
           actor,
           idempotencyKey: cleanIdemKey,
-          note: `Attached ${safeFileName}`,
+          note:
+            cleanKind === 'constitutional_evidence'
+              ? `Attached constitutional evidence ${safeFileName}`
+              : `Attached ${safeFileName}`,
           before: {
             attachmentCount: Number(expense.attachmentCount ?? 0),
             version: Number(expense.version ?? 1)

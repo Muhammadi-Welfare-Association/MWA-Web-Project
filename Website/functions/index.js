@@ -462,6 +462,19 @@ exports.enquiriesMailWorker = require('firebase-functions/v2/scheduler').onSched
   () => require('./enquiries-gmail').run(db)
 );
 
+// Isolated Expenses Notification Outbox Worker (#179 / VS-6): binds ONLY Gmail OAuth mailSecrets.
+exports.expensesWorker = require('firebase-functions/v2/scheduler').onSchedule(
+  {
+    schedule: 'every 2 minutes',
+    region: 'australia-southeast1',
+    timeoutSeconds: 240,
+    maxInstances: 1,
+    concurrency: 1,
+    secrets: mailSecrets
+  },
+  () => require('./expensesNotifications').runExpensesWorker(db)
+);
+
 exports.insightsMultiSnapshotCleanup = require('firebase-functions/v2/scheduler').onSchedule(
   {
     schedule: 'every 15 minutes',

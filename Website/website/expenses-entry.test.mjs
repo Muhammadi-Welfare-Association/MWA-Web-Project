@@ -34,6 +34,8 @@ const output = await build({
       export { default as ExpensesPayeeBankForm } from './website/ExpensesPayeeBankForm.jsx';
       export { default as ExpensesPayeeVerification } from './website/ExpensesPayeeVerification.jsx';
       export { default as ExpensesOverview } from './website/ExpensesOverview.jsx';
+      export { default as ExpensesApprovalPolicies } from './website/ExpensesApprovalPolicies.jsx';
+      export { default as ExpensesPendingApprovals } from './website/ExpensesPendingApprovals.jsx';
       export { default as ExpensesNewClaimForm } from './website/ExpensesNewClaimForm.jsx';
       export { default as ExpensesClaimsList } from './website/ExpensesClaimsList.jsx';
       export { default as ExpensesEvidenceViewer } from './website/ExpensesEvidenceViewer.jsx';
@@ -96,6 +98,8 @@ const {
   ExpensesPayeeBankForm,
   ExpensesPayeeVerification,
   ExpensesOverview,
+  ExpensesApprovalPolicies,
+  ExpensesPendingApprovals,
   ExpensesNewClaimForm,
   ExpensesClaimsList,
   ExpensesEvidenceViewer
@@ -177,7 +181,7 @@ test('ExpensesAdmin renders UAT banner when authorised and access alert when not
   };
   const okHtml = renderToStaticMarkup(React.createElement(ExpensesAdmin));
   assert.match(okHtml, /MWA · UAT TEST ENVIRONMENT/);
-  assert.match(okHtml, /UAT Preview · VS-5/);
+  assert.match(okHtml, /UAT Preview · VS-8/);
   assert.match(okHtml, /Expenses Administration/);
 });
 
@@ -467,4 +471,102 @@ test('adminModules.json keeps expenses feature-flagged live: false until formal 
   const expenses = catalog.modules.find((m) => m.id === 'expenses');
   assert.ok(expenses);
   assert.equal(expenses.live, false);
+});
+
+test('VS-6 notification delivery metadata and human-readable activity action labels work cleanly', async () => {
+  const { NOTIFICATION_DELIVERY_META, formatActivityActionLabel } =
+    await import('./expenses-model.mjs');
+  assert.equal(NOTIFICATION_DELIVERY_META.queued.label, 'Queued');
+  assert.equal(NOTIFICATION_DELIVERY_META.sent.label, 'Sent');
+  assert.equal(NOTIFICATION_DELIVERY_META.action_required.label, 'Action required');
+  assert.equal(NOTIFICATION_DELIVERY_META.suppressed.label, 'Suppressed');
+  assert.equal(formatActivityActionLabel('claim.submitted'), 'Claim submitted');
+  assert.equal(
+    formatActivityActionLabel('claim.no_receipt_certificate_generated'),
+    'Certificate of Expense PDF generated'
+  );
+  assert.equal(formatActivityActionLabel('custom.event'), 'custom.event');
+});
+
+test('VS-7 ExpensesApprovalPolicies SSR renders editable and read-only views and evaluatePolicyGatePreview matches bands', async () => {
+  const noopApi = async () => ({ activePolicy: null, history: [] });
+  const editHtml = renderToStaticMarkup(
+    React.createElement(ExpensesApprovalPolicies, {
+      api: noopApi,
+      principal: { roles: ['treasurer'], capabilities: ['settings.manage', 'audit.read'] }
+    })
+  );
+  assert.match(editHtml, /Approval Policies &amp; Constitutional Thresholds/);
+  assert.match(editHtml, /Hard Governance Invariants/);
+  assert.doesNotMatch(editHtml, /Read-only governance view/);
+
+  const readOnlyHtml = renderToStaticMarkup(
+    React.createElement(ExpensesApprovalPolicies, {
+      api: noopApi,
+      principal: { roles: ['auditor'], capabilities: ['audit.read'] }
+    })
+  );
+  assert.match(readOnlyHtml, /Read-only governance view/);
+
+  const { evaluatePolicyGatePreview } = await import('./expenses-model.mjs');
+  const preview = evaluatePolicyGatePreview(75000, 'personal_reimbursement');
+  assert.equal(preview.matchedBand.id, 'band_3');
+  assert.equal(preview.requiresEcResolution, true);
+  assert.equal(preview.requiresDualPayment, true);
+});
+
+test('VS-8 ExpensesPendingApprovals SSR renders Office Bearer, Portfolio Manager, and read-only Auditor views cleanly', () => {
+  const noopApi = async () => ({ items: [], counts: {}, activePolicy: null });
+  const treasurerHtml = renderToStaticMarkup(
+    React.createElement(ExpensesPendingApprovals, {
+      api: noopApi,
+      principal: {
+        email: 'treasurer@mwa.test',
+        roles: ['treasurer'],
+        capabilities: [
+          'claims.read_all',
+          'claims.approve',
+          'governance.record_ec_evidence',
+          'audit.read'
+        ]
+      },
+      portfolios: [{ id: 'dept-events', name: 'Events & Programs' }]
+    })
+  );
+  assert.match(treasurerHtml, /Pending Approvals &amp; Constitutional Gate/);
+  assert.match(treasurerHtml, /Needs Review/);
+  assert.match(treasurerHtml, /Approved — Awaiting Gate/);
+  assert.match(treasurerHtml, /Payable \/ Ready/);
+  assert.doesNotMatch(treasurerHtml, /Read-only audit view/);
+
+  const auditorHtml = renderToStaticMarkup(
+    React.createElement(ExpensesPendingApprovals, {
+      api: noopApi,
+      principal: {
+        email: 'auditor@mwa.test',
+        roles: ['auditor'],
+        capabilities: ['claims.read_all', 'audit.read']
+      },
+      portfolios: [{ id: 'dept-events', name: 'Events & Programs' }]
+    })
+  );
+  assert.match(auditorHtml, /Read-only audit view/);
+
+  const audTabs = filterVisibleTabs({
+    roles: ['auditor'],
+    capabilities: ['claims.read_all', 'audit.read', 'reports.read_filtered']
+  });
+  const pendingTab = audTabs.find((t) => t.id === 'pending-approvals');
+  assert.ok(pendingTab);
+  assert.equal(pendingTab.live, true);
+
+  const volTabs = filterVisibleTabs({
+    roles: ['volunteer'],
+    capabilities: ['claims.submit', 'claims.read_own']
+  });
+  assert.ok(!volTabs.some((t) => t.id === 'pending-approvals'));
+
+  const expensesCss = readFileSync(path.join(root, 'website/expenses.css'), 'utf8');
+  assert.match(expensesCss, /\.expenses-table input\[type='checkbox'\]/);
+  assert.match(expensesCss, /\.expenses-bulk-bar/);
 });

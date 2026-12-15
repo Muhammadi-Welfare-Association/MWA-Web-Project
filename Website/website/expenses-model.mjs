@@ -105,10 +105,10 @@ export const WORKSPACE_TABS = Object.freeze([
     id: 'pending-approvals',
     label: 'Pending Approvals',
     liveInSlice: 'VS-8',
-    live: false,
+    live: true,
     summary:
       'Portfolio Manager reviews, Office Bearer approvals, two-step constitutional authorisation evidence, and anti-self-approval safeguards.',
-    requiredAnyCapabilities: ['claims.review_portfolio', 'claims.approve']
+    requiredAnyCapabilities: ['claims.review_portfolio', 'claims.approve', 'claims.read_all']
   },
   {
     id: 'payments',
@@ -291,8 +291,12 @@ export const CLAIM_STATUS_META = Object.freeze({
   returned_for_correction: { label: 'Returned for Correction', tone: 'suspended' },
   under_portfolio_review: { label: 'Portfolio Review', tone: 'uat' },
   pending_approval: { label: 'Pending Approval', tone: 'uat' },
-  approved: { label: 'Approved', tone: 'active' },
-  payable: { label: 'Payable', tone: 'active' },
+  approved: {
+    label: 'Approved — Awaiting Payability Gate',
+    shortLabel: 'Awaiting Gate',
+    tone: 'uat'
+  },
+  payable: { label: 'Payable', shortLabel: 'Payable', tone: 'active' },
   payment_initiated: { label: 'Payment Initiated', tone: 'active' },
   partially_paid: { label: 'Partially Paid', tone: 'uat' },
   paid: { label: 'Paid', tone: 'active' },
@@ -475,3 +479,179 @@ export function isCertificateStale(attachment, { settlementMode, totalAmountCent
     Number(decl.claimTotalAmountCents) !== Number(totalAmountCents)
   );
 }
+
+export const NOTIFICATION_DELIVERY_META = Object.freeze({
+  queued: { label: 'Queued', tone: 'uat' },
+  sent: { label: 'Sent', tone: 'active' },
+  action_required: { label: 'Action required', tone: 'suspended' },
+  suppressed: { label: 'Suppressed', tone: 'inactive' }
+});
+
+export const ACTIVITY_ACTION_LABELS = Object.freeze({
+  'claim.draft_created': 'Draft created',
+  'claim.draft_updated': 'Draft updated',
+  'claim.submitted': 'Claim submitted',
+  'claim.resubmitted': 'Claim resubmitted',
+  'claim.withdrawn': 'Claim withdrawn',
+  'claim.portfolio_endorsed': 'Portfolio endorsed for approval',
+  'claim.approval_recorded': 'Office Bearer approval recorded',
+  'claim.returned': 'Returned for correction',
+  'claim.rejected': 'Claim rejected',
+  'claim.approved': 'Claim approved',
+  'claim.constitutional_recorded': 'Constitutional evidence recorded',
+  'claim.promoted_to_payable': 'Promoted to Payable (Gate satisfied)',
+  'claim.payable_gated': 'Returned to Awaiting Payability Gate',
+  'claim.payee_status_synced': 'Payee verification synced',
+  'claim.paid': 'Claim paid',
+  'claim.no_receipt_certificate_generated': 'Certificate of Expense PDF generated',
+  'claim.constitutional_evidence_uploaded': 'Constitutional evidence document attached',
+  'attachment.uploaded': 'Receipt / document uploaded',
+  'attachment.constitutional_evidence_uploaded': 'Constitutional evidence stored in R2',
+  'attachment.certificate_generated': 'Certificate PDF stored',
+  'attachment.removed': 'Draft attachment removed',
+  'attachment.superseded': 'Attachment superseded (retained)',
+  'payee.updated': 'Payee bank details updated',
+  'payee.verified': 'Payee bank details verified',
+  'payee.rejected': 'Payee bank details rejected',
+  'access.updated': 'Expenses role updated',
+  'approvalPolicy.updated': 'Approval policy updated'
+});
+
+export function formatActivityActionLabel(action) {
+  if (!action) return 'Activity';
+  return ACTIVITY_ACTION_LABELS[action] || String(action);
+}
+
+export const DEFAULT_APPROVAL_POLICY_CLIENT = Object.freeze({
+  id: 'default-v1',
+  policyVersion: 1,
+  active: true,
+  twoOfficeBearerThresholdCents: 50000,
+  ecResolutionThresholdCents: 50000,
+  dualSignatoryThresholdCents: 20000,
+  bands: [
+    {
+      id: 'band_1',
+      label: 'Minor Operational (<= $100)',
+      minCents: 0,
+      maxCents: 10000,
+      initialApproversRequired: 1,
+      requiresTwoOfficeBearers: true,
+      requiresEcResolution: false,
+      requiresDualPaymentAuthority: false
+    },
+    {
+      id: 'band_2',
+      label: 'Standard Operational ($100.01 - $500)',
+      minCents: 10001,
+      maxCents: 50000,
+      initialApproversRequired: 1,
+      requiresTwoOfficeBearers: true,
+      requiresEcResolution: false,
+      requiresDualPaymentAuthority: true
+    },
+    {
+      id: 'band_3',
+      label: 'Executive Committee ($500.01 - $2,000)',
+      minCents: 50001,
+      maxCents: 200000,
+      initialApproversRequired: 1,
+      requiresTwoOfficeBearers: false,
+      requiresEcResolution: true,
+      requiresDualPaymentAuthority: true
+    },
+    {
+      id: 'band_4',
+      label: 'Major Expenditure (> $2,000)',
+      minCents: 200001,
+      maxCents: null,
+      initialApproversRequired: 1,
+      requiresTwoOfficeBearers: false,
+      requiresEcResolution: true,
+      requiresDualPaymentAuthority: true
+    }
+  ]
+});
+
+export function centsToDollarInput(cents) {
+  const n = Number(cents);
+  if (!Number.isFinite(n) || n < 0) return '0.00';
+  return (Math.round(n) / 100).toFixed(2);
+}
+
+export function evaluatePolicyGatePreview(
+  amountCents,
+  settlementMode = 'personal_reimbursement',
+  policy = DEFAULT_APPROVAL_POLICY_CLIENT
+) {
+  const safeAmount = Math.max(0, Math.round(Number(amountCents) || 0));
+  const bands =
+    Array.isArray(policy?.bands) && policy.bands.length
+      ? policy.bands
+      : DEFAULT_APPROVAL_POLICY_CLIENT.bands;
+  const matchedBand =
+    bands.find((b) => {
+      const min = Number(b.minCents ?? 0);
+      const max = b.maxCents === null || b.maxCents === undefined ? Infinity : Number(b.maxCents);
+      return safeAmount >= min && safeAmount <= max;
+    }) || bands[bands.length - 1];
+
+  const requiresPayout = settlementMode !== 'already_paid_acquittal';
+  const ecThreshold = Number(policy?.ecResolutionThresholdCents ?? 50000);
+  const twoObThreshold = Number(policy?.twoOfficeBearerThresholdCents ?? 50000);
+  const dualPayThreshold = Number(policy?.dualSignatoryThresholdCents ?? 20000);
+
+  const requiresEcResolution =
+    safeAmount > ecThreshold || Boolean(matchedBand?.requiresEcResolution);
+  const requiresDualPayment =
+    requiresPayout &&
+    (safeAmount > dualPayThreshold || Boolean(matchedBand?.requiresDualPaymentAuthority));
+
+  return {
+    policyVersion: Number(policy?.policyVersion ?? 1),
+    matchedBand,
+    requiresPayout,
+    requiresEcResolution,
+    requiresDualPayment,
+    twoOfficeBearerThresholdCents: twoObThreshold,
+    ecResolutionThresholdCents: ecThreshold,
+    dualSignatoryThresholdCents: dualPayThreshold
+  };
+}
+
+export const APPROVAL_DECISION_LABELS = Object.freeze({
+  portfolio_endorsed: 'Portfolio Endorsed',
+  approved: 'Office Bearer Approved',
+  returned: 'Returned for Correction',
+  rejected: 'Rejected',
+  constitutional_recorded: 'Constitutional Evidence Recorded',
+  voided: 'Voided'
+});
+
+export const APPROVAL_QUEUE_VIEWS = Object.freeze([
+  {
+    id: 'needs_review',
+    label: 'Needs Review',
+    countKey: 'needsReview',
+    emptyText: 'No submitted claims are currently awaiting Portfolio or Office Bearer review.'
+  },
+  {
+    id: 'awaiting_gate',
+    label: 'Approved — Awaiting Gate',
+    countKey: 'awaitingGate',
+    emptyText:
+      'No approved claims are blocked on Constitutional Evidence or Payee Bank Verification.'
+  },
+  {
+    id: 'payable',
+    label: 'Payable / Ready',
+    countKey: 'payable',
+    emptyText: 'No claims are currently in Payable status.'
+  },
+  {
+    id: 'all',
+    label: 'All Claims',
+    countKey: 'all',
+    emptyText: 'No submitted or processed claims are visible for your role scope.'
+  }
+]);
