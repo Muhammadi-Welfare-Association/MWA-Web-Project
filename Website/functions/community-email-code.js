@@ -180,11 +180,7 @@ async function confirm(db, auth, who, v, { now = Date.now(), enabled = flag(), k
     ref = challengeRef(db, who.uid),
     user = await auth.getUser(who.uid);
   if (user.disabled) M.fail(403, 'Sign in again.');
-  const protectedEmail =
-    email === 'admin@muhammadiwelfare.org.au' ||
-    (await db.doc('adminAllowlist/' + email).get()).exists;
   if (kind === 'sign-up') {
-    if (protectedEmail) M.fail(409, 'Use Continue with Google for this email.');
     if (M.email(user.email) !== email) M.fail(409, 'Your email changed. Ask for a new code.');
     await auth.updateUser(who.uid, { emailVerified: true });
     await db.runTransaction(async (tx) => {
@@ -210,11 +206,7 @@ async function confirm(db, auth, who, v, { now = Date.now(), enabled = flag(), k
     );
   };
   const link = (await db.doc('_communityAccountLinks/' + who.uid).get()).data();
-  if (
-    protectedEmail ||
-    (other && other.uid !== who.uid) ||
-    (await conflict({ get: (r) => r.get() }, link?.personId))
-  )
+  if ((other && other.uid !== who.uid) || (await conflict({ get: (r) => r.get() }, link?.personId)))
     return queueReview(db, who, email, now);
   await auth.updateUser(who.uid, { email, emailVerified: true });
   await db.runTransaction(async (tx) => {

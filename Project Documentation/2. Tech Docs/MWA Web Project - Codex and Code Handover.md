@@ -394,6 +394,12 @@
   - **Checks:** root `npm test` 0 fail (Website 142, Website functions 373); lint 0 errors; format clean; build exit 0; account emulator suites pass after one test fixture was corrected. Full emulator suite was still running when this was written; see the PR. Local browser check with stubbed sign-in: email, mobile and Google paths, wrong code, skip, header at 1280px and in the phone menu. Real Google, SMS and Gmail delivery were not tested.
   - **Before deploying:** functions and Hosting together; set `MWA_COMMUNITY_EMAIL_CODE_ENABLED` and `VITE_MWA_EMAIL_CODE_ENABLED` only in an approved window. The both-contacts rule applies as soon as it is deployed, so applicants need the mobile and email steps switched on. Merge the latest `main` first (`f564abf`, Expenses #206, arrived during this work).
 - **15 Dec — Issue #204 created: invite about 250 existing members to My MWA and let them reclaim their membership.** Planning only. Decided: instant reclaim needs verified email, verified mobile and name to match one record; a different name goes to the Secretary. No members imported or emailed.
+- **15 Dec — User correction on #198: Admin sign-in is separate and finished; do not redo it. An admin email used in My MWA is an ordinary user.**
+  - **Rule:** Admin opens only through Google with an email registered in Admin Team. No phone login for admins.
+  - **Changed:** removed the admin-email refusals from `community-email-code.js` and `community-password.js`, and the admin lookup from `my-mwa-api.js` / `my-mwa-model.js`. No Admin sign-in or rules file changed. This replaces the earlier note's implication that admin emails must use Google in My MWA.
+  - **Kept:** an admin's sign-in email cannot be changed from My MWA, and account merges still exclude admin accounts, because both would alter the shared sign-in record.
+  - **Checked:** live `calendarSettings/auth.passwordLoginDisabled` is `true` (read only). New tests confirm My MWA password, custom, SMS and other-Google sessions are refused by Admin, while the registered Google session works. Root `npm test` 0 fail (Website functions 374), lint 0 errors, format clean. The earlier full emulator run was stopped because the code changed; it is being rerun on PR #207.
+  - **#204:** the user confirmed a person can still submit a claim when details do not match or after a rejection. Recorded in the issue.
 
 ### Audit publication and main-history reconciliation — 14 December 2026
 

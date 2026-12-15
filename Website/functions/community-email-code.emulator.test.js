@@ -120,16 +120,19 @@ test(
       );
       await assert.rejects(C.confirm(db, auth, failedWho, { code: lost }, options()), bad(400));
 
-      // An administrator address is refused after its code, in favour of Google.
+      // An admin's email is verified like any other; their admin record is not touched.
       const adminMail = mail('officer'),
         adminWho = {
           uid: await user({ email: adminMail, password: 'synthetic-bootstrap-4' }),
           pendingEmail: adminMail
-        };
-      await db.doc('adminAllowlist/' + adminMail).set({ uid: 'officer' });
+        },
+        grant = { uid: 'officer', modules: ['membership-admin'] };
+      await db.doc('adminAllowlist/' + adminMail).set(grant);
       await C.send(db, adminWho, {}, options({ network: tag + '-2' }));
-      await assert.rejects(C.confirm(db, auth, adminWho, { code: code() }, options()), bad(409));
-      assert.equal((await auth.getUser(adminWho.uid)).emailVerified, false);
+      await C.confirm(db, auth, adminWho, { code: code() }, options());
+      assert.equal((await auth.getUser(adminWho.uid)).emailVerified, true);
+      assert.deepEqual((await db.doc('adminAllowlist/' + adminMail).get()).data(), grant);
+      assert.equal((await db.doc('users/' + adminWho.uid).get()).exists, false);
 
       // Mobile-first account adds its first email; person and mobile are retained.
       const account = await mobileAccount('Mobile'),

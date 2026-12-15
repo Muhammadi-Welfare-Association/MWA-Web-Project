@@ -99,12 +99,6 @@ async function handle(
         '/mobile-password'
       ].includes(path)
     });
-    if (token.firebase?.sign_in_provider === 'google.com')
-      who.personalAdminGoogle = !!(await require('./moduleAccess').resolveAdmin(
-        db,
-        token.uid,
-        token
-      ));
     await Store.limit(db, who.uid);
     if (path === '/mobile-password' && req.method === 'POST')
       return res.json(

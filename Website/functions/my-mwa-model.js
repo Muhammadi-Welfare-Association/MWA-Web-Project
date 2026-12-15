@@ -50,11 +50,7 @@ function identity(token, user, { recent = false, now = Date.now() } = {}) {
 }
 /** SMS or an emailed link alone never opens an account; a password or Google sign-in does. */
 function accountAuthenticated(who) {
-  return (
-    who?.passwordAuthenticated === true ||
-    who?.googleAuthenticated === true ||
-    who?.personalAdminGoogle === true
-  );
+  return who?.passwordAuthenticated === true || who?.googleAuthenticated === true;
 }
 /** A new email sign-up may only prove its own address; everyone else needs a recent sign-in. */
 function emailCodeIdentity(token, user, options = {}) {

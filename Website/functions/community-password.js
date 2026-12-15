@@ -61,21 +61,8 @@ async function login(
   } catch {
     target = null;
   }
-  if (target) {
-    const [profile, grant] = await Promise.all([
-      db.doc('users/' + target.uid).get(),
-      target.email
-        ? db.doc('adminAllowlist/' + M.email(target.email)).get()
-        : Promise.resolve({ exists: false })
-    ]);
-    if (
-      target.disabled ||
-      profile.data()?.role === 'admin' ||
-      grant.exists ||
-      M.email(target.email) === 'admin@muhammadiwelfare.org.au'
-    )
-      target = null;
-  }
+  // An admin's email is an ordinary account here: the token below is refused by every Admin check.
+  if (target?.disabled) target = null;
   // Unknown identities make the same provider request and get the same public error.
   const loginEmail = target?.email || `${randomUUID()}@unavailable.invalid`;
   const emulator = process.env.FIREBASE_AUTH_EMULATOR_HOST;
