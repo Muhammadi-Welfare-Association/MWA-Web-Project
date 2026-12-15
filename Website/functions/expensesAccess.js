@@ -1,13 +1,15 @@
-// Server-side Expenses access registry & principal resolution (#67).
+// Server-side Expenses access registry & principal resolution (#67 / #68).
 // Reads/writes the unified UAT-namespaced Expenses access collection
 // (`_expensesUat_access/{email}` -> `expenseAccess/{email}` at cutover)
 // and enforces #55 sessionAllowed guardrails, Google-only volunteer auth,
-// sticky-UID reset on re-activation, and immutable financeAudit logging.
+// sticky-UID reset on re-activation, and canonical immutable financeAudit logging.
 
+const { FieldValue } = require('firebase-admin/firestore');
 const { normalizeEmail, sessionAllowed } = require('./adminAccess');
 const { resolveAdmin } = require('./moduleAccess');
 const { expensesCollection, expensesEnvironment } = require('./expensesNamespace');
 const { buildPrincipal, canPerform, validateRoleAssignment } = require('./expensesRbac');
+const { writeFinanceAuditInTx } = require('./expensesAudit');
 
 function httpError(status, message, code) {
   const err = new Error(message);
@@ -46,8 +48,9 @@ async function resolveExpensesPrincipal(db, uid, token, options = {}) {
     if (data.status === 'active') {
       if (data.uid && data.uid !== uid) return { __identityMismatch: true };
       if (!data.uid) {
-        tx.update(ref, { uid, boundAt: new Date().toISOString() });
-        return { ...data, uid };
+        const boundAt = FieldValue.serverTimestamp();
+        tx.update(ref, { uid, boundAt });
+        return { ...data, uid, boundAt };
       }
     }
     return data;
@@ -78,6 +81,7 @@ async function upsertExpensesAccess(
     roles = [],
     portfolioIds = [],
     expectedRevision = null,
+    idempotencyKey = null,
     note = '',
     env = process.env
   }
@@ -98,14 +102,12 @@ async function upsertExpensesAccess(
   const cleanName = typeof displayName === 'string' ? displayName.trim().slice(0, 120) : '';
   const cleanNote = typeof note === 'string' ? note.trim().slice(0, 300) : '';
   const accessCol = expensesCollection('access', env);
-  const auditCol = expensesCollection('financeAudit', env);
   const ref = db.doc(`${accessCol}/${normalized.email}`);
-  const now = new Date().toISOString();
 
   return db.runTransaction(async (tx) => {
     const snap = await tx.get(ref);
     const before = snap.exists ? snap.data() : null;
-    const currentRev = before?.revision || 0;
+    const currentRev = Number(before?.revision ?? before?.version ?? 0);
     if (expectedRevision !== null && expectedRevision !== currentRev) {
       throw httpError(
         409,
@@ -119,6 +121,7 @@ async function upsertExpensesAccess(
     // so a recreated volunteer account can re-bind cleanly on next Google sign-in (#55/#67).
     const reactivating = before && before.status !== 'active' && normalized.status === 'active';
     const nextUid = reactivating ? null : before?.uid || null;
+    const serverNow = FieldValue.serverTimestamp();
 
     const record = {
       email: normalized.email,
@@ -129,38 +132,47 @@ async function upsertExpensesAccess(
       roles: normalized.roles,
       portfolioIds: normalized.portfolioIds,
       revision: nextRevision,
-      createdAt: before?.createdAt || now,
+      version: nextRevision,
+      createdAt: before?.createdAt || serverNow,
       createdBy: before?.createdBy || actor.email,
-      updatedAt: now,
+      updatedAt: serverNow,
       updatedBy: actor.email
     };
 
     tx.set(ref, record);
-    tx.set(db.collection(auditCol).doc(), {
-      entityType: 'expenseAccess',
-      entityId: normalized.email,
-      action: before ? 'access.updated' : 'access.created',
-      actorUid: actor.uid,
-      actorEmail: actor.email,
-      timestamp: now,
-      note: cleanNote,
-      before: before
-        ? {
-            status: before.status,
-            claimantEligible: before.claimantEligible,
-            roles: before.roles || [],
-            portfolioIds: before.portfolioIds || [],
-            revision: currentRev
-          }
-        : null,
-      after: {
-        status: record.status,
-        claimantEligible: record.claimantEligible,
-        roles: record.roles,
-        portfolioIds: record.portfolioIds,
-        revision: nextRevision
-      }
-    });
+    writeFinanceAuditInTx(
+      tx,
+      db,
+      {
+        entityType: 'expenseAccess',
+        entityId: normalized.email,
+        entityVersion: nextRevision,
+        action: before ? 'access.updated' : 'access.created',
+        actor,
+        idempotencyKey,
+        note: cleanNote,
+        before: before
+          ? {
+              status: before.status,
+              claimantEligible: before.claimantEligible,
+              roles: before.roles || [],
+              portfolioIds: before.portfolioIds || [],
+              revision: currentRev,
+              version: currentRev
+            }
+          : null,
+        after: {
+          status: record.status,
+          claimantEligible: record.claimantEligible,
+          roles: record.roles,
+          portfolioIds: record.portfolioIds,
+          revision: nextRevision,
+          version: nextRevision
+        },
+        timestamp: serverNow
+      },
+      env
+    );
 
     return record;
   });

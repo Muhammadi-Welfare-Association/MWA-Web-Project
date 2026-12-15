@@ -1,9 +1,12 @@
+import { appCheckHeaders } from './app-check-headers.js';
+const NIAZ_PUBLIC_POSTS = new Set(['/eoi', '/eoi-edit', '/consent', '/preferences', '/withdraw']);
 import { auth } from '@calendar/firebase/firebase.js';
 export async function niazApi(path, body, verification) {
   const user = auth.currentUser;
   const headers = { 'Content-Type': 'application/json' };
   if (user) headers.Authorization = 'Bearer ' + (await user.getIdToken());
   if (verification && !body) headers['X-Niaz-Verification'] = JSON.stringify(verification);
+  if (body && NIAZ_PUBLIC_POSTS.has(path)) Object.assign(headers, await appCheckHeaders());
   if (auth.currentUser?.uid !== user?.uid)
     throw Error('Your session changed. Refresh Niaz before continuing.');
   let response;

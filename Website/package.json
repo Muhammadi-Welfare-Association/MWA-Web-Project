@@ -11,9 +11,9 @@
     "dev": "vite",
     "build": "node build.mjs",
     "preview": "vite preview",
-    "test": "node --test --test-concurrency=1 calendar-entry.test.mjs text-size.test.mjs \"shared/*.test.js\" \"website/*.test.mjs\"",
+    "test": "node --test --test-concurrency=1 build-env-guard.test.mjs calendar-entry.test.mjs text-size.test.mjs \"shared/*.test.js\" \"website/*.test.mjs\"",
     "test:admin-team": "node --test website/admin-team-render.test.mjs",
-    "lint": "node --check build.mjs && node --check sync-ai-calendar.mjs && node --check text-size-css.mjs && node --check shared/appearance.js && node --check shared/palettes.js && node --check shared/module-access.js",
+    "lint": "node --check build.mjs && node --check build-env-guard.mjs && node --check sync-ai-calendar.mjs && node --check text-size-css.mjs && node --check shared/appearance.js && node --check shared/palettes.js && node --check shared/module-access.js",
     "deploy": "node ../scripts/setup-env.mjs --env=prod --skip-install && npm run build && firebase deploy --only hosting:website,hosting:calendar --project project-7a4fb531-414f-4ade-88e"
   },
   "dependencies": {

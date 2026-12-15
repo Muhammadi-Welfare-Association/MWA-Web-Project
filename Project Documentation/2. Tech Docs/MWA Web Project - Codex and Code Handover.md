@@ -1275,6 +1275,99 @@ Issue123 final review/access checkpoint: safeguardf19ce4e and verified main-inte
 
 The entries below, from the Issue `#54` entry (“Calendar updateBooking Canonical Validation …”) down to `## Security and architectural audit — 6 December 2026`, were copied word for word from the previous `MWA Web Project - Codex and Copilot Handover.md` when that file was retired under Issue `#145`. They describe work recorded on `main` that the Codex workspace copy of this handover did not yet include. Historical references to Copilot, to the old handover filename and to past branches/PRs are kept as written because they are factual records of that time.
 
+## Migrated Open Expenses & P3 RBAC Backlog (`#69`–`#96` -> `#166`–`#193`) to Visible Org-Owner Account (Issue #194 / Master Epic #166) — 15 December 2026 (09:49 AEDT)
+
+User-approved after a `/grill-me` check confirming `dev-mwasyd` remains shadow-flagged by GitHub (`GET /users/dev-mwasyd` -> `404`), which hid all `dev-mwasyd`-authored issues (`#67`–`#96`) from `abulhasanlakhani` in GitHub Web and the GitHub Mobile App. Migrated all 28 open issues (`#69`–`#96`) to visible org-owner account `abulhasanlakhani` (`#166`–`#193`) with updated Epic/task cross-links, cleared milestones + added `duplicate` + closed the legacy `dev-mwasyd` `#69`–`#96` copies as `not_planned` so Milestone `#2`–`#6` progress counts remain uninflated, and updated local architecture documentation and this handover.
+
+- **Canonical Visible GitHub Issue Mapping (`abulhasanlakhani`):**
+  - **Master Umbrella Epic:** **`#166`** *(supersedes `#95`, Milestone `#4`)*
+  - **Phase Epics (`M1`..`M6`):** **`#167`** *(supersedes `#89`)*, **`#168`** *(supersedes `#90`)*, **`#169`** *(supersedes `#91`)*, **`#170`** *(supersedes `#92`)*, **`#171`** *(supersedes `#93`)*, **`#172`** *(supersedes `#94`)*
+  - **P3 Platform-Wide RBAC Epic:** **`#173`** *(supersedes `#96`, Milestone `#6`)*
+  - **Milestone `#2` (`v0.1` Vertical Slices `VS-1`..`VS-6`):** **`#174`** (`VS-1`, was `#69`), **`#175`** (`VS-2`, was `#70`), **`#176`** (`VS-3`, was `#71`), **`#177`** (`VS-4`, was `#72`), **`#178`** (`VS-5`, was `#73`), **`#179`** (`VS-6`, was `#74`) — *(following completed PR `#152` / legacy `#67` and PR `#158` / legacy `#68`)*
+  - **Milestone `#3` (`v0.2` Vertical Slices `VS-7`..`VS-14`):** **`#180`** (`VS-7`, was `#75`), **`#181`** (`VS-8`, was `#76`), **`#182`** (`VS-9`, was `#77`), **`#183`** (`VS-10`, was `#78`), **`#184`** (`VS-11`, was `#79`), **`#185`** (`VS-12`, was `#80`), **`#186`** (`VS-13`, was `#81`), **`#187`** (`VS-14`, was `#82`)
+  - **Milestone `#4` (`v1.0` Vertical Slices `VS-15`..`VS-20`):** **`#188`** (`VS-15`, was `#83`), **`#189`** (`VS-16`, was `#84`), **`#190`** (`VS-17`, was `#85`), **`#191`** (`VS-18`, was `#86`), **`#192`** (`VS-19`, was `#87`), **`#193`** (`VS-20`, was `#88`)
+- **Verification:**
+  - `gh issue list --label "area:finance" --state open` as `abulhasanlakhani`: **27 visible open issues** (`#166`–`#172` + `#174`–`#193`), plus visible `#173` in Milestone `#6`.
+  - Milestone progress counts verified clean: Milestone `#2` (`8` open / `5` closed), Milestone `#3` (`10` open / `0` closed), Milestone `#4` (`9` open / `0` closed).
+- **Affected files:**
+  - `Project Documentation/3. Modules/Expenses Management/Expenses Management - Architecture and Delivery Plan.md` (local untracked module spec) & `Project Documentation/2. Tech Docs/MWA Web Project - Codex and Copilot Handover.md`: Updated to canonical visible issue IDs `#166`–`#193`.
+- **Git & Deployment status:** Opening docs PR on `docs/migrate-expenses-issues-visibility` (`Closes #194`, `Part of #166`, Milestone `#2`) and squash-merging into `main` once all 5 CI/CodeQL checks pass green; **zero live Firebase deployments executed**.
+- **Next step:** Start **Issue `#174` (`[P0][Expenses VS-1]` UAT Expenses Shell, isolated `expensesApi` scaffold & live `Settings -> Roles & Volunteer Claimants` UI, supersedes `#69`)** under Milestone `#2` / Epic `#167` via `/grill-me`.
+
+## App Check Monitor-Mode Rollout & Khadim Build-Flag Guard (Issue #58) — 15 December 2026 (AEDT)
+
+Branch `feature/58-appcheck-rollout-env` → PR into `main`. Plan agreed with the user and recorded on #58. Also fixes why MWA Khadim disappeared from the prelaunch site.
+
+- **Root cause of Khadim disappearing:** `scripts/setup-env.mjs` `buildEnvFileContent` wrote only the 9 required Firebase keys, dropping `VITE_MWA_AI_ENABLED`.
+  - `setup-env` now preserves every optional `VITE_` flag, even with `--force`. Values from the process environment override; unsafe values are skipped. It warns if the Khadim flag is absent.
+  - The flag is documented in `Website/.env.example`.
+  - New `Website/build-env-guard.mjs` (called from `build.mjs`) fails a build for the real project unless the flag is explicitly `true` or `false`; `demo-mwa` CI builds warn.
+  - `calendar.vite.config.js` now reads the Website env folder, so there is one canonical env folder.
+- **App Check, server side:**
+  - `Website/functions/app-check-gate.js` checks enquiry submit, registration submit, the public Niaz POSTs (`eoi`, `eoi-edit`, `consent`, `preferences`, `withdraw`) and donation checkout.
+  - `Centralised Calendar/functions/appCheckGate.js` checks `getPublicEvents`, `checkSlotConflicts` and `getVenueAvailability`.
+  - Settings: `MWA_APPCHECK_{ENQUIRIES,REGISTRATIONS,NIAZ,DONATIONS,CALENDAR_PUBLIC}_MODE` = `off` / `monitor` (default) / `enforce`.
+  - Logs carry only the area, endpoint, mode and outcome. `icalFeed` is deliberately exempt.
+- **App Check, browser side:**
+  - `Website/website/app-check-headers.js` fetches a token lazily at submit time from the shared App Check instance now exported by `Centralised Calendar/src/firebase/firebase.js`. It waits at most 4 s and fails open.
+  - Used by the contact form, the registration submit, the Niaz public POSTs, the donation checkout and Khadim's enquiry and donation flows.
+- **Documentation:** a `Website/README.md` section on the env setup and the rollout settings.
+- **Checks run:**
+  - Root `npm test`: scripts 12, Website 106, Calendar 100, Website functions 247, Calendar functions 203; all pass, 0 fail.
+  - Emulator suites: Calendar 44/44, Website 33/33.
+  - Prettier clean; ESLint 0 errors.
+  - `npm run build` exit 0, and the bundle still contains `mwaAiChat`. A build with `VITE_MWA_AI_ENABLED` blank stopped with the guard error (exit 1).
+  - Not verified: a real reCAPTCHA token from the hosted site, because nothing is deployed.
+- **Git status:** the user accepted the merge of PR #165 on 15 Dec. `main` (handover conflict only, both entries kept) was merged into the branch, and the PR is squash-merged into `main` once CI is green again; the branch is then deleted.
+- **Not deployed.** Next steps after review:
+  - with approval, deploy the functions (monitor is the default, so no env change is needed) and Hosting to prelaunch;
+  - read the `app-check` logs;
+  - then switch each area to `enforce` with separate approval.
+
+## Expenses Roadmap Reorganised into 20 Stakeholder-Visible `API + UI` Thin Vertical Slices (Issue #159 / Master Epic #95) — 15 December 2026 (05:32 AEDT)
+
+User-approved after a `/grill-me` alignment session on branch `docs/expenses-vertical-slices-roadmap` (from synced `main` `e56f9c9`, Milestone `#2` — `1 · Expenses v0.1 — Foundation, RBAC & Claimant Evidence (UAT)`). Reorganised all 20 remaining Expenses Management issues (`#69`–`#88`) and Phase/Master Epics (`#89`–`#95`) in-place from backend-first horizontal layers into **20 `API + UI` thin vertical slices (`VS-1`..`VS-20`)** so stakeholders see visible UI progress after every single PR while preserving 100% of Brief v2.2 scope and UAT isolation (`_expensesUat_*` + `MWA · UAT TEST ENVIRONMENT` banner).
+
+- **Key Roadmap Decisions (`#159`):**
+  - Pulled the UAT-badged Treasurer Expenses Shell (`/admin-login?module=expenses` clickable with `UAT Preview` badge from `TreasurerDashboard.jsx` for `expenses`-authorised admins, keeping `adminModules.json` `"expenses": { "live": false }` protected on public surfaces), isolated `expensesApi` scaffold, and live `Settings -> Roles & Volunteer Claimants` UI forward into **`#69` (`VS-1`)** (previously parked at `#87` at the end of `v1.0`).
+  - Re-scoped `#69`–`#88` 1-to-1 in-place on GitHub (adding `area:website` + `area:design-system` alongside `area:functions`) and synced Epics `#89`–`#95` (with `#67` and `#68` checked off):
+    - **Milestone `#2` (`v0.1`):** `#69` (`VS-1` UAT Shell + `expensesApi` + Roles/Claimants `Settings` UI), `#70` (`VS-2` AES-256-GCM `_expensePayeeVault` + Claimant Bank Form & Officer Verification UI), `#71` (`VS-3` 3-mode Claim API + `New Expense`/`My Expenses`/Timeline/`Overview` KPIs UI), `#72` (`VS-4` R2 `expensesDocumentsApi` + Receipt Upload/Camera/HEIC UI), `#73` (`VS-5` 3-variant Declaration UI + Vector Certificate PDF), `#74` (`VS-6` `_expenseOutbox` Worker + Claim Activity UI).
+    - **Milestone `#3` (`v0.2`):** `#75` (`VS-7` Approval Policy `Settings` UI + Two-Step Gate Engine), `#76` (`VS-8` `Pending Approvals` UI + Constitutional Evidence), `#77` (`VS-9` Restricted Vector Bank Transfer Statement PDF + Post-Approval Modal), `#78` (`VS-10` `Payments` UI + Multi-Claim Allocations), `#79` (`VS-11` `Bank Reconciliation` CBA CSV/XLSX Upload Wizard & Register UI), `#80` (`VS-12` Auto-Matching & Suggested/Unmatched Queues UI), `#81` (`VS-13` Partial/Grouped/Split Allocations & Reversals UI), `#82` (`VS-14` Monthly Reminder Worker + Reconciliation Health Banner UI).
+    - **Milestone `#4` (`v1.0`):** `#83` (`VS-15` `Suppliers` UI + ABN & Duplicate-Invoice Checks), `#84` (`VS-16` `Purchase Requests` & 3-Level `Budgets` UI), `#85` (`VS-17` `Reports` UI + Vector PDF & OBA CSV/XLSX Export), `#86` (`VS-18` `Backups` UI + Streaming R2 ZIP/`manifest.csv`), `#87` (`VS-19` Calendar `<EventExpensesSummary>` Rollups & `eventMergeService` Re-linking), `#88` (`VS-20` Brief §10 Acceptance Suite, Guides & Authorised Cutover).
+- **Affected files:**
+  - `Project Documentation/3. Modules/Expenses Management/Expenses Management - Architecture and Delivery Plan.md`: Updated roadmap matrix and decisions to the 20 `API + UI` vertical slices (`VS-1`..`VS-20`).
+  - `Project Documentation/2. Tech Docs/MWA Web Project - Codex and Copilot Handover.md`: Recorded `#159` restructuring and updated `#68` merge SHA (`e56f9c9` via PR `#158`).
+- **Git & Deployment status:** All 5 GitHub Actions & CodeQL checks passed green on PR `#160`; squash-merged into `main` as `f60ba1f` (closing `#159`) and cleaned up `docs/expenses-vertical-slices-roadmap`; **zero live Firebase deployments executed**.
+- **Next step:** Start **Issue `#69` (`[P0][Expenses VS-1]` UAT Expenses Shell, isolated `expensesApi` scaffold & live `Settings -> Roles & Volunteer Claimants` UI)** under Milestone `#2` / Epic `#89` via `/grill-me`.
+
+## Canonical Expenses Firestore Schema, Composite Indexes, UAT Namespace Router, `firestore.rules` & `financeAudit` (Issue #68 / Epic #89 / Master Epic #95) — 15 December 2026 (02:55 AEDT)
+
+User-approved after a 4-decision `/grill-me` session on branch `feature/68-expenses-firestore-schema-rules-audit` (from synced `main` `f5a3663`, Milestone `#2` — `1 · Expenses v0.1 — Foundation, RBAC & Claimant Evidence (UAT)`). Decisions: register all 21 Expenses & bank logical collections as flat UAT-namespaced top-level collections (`_expensesUat_<key>` -> `PRODUCTION_COLLECTIONS[key]`, preventing Firestore `collectionGroup` UAT/production collisions); enforce `allow read, write: if false;` across all 42 UAT + production Expenses/bank collections in `Centralised Calendar/firestore.rules` (authored via `firestore-rules-author`) and enforce/test own-claim, assigned-portfolio, office-bearer/auditor, and Super Admin SoD read scoping in server-side repository helpers (`canReadExpenseRecord`, `getScopedExpense`, `listScopedExpenses`); enforce pure string-based AUD integer-cents math (zero float multiplication), `FieldValue.serverTimestamp()` server timestamps, `version` optimistic concurrency (`409 version-conflict` aborting with zero partial writes while winning transactions write deterministic `financeAudit` entries), SHA-256-hashed `_expenseIdempotency` replay/mismatch protection with 30-day `expiresAt` TTL, hard blocks on destructive deletes of submitted records (void/reversal + 7-year ACNC/NSW AU FY `retentionUntil` only), and unify `expensesAccess.js` onto the shared `financeAudit` writer; define symmetrical composite indexes + `_expenseIdempotency.expiresAt` TTL `fieldOverrides` for both `_expensesUat_*` and production collections in `Centralised Calendar/firestore.indexes.json`, open PR under `abulhasanlakhani` (`Closes #68`, Milestone `#2`, `#68`'s 5 labels), squash-merge into `main` once all 5 CI/CodeQL checks pass, and hold all live Firebase deployments.
+
+- **Affected files:**
+  - `Website/functions/expensesNamespace.js`: Expanded UAT/production router to all 21 flat logical collections (`access`, `expenses`, `lineItems`, `attachments`, `approvalPolicies`, `approvalActions`, `purchaseRequests`, `suppliers`, `payeeVault`, `payments`, `paymentAllocations`, `bankImports`, `bankTransactions`, `reconciliationAllocations`, `budgets`, `budgetAllocations`, `financeAudit`, `settings`, `exportJobs`, `outbox`, `idempotency`), exporting `COLLECTION_KEYS`, `UAT_COLLECTIONS`, `PRODUCTION_COLLECTIONS`, `ALL_EXPENSES_COLLECTION_NAMES` (`42` total), and `expensesCollections()`.
+  - `Website/functions/expensesMoney.js`: Added pure integer-cents AUD primitives (`assertAudCents`, lossless regex `parseAudToCents`, integer `formatAudCents`, `sumAudCents`, `assertBalancedCents`) with zero floating-point multiplication.
+  - `Website/functions/expensesSchema.js`: Added canonical `SCHEMA_VERSION = 1` domain validators across all `#68` collections, AU financial year (`1 Jul – 30 Jun`, `Australia/Sydney`) + 7-year statutory `retentionUntil` calculators, balanced line-item assertions, dual-control `_expensePayeeVault` verification guardrails, and recursive `assertNoPlaintextBankSecrets()` checks.
+  - `Website/functions/expensesAudit.js`: Added secret-scrubbing `buildFinanceAuditEntry` / `writeFinanceAuditInTx`, transactional `runFinancialMutation` (enforcing `version` `409 version-conflict`, SHA-256 `_expenseIdempotency` replay / `409 idempotency-payload-mismatch`, `FieldValue.serverTimestamp()`, and 30-day TTL `expiresAt`), `assertNonDestructiveDeleteAllowed` / `deleteDraftRecord`, and RBAC-scoped read helpers (`canReadExpenseRecord`, `getScopedExpense`, `listScopedExpenses`).
+  - `Website/functions/expensesAccess.js`: Unified access registry mutations onto `writeFinanceAuditInTx` and `FieldValue.serverTimestamp()` while preserving `revision`/`version` compatibility with `#67`.
+  - `Centralised Calendar/firestore.rules` (authored via `firestore-rules-author`): Added explicit server-only `allow read, write: if false;` rules across all 42 UAT & production Expenses and bank collections.
+  - `Centralised Calendar/firestore.indexes.json`: Added 48 symmetrical UAT + production composite indexes (`84` total) and 2 `_expenseIdempotency.expiresAt` TTL `fieldOverrides` (`7` total).
+  - `Website/functions/expensesSchema.test.js`, `Website/functions/expensesSchema.emulator.test.js`, `Website/functions/package.json`, & `Centralised Calendar/functions/rules.emulator.test.js`: Added unit and live Firestore Emulator security-rules & concurrency/idempotency test suites.
+- **Verification:**
+  - `npm run format:check`: passed (`All matched files use Prettier code style!`).
+  - `npm run lint` (`eslint .`): **0 errors** (`121` non-blocking legacy warnings).
+  - `npm run lint:syntax`: passed (`0` errors).
+  - `npm --prefix Website/functions test`: **274 tests, 244 passed, 0 failed** (`30` emulator-only skipped in unit mode).
+  - `npm --prefix "Centralised Calendar/functions" test`: **235 tests, 201 passed, 0 failed** (`34` emulator-only skipped in unit mode).
+  - Local Firestore Emulator suites (`FIRESTORE_EMULATOR_HOST=127.0.0.1:8080`):
+    - `node --test "Centralised Calendar/functions/rules.emulator.test.js"`: **9 tests, 9 passed, 0 failed** (verifying all 42 UAT + production collections reject direct client `get`, `list`, `set`, and `delete` across guest, volunteer, cross-claimant, finance admin, and Super Admin).
+    - `node --test "Website/functions/expensesSchema.emulator.test.js"`: **1 test, 1 passed, 0 failed** (verifying atomic creation, `FieldValue.serverTimestamp()`, concurrent `409 version-conflict`, deterministic `financeAudit`, non-destructive delete block + voiding, and RBAC-scoped reads).
+  - `npm --prefix Website test`: **103 tests, 101 passed, 0 failed** (`2` emulator-only skipped, incl. Admin Team owner/read-only & `ExpensesEntry`/`AdminEntry` SSR render checks).
+  - `npm --prefix "Centralised Calendar" test`: **100 tests, 100 passed, 0 failed** (incl. Admin Team owner/read-only render check).
+  - `npm --prefix Website run build`: passed (`index-C4QS_QE2.js` `65.79 kB` / `22.80 kB` gzip; embedded Calendar `index-B1-OGlSK.js` `200.82 kB` / `61.47 kB` gzip; `adminModules.json` `"expenses": { "live": false }` preserved).
+- **Git & Deployment status:** All 5 GitHub Actions & CodeQL checks passed green on PR `#158` (`Frontend Unit & SSR Render Tests` 31s, `Hygiene & Production Build` 42s, `CodeQL (JavaScript)` 1m11s, `CodeQL` 6s, `Cloud Functions & Firestore Emulator Tests` 1m24s). PR `#158` (with `#68`'s 5 labels & Milestone `#2`) squash-merged into `main` as `e56f9c9` (auto-closing `#68` and checked off on Epic `#89`), remote and local `feature/68-expenses-firestore-schema-rules-audit` deleted, and local checkout synced to `main` (`e56f9c9`). **Zero live Firebase deployments executed** (held per user decision).
+- **Next step:** Proceed to **Issue `#69`** (`[P0][Expenses E1-3]` AES-256-GCM encrypted payee bank vault `_expensePayeeVault` & dual-control verification workflow) under Milestone `#2` / Epic `#89` via `/grill-me`.
+
 ## Opt-In Local Firebase Emulator Dev Mode & Seeded Test Personas (Issue #153) — 14 December 2026 (18:05 AEDT)
 
 User-approved after a 3-decision `/grill-me` session on branch `chore/local-firebase-emulator-dev-mode` (from synced `main` `83bdf94`, Milestone `#5` — `4 · Queued Next (P1) — Security Hardening & Core UX/CLS`). Enables interactive local browser sign-in on `/admin-login` and `/expenses/` without adding `localhost` to production Firebase Auth Authorized domains or deploying to live Firebase.

@@ -1,6 +1,7 @@
 const { resolveAdmin } = require('./moduleAccess');
 const { randomBytes } = require('node:crypto');
 const C = require('./enquiries-core');
+const { requireAppCheck } = require('./app-check-gate');
 const G = require('./enquiries-gmail');
 const { extractClientIp } = require('./clientIp');
 const now = () => new Date().toISOString();
@@ -174,7 +175,7 @@ async function updateThread(db, id, input, actor) {
   });
   return { ok: true };
 }
-async function handle(req, res, { db, getAuth, origins }) {
+async function handle(req, res, { db, getAuth, origins, appCheck }) {
   const path = req.path.replace(/^\/api\/enquiries/, '').replace(/\/$/, '') || '/';
   try {
     if (path === '/oauth/callback' && req.method === 'GET') {
@@ -187,8 +188,10 @@ async function handle(req, res, { db, getAuth, origins }) {
     }
     if (req.method !== 'GET' && (!origins.has(req.get('Origin')) || !req.is('application/json')))
       throw C.fault(403, 'Use the MWA website to submit this request.');
-    if (path === '/submit' && req.method === 'POST')
+    if (path === '/submit' && req.method === 'POST') {
+      await requireAppCheck(req, 'ENQUIRIES', 'enquiries.submit', C.fault, appCheck);
       return res.status(201).json(await submit(db, req.body, extractClientIp(req)));
+    }
     const actor = await adminFor(req, db, getAuth);
     if (path === '/mailbox') {
       if (req.method === 'GET') return res.json(await G.status(db, actor));

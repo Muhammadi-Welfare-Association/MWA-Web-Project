@@ -1,6 +1,8 @@
 const { randomUUID } = require('node:crypto');
 const M = require('./niaz-model');
 const { resolveAdmin } = require('./moduleAccess');
+const { requireAppCheck } = require('./app-check-gate');
+const NIAZ_PUBLIC_POSTS = new Set(['/eoi', '/eoi-edit', '/consent', '/preferences', '/withdraw']);
 const { dateKey, midnight, validDate } = require('./donation-records');
 const now = () => new Date().toISOString();
 const snapData = (snap) => (snap.exists ? { id: snap.id, ...snap.data() } : null);
@@ -1321,7 +1323,7 @@ async function dashboard(db, month, finance) {
   }
   return { items, next: null, liveFinanceAvailable: false };
 }
-async function handle(req, res, { db, getAuth, origins }) {
+async function handle(req, res, { db, getAuth, origins, appCheck }) {
   res.set('Cache-Control', 'no-store');
   try {
     const path = req.path.replace(/^\/api\/niaz/, '').replace(/\/$/, '') || '/',
@@ -1332,6 +1334,9 @@ async function handle(req, res, { db, getAuth, origins }) {
       if (Buffer.byteLength(JSON.stringify(input)) > 900000)
         throw M.fault(413, 'Request too large.');
     }
+    // Public (member-facing) Niaz changes; admin routes keep their existing auth.
+    if (req.method === 'POST' && NIAZ_PUBLIC_POSTS.has(path))
+      await requireAppCheck(req, 'NIAZ', 'niaz' + path.replace('/', '.'), M.fault, appCheck);
     if (path === '/public' && req.method === 'GET')
       return res.json(await eventDetail(db, M.id(req.query.eventId), { publicOnly: true }));
     if (path === '/events' && req.method === 'GET') {
