@@ -1,7 +1,17 @@
 import React, { useState } from 'react';
-import { LogIn, Mail, MailCheck, RotateCcw, Smartphone, UserPlus, UserRound } from 'lucide-react';
-import { mobileRegistrationAvailable } from './community-auth.js';
+import {
+  KeyRound,
+  LogIn,
+  Mail,
+  MailCheck,
+  RotateCcw,
+  Smartphone,
+  UserPlus,
+  UserRound
+} from 'lucide-react';
+import { contactChangeAvailable, mobileRegistrationAvailable } from './community-auth.js';
 import CommunityMobileEntry from './CommunityMobileEntry.jsx';
+import { RecoverAccount } from './ContactSecurity.jsx';
 import PasswordInput from './PasswordInput.jsx';
 const logo = { width: 18, height: 18, 'aria-hidden': true, focusable: false };
 const GoogleLogo = () => (
@@ -72,7 +82,8 @@ export default function MyMwaSignIn({
   const registering = mode === 'register',
     verifying = mode === 'verify',
     recovering = mode === 'recoverMobile',
-    byEmail = verifying || (!recovering && method === 'email');
+    lost = mode === 'recoverAccount',
+    byEmail = verifying || (!recovering && !lost && method === 'email');
   function change(setter) {
     return (value) => {
       setIdentifier('');
@@ -99,7 +110,9 @@ export default function MyMwaSignIn({
                   ? 'Continue verification'
                   : recovering
                     ? 'Recover mobile account'
-                    : 'My MWA sign in'}
+                    : lost
+                      ? 'Recover your account'
+                      : 'My MWA sign in'}
             </h2>
             <p className="login-sub">MWA community account</p>
           </div>
@@ -114,7 +127,7 @@ export default function MyMwaSignIn({
                 ['register', 'Create account', UserPlus]
               ]}
             />
-            {!verifying && !recovering && (
+            {!verifying && !recovering && !lost && (
               <Toggle
                 label={registering ? 'Create account with' : 'Sign in with'}
                 busy={busy}
@@ -156,7 +169,9 @@ export default function MyMwaSignIn({
                 <p className="my-mwa-auth-or">or use another email</p>
               </>
             )}
-            {recovering || (registering && !byEmail) ? (
+            {lost ? (
+              <RecoverAccount onDone={() => setMode('signin')} />
+            ) : recovering || (registering && !byEmail) ? (
               recovering || mobileRegistrationAvailable ? (
                 <CommunityMobileEntry key={mode} recovery={recovering} />
               ) : (
@@ -246,6 +261,17 @@ export default function MyMwaSignIn({
                     </button>
                   ) : (
                     <p>Choose Email, or contact MWA for account assistance.</p>
+                  )}
+                  {contactChangeAvailable && (
+                    <button
+                      type="button"
+                      className="btn alt"
+                      disabled={busy}
+                      onClick={() => change(setMode)('recoverAccount')}
+                    >
+                      <KeyRound size={16} aria-hidden="true" />I have a recovery code from the
+                      Secretary
+                    </button>
                   )}
                 </div>
               </details>

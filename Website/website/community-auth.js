@@ -6,6 +6,7 @@ import {
   PhoneAuthProvider,
   RecaptchaVerifier,
   linkWithCredential,
+  updatePhoneNumber,
   reauthenticateWithCredential,
   reauthenticateWithPopup,
   GoogleAuthProvider,
@@ -31,6 +32,11 @@ export const communityReady = communityAuth
   ? setPersistence(communityAuth, browserLocalPersistence)
   : Promise.resolve();
 export const emailCodeAvailable = import.meta.env.VITE_MWA_EMAIL_CODE_ENABLED === 'true';
+// Replacing an email relies on emailed codes, so both have to be switched on.
+export const contactChangeAvailable =
+  emailCodeAvailable && import.meta.env.VITE_MWA_CONTACT_CHANGE_ENABLED === 'true';
+export const membershipClaimAvailable =
+  import.meta.env.VITE_MWA_MEMBERSHIP_CLAIM_ENABLED === 'true';
 export async function googleSignIn() {
   await communityReady;
   return signInWithPopup(communityAuth, new GoogleAuthProvider());
@@ -67,9 +73,11 @@ async function confirmOwner(identifier, password) {
   else await passwordLogin(identifier, password);
   if (communityAuth.currentUser?.uid !== uid) throw Error('Your session changed.');
 }
-export async function sendEmailCode(email, password) {
-  // A mobile-first account confirms its password; a new email sign-up has nothing to confirm yet.
-  if (password) await passwordLogin(communityAuth.currentUser.phoneNumber, password);
+export async function sendEmailCode(email, password, replace = false) {
+  // Replacing an email confirms the current sign-in. A mobile-first account confirms its password;
+  // a new email sign-up has nothing to confirm yet.
+  if (replace) await confirmOwner(communityAuth.currentUser.email, password);
+  else if (password) await passwordLogin(communityAuth.currentUser.phoneNumber, password);
   return portalApi('/email-code/send', { email });
 }
 export const confirmEmailCode = (code) => portalApi('/email-code/confirm', { code });
@@ -117,7 +125,7 @@ export async function confirmMobileSignIn(verificationId, code) {
     clearMobileVerifier();
   }
 }
-export async function sendMobileLinkCode(mobile, password) {
+export async function sendMobileLinkCode(mobile, password, replace = false) {
   if (!communityAuth?.currentUser) throw Error('Sign in first.');
   await confirmOwner(communityAuth.currentUser.email, password);
   let number = String(mobile || '')
@@ -126,6 +134,8 @@ export async function sendMobileLinkCode(mobile, password) {
   if (/^04\d{8}$/.test(number)) number = '+61' + number.slice(1);
   if (!/^\+[1-9]\d{7,14}$/.test(number))
     throw Error('Use an Australian mobile or include the country code.');
+  // Ask the server first, so nobody waits for an SMS that cannot be used.
+  if (replace) await portalApi('/mobile-change/prepare', {});
   clearMobileVerifier();
   pendingMobile = number;
   mobileVerifier = new RecaptchaVerifier(communityAuth, 'my-mwa-mobile-recaptcha', {
@@ -138,22 +148,21 @@ export async function sendMobileLinkCode(mobile, password) {
     throw e;
   }
 }
-export async function confirmMobileLink(verificationId, code, password) {
+export async function confirmMobileLink(verificationId, code, password, replace = false) {
   if (!communityAuth?.currentUser) throw Error('Sign in first.');
   const uid = communityAuth.currentUser.uid,
     requestedMobile = pendingMobile;
   try {
     const email = communityAuth.currentUser.email;
-    await linkWithCredential(
-      communityAuth.currentUser,
-      PhoneAuthProvider.credential(verificationId, code)
-    );
+    const credential = PhoneAuthProvider.credential(verificationId, code);
+    if (replace) await updatePhoneNumber(communityAuth.currentUser, credential);
+    else await linkWithCredential(communityAuth.currentUser, credential);
     if (communityAuth.currentUser.uid !== uid) throw Error('Your session changed.');
     // Linking leaves an SMS session; return to the Google or password session that owns the account.
     if (googleProof) await reauthenticateWithCredential(communityAuth.currentUser, googleProof);
     else await passwordLogin(email, password);
     if (communityAuth.currentUser.uid !== uid) throw Error('Your session changed.');
-    return await portalApi('/link-mobile', {});
+    return await portalApi(replace ? '/mobile-change/complete' : '/link-mobile', {});
   } catch (error) {
     if (
       [
@@ -199,7 +208,20 @@ export async function portalApi(path, body, signal) {
   if (!response.ok) throw Error(data.error || 'My MWA request failed.');
   return data;
 }
-
+/** Signed-out account recovery: the in-person code and the new mailbox are the proof. */
+export async function recoverAccount(step, body) {
+  if (!appCheck) throw Error('Website verification is not configured for My MWA.');
+  const checked = await getToken(appCheck),
+    response = await fetch('/api/my-mwa/recovery/' + step, {
+      method: 'POST',
+      cache: 'no-store',
+      headers: { 'Content-Type': 'application/json', 'X-Firebase-AppCheck': checked.token },
+      body: JSON.stringify(body)
+    }),
+    data = await response.json();
+  if (!response.ok) throw Error(data.error || 'Account recovery failed.');
+  return data;
+}
 export async function verifyMembershipCard(token, signal) {
   if (!appCheck) throw Error('Website verification is not configured.');
   const checked = await getToken(appCheck),

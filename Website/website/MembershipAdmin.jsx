@@ -459,7 +459,11 @@ export default function MembershipAdmin() {
           )}
           {tab === 'fees' && finance && <MembershipFees key={session.user?.uid} request={api} />}
           {tab === 'claims' && community && (
-            <MembershipClaims key={session.user?.uid} request={api} />
+            <MembershipClaims
+              key={session.user?.uid}
+              request={api}
+              office={session.membershipOffice}
+            />
           )}
           {tab === 'applications' && (register || approval) && (
             <MembershipApplications

@@ -57,6 +57,21 @@ async function handle(
         })
       );
     }
+    // Signed out by design: the in-person code and the new mailbox are the proof.
+    if (path.startsWith('/recovery/')) {
+      if (!allowEmailCode) M.fail(404, 'Use the dedicated email code service.');
+      if (req.method !== 'POST') M.fail(405, 'Use POST.');
+      const Approval = require('./community-contact-approval'),
+        options = {
+          ...emailCode,
+          network: require('./clientIp').extractClientIp(req, { fallback: '' })
+        };
+      if (path === '/recovery/start')
+        return res.json(await Approval.start(db, req.body || {}, options));
+      if (path === '/recovery/confirm')
+        return res.json(await Approval.finish(db, getAuth(), req.body || {}, options));
+      M.fail(404, 'My MWA action not found.');
+    }
     if (path === '/card/verify' && req.method === 'POST')
       return res.json(
         await require('./membership-card').verify(db, req.body || {}, {
@@ -96,7 +111,9 @@ async function handle(
         '/contact-assistance',
         '/email-contact/prepare',
         '/email-contact/complete',
-        '/mobile-password'
+        '/mobile-password',
+        '/mobile-change/prepare',
+        '/mobile-change/complete'
       ].includes(path)
     });
     await Store.limit(db, who.uid);
@@ -183,6 +200,14 @@ async function handle(
       return res.json(await Store.requestAssistance(db, who, req.body || {}));
     if (path === '/link-mobile' && req.method === 'POST')
       return res.json(await Store.linkMobile(db, who));
+    if (path === '/mobile-change/prepare' && req.method === 'POST')
+      return res.json(await require('./community-contact-change').prepareMobile(db, who));
+    if (path === '/mobile-change/complete' && req.method === 'POST')
+      return res.json(
+        await require('./community-contact-change').completeMobile(db, getAuth(), who)
+      );
+    if (path === '/membership-claim' && req.method === 'POST')
+      return res.json(await require('./community-identity-link').claim(db, who, req.body || {}));
     if (path === '/credential-ready' && req.method === 'POST')
       return res.json(await Store.credentialReady(db, who));
     if (path === '/referrer-search' && req.method === 'POST')

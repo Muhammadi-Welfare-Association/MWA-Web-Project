@@ -164,6 +164,7 @@ service cloud.firestore {
     match /_communityPersonAccounts/{path=**} { allow read, write: if false; }
     match /_communityLoginIdentifiers/{path=**} { allow read, write: if false; }
     match /_communityClaimReviews/{path=**} { allow read, write: if false; }
+    match /_communityContactNotices/{path=**} { allow read, write: if false; }
     match /_communityAccountLimits/{path=**} { allow read, write: if false; }
     match /_communityPortalLimits/{path=**} { allow read, write: if false; }
     match /_communityMembershipIndex/{path=**} { allow read, write: if false; }

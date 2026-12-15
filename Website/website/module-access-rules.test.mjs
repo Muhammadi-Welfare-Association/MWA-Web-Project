@@ -152,6 +152,7 @@ test(
           '_membershipNumbers/private',
           '_communityPasswordLimits/private',
           '_communityContactHistory/private',
+          '_communityContactNotices/private',
           '_communityPersonAccounts/private',
           '_communityLoginIdentifiers/private',
           '_communityClaimReviews/private',

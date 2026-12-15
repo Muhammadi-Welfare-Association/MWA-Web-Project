@@ -67,6 +67,20 @@
           }
         },
         {
+          "source": "/api/my-mwa/recovery/**",
+          "function": {
+            "functionId": "communityEmailCodeApi",
+            "region": "australia-southeast1"
+          }
+        },
+        {
+          "source": "/api/membership/contact-approval/code",
+          "function": {
+            "functionId": "communityEmailCodeApi",
+            "region": "australia-southeast1"
+          }
+        },
+        {
           "source": "/api/my-mwa/mobile-password",
           "function": {
             "functionId": "communityPasswordApi",

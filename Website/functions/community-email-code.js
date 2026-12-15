@@ -3,7 +3,8 @@
 // Raw codes are never stored, logged or returned.
 const { createHmac, randomInt, randomUUID, timingSafeEqual } = require('node:crypto');
 const M = require('./community-identity'),
-  Contact = require('./community-email-contact');
+  Contact = require('./community-email-contact'),
+  Change = require('./community-contact-change');
 const TTL = 10 * 60000,
   RESEND = 60000,
   ATTEMPTS = 5,
@@ -26,19 +27,23 @@ function ready(enabled, key) {
     M.fail(503, 'Email codes are not available yet.');
 }
 const flag = () => process.env.MWA_COMMUNITY_EMAIL_CODE_ENABLED === 'true';
-/** A sign-up proves its own native email; otherwise a mobile-first account adds its first email. */
+/** A sign-up proves its own native email; otherwise an account adds or replaces its email. */
 function purpose(who) {
   if (who.pendingEmail) return 'sign-up';
-  if (!who.passwordAuthenticated || !who.mobile)
+  if (!require('./my-mwa-model').accountAuthenticated(who))
     M.fail(403, 'Confirm your account password before adding an email.');
   return 'add';
 }
-async function mobileFirst(db, tx, who) {
-  const c = await Contact.context(db, tx, who);
-  if (c.link.verifiedContacts?.email) M.fail(409, 'This account already has a verified email.');
-  if (c.link.verifiedContacts?.mobile !== who.mobile)
+async function owned(db, tx, who, email, now) {
+  const c = await Contact.context(db, tx, who),
+    current = c.link.verifiedContacts || {};
+  if (!(who.email && who.email === current.email) && !(who.mobile && who.mobile === current.mobile))
     M.fail(409, 'Your existing verified contact needs assistance.');
-  return c;
+  if (!current.email) return { c, waiver: null };
+  if (!Change.enabled()) M.fail(409, 'This account already has a verified email.');
+  if (email === current.email) M.fail(409, 'This is already your verified email.');
+  await Change.protect(db, tx, who.uid, [current.email, email]);
+  return { c, waiver: await Change.guard(db, tx, who.uid, c.link, 'email', now) };
 }
 async function send(
   db,
@@ -74,7 +79,7 @@ async function send(
       period
     }));
   await db.runTransaction(async (tx) => {
-    if (kind === 'add') await mobileFirst(db, tx, who);
+    if (kind === 'add') await owned(db, tx, who, email, now);
     const [old, ...rows] = await Promise.all(
       [ref, ...limits.map((l) => l.ref)].map((r) => tx.get(r))
     );
@@ -150,23 +155,21 @@ function audit(db, tx, uid, action, now, extra = {}) {
 /** Only called after the code proved the mailbox, so a conflict is never disclosed to a guesser. */
 async function queueReview(db, who, email, now) {
   return db.runTransaction(async (tx) => {
-    const c = await mobileFirst(db, tx, who),
-      ref = db.doc('_communityClaimReviews/' + who.uid + '-email-' + M.hash(email).slice(0, 16)),
-      old = await tx.get(ref);
-    if (!old.exists) {
-      tx.create(ref, {
+    const { c } = await owned(db, tx, who, email, now),
+      ref = db.doc('_communityClaimReviews/' + who.uid + '-email-' + M.hash(email).slice(0, 16));
+    if (
+      await Change.hold(db, tx, {
+        ref,
+        c,
         uid: who.uid,
-        personId: c.link.personId,
         type: 'email-link',
-        status: 'pending',
         verifiedContacts: { email },
-        createdAt: new Date(now).toISOString()
-      });
-      tx.update(c.ref, { identityAssistancePending: true });
+        now
+      })
+    )
       audit(db, tx, who.uid, 'membership.email_link_assistance_requested', now, {
         personId: c.link.personId
       });
-    }
     tx.update(challengeRef(db, who.uid), { status: 'complete' });
     return { status: 'assisted-review', message: REVIEW };
   });
@@ -189,64 +192,19 @@ async function confirm(db, auth, who, v, { now = Date.now(), enabled = flag(), k
     });
     return { ok: true };
   }
-  let other = null;
-  try {
-    other = await auth.getUserByEmail(email);
-  } catch (error) {
-    if (error.code !== 'auth/user-not-found') throw error;
-  }
-  const hash = M.hash(['email', email]),
-    contactRef = db.doc('_communityContactIndex/' + hash),
-    loginRef = db.doc('_communityLoginIdentifiers/' + hash);
-  const conflict = async (reader, personId) => {
-    const [contact, login] = await Promise.all([reader.get(contactRef), reader.get(loginRef)]);
-    return (
-      contact.data()?.personIds?.some((id) => id !== personId) ||
-      (login.exists && login.data().uid !== who.uid)
-    );
-  };
-  const link = (await db.doc('_communityAccountLinks/' + who.uid).get()).data();
-  if ((other && other.uid !== who.uid) || (await conflict({ get: (r) => r.get() }, link?.personId)))
-    return queueReview(db, who, email, now);
-  await auth.updateUser(who.uid, { email, emailVerified: true });
-  await db.runTransaction(async (tx) => {
-    const c = await mobileFirst(db, tx, who),
-      stateRef = db.doc('_communityState/identity'),
-      state = (await tx.get(stateRef)).data(),
-      timestamp = new Date(now).toISOString();
-    if (await conflict(tx, c.link.personId)) M.fail(409, REVIEW);
-    const { credentialAlias: _alias, ...retained } = c.link;
-    tx.set(contactRef, { personIds: [c.link.personId] });
-    tx.set(loginRef, { uid: who.uid, personId: c.link.personId, verifiedAt: timestamp });
-    tx.set(c.ref, {
-      ...retained,
-      passwordCredentialMode: 'verified-email',
-      verifiedContacts: { ...c.link.verifiedContacts, email },
-      contactVerifiedAt: { ...c.link.contactVerifiedAt, email: timestamp }
-    });
-    tx.update(c.personRef, {
-      'profile.email': email,
-      'contactVerification.email': true,
-      'contactVerifiedAt.email': timestamp,
-      revision: (c.person.revision || 0) + 1,
-      updatedAt: timestamp
-    });
-    tx.create(db.collection('_communityContactHistory').doc(), {
-      personId: c.link.personId,
-      field: 'email',
-      previous: c.person.profile?.email || '',
-      replacement: email,
-      actorUid: who.uid,
-      source: 'verified-email-code',
-      updatedAt: timestamp
-    });
-    tx.set(stateRef, { generation: (state?.generation || 0) + 1 });
-    tx.update(ref, { status: 'complete' });
-    audit(db, tx, who.uid, 'membership.email_identifier_added', now, {
-      personId: c.link.personId
-    });
+  const result = await Change.replaceEmail(db, auth, who.uid, email, {
+    now,
+    source: 'verified-email-code',
+    authorise: async (tx) => ({
+      ...(await owned(db, tx, who, email, now)),
+      finish: (w) => w.update(ref, { status: 'complete' })
+    })
   });
-  await auth.revokeRefreshTokens(who.uid);
-  return { ok: true, signInRequired: true };
+  if (result.conflict) return queueReview(db, who, email, now);
+  return {
+    ok: true,
+    signInRequired: true,
+    message: 'Your email is verified. Please sign in again with it.'
+  };
 }
 module.exports = { send, confirm, TTL, RESEND, ATTEMPTS };

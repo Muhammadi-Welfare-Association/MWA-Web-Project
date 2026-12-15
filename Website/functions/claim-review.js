@@ -1,6 +1,10 @@
 'use strict';
+const { FieldValue } = require('firebase-admin/firestore');
 const M = require('./community-identity'),
-  Store = require('./community-store');
+  Store = require('./community-store'),
+  Change = require('./community-contact-change'),
+  Link = require('./community-identity-link');
+const OPEN = ['pending', 'recovery-required', 'awaiting-member'];
 const valid = (value) =>
   M.validId(value) ? value : M.fail(400, 'Choose a valid identity request or person.');
 const version = (s) => (s.exists ? `${s.updateTime.seconds}:${s.updateTime.nanoseconds}` : '');
@@ -54,12 +58,23 @@ function evidence(input, review, person, indexes) {
       : {})
   };
 }
+function unconfirmed(input) {
+  if (
+    typeof input.notes !== 'string' ||
+    input.notes.trim().length < 12 ||
+    input.notes.length > 1200
+  )
+    M.fail(400, 'Record why this request is rejected (12–1,200 characters).');
+  return { method: 'not-confirmed', identityChecked: false, notes: input.notes.trim() };
+}
 async function read(db, reader, reviewId, personId) {
   const reviewRef = db.doc('_communityClaimReviews/' + valid(reviewId)),
     review = await reader.get(reviewRef);
   if (!review.exists) M.fail(404, 'Identity request not found.');
   const r = review.data();
   valid(r.uid);
+  if (['contact-waiver', 'contact-recovery'].includes(r.type))
+    M.fail(409, 'This request needs a second officer, not an identity decision.');
   const hashes = new Set([
     ...(r.contactHashes || []),
     ...M.contactHashes(r.verifiedContacts || {})
@@ -69,6 +84,18 @@ async function read(db, reader, reviewId, personId) {
   );
   const ids = new Set(indexes.flatMap((x) => x.data()?.personIds || []));
   if (r.personId) ids.add(r.personId);
+  if (r.type) {
+    // The recorded contacts may all be out of date, so the Secretary can also choose by number
+    // or from the directory. The face-to-face check, not a matching contact, is the evidence.
+    if (r.claimedNumber)
+      for (const m of (
+        await reader.get(
+          db.collection('memberships').where('membershipNumber', '==', r.claimedNumber).limit(5)
+        )
+      ).docs)
+        if (m.data().personId) ids.add(m.data().personId);
+    if (personId) ids.add(valid(personId));
+  }
   if (ids.size > 20)
     M.fail(
       422,
@@ -144,11 +171,13 @@ async function preview(db, actor, input) {
       merged: !!x.data()?.mergedInto
     })),
     personId: input.personId || null,
+    accountPersonId: data.account.data()?.personId || null,
+    linkingEnabled: Link.enabled(),
     recoveryRequired: data.owner?.exists === true || data.account.exists
   };
 }
 async function resolve(db, actor, input, auth) {
-  if (!['link', 'reject', 'recovery-required'].includes(input.action))
+  if (!['link', 'reject', 'recovery-required', 'await-contact-change'].includes(input.action))
     M.fail(400, 'Choose an identity review decision.');
   await Store.requireAccess(db, actor, ['membership-community']);
   const initial = await db.doc('_communityClaimReviews/' + valid(input.reviewId)).get();
@@ -161,20 +190,25 @@ async function resolve(db, actor, input, auth) {
   }
   if (input.action === 'link' && user.disabled)
     M.fail(409, 'The account is disabled. Use account recovery.');
-  return db.runTransaction(async (tx) => {
+  const result = await db.runTransaction(async (tx) => {
     await Store.requireAccess(db, actor, ['membership-community'], tx);
     const d = await read(db, tx, input.reviewId, input.personId),
       r = d.review.data(),
       p = d.person?.data();
-    if (r.status !== 'pending')
+    if (!OPEN.includes(r.status))
       M.fail(409, 'This request was already reviewed. Reload its decision.');
     if (!input.reviewToken || input.reviewToken !== d.token)
       M.fail(409, 'Identity evidence changed. Preview again.');
     if (!p || p.mergedInto) M.fail(409, 'Choose a current candidate profile.');
-    const proof = evidence(input, r, { ...p, personId: d.person.id }, d.indexes),
+    // Someone whose identity could not be confirmed is rejected without claiming that it was.
+    const unproven = !!r.type && input.action === 'reject' && input.identityChecked !== true,
+      proof = unproven
+        ? unconfirmed(input)
+        : evidence(input, r, { ...p, personId: d.person.id }, d.indexes),
       contacts = r.verifiedContacts || {};
     if (
       input.action === 'link' &&
+      !r.type &&
       ((contacts.email && (!user.emailVerified || M.email(user.email) !== contacts.email)) ||
         (contacts.mobile && M.mobile(user.phoneNumber) !== contacts.mobile))
     )
@@ -187,8 +221,27 @@ async function resolve(db, actor, input, auth) {
         createdAt: timestamp,
         personId: d.person.id
       };
-    if (input.action === 'link') {
-      if (r.type || d.account.exists || d.owner.exists)
+    let move = null,
+      held = false;
+    if (r.type) {
+      if (['link', 'await-contact-change'].includes(input.action)) {
+        if (!Link.enabled()) M.fail(503, 'Linking a member record is not available yet.');
+        await require('./membership-secretary').authority(db, actor, tx);
+        if (proof.method !== 'in-person')
+          M.fail(400, 'Identify this person face to face before linking a member record.');
+        if (r.uid === actor.uid) M.fail(403, 'Another officer must review your own request.');
+        move = await (input.action === 'link' ? Link.plan : Link.context)(
+          db,
+          tx,
+          r.uid,
+          d.person.id
+        );
+      }
+      held = await Change.stillHeld(db, tx, r.uid, d.review.id);
+    } else if (input.action === 'await-contact-change')
+      M.fail(400, 'This person does not have an account to update yet.');
+    if (input.action === 'link' && !r.type) {
+      if (d.account.exists || d.owner.exists)
         M.fail(
           409,
           'An existing account or contact requires recovery; it cannot be reassigned or merged here.'
@@ -247,7 +300,20 @@ async function resolve(db, actor, input, auth) {
         ? 'linked'
         : input.action === 'reject'
           ? 'rejected'
-          : 'recovery-required';
+          : input.action === 'await-contact-change'
+            ? 'awaiting-member'
+            : 'recovery-required';
+    if (r.type && d.account.exists) {
+      if (input.action === 'link') Link.apply(db, tx, r.uid, move, d.review.id, Date.now());
+      tx.update(d.account.ref, {
+        ...(input.action === 'link' ? { personId: d.person.id } : {}),
+        // Every closed request releases the account unless a different one still holds it.
+        ...(input.action === 'recovery-required' ? {} : { identityAssistancePending: held }),
+        awaitingPersonId:
+          input.action === 'await-contact-change' ? d.person.id : FieldValue.delete(),
+        identityRequest: { type: r.type, status }
+      });
+    }
     tx.update(d.review.ref, {
       status,
       decision,
@@ -269,7 +335,24 @@ async function resolve(db, actor, input, auth) {
       method: proof.method,
       timestamp
     });
-    return { status, personId: input.action === 'link' ? d.person.id : null };
+    return {
+      status,
+      personId: input.action === 'link' ? d.person.id : null,
+      spareMobile:
+        r.type === 'mobile-link' && input.action === 'reject'
+          ? { refused: contacts.mobile, verified: d.account.data()?.verifiedContacts?.mobile }
+          : null
+    };
   });
+  // A refused number must not stay on the sign-in account, or a different one cannot be added.
+  const spare = result.spareMobile;
+  if (
+    spare &&
+    user &&
+    M.mobile(user.phoneNumber) === spare.refused &&
+    spare.refused !== spare.verified
+  )
+    await auth.updateUser(user.uid, { phoneNumber: spare.verified || null });
+  return { status: result.status, personId: result.personId };
 }
 module.exports = { preview, resolve, evidence };

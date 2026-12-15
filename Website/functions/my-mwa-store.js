@@ -295,7 +295,24 @@ async function session(db, who) {
       mobile: account.verifiedContacts?.mobile || ''
     },
     identityAssistancePending: account.identityAssistancePending === true,
+    ...(account.identityRequest ? { identityRequest: account.identityRequest } : {}),
+    ...contactSecurity(account),
     ...projection
+  };
+}
+/** The waiting periods, and the seven-day notice after a verified contact was replaced. */
+function contactSecurity(account, now = Date.now()) {
+  const Change = require('./community-contact-change'),
+    locks = Object.fromEntries(
+      ['email', 'mobile'].map((field) => {
+        const until = Change.lockedUntil(account, field, now);
+        return [field, until ? new Date(until).toISOString() : null];
+      })
+    ),
+    last = account.lastContactChange;
+  return {
+    contactLocks: locks,
+    ...(last && Date.parse(last.changedAt) + Change.WAIT > now ? { contactNotice: last } : {})
   };
 }
 async function linkMobile(db, who) {
@@ -321,7 +338,7 @@ async function linkMobile(db, who) {
       M.fail(409, 'Your identity needs review.');
     if (
       (index.exists && index.data().uid !== who.uid) ||
-      contact.data()?.personIds?.some((id) => id !== data.personId)
+      contact.data()?.personIds?.some((id) => id !== data.personId && id !== data.awaitingPersonId)
     ) {
       tx.set(db.doc('_communityClaimReviews/' + who.uid + '-mobile-' + hash.slice(0, 16)), {
         uid: who.uid,
@@ -343,9 +360,13 @@ async function linkMobile(db, who) {
     }
     if (data.verifiedContacts?.mobile && data.verifiedContacts.mobile !== who.mobile)
       M.fail(409, 'Replacing a verified mobile needs the controlled contact-change workflow.');
+    // Confirming the same number again must not restart the wait before an email change.
+    if (data.verifiedContacts?.mobile === who.mobile && index.exists) return { ok: true };
     const timestamp = stamp();
     tx.set(indexRef, { uid: who.uid, personId: data.personId, verifiedAt: timestamp });
-    tx.set(contactRef, { personIds: [data.personId] });
+    tx.set(contactRef, {
+      personIds: [...new Set([...(contact.data()?.personIds || []), data.personId])]
+    });
     tx.update(ref, {
       verifiedContacts: { ...data.verifiedContacts, mobile: who.mobile },
       'contactVerifiedAt.mobile': timestamp
@@ -405,7 +426,7 @@ async function requestAssistance(db, who, input) {
         rate.data() && now - rate.data().windowStart < 86400000
           ? rate.data()
           : { windowStart: now, count: 0 };
-    if (old.exists)
+    if (['pending', 'recovery-required'].includes(old.data()?.status))
       return {
         status: 'assisted-review',
         message:
@@ -413,7 +434,7 @@ async function requestAssistance(db, who, input) {
       };
     if (period.count >= 3)
       M.fail(429, 'Please contact the Membership Secretary for further identity assistance.');
-    tx.create(request, {
+    tx.set(request, {
       uid: who.uid,
       personId: data.personId,
       type: 'native-contact-conflict',

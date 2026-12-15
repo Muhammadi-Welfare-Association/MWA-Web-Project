@@ -229,6 +229,23 @@ test(
           { status: 409 }
         );
         const later = 'later-' + randomUUID() + '@example.invalid';
+        if (mobile) {
+          // The mobile was verified moments ago, so replacing the email has to wait.
+          await assert.rejects(
+            () =>
+              S.prepare(
+                db,
+                admin,
+                signed.who,
+                { ...op, email: later, operationId: randomUUID() },
+                options
+              ),
+            { status: 409, message: /can be changed from/ }
+          );
+          await db
+            .doc('_communityAccountLinks/' + uid)
+            .update({ 'contactVerifiedAt.mobile': '2026-01-01T00:00:00.000Z' });
+        }
         await S.prepare(
           db,
           admin,
