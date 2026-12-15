@@ -327,6 +327,20 @@
       - at 375 px, touch taps open and toggle closed, an outside tap and Escape close, one popup is open at a time, all popups stay in the viewport and there is no horizontal scroll;
       - real Tab key presses open the focused badge's popup (`aria-expanded=true`) and Escape closes it.
   - **Not deployed.** The Hosting build on prelaunch is unchanged until the PR is reviewed and a deploy is approved.
+- **15 Dec — #58 deployed to prelaunch in App Check monitor mode (user-approved).**
+  - **Calendar:** `firebase deploy --only functions:getPublicEvents,functions:checkSlotConflicts,functions:getVenueAvailability`, run from `main` (`ca0a0bf`). All 3 succeeded. Their code is identical between `main` and this branch apart from the gate, and the rest of the live Calendar was untouched.
+  - **Membership branch:**
+    - Merged `main` into `feature/123-membership-completion` (`008582e`). Conflicts:
+      - `Website/functions/package.json`: kept the Membership dependencies and emulator list, plus `expensesSchema.emulator.test.js`;
+      - `Centralised Calendar/firestore.indexes.json`: semantic union, giving 90 indexes and 10 field overrides with no clashes.
+      The handover/`AGENTS.md` rename merged cleanly (the branch's `AGENTS.md` is kept). Indexes and rules were **not** deployed.
+    - Checks: root `npm test` (scripts 19, Website 124, Calendar 100, Website functions 356, Calendar functions 207; 0 fail); Website emulator 74 pass, 2 skipped; build exit 0 with `mwaAiChat` present.
+  - **Deploys:** `functions:mwa-website` (28 successful updates) and `hosting:website`: both reported Deploy complete. The functions env is the baseline, so every `MWA_APPCHECK_*_MODE` defaults to monitor.
+  - **Verified live:**
+    - the home page loads, the Khadim launcher is visible and there are no console errors;
+    - Cloud Logging `app-check` entries show `getPublicEvents monitor pass` for a real browser visit, so the hosted reCAPTCHA token works end to end.
+  - **First monitor finding:** `getPublicEvents monitor missing` arrives twice a minute, every minute (from at least 01:14 to 01:30 UTC). Some client polls without a token: likely an auto-refreshing page, a display, or a stale tab/bundle. Trace it before setting `MWA_APPCHECK_CALENDAR_PUBLIC_MODE=enforce`.
+  - **Next:** review the logs after a few days of traffic per area. Each switch to enforce needs separate approval.
 
 ### Audit publication and main-history reconciliation — 14 December 2026
 
