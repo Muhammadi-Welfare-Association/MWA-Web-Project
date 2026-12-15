@@ -3,11 +3,13 @@ import { Download, FileText, ShieldCheck, X } from 'lucide-react';
 import { ATTACHMENT_KIND_META, formatFileBytes, inferClientMimeType } from './expenses-model.mjs';
 import {
   fetchExpenseDocumentBlob,
-  triggerAuthenticatedDownload
+  triggerAuthenticatedDownload,
+  triggerBlobDownload
 } from './expenses-documents-client.mjs';
 
 export default function ExpensesEvidenceViewer({ item, getIdToken, onClose }) {
-  // `item` can be `{ type: 'stored', attachment }` or `{ type: 'staged', file, kind }`
+  // `item` can be `{ type: 'stored', attachment }`, `{ type: 'staged', file, kind }`,
+  // or `{ type: 'ephemeral_pdf', blob, fileName, sha256, kind }` (#182 / VS-9).
   const [blobUrl, setBlobUrl] = useState('');
   const [viewerMime, setViewerMime] = useState('');
   const [verifiedSha256, setVerifiedSha256] = useState('');
@@ -36,6 +38,15 @@ export default function ExpensesEvidenceViewer({ item, getIdToken, onClose }) {
       setError('');
       setBlobUrl('');
       setVerifiedSha256('');
+
+      if (item.type === 'ephemeral_pdf' && item.blob) {
+        setViewerMime('application/pdf');
+        setVerifiedSha256(item.sha256 || '');
+        activeUrl = URL.createObjectURL(item.blob);
+        setBlobUrl(activeUrl);
+        setLoading(false);
+        return;
+      }
 
       if (item.type === 'staged' && item.file) {
         const mime = inferClientMimeType(item.file);
@@ -90,15 +101,37 @@ export default function ExpensesEvidenceViewer({ item, getIdToken, onClose }) {
   if (!item) return null;
 
   const isStored = item.type === 'stored';
+  const isEphemeralPdf = item.type === 'ephemeral_pdf';
   const att = isStored ? item.attachment : null;
-  const title = isStored ? att.originalFileName : item.file?.name || 'Queued Receipt';
-  const sizeBytes = isStored ? att.sizeBytes : item.file?.size || 0;
-  const kindKey = isStored ? att.kind : item.kind || 'receipt';
+  const title = isStored
+    ? att.originalFileName
+    : isEphemeralPdf
+      ? item.fileName || 'MWA-Bank-Transfer-Statement.pdf'
+      : item.file?.name || 'Queued Receipt';
+  const sizeBytes = isStored
+    ? att.sizeBytes
+    : isEphemeralPdf
+      ? item.blob?.size || 0
+      : item.file?.size || 0;
+  const kindKey = isStored
+    ? att.kind
+    : isEphemeralPdf
+      ? item.kind || 'bank_transfer_statement'
+      : item.kind || 'receipt';
   const kindLabel = ATTACHMENT_KIND_META[kindKey]?.label || kindKey;
-  const originalMime = isStored ? att.mimeType : inferClientMimeType(item.file);
+  const originalMime = isStored
+    ? att.mimeType
+    : isEphemeralPdf
+      ? 'application/pdf'
+      : inferClientMimeType(item.file);
   const isHeifOriginal = originalMime === 'image/heic' || originalMime === 'image/heif';
+  const displaySha256 = String(verifiedSha256 || att?.sha256 || '');
 
   async function handleDownloadOriginal() {
+    if (isEphemeralPdf && item.blob) {
+      triggerBlobDownload({ blob: item.blob, fileName: title });
+      return;
+    }
     if (!isStored || !att || downloading) return;
     setDownloading(true);
     setError('');
@@ -136,20 +169,16 @@ export default function ExpensesEvidenceViewer({ item, getIdToken, onClose }) {
                   WebP Preview · Original HEIC preserved
                 </span>
               )}
-              {isStored && (verifiedSha256 || att.sha256) && (
-                <span
-                  className="expenses-badge is-inactive"
-                  title={`SHA-256: ${verifiedSha256 || att.sha256}`}
-                >
-                  <ShieldCheck size={12} aria-hidden="true" /> SHA-256{' '}
-                  {(verifiedSha256 || att.sha256).slice(0, 12)}…
+              {(isStored || isEphemeralPdf) && displaySha256 && (
+                <span className="expenses-badge is-inactive" title={`SHA-256: ${displaySha256}`}>
+                  <ShieldCheck size={12} aria-hidden="true" /> SHA-256 {displaySha256.slice(0, 12)}…
                 </span>
               )}
             </div>
           </div>
 
           <div className="expenses-row-actions">
-            {isStored && (
+            {(isStored || isEphemeralPdf) && (
               <button
                 type="button"
                 className="expenses-btn-sm"
@@ -159,11 +188,13 @@ export default function ExpensesEvidenceViewer({ item, getIdToken, onClose }) {
                 <Download size={15} aria-hidden="true" />{' '}
                 {downloading
                   ? 'Downloading…'
-                  : isHeifOriginal
-                    ? 'Download Original HEIC'
-                    : originalMime === 'application/pdf'
-                      ? 'Download Untouched PDF'
-                      : 'Download Original'}
+                  : isEphemeralPdf
+                    ? 'Download Statement PDF'
+                    : isHeifOriginal
+                      ? 'Download Original HEIC'
+                      : originalMime === 'application/pdf'
+                        ? 'Download Untouched PDF'
+                        : 'Download Original'}
               </button>
             )}
             <button

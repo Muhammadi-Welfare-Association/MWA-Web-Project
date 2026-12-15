@@ -942,6 +942,12 @@
   box-shadow: 0 20px 44px rgba(0, 0, 0, 0.25);
 }
 
+.expenses-modal.is-wide {
+  width: min(760px, 100%);
+  max-height: min(88vh, 860px);
+  overflow-y: auto;
+}
+
 .expenses-modal input,
 .expenses-modal textarea {
   font: inherit;
