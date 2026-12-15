@@ -1,13 +1,26 @@
 import React, { useCallback, useEffect, useState } from 'react';
-import { PlusCircle, Receipt, RefreshCw, Settings, ShieldCheck } from 'lucide-react';
-import { CLAIM_STATUS_META, SETTLEMENT_MODE_META, formatAudCents } from './expenses-model.mjs';
+import { PlusCircle, Receipt, RefreshCw, Settings, ShieldAlert, ShieldCheck } from 'lucide-react';
+import {
+  CLAIM_STATUS_META,
+  SETTLEMENT_MODE_META,
+  canReadOverviewClaims,
+  formatAudCents
+} from './expenses-model.mjs';
 
 export default function ExpensesOverview({ api, principal, portfolios = [], onNavigateTab }) {
+  const canReadClaims = canReadOverviewClaims(principal);
+  const hasAnyRole = (principal?.roles || []).length > 0;
   const [summary, setSummary] = useState(null);
-  const [loading, setLoading] = useState(true);
+  const [loading, setLoading] = useState(canReadClaims);
   const [error, setError] = useState('');
 
   const loadOverview = useCallback(async () => {
+    if (!canReadClaims) {
+      setSummary(null);
+      setError('');
+      setLoading(false);
+      return;
+    }
     setLoading(true);
     setError('');
     try {
@@ -18,7 +31,7 @@ export default function ExpensesOverview({ api, principal, portfolios = [], onNa
     } finally {
       setLoading(false);
     }
-  }, [api]);
+  }, [api, canReadClaims]);
 
   useEffect(() => {
     loadOverview();
@@ -43,14 +56,16 @@ export default function ExpensesOverview({ api, principal, portfolios = [], onNa
           </p>
         </div>
         <div className="expenses-row-actions">
-          <button
-            type="button"
-            className="expenses-btn-sm"
-            onClick={() => loadOverview()}
-            disabled={loading}
-          >
-            <RefreshCw size={15} aria-hidden="true" /> Refresh
-          </button>
+          {canReadClaims && (
+            <button
+              type="button"
+              className="expenses-btn-sm"
+              onClick={() => loadOverview()}
+              disabled={loading}
+            >
+              <RefreshCw size={15} aria-hidden="true" /> Refresh
+            </button>
+          )}
           {canSubmit && onNavigateTab && (
             <button type="button" className="btn" onClick={() => onNavigateTab('new-expense')}>
               <PlusCircle size={16} aria-hidden="true" /> New Expense
@@ -59,143 +74,192 @@ export default function ExpensesOverview({ api, principal, portfolios = [], onNa
         </div>
       </div>
 
-      {error && (
-        <div className="expenses-alert" role="alert">
-          <span>{error}</span>
-        </div>
-      )}
-
-      {loading ? (
+      {!canReadClaims ? (
         <div className="expenses-empty" role="status">
-          Loading live Expenses KPIs…
-        </div>
-      ) : summary ? (
-        <>
-          <div className="expenses-stats" aria-label="Expenses KPI summary">
-            <div className="expenses-stat">
-              <span>Visible claims</span>
-              <strong>{summary.totalClaims}</strong>
-            </div>
-            <div className="expenses-stat">
-              <span>Submitted / in review</span>
-              <strong>{summary.submittedCount}</strong>
-              <span style={{ marginTop: '4px', marginBottom: 0 }}>
-                {formatAudCents(summary.submittedAmountCents)}
-              </span>
-            </div>
-            <div className="expenses-stat">
-              <span>Drafts</span>
-              <strong>{summary.draftCount}</strong>
-            </div>
-            <div className="expenses-stat">
-              <span>Returned for correction</span>
-              <strong>{summary.returnedCount}</strong>
-            </div>
-            <div className="expenses-stat">
-              <span>Total active claimed</span>
-              <strong>{formatAudCents(summary.totalClaimedCents)}</strong>
-            </div>
-            {summary.pendingPayeeVerifications !== null && (
-              <div className="expenses-stat">
-                <span>Pending payee verifications</span>
-                <strong>{summary.pendingPayeeVerifications}</strong>
-              </div>
-            )}
-          </div>
-
-          <div
-            className="expenses-pill-row"
-            style={{ marginBottom: '18px' }}
-            aria-label="Claims by settlement mode"
-          >
-            {Object.entries(SETTLEMENT_MODE_META).map(([key, meta]) => (
-              <span key={key} className="expenses-badge">
-                {meta.short}: {summary.bySettlementMode?.[key] ?? 0}
-              </span>
-            ))}
-          </div>
-
-          <div className="expenses-row-actions" style={{ marginBottom: '20px' }}>
-            {canSubmit && onNavigateTab && (
-              <button
-                type="button"
-                className="expenses-btn-sm"
-                onClick={() => onNavigateTab('my-expenses')}
-              >
-                <Receipt size={15} aria-hidden="true" /> Open My Expenses
-              </button>
-            )}
-            {canSeeSettings && onNavigateTab && (
-              <button
-                type="button"
-                className="expenses-btn-sm"
-                onClick={() => onNavigateTab('settings')}
-              >
-                <Settings size={15} aria-hidden="true" /> Settings, Roles &amp; Payee Verification
-              </button>
-            )}
-            {summary.pendingPayeeVerifications > 0 && canSeeSettings && onNavigateTab && (
-              <button
-                type="button"
-                className="expenses-btn-sm"
-                onClick={() => onNavigateTab('settings')}
-              >
-                <ShieldCheck size={15} aria-hidden="true" /> Review{' '}
-                {summary.pendingPayeeVerifications} pending{' '}
-                {summary.pendingPayeeVerifications === 1 ? 'payee' : 'payees'}
-              </button>
-            )}
-          </div>
-
-          <h3 style={{ margin: '0 0 10px', fontSize: '1.05rem' }}>Recent Claims</h3>
-          {(summary.recentClaims || []).length === 0 ? (
-            <div className="expenses-empty">
-              No claims recorded in UAT yet. Use <strong>New Expense</strong> to submit the first
-              claim.
-            </div>
+          {!hasAnyRole ? (
+            <>
+              <p style={{ margin: '0 0 8px' }}>
+                <strong>No Expenses role assigned yet.</strong>
+              </p>
+              <p style={{ margin: 0 }}>
+                Your account can open this workspace, but financial capabilities fail closed until
+                an Expenses role is assigned. Ask an MWA Super Admin (
+                <code>admin@muhammadiwelfare.org.au</code>) or Treasurer to assign your role under{' '}
+                <strong>Settings &amp; Backups → Roles &amp; Volunteer Claimants</strong>.
+              </p>
+            </>
           ) : (
-            <div className="expenses-table-wrap">
-              <table className="expenses-table">
-                <thead>
-                  <tr>
-                    <th>Claim #</th>
-                    <th>Summary</th>
-                    <th>Claimant</th>
-                    <th>Portfolio</th>
-                    <th>Total</th>
-                    <th>Status</th>
-                  </tr>
-                </thead>
-                <tbody>
-                  {summary.recentClaims.map((row) => {
-                    const st = CLAIM_STATUS_META[row.status] || {
-                      label: row.status,
-                      tone: 'inactive'
-                    };
-                    return (
-                      <tr key={row.id}>
-                        <td style={{ whiteSpace: 'nowrap' }}>
-                          <strong>{row.claimNumber}</strong>
-                          <div className="expenses-person-email">{row.incurredDate}</div>
-                        </td>
-                        <td>{row.description}</td>
-                        <td className="expenses-person-email">{row.claimantEmail}</td>
-                        <td>{portfolioMap.get(row.portfolioId) || row.portfolioId}</td>
-                        <td style={{ whiteSpace: 'nowrap', fontVariantNumeric: 'tabular-nums' }}>
-                          <strong>{formatAudCents(row.totalAmountCents)}</strong>
-                        </td>
-                        <td>
-                          <span className={`expenses-badge is-${st.tone}`}>{st.label}</span>
-                        </td>
-                      </tr>
-                    );
-                  })}
-                </tbody>
-              </table>
+            <>
+              <p style={{ margin: '0 0 8px' }}>
+                <ShieldAlert
+                  size={15}
+                  aria-hidden="true"
+                  style={{ verticalAlign: '-2px', marginRight: '6px' }}
+                />
+                <strong>Separation-of-Duties view (no claim-reading role assigned).</strong>
+              </p>
+              <p style={{ margin: '0 0 14px' }}>
+                Your current role provides technical settings, role management, audit visibility,
+                and backups. Live claim KPIs appear once you also hold an Office Bearer, Portfolio
+                Manager, Auditor, or Volunteer role.
+              </p>
+              {canSeeSettings && onNavigateTab && (
+                <button
+                  type="button"
+                  className="expenses-btn-sm"
+                  onClick={() => onNavigateTab('settings')}
+                >
+                  <Settings size={15} aria-hidden="true" /> Open Settings, Roles &amp; Payee
+                  Verification
+                </button>
+              )}
+            </>
+          )}
+        </div>
+      ) : (
+        <>
+          {error && (
+            <div className="expenses-alert" role="alert">
+              <span>{error}</span>
             </div>
           )}
+
+          {loading ? (
+            <div className="expenses-empty" role="status">
+              Loading live Expenses KPIs…
+            </div>
+          ) : summary ? (
+            <>
+              <div className="expenses-stats" aria-label="Expenses KPI summary">
+                <div className="expenses-stat">
+                  <span>Visible claims</span>
+                  <strong>{summary.totalClaims}</strong>
+                </div>
+                <div className="expenses-stat">
+                  <span>Submitted / in review</span>
+                  <strong>{summary.submittedCount}</strong>
+                  <span style={{ marginTop: '4px', marginBottom: 0 }}>
+                    {formatAudCents(summary.submittedAmountCents)}
+                  </span>
+                </div>
+                <div className="expenses-stat">
+                  <span>Drafts</span>
+                  <strong>{summary.draftCount}</strong>
+                </div>
+                <div className="expenses-stat">
+                  <span>Returned for correction</span>
+                  <strong>{summary.returnedCount}</strong>
+                </div>
+                <div className="expenses-stat">
+                  <span>Total active claimed</span>
+                  <strong>{formatAudCents(summary.totalClaimedCents)}</strong>
+                </div>
+                {summary.pendingPayeeVerifications !== null && (
+                  <div className="expenses-stat">
+                    <span>Pending payee verifications</span>
+                    <strong>{summary.pendingPayeeVerifications}</strong>
+                  </div>
+                )}
+              </div>
+
+              <div
+                className="expenses-pill-row"
+                style={{ marginBottom: '18px' }}
+                aria-label="Claims by settlement mode"
+              >
+                {Object.entries(SETTLEMENT_MODE_META).map(([key, meta]) => (
+                  <span key={key} className="expenses-badge">
+                    {meta.short}: {summary.bySettlementMode?.[key] ?? 0}
+                  </span>
+                ))}
+              </div>
+
+              <div className="expenses-row-actions" style={{ marginBottom: '20px' }}>
+                {canSubmit && onNavigateTab && (
+                  <button
+                    type="button"
+                    className="expenses-btn-sm"
+                    onClick={() => onNavigateTab('my-expenses')}
+                  >
+                    <Receipt size={15} aria-hidden="true" /> Open My Expenses
+                  </button>
+                )}
+                {canSeeSettings && onNavigateTab && (
+                  <button
+                    type="button"
+                    className="expenses-btn-sm"
+                    onClick={() => onNavigateTab('settings')}
+                  >
+                    <Settings size={15} aria-hidden="true" /> Settings, Roles &amp; Payee
+                    Verification
+                  </button>
+                )}
+                {summary.pendingPayeeVerifications > 0 && canSeeSettings && onNavigateTab && (
+                  <button
+                    type="button"
+                    className="expenses-btn-sm"
+                    onClick={() => onNavigateTab('settings')}
+                  >
+                    <ShieldCheck size={15} aria-hidden="true" /> Review{' '}
+                    {summary.pendingPayeeVerifications} pending{' '}
+                    {summary.pendingPayeeVerifications === 1 ? 'payee' : 'payees'}
+                  </button>
+                )}
+              </div>
+
+              <h3 style={{ margin: '0 0 10px', fontSize: '1.05rem' }}>Recent Claims</h3>
+              {(summary.recentClaims || []).length === 0 ? (
+                <div className="expenses-empty">
+                  No claims recorded in UAT yet. Use <strong>New Expense</strong> to submit the
+                  first claim.
+                </div>
+              ) : (
+                <div className="expenses-table-wrap">
+                  <table className="expenses-table">
+                    <thead>
+                      <tr>
+                        <th>Claim #</th>
+                        <th>Summary</th>
+                        <th>Claimant</th>
+                        <th>Portfolio</th>
+                        <th>Total</th>
+                        <th>Status</th>
+                      </tr>
+                    </thead>
+                    <tbody>
+                      {summary.recentClaims.map((row) => {
+                        const st = CLAIM_STATUS_META[row.status] || {
+                          label: row.status,
+                          tone: 'inactive'
+                        };
+                        return (
+                          <tr key={row.id}>
+                            <td style={{ whiteSpace: 'nowrap' }}>
+                              <strong>{row.claimNumber}</strong>
+                              <div className="expenses-person-email">{row.incurredDate}</div>
+                            </td>
+                            <td>{row.description}</td>
+                            <td className="expenses-person-email">{row.claimantEmail}</td>
+                            <td>{portfolioMap.get(row.portfolioId) || row.portfolioId}</td>
+                            <td
+                              style={{ whiteSpace: 'nowrap', fontVariantNumeric: 'tabular-nums' }}
+                            >
+                              <strong>{formatAudCents(row.totalAmountCents)}</strong>
+                            </td>
+                            <td>
+                              <span className={`expenses-badge is-${st.tone}`}>{st.label}</span>
+                            </td>
+                          </tr>
+                        );
+                      })}
+                    </tbody>
+                  </table>
+                </div>
+              )}
+            </>
+          ) : null}
         </>
-      ) : null}
+      )}
     </div>
   );
 }
