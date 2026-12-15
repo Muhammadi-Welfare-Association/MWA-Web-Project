@@ -183,11 +183,16 @@ test('eligibility tags and tenure countdowns appear only for verified member vie
     governance,
     benefits: []
   });
-  assert.match(member, /3 months remaining/);
-  assert.match(member, /EC Election Vote: Not yet eligible\./);
-  assert.match(member, /Hold Office: Review required\./);
+  assert.match(member, /Not yet eligible\. 3 months remaining\./);
+  assert.match(
+    member,
+    /Review required\. Continuous membership in good standing needs a verified review\./
+  );
   assert.match(member, /data-state="not_yet_eligible"/);
-  assert.match(member, /2027-03-12/);
+  // Badge details live in a hover/focus/tap popup tied to each badge control.
+  assert.match(member, /aria-describedby="[^"]+-voting"/);
+  assert.match(member, /role="tooltip"[^>]*hidden/);
+  assert.doesNotMatch(member, /About eligibility|2027-03-12|membership-badge-reason| title="/);
   const outsider = render({
     kind: 'non-member',
     canReadMemberDetails: false,
