@@ -15,6 +15,7 @@ const {
 
 function createMockDb(initialDocs = {}) {
   const store = new Map(Object.entries(initialDocs));
+  let autoCounter = 0;
 
   function makeSnap(id, data, ref) {
     return {
@@ -101,7 +102,6 @@ function createMockDb(initialDocs = {}) {
       return makeDocRef(docPath);
     },
     collection(colPath) {
-      let autoCounter = 0;
       const base = makeQuery(colPath);
       return {
         ...base,
