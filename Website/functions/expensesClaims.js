@@ -26,6 +26,12 @@ const {
   writeFinanceAuditInTx
 } = require('./expensesAudit');
 const { volunteerPayeeId } = require('./expensesPayeeVault');
+const {
+  NOTIFICATION_TEMPLATES,
+  enqueueClaimNotificationInTx,
+  resolveSubmitReviewerRecipients,
+  serializeOutboxNotification
+} = require('./expensesNotifications');
 
 const EXPENSE_CATEGORIES = Object.freeze([
   'Catering & Hospitality',
@@ -260,6 +266,31 @@ async function saveClaim(
       idempotencyKey: cleanIdemKey
     });
     idemRef = db.doc(`${idemCol}/${idemDocId}`);
+  }
+
+  let reviewerEmails = [];
+  let portfolioName = portfolioId || '';
+  if (!isDraft) {
+    try {
+      const [reviewers, deptSnap] = await Promise.all([
+        resolveSubmitReviewerRecipients(db, {
+          portfolioId,
+          excludeEmail: email,
+          env
+        }),
+        portfolioId ? db.doc(`departments/${portfolioId}`).get() : Promise.resolve(null)
+      ]);
+      reviewerEmails = reviewers;
+      if (
+        deptSnap?.exists &&
+        typeof deptSnap.data()?.name === 'string' &&
+        deptSnap.data().name.trim()
+      ) {
+        portfolioName = deptSnap.data().name.trim();
+      }
+    } catch {
+      reviewerEmails = [];
+    }
   }
 
   return db.runTransaction(async (tx) => {
@@ -514,9 +545,40 @@ async function saveClaim(
       env
     );
 
+    const queuedNotifications = [];
+    if (!isDraft) {
+      const template =
+        action === 'claim.resubmitted'
+          ? NOTIFICATION_TEMPLATES.CLAIM_RESUBMITTED
+          : NOTIFICATION_TEMPLATES.CLAIM_SUBMITTED;
+      queuedNotifications.push(
+        enqueueClaimNotificationInTx(tx, db, {
+          template,
+          claim: record,
+          recipientEmail: record.claimantEmail,
+          audience: 'claimant',
+          portfolioName,
+          env
+        })
+      );
+      for (const reviewerEmail of reviewerEmails) {
+        queuedNotifications.push(
+          enqueueClaimNotificationInTx(tx, db, {
+            template,
+            claim: record,
+            recipientEmail: reviewerEmail,
+            audience: 'reviewer',
+            portfolioName,
+            env
+          })
+        );
+      }
+    }
+
     const response = {
       claim: serializeClaim(record),
-      lineItems: validated
+      lineItems: validated,
+      notificationsQueued: queuedNotifications.length
     };
 
     if (idemRef) {
@@ -651,8 +713,9 @@ async function getClaimDetail(db, principal, claimId, { env = process.env } = {}
   const lineItemsCol = expensesCollection('lineItems', env);
   const attachmentsCol = expensesCollection('attachments', env);
   const auditCol = expensesCollection('financeAudit', env);
+  const outboxCol = expensesCollection('outbox', env);
 
-  const [linesSnap, attachmentsSnap, auditSnap] = await Promise.all([
+  const [linesSnap, attachmentsSnap, auditSnap, outboxSnap] = await Promise.all([
     db.collection(lineItemsCol).where('expenseId', '==', cleanId).orderBy('lineIndex', 'asc').get(),
     db
       .collection(attachmentsCol)
@@ -665,7 +728,8 @@ async function getClaimDetail(db, principal, claimId, { env = process.env } = {}
       .where('entityId', '==', cleanId)
       .orderBy('timestamp', 'desc')
       .limit(30)
-      .get()
+      .get(),
+    db.collection(outboxCol).where('entityId', '==', cleanId).get()
   ]);
 
   const lineItems = [];
@@ -711,11 +775,24 @@ async function getClaimDetail(db, principal, claimId, { env = process.env } = {}
     });
   });
 
+  const notifications = [];
+  outboxSnap.forEach((docSnap) => {
+    const d = docSnap.data() || {};
+    if (d.entityType && d.entityType !== 'expenses') return;
+    notifications.push(serializeOutboxNotification({ id: docSnap.id, ...d }));
+  });
+  notifications.sort((a, b) =>
+    String(b.createdAt || b.nextAttempt || '').localeCompare(
+      String(a.createdAt || a.nextAttempt || '')
+    )
+  );
+
   return {
     claim: serializeClaim(expense),
     lineItems,
     attachments,
-    timeline
+    timeline,
+    notifications
   };
 }
 
@@ -737,7 +814,15 @@ async function getOverviewSummary(db, principal, { env = process.env } = {}) {
     },
     pendingPayeeVerifications: null,
     ownPayeeStatus: null,
-    recentClaims: claims.slice(0, 8)
+    recentClaims: claims.slice(0, 8),
+    recentActivity: [],
+    notificationSummary: {
+      total: 0,
+      queued: 0,
+      sent: 0,
+      actionRequired: 0,
+      suppressed: 0
+    }
   };
 
   for (const c of claims) {
@@ -791,6 +876,61 @@ async function getOverviewSummary(db, principal, { env = process.env } = {}) {
     summary.ownPayeeStatus = ownPayeeSnap.exists
       ? ownPayeeSnap.data()?.verificationStatus || 'pending_verification'
       : 'missing';
+  }
+
+  const canReadAllActivity =
+    canPerform(principal, CAPABILITIES.CLAIMS_READ_ALL).allowed ||
+    canPerform(principal, CAPABILITIES.AUDIT_READ).allowed;
+  const visibleClaimIds = new Set(claims.map((c) => c.id));
+  const claimNumberById = new Map(claims.map((c) => [c.id, c.claimNumber]));
+
+  try {
+    const auditCol = expensesCollection('financeAudit', env);
+    const outboxCol = expensesCollection('outbox', env);
+    const [auditSnap, outboxSnap] = await Promise.all([
+      db
+        .collection(auditCol)
+        .orderBy('timestamp', 'desc')
+        .limit(canReadAllActivity ? 15 : 50)
+        .get(),
+      db.collection(outboxCol).limit(200).get()
+    ]);
+
+    const activity = [];
+    auditSnap.forEach((docSnap) => {
+      const d = docSnap.data() || {};
+      if (!canReadAllActivity) {
+        if (d.entityType !== 'expenses' || !visibleClaimIds.has(d.entityId)) return;
+      }
+      if (activity.length >= 12) return;
+      activity.push({
+        id: docSnap.id,
+        entityType: d.entityType || '',
+        entityId: d.entityId || '',
+        claimNumber: claimNumberById.get(d.entityId) || null,
+        action: d.action || '',
+        actorEmail: d.actorEmail || '',
+        note: d.note || '',
+        afterStatus: d.after?.status || null,
+        timestamp: serializeTimestamp(d.timestamp)
+      });
+    });
+    summary.recentActivity = activity;
+
+    outboxSnap.forEach((docSnap) => {
+      const d = docSnap.data() || {};
+      if (!canReadAllActivity && !visibleClaimIds.has(d.entityId)) return;
+      const serialized = serializeOutboxNotification({ id: docSnap.id, ...d });
+      summary.notificationSummary.total += 1;
+      if (serialized.deliveryStatus === 'sent') summary.notificationSummary.sent += 1;
+      else if (serialized.deliveryStatus === 'action_required')
+        summary.notificationSummary.actionRequired += 1;
+      else if (serialized.deliveryStatus === 'suppressed')
+        summary.notificationSummary.suppressed += 1;
+      else summary.notificationSummary.queued += 1;
+    });
+  } catch {
+    // Non-fatal: keep KPI summary available if activity/outbox index is empty.
   }
 
   return summary;

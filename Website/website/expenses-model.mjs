@@ -475,3 +475,36 @@ export function isCertificateStale(attachment, { settlementMode, totalAmountCent
     Number(decl.claimTotalAmountCents) !== Number(totalAmountCents)
   );
 }
+
+export const NOTIFICATION_DELIVERY_META = Object.freeze({
+  queued: { label: 'Queued', tone: 'uat' },
+  sent: { label: 'Sent', tone: 'active' },
+  action_required: { label: 'Action required', tone: 'suspended' },
+  suppressed: { label: 'Suppressed', tone: 'inactive' }
+});
+
+export const ACTIVITY_ACTION_LABELS = Object.freeze({
+  'claim.draft_created': 'Draft created',
+  'claim.draft_updated': 'Draft updated',
+  'claim.submitted': 'Claim submitted',
+  'claim.resubmitted': 'Claim resubmitted',
+  'claim.withdrawn': 'Claim withdrawn',
+  'claim.returned': 'Returned for correction',
+  'claim.rejected': 'Claim rejected',
+  'claim.approved': 'Claim approved',
+  'claim.paid': 'Claim paid',
+  'claim.no_receipt_certificate_generated': 'Certificate of Expense PDF generated',
+  'attachment.uploaded': 'Receipt / document uploaded',
+  'attachment.certificate_generated': 'Certificate PDF stored',
+  'attachment.removed': 'Draft attachment removed',
+  'attachment.superseded': 'Attachment superseded (retained)',
+  'payee.updated': 'Payee bank details updated',
+  'payee.verified': 'Payee bank details verified',
+  'payee.rejected': 'Payee bank details rejected',
+  'access.updated': 'Expenses role updated'
+});
+
+export function formatActivityActionLabel(action) {
+  if (!action) return 'Activity';
+  return ACTIVITY_ACTION_LABELS[action] || String(action);
+}

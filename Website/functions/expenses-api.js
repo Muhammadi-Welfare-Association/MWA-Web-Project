@@ -41,7 +41,8 @@ const ALLOWED_AUDIT_ENTITY_TYPES = new Set([
   'budgets',
   'approvalPolicies',
   'settings',
-  'exportJobs'
+  'exportJobs',
+  'outbox'
 ]);
 
 function serializeTimestamp(value) {

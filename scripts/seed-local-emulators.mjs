@@ -121,6 +121,14 @@ export function buildSeedDocuments(now = new Date().toISOString()) {
       visibility: 'public',
       status: 'confirmed'
     },
+    '_expensesUat_settings/notifications': {
+      id: 'notifications',
+      schemaVersion: 1,
+      version: 1,
+      enabled: true,
+      uatAllowedDomains: ['muhammadiwelfare.org.au'],
+      uatSinkEmail: null
+    },
     '_expensesUat_settings/declarationTemplates': {
       id: 'declarationTemplates',
       schemaVersion: 1,
