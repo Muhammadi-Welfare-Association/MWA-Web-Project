@@ -3,6 +3,18 @@
 
 # MWA Web Project — Codex / Copilot handover
 
+## Fix Settlement Mode Radio Sizing & Card Styling on New Expense (Issue #208 / Part of #168) — 15 December 2026 (23:57 AEDT)
+
+User-approved on branch `fix/208-settlement-mode-radio-cards` (from synced `main` `f564abf`, Milestone `#2` — `1 · Expenses v0.1 — Foundation, RBAC & Claimant Evidence (UAT)`). Fixed the global `input { width: 100%; }` bleed onto `<input type="radio">` inside `.expenses-check-row` that stretched each Settlement Mode radio button across half the card, and styled the 3 Settlement Mode cards with a dedicated `.expenses-mode-card` / `.is-active` class (`accent-color: var(--primary)`, consistent `1.5px` border, hover/focus-within states, zero layout shift).
+
+- **Affected files:**
+  - `Website/website/expenses.css`: Added `.expenses-check-row input[type='radio']` (`18px × 18px`, `flex-shrink: 0`, `accent-color: var(--primary)`) and `.expenses-mode-card` / `.is-active` / `:hover` / `:focus-within` rules.
+  - `Website/website/ExpensesNewClaimForm.jsx`: Replaced inline border/background styles on the 3 Settlement Mode cards with `expenses-check-row expenses-mode-card` (+ `is-active`).
+  - `Website/website/expenses-entry.test.mjs`: Added regression assertions for `.expenses-mode-card is-active` SSR markup and `.expenses-check-row input[type='radio']` CSS sizing.
+- **Verification:**
+  - `npm run format:check`, `npm run lint` (`0` errors), `npm run lint:syntax`, `npm --prefix Website test`, and `VITE_MWA_AI_ENABLED=true npm --prefix Website run build`: all passed.
+- **Git & Deployment status:** Opening PR on `fix/208-settlement-mode-radio-cards` (`Closes #208`, `Part of #168`, Milestone `#2`), squash-merging into `main` once all 5 CI/CodeQL checks pass; live `hosting:website` deploy held pending explicit approval.
+
 ## Fix Raw `Forbidden: missing-capability` on Expenses `Overview` for Unassigned & SoD-Locked Admins + UAT Developer Role Bootstrap (Issue #205 / Part of #168) — 15 December 2026 (23:32 AEDT)
 
 User-approved after a 3-decision `/grill-me` session on branch `fix/205-expenses-overview-ux` (from synced `main` `d39cc9f`, Milestone `#2` — `1 · Expenses v0.1 — Foundation, RBAC & Claimant Evidence (UAT)`). Decisions: keep RBAC/SoD fail-closed with zero security-bypass env flags in code; guard `ExpensesOverview.jsx` with `canReadOverviewClaims(principal)` (`claims.read_own`, `claims.read_portfolio`, `claims.read_all`) so unassigned admins and `super_admin`-only accounts do not fire `403` `GET /api/expenses/overview` requests and instead see clear role-assignment or Separation-of-Duties guidance; route `super_admin`-only accounts directly to `Settings & Backups` in `resolveDefaultTab`; open PR under `abulhasanlakhani` (`Closes #205`, `Part of #168`, Milestone `#2`, matching labels), squash-merge into `main` once all 5 CI/CodeQL checks pass, grant `developer@muhammadiwelfare.org.au` `treasurer` + `portfolio_manager` + `claimantEligible: true` in live UAT `_expensesUat_access`, and deploy `hosting:website` (`VITE_MWA_AI_ENABLED=true`).
@@ -18,7 +30,11 @@ User-approved after a 3-decision `/grill-me` session on branch `fix/205-expenses
   - `npm run lint:syntax`: passed (`0` errors).
   - `npm --prefix Website test`: passed (incl. Admin Team owner/read-only & new ExpensesOverview/resolveDefaultTab SSR checks).
   - `VITE_MWA_AI_ENABLED=true npm --prefix Website run build`: passed (`ExpensesAdmin-C2oDnUjk.js` `46.51 kB` / `11.32 kB` gzip).
-- **Git & Deployment status:** Opening PR on `fix/205-expenses-overview-ux` (`Closes #205`, `Part of #168`, Milestone `#2`), squash-merging on green CI, then executing user-approved live UAT role assignment for `developer@muhammadiwelfare.org.au` and `hosting:website` deploy.
+- **Git & Deployment status:**
+  - PR `#206` (with `#205`'s labels & Milestone `#2`) passed all 5 CI/CodeQL checks (`Frontend Unit & SSR Render Tests` 39s, `Hygiene & Production Build` 42s, `Cloud Functions & Firestore Emulator Tests` 1m13s, `CodeQL` 3s, `CodeQL (JavaScript)` 1m19s), squash-merged into `main` as `f564abf` (closing `#205`), and deleted `fix/205-expenses-overview-ux`.
+  - Deployed `hosting:website` (`mwa-community-web`, `126` files, `34` new uploaded) with `VITE_MWA_AI_ENABLED=true`.
+  - Live HTTP verification (`https://refreshed.muhammadiwelfare.org.au`): `GET /` `200` (`sha256: 38b91f0be450`, byte-identical to local `Website/dist/index.html`), `GET /expenses/` `200`, `GET /api/expenses/me` `401`.
+  - **Live UAT Role Assignment Verified:** Created `_expensesUat_access/developer@muhammadiwelfare.org.au` (`status: active`, `roles: ['portfolio_manager', 'treasurer']`, `claimantEligible: true`, all `5` active `departments` portfolios assigned, `revision: 1`) plus matching `_expensesUat_financeAudit/aud_ad4f107e4cf95f2b5d18` audit entry.
 
 ## Live Batched Production/UAT Deployment Verified for `#58`, `#67`, `#68`, `#174`, `#175`, & `#176` (`7c8fb16..d39cc9f`) — 15 December 2026 (23:12 AEDT)
 

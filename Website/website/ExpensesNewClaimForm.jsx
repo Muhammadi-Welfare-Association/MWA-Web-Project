@@ -313,15 +313,7 @@ export default function ExpensesNewClaimForm({
               return (
                 <label
                   key={modeKey}
-                  className="expenses-check-row"
-                  style={{
-                    border: active ? '2px solid var(--primary)' : '1px solid var(--line)',
-                    borderRadius: '12px',
-                    padding: '12px',
-                    background: active
-                      ? 'color-mix(in srgb, var(--primary) 8%, var(--surface))'
-                      : 'var(--paper)'
-                  }}
+                  className={`expenses-check-row expenses-mode-card${active ? ' is-active' : ''}`}
                 >
                   <input
                     type="radio"
