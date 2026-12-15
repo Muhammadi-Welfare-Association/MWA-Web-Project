@@ -183,6 +183,17 @@ export const WORKSPACE_TABS = Object.freeze([
   }
 ]);
 
+export const CLAIM_READ_CAPABILITIES = Object.freeze([
+  'claims.read_own',
+  'claims.read_portfolio',
+  'claims.read_all'
+]);
+
+export function canReadOverviewClaims(principal) {
+  const caps = principal?.capabilities || [];
+  return CLAIM_READ_CAPABILITIES.some((cap) => caps.includes(cap));
+}
+
 export function filterVisibleTabs(principal) {
   if (!principal) return [];
   const caps = new Set(principal.capabilities || []);
@@ -192,10 +203,13 @@ export function filterVisibleTabs(principal) {
   });
 }
 
-export function resolveDefaultTab(visibleTabs, requestedTab = '') {
+export function resolveDefaultTab(visibleTabs, requestedTab = '', principal = null) {
   const clean = typeof requestedTab === 'string' ? requestedTab.trim().toLowerCase() : '';
   if (clean && visibleTabs.some((t) => t.id === clean)) return clean;
-  // In VS-1, land directly on the live Settings & Backups tab when available.
+  if (principal && !canReadOverviewClaims(principal)) {
+    const altLiveTab = visibleTabs.find((t) => t.live && t.id !== 'overview');
+    if (altLiveTab) return altLiveTab.id;
+  }
   const liveTab = visibleTabs.find((t) => t.live);
   if (liveTab) return liveTab.id;
   return visibleTabs[0]?.id || 'overview';
@@ -321,4 +335,143 @@ export function centsToInputString(cents) {
 export function computeGst10Cents(amountCents) {
   const n = Number.isSafeInteger(amountCents) && amountCents > 0 ? amountCents : 0;
   return Math.floor((n + 5) / 11);
+}
+
+export const DEFAULT_UPLOAD_POLICY = Object.freeze({
+  maxFileBytes: 10 * 1024 * 1024,
+  maxFilesPerClaim: 10,
+  maxTotalBytesPerClaim: 25 * 1024 * 1024
+});
+
+export const ATTACHMENT_KIND_META = Object.freeze({
+  receipt: { label: 'Receipt', short: 'Receipt', userSelectable: true },
+  tax_invoice: { label: 'Tax Invoice', short: 'Tax Invoice', userSelectable: true },
+  supporting_document: {
+    label: 'Supporting Document',
+    short: 'Supporting Doc',
+    userSelectable: true
+  },
+  no_receipt_certificate: {
+    label: 'No-Receipt Certificate',
+    short: 'Certificate',
+    userSelectable: false
+  },
+  constitutional_evidence: {
+    label: 'Constitutional Evidence',
+    short: 'EC Evidence',
+    userSelectable: false
+  }
+});
+
+export const ALLOWED_UPLOAD_MIMES = Object.freeze([
+  'application/pdf',
+  'image/jpeg',
+  'image/png',
+  'image/webp',
+  'image/heic',
+  'image/heif'
+]);
+
+export function inferClientMimeType(file) {
+  const rawType = String(file?.type || '')
+    .split(';')[0]
+    .trim()
+    .toLowerCase();
+  if (rawType === 'image/jpg') return 'image/jpeg';
+  if (rawType === 'image/heic-sequence') return 'image/heic';
+  if (rawType === 'image/heif-sequence') return 'image/heif';
+  if (ALLOWED_UPLOAD_MIMES.includes(rawType)) return rawType;
+
+  const lowerName = String(file?.name || '')
+    .trim()
+    .toLowerCase();
+  if (lowerName.endsWith('.pdf')) return 'application/pdf';
+  if (lowerName.endsWith('.jpg') || lowerName.endsWith('.jpeg')) return 'image/jpeg';
+  if (lowerName.endsWith('.png')) return 'image/png';
+  if (lowerName.endsWith('.webp')) return 'image/webp';
+  if (lowerName.endsWith('.heic')) return 'image/heic';
+  if (lowerName.endsWith('.heif')) return 'image/heif';
+  return rawType;
+}
+
+export function formatFileBytes(bytes) {
+  const n = Number(bytes);
+  if (!Number.isFinite(n) || n <= 0) return '0 B';
+  if (n < 1024) return `${Math.round(n)} B`;
+  if (n < 1024 * 1024) return `${(n / 1024).toFixed(1)} KB`;
+  return `${(n / (1024 * 1024)).toFixed(2)} MB`;
+}
+
+export const DEFAULT_DECLARATION_TEMPLATES = Object.freeze({
+  id: 'declarationTemplates',
+  version: 1,
+  templateVersion: 'v1',
+  variants: {
+    personal_reimbursement: {
+      variant: 'personal_reimbursement',
+      templateVersion: 'v1',
+      title: 'Certificate of Expense — Personal Reimbursement',
+      shortLabel: 'Personal Reimbursement (No Receipt)',
+      subtitle: 'Declaration for personal out-of-pocket expenditure without a supplier receipt',
+      legalNotice:
+        'I solemnly declare that I personally incurred and paid the exact Australian Dollar (AUD) expenditure detailed on this Certificate wholly and exclusively for the authorised charitable and operational activities of Muhammadi Welfare Association (MWA). I confirm that a tax invoice or supplier receipt was genuinely lost, damaged, or could not reasonably be obtained for the reason stated below, that this expense has not been and will not be claimed more than once, and that I understand making a false or misleading declaration is a serious breach of MWA governance and financial accountability policies.',
+      reasonOptions: [
+        'Lost or damaged receipt',
+        'Supplier does not issue receipts (e.g. cash market / stall)',
+        'Parking, toll, or unattended machine without receipt',
+        'Small cash purchase / community incidental without receipt',
+        'Other genuine circumstance'
+      ],
+      requireVendorName: true,
+      requirePaymentMethod: true,
+      paymentMethodLabel: 'How you paid personally (e.g. Personal debit card, Cash)'
+    },
+    direct_supplier_invoice: {
+      variant: 'direct_supplier_invoice',
+      templateVersion: 'v1',
+      title: 'Certificate of Expense — Direct Supplier Obligation',
+      shortLabel: 'Direct Supplier Obligation (No Tax Invoice)',
+      subtitle: 'Declaration for an unpaid supplier obligation without a formal tax invoice',
+      legalNotice:
+        'I solemnly declare that the goods or services detailed on this Certificate were genuinely supplied and delivered to Muhammadi Welfare Association (MWA) by the named supplier/payee for authorised charitable or operational purposes. I confirm that a formal supplier tax invoice is unavailable for the reason stated below, that MWA has not yet paid this obligation, and that the stated AUD amount is true, accurate, and ready for independent Office Bearer review and constitutional authorisation prior to payment.',
+      reasonOptions: [
+        'Individual / community provider who does not issue formal tax invoices',
+        'Invoice lost or unavailable (goods/services delivery independently confirmed)',
+        'Small local tradesperson / casual service without formal invoice',
+        'Other genuine circumstance'
+      ],
+      requireVendorName: true,
+      requirePaymentMethod: false,
+      paymentMethodLabel: 'Payment reference or delivery verification note (optional)'
+    },
+    already_paid_acquittal: {
+      variant: 'already_paid_acquittal',
+      templateVersion: 'v1',
+      title: 'Certificate of Expense — MWA Paid / Petty Cash Acquittal',
+      shortLabel: 'MWA Paid / Petty Cash Acquittal (No Receipt)',
+      subtitle: 'Acquittal declaration for funds already disbursed from MWA accounts or petty cash',
+      legalNotice:
+        'I solemnly declare that the exact Australian Dollar (AUD) amount detailed on this Certificate was disbursed directly from Muhammadi Welfare Association (MWA) funds (MWA bank card, petty cash float, or direct MWA account) wholly and exclusively for authorised charitable or operational purposes. I confirm that a supplier receipt could not reasonably be obtained or was genuinely lost for the reason stated below, that no personal reimbursement is sought, and that this acquittal accurately accounts for the MWA funds expended.',
+      reasonOptions: [
+        'Lost or damaged receipt after MWA card / petty cash purchase',
+        'Cash market / community stall with no receipt issued',
+        'Parking, toll, or petty cash incidental without receipt',
+        'Other genuine circumstance'
+      ],
+      requireVendorName: true,
+      requirePaymentMethod: true,
+      paymentMethodLabel: 'MWA payment source (e.g. MWA Debit Card, Petty Cash Float)'
+    }
+  }
+});
+
+export function isCertificateStale(attachment, { settlementMode, totalAmountCents }) {
+  if (!attachment || attachment.kind !== 'no_receipt_certificate') return false;
+  if ((attachment.status || 'active') !== 'active') return false;
+  const decl = attachment.declaration;
+  if (!decl) return false;
+  return (
+    decl.claimSettlementMode !== settlementMode ||
+    Number(decl.claimTotalAmountCents) !== Number(totalAmountCents)
+  );
 }

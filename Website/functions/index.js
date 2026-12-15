@@ -201,7 +201,7 @@ exports.communityEmailCodeApi = onRequest(
     });
   }
 );
-// Isolated Expenses Management API (#174 / #175): binds ONLY Expenses secrets.
+// Isolated Expenses Management API (#174 / #175): binds ONLY Expenses payee secret.
 const expensesPayeeKey = defineSecret('MWA_EXPENSES_PAYEE_KEY');
 exports.expensesApi = onRequest(
   {
@@ -221,6 +221,35 @@ exports.expensesApi = onRequest(
       return res
         .status(e?.status || 503)
         .json({ error: e?.status ? e.message : 'Expenses service is temporarily unavailable.' });
+    }
+  }
+);
+
+// Isolated Expenses Document & R2 Evidence API (#177 / VS-4): 1GiB memory, binds ONLY Expenses R2 secrets.
+const expensesR2AccessKey = defineSecret('MWA_EXPENSES_R2_ACCESS_KEY_ID');
+const expensesR2SecretKey = defineSecret('MWA_EXPENSES_R2_SECRET_ACCESS_KEY');
+exports.expensesDocumentsApi = onRequest(
+  {
+    region: 'australia-southeast1',
+    memory: '1GiB',
+    concurrency: 2,
+    maxInstances: 3,
+    timeoutSeconds: 120,
+    secrets: [expensesR2AccessKey, expensesR2SecretKey]
+  },
+  async (req, res) => {
+    try {
+      return await require('./expenses-documents-api').handle(req, res, {
+        db,
+        getAuth,
+        origins,
+        r2AccessKeyId: () => expensesR2AccessKey.value(),
+        r2SecretAccessKey: () => expensesR2SecretKey.value()
+      });
+    } catch (e) {
+      return res.status(e?.status || 503).json({
+        error: e?.status ? e.message : 'Expenses document service is temporarily unavailable.'
+      });
     }
   }
 );

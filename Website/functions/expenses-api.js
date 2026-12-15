@@ -31,6 +31,7 @@ const ALLOWED_AUDIT_ENTITY_TYPES = new Set([
   'all',
   'expenseAccess',
   'expenses',
+  'attachments',
   'payeeVault',
   'payments',
   'bankImports',

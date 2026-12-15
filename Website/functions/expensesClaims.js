@@ -229,6 +229,7 @@ async function saveClaim(
 
   const expensesCol = expensesCollection('expenses', env);
   const lineItemsCol = expensesCollection('lineItems', env);
+  const attachmentsCol = expensesCollection('attachments', env);
   const settingsCol = expensesCollection('settings', env);
   const payeeCol = expensesCollection('payeeVault', env);
   const idemCol = expensesCollection('idempotency', env);
@@ -352,6 +353,55 @@ async function saveClaim(
     const nextStatus = isDraft ? 'draft' : 'submitted';
     const retentionUntil = computeStatutoryRetentionUntil(incurredDate);
 
+    // VS-5 submission evidence gate: submitted claims must have >= 1 active receipt/invoice/supporting
+    // document OR a fresh, matching No-Receipt Certificate PDF. Drafts may have 0 attachments.
+    let activeAttachmentCount = before?.attachmentCount ?? 0;
+    if (!isDraft) {
+      const attsSnap = await tx.get(
+        db.collection(attachmentsCol).where('expenseId', '==', expenseId)
+      );
+      const activeAttachments = [];
+      if (attsSnap && typeof attsSnap.forEach === 'function') {
+        attsSnap.forEach((docSnap) => {
+          const data = docSnap.data() || {};
+          if ((data.status || 'active') === 'active') {
+            activeAttachments.push(data);
+          }
+        });
+      }
+      activeAttachmentCount = activeAttachments.length;
+      if (activeAttachments.length === 0) {
+        throw httpError(
+          400,
+          'Attach at least one receipt/tax invoice or complete a No-Receipt Declaration before submitting.',
+          'missing-evidence'
+        );
+      }
+
+      const hasUploadedReceipt = activeAttachments.some(
+        (att) =>
+          att.kind === 'receipt' || att.kind === 'tax_invoice' || att.kind === 'supporting_document'
+      );
+      if (!hasUploadedReceipt) {
+        const hasFreshCertificate = activeAttachments.some((att) => {
+          if (att.kind !== 'no_receipt_certificate') return false;
+          const decl = att.declaration || null;
+          if (!decl) return true;
+          return (
+            decl.claimSettlementMode === settlementMode &&
+            Number(decl.claimTotalAmountCents) === totalAmountCents
+          );
+        });
+        if (!hasFreshCertificate) {
+          throw httpError(
+            400,
+            'Your No-Receipt Certificate no longer matches the claim settlement mode or total amount. Regenerate the Certificate of Expense before submitting.',
+            'stale-no-receipt-certificate'
+          );
+        }
+      }
+    }
+
     const validatedExpense = validateExpenseRecord(
       {
         schemaVersion: SCHEMA_VERSION,
@@ -372,7 +422,7 @@ async function saveClaim(
         totalGstCents,
         paidAmountCents: before?.paidAmountCents ?? 0,
         reconciledAmountCents: before?.reconciledAmountCents ?? 0,
-        attachmentCount: before?.attachmentCount ?? 0,
+        attachmentCount: activeAttachmentCount,
         description,
         incurredDate,
         financialYear: fy.label,
@@ -599,10 +649,16 @@ async function getClaimDetail(db, principal, claimId, { env = process.env } = {}
   const expense = await getScopedExpense(db, principal, cleanId, { env });
 
   const lineItemsCol = expensesCollection('lineItems', env);
+  const attachmentsCol = expensesCollection('attachments', env);
   const auditCol = expensesCollection('financeAudit', env);
 
-  const [linesSnap, auditSnap] = await Promise.all([
+  const [linesSnap, attachmentsSnap, auditSnap] = await Promise.all([
     db.collection(lineItemsCol).where('expenseId', '==', cleanId).orderBy('lineIndex', 'asc').get(),
+    db
+      .collection(attachmentsCol)
+      .where('expenseId', '==', cleanId)
+      .orderBy('createdAt', 'asc')
+      .get(),
     db
       .collection(auditCol)
       .where('entityType', '==', 'expenses')
@@ -614,6 +670,32 @@ async function getClaimDetail(db, principal, claimId, { env = process.env } = {}
 
   const lineItems = [];
   linesSnap.forEach((docSnap) => lineItems.push({ id: docSnap.id, ...docSnap.data() }));
+
+  const attachments = [];
+  attachmentsSnap.forEach((docSnap) => {
+    const a = docSnap.data() || {};
+    attachments.push({
+      id: docSnap.id,
+      expenseId: a.expenseId || cleanId,
+      lineItemId: a.lineItemId || null,
+      kind: a.kind || 'receipt',
+      status: a.status || 'active',
+      r2BucketEnv: a.r2BucketEnv || 'uat',
+      originalFileName: a.originalFileName || '',
+      mimeType: a.mimeType || 'application/octet-stream',
+      sizeBytes: Number(a.sizeBytes ?? 0),
+      sha256: a.sha256 || '',
+      hasPreview: Boolean(a.previewR2Key),
+      uploadedByUid: a.uploadedByUid || '',
+      uploadedByEmail: a.uploadedByEmail || '',
+      financialYear: a.financialYear || '',
+      retentionUntil: a.retentionUntil || '',
+      supersededReason: a.supersededReason || '',
+      version: Number(a.version ?? 1),
+      createdAt: serializeTimestamp(a.createdAt),
+      updatedAt: serializeTimestamp(a.updatedAt)
+    });
+  });
 
   const timeline = [];
   auditSnap.forEach((docSnap) => {
@@ -632,6 +714,7 @@ async function getClaimDetail(db, principal, claimId, { env = process.env } = {}
   return {
     claim: serializeClaim(expense),
     lineItems,
+    attachments,
     timeline
   };
 }

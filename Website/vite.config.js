@@ -107,6 +107,16 @@ export default defineConfig({
     port: 5174,
     strictPort: true,
     proxy: {
+      '/api/expenses/documents':
+        process.env.VITE_USE_FIREBASE_EMULATORS === 'true'
+          ? {
+              target: 'http://127.0.0.1:5002',
+              changeOrigin: true,
+              rewrite: (p) =>
+                '/project-7a4fb531-414f-4ade-88e/australia-southeast1/expensesDocumentsApi' +
+                (p.replace(/^\/api\/expenses\/documents/, '') || '/')
+            }
+          : { target: 'https://refreshed.muhammadiwelfare.org.au', changeOrigin: true },
       '/api/expenses':
         process.env.VITE_USE_FIREBASE_EMULATORS === 'true'
           ? {
