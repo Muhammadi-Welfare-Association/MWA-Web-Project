@@ -18,6 +18,7 @@ import {
 } from 'lucide-react';
 import { ROLE_META, filterVisibleTabs, resolveDefaultTab } from './expenses-model.mjs';
 import ExpensesRolesSettings from './ExpensesRolesSettings.jsx';
+import ExpensesApprovalPolicies from './ExpensesApprovalPolicies.jsx';
 import ExpensesPayeeVerification from './ExpensesPayeeVerification.jsx';
 import ExpensesPayeeBankForm from './ExpensesPayeeBankForm.jsx';
 import ExpensesOverview from './ExpensesOverview.jsx';
@@ -168,7 +169,7 @@ export default function ExpensesAdmin() {
             remains <code>live: false</code> until Brief §10 sign-off.
           </div>
         </div>
-        <span className="expenses-badge is-uat">UAT Preview · VS-6</span>
+        <span className="expenses-badge is-uat">UAT Preview · VS-7</span>
       </div>
 
       <div className="expenses-header">
@@ -286,6 +287,10 @@ export default function ExpensesAdmin() {
             />
           ) : currentTab?.id === 'settings' ? (
             <>
+              {(principal?.capabilities?.includes('settings.manage') ||
+                principal?.capabilities?.includes('audit.read')) && (
+                <ExpensesApprovalPolicies api={api} principal={principal} />
+              )}
               {(principal?.capabilities?.includes('payees.verify') ||
                 principal?.capabilities?.includes('payees.manage') ||
                 principal?.capabilities?.includes('audit.read')) && (
@@ -311,19 +316,11 @@ export default function ExpensesAdmin() {
                 </div>
                 <div className="expenses-placeholder-grid">
                   <article className="expenses-placeholder-card">
-                    <span className="expenses-badge is-uat">VS-6</span>
+                    <span className="expenses-badge is-uat">v1.0</span>
                     <h3>No-Receipt Declaration Templates</h3>
                     <p>
-                      Versioned v1 templates for Personal Reimbursement, Direct Supplier Invoice,
-                      and Petty Cash Acquittal.
-                    </p>
-                  </article>
-                  <article className="expenses-placeholder-card">
-                    <span className="expenses-badge is-uat">VS-7</span>
-                    <h3>Approval Policy &amp; Thresholds</h3>
-                    <p>
-                      Configurable two-step constitutional authorisation thresholds and officer
-                      sign-off bands.
+                      Versioned v1 templates are active in New Expense; template-editor controls
+                      will be added in a future slice.
                     </p>
                   </article>
                   <article className="expenses-placeholder-card">

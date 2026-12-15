@@ -34,6 +34,7 @@ const output = await build({
       export { default as ExpensesPayeeBankForm } from './website/ExpensesPayeeBankForm.jsx';
       export { default as ExpensesPayeeVerification } from './website/ExpensesPayeeVerification.jsx';
       export { default as ExpensesOverview } from './website/ExpensesOverview.jsx';
+      export { default as ExpensesApprovalPolicies } from './website/ExpensesApprovalPolicies.jsx';
       export { default as ExpensesNewClaimForm } from './website/ExpensesNewClaimForm.jsx';
       export { default as ExpensesClaimsList } from './website/ExpensesClaimsList.jsx';
       export { default as ExpensesEvidenceViewer } from './website/ExpensesEvidenceViewer.jsx';
@@ -96,6 +97,7 @@ const {
   ExpensesPayeeBankForm,
   ExpensesPayeeVerification,
   ExpensesOverview,
+  ExpensesApprovalPolicies,
   ExpensesNewClaimForm,
   ExpensesClaimsList,
   ExpensesEvidenceViewer
@@ -177,7 +179,7 @@ test('ExpensesAdmin renders UAT banner when authorised and access alert when not
   };
   const okHtml = renderToStaticMarkup(React.createElement(ExpensesAdmin));
   assert.match(okHtml, /MWA · UAT TEST ENVIRONMENT/);
-  assert.match(okHtml, /UAT Preview · VS-6/);
+  assert.match(okHtml, /UAT Preview · VS-7/);
   assert.match(okHtml, /Expenses Administration/);
 });
 
@@ -482,4 +484,31 @@ test('VS-6 notification delivery metadata and human-readable activity action lab
     'Certificate of Expense PDF generated'
   );
   assert.equal(formatActivityActionLabel('custom.event'), 'custom.event');
+});
+
+test('VS-7 ExpensesApprovalPolicies SSR renders editable and read-only views and evaluatePolicyGatePreview matches bands', async () => {
+  const noopApi = async () => ({ activePolicy: null, history: [] });
+  const editHtml = renderToStaticMarkup(
+    React.createElement(ExpensesApprovalPolicies, {
+      api: noopApi,
+      principal: { roles: ['treasurer'], capabilities: ['settings.manage', 'audit.read'] }
+    })
+  );
+  assert.match(editHtml, /Approval Policies &amp; Constitutional Thresholds/);
+  assert.match(editHtml, /Hard Governance Invariants/);
+  assert.doesNotMatch(editHtml, /Read-only governance view/);
+
+  const readOnlyHtml = renderToStaticMarkup(
+    React.createElement(ExpensesApprovalPolicies, {
+      api: noopApi,
+      principal: { roles: ['auditor'], capabilities: ['audit.read'] }
+    })
+  );
+  assert.match(readOnlyHtml, /Read-only governance view/);
+
+  const { evaluatePolicyGatePreview } = await import('./expenses-model.mjs');
+  const preview = evaluatePolicyGatePreview(75000, 'personal_reimbursement');
+  assert.equal(preview.matchedBand.id, 'band_3');
+  assert.equal(preview.requiresEcResolution, true);
+  assert.equal(preview.requiresDualPayment, true);
 });

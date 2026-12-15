@@ -654,6 +654,14 @@ test('3-mode claim lifecycle: draft, submit, idempotency, scoping (403), withdra
   assert.equal(detailRes.body.notifications[0].deliveryStatus, 'queued');
   assert.equal(detailRes.body.notifications[0].deliveryLabel, 'Queued');
   assert.equal(detailRes.body.notifications[0].template, 'claim_submitted');
+  assert.ok(detailRes.body.policyGate);
+  assert.equal(detailRes.body.policyGate.policyVersion, 1);
+  assert.equal(detailRes.body.policyGate.matchedBand.id, 'band_3');
+  assert.equal(
+    detailRes.body.policyGate.payabilityGate.expenditureAuthorisation.type,
+    'ec_resolution'
+  );
+  assert.equal(detailRes.body.policyGate.payabilityGate.payableReady, false);
 
   const eventsRes = createRes();
   await handle(

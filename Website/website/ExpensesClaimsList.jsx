@@ -11,6 +11,7 @@ import {
   Pencil,
   PlusCircle,
   RefreshCw,
+  Scale,
   Undo2,
   X
 } from 'lucide-react';
@@ -413,6 +414,71 @@ export default function ExpensesClaimsList({
                     <strong>{formatAudCents(detail.claim.totalGstCents)}</strong>
                   </div>
                 </div>
+
+                {detail.policyGate && (
+                  <div className="expenses-activity-card">
+                    <div className="expenses-activity-head">
+                      <strong style={{ fontSize: '13px' }}>
+                        <Scale
+                          size={14}
+                          aria-hidden="true"
+                          style={{ verticalAlign: '-2px', marginRight: '5px' }}
+                        />
+                        Two-Step Constitutional Gate (Policy v{detail.policyGate.policyVersion})
+                      </strong>
+                      <span
+                        className={`expenses-badge is-${detail.policyGate.payabilityGate?.payableReady ? 'active' : 'uat'}`}
+                      >
+                        {detail.policyGate.payabilityGate?.payableReady
+                          ? 'Payable Ready'
+                          : 'Gate Pending'}
+                      </span>
+                    </div>
+                    <div className="expenses-pill-row" style={{ marginTop: '8px' }}>
+                      <span className="expenses-badge">
+                        Band: {detail.policyGate.matchedBand?.label}
+                      </span>
+                      <span
+                        className={`expenses-badge is-${detail.policyGate.payabilityGate?.payeeVerified?.satisfied ? 'active' : 'uat'}`}
+                      >
+                        Payee:{' '}
+                        {!detail.policyGate.payabilityGate?.payeeVerified?.required
+                          ? 'N/A (Acquittal)'
+                          : detail.policyGate.payabilityGate?.payeeVerified?.satisfied
+                            ? 'Verified'
+                            : 'Pending'}
+                      </span>
+                      <span
+                        className={`expenses-badge is-${detail.policyGate.payabilityGate?.expenditureAuthorisation?.satisfied ? 'active' : 'uat'}`}
+                      >
+                        {detail.policyGate.payabilityGate?.expenditureAuthorisation?.type ===
+                        'ec_resolution'
+                          ? 'EC Resolution'
+                          : '2 Office Bearers'}
+                        :{' '}
+                        {detail.policyGate.payabilityGate?.expenditureAuthorisation?.satisfied
+                          ? 'Recorded'
+                          : 'Required'}
+                      </span>
+                      {detail.policyGate.payabilityGate?.paymentAuthorisation?.required && (
+                        <span
+                          className={`expenses-badge is-${detail.policyGate.payabilityGate?.paymentAuthorisation?.satisfied ? 'active' : 'uat'}`}
+                        >
+                          Dual Payment Auth:{' '}
+                          {detail.policyGate.payabilityGate?.paymentAuthorisation?.satisfied
+                            ? 'Recorded'
+                            : 'Required'}
+                        </span>
+                      )}
+                    </div>
+                    {(detail.policyGate.payabilityGate?.missingRequirements || []).length > 0 && (
+                      <div className="expenses-activity-meta" style={{ marginTop: '8px' }}>
+                        Required before payout:{' '}
+                        {detail.policyGate.payabilityGate.missingRequirements.join(' · ')}
+                      </div>
+                    )}
+                  </div>
+                )}
 
                 <div>
                   <h3 style={{ margin: '0 0 8px', fontSize: '1rem' }}>Line Items</h3>

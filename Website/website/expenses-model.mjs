@@ -501,10 +501,108 @@ export const ACTIVITY_ACTION_LABELS = Object.freeze({
   'payee.updated': 'Payee bank details updated',
   'payee.verified': 'Payee bank details verified',
   'payee.rejected': 'Payee bank details rejected',
-  'access.updated': 'Expenses role updated'
+  'access.updated': 'Expenses role updated',
+  'approvalPolicy.updated': 'Approval policy updated'
 });
 
 export function formatActivityActionLabel(action) {
   if (!action) return 'Activity';
   return ACTIVITY_ACTION_LABELS[action] || String(action);
+}
+
+export const DEFAULT_APPROVAL_POLICY_CLIENT = Object.freeze({
+  id: 'default-v1',
+  policyVersion: 1,
+  active: true,
+  twoOfficeBearerThresholdCents: 50000,
+  ecResolutionThresholdCents: 50000,
+  dualSignatoryThresholdCents: 20000,
+  bands: [
+    {
+      id: 'band_1',
+      label: 'Minor Operational (<= $100)',
+      minCents: 0,
+      maxCents: 10000,
+      initialApproversRequired: 1,
+      requiresTwoOfficeBearers: true,
+      requiresEcResolution: false,
+      requiresDualPaymentAuthority: false
+    },
+    {
+      id: 'band_2',
+      label: 'Standard Operational ($100.01 - $500)',
+      minCents: 10001,
+      maxCents: 50000,
+      initialApproversRequired: 1,
+      requiresTwoOfficeBearers: true,
+      requiresEcResolution: false,
+      requiresDualPaymentAuthority: true
+    },
+    {
+      id: 'band_3',
+      label: 'Executive Committee ($500.01 - $2,000)',
+      minCents: 50001,
+      maxCents: 200000,
+      initialApproversRequired: 1,
+      requiresTwoOfficeBearers: false,
+      requiresEcResolution: true,
+      requiresDualPaymentAuthority: true
+    },
+    {
+      id: 'band_4',
+      label: 'Major Expenditure (> $2,000)',
+      minCents: 200001,
+      maxCents: null,
+      initialApproversRequired: 1,
+      requiresTwoOfficeBearers: false,
+      requiresEcResolution: true,
+      requiresDualPaymentAuthority: true
+    }
+  ]
+});
+
+export function centsToDollarInput(cents) {
+  const n = Number(cents);
+  if (!Number.isFinite(n) || n < 0) return '0.00';
+  return (Math.round(n) / 100).toFixed(2);
+}
+
+export function evaluatePolicyGatePreview(
+  amountCents,
+  settlementMode = 'personal_reimbursement',
+  policy = DEFAULT_APPROVAL_POLICY_CLIENT
+) {
+  const safeAmount = Math.max(0, Math.round(Number(amountCents) || 0));
+  const bands =
+    Array.isArray(policy?.bands) && policy.bands.length
+      ? policy.bands
+      : DEFAULT_APPROVAL_POLICY_CLIENT.bands;
+  const matchedBand =
+    bands.find((b) => {
+      const min = Number(b.minCents ?? 0);
+      const max = b.maxCents === null || b.maxCents === undefined ? Infinity : Number(b.maxCents);
+      return safeAmount >= min && safeAmount <= max;
+    }) || bands[bands.length - 1];
+
+  const requiresPayout = settlementMode !== 'already_paid_acquittal';
+  const ecThreshold = Number(policy?.ecResolutionThresholdCents ?? 50000);
+  const twoObThreshold = Number(policy?.twoOfficeBearerThresholdCents ?? 50000);
+  const dualPayThreshold = Number(policy?.dualSignatoryThresholdCents ?? 20000);
+
+  const requiresEcResolution =
+    safeAmount > ecThreshold || Boolean(matchedBand?.requiresEcResolution);
+  const requiresDualPayment =
+    requiresPayout &&
+    (safeAmount > dualPayThreshold || Boolean(matchedBand?.requiresDualPaymentAuthority));
+
+  return {
+    policyVersion: Number(policy?.policyVersion ?? 1),
+    matchedBand,
+    requiresPayout,
+    requiresEcResolution,
+    requiresDualPayment,
+    twoOfficeBearerThresholdCents: twoObThreshold,
+    ecResolutionThresholdCents: ecThreshold,
+    dualSignatoryThresholdCents: dualPayThreshold
+  };
 }
