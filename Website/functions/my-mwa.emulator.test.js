@@ -62,6 +62,7 @@ test(
       });
       return id;
     }
+    const ec = { ecResolutionDate: Meeting.sydneyToday(), ecResolutionReference: 'EC-TEST-1' };
     async function current(id) {
       return (await db.doc('membershipApplications/' + id).get()).data();
     }
@@ -143,7 +144,8 @@ test(
       assert.equal(again.applicationId, zero.applicationId);
       const first = await current(zero.applicationId);
       await assert.rejects(
-        R.decide(db, approver, {
+        R.decide(db, actor, {
+          ...ec,
           applicationId: zero.applicationId,
           revision: first.revision,
           decision: 'approve',
@@ -226,7 +228,8 @@ test(
       await change(zero.applicationId, 1, refs[2], 'verified', true);
       const incomplete = await current(zero.applicationId);
       await assert.rejects(
-        R.decide(db, approver, {
+        R.decide(db, actor, {
+          ...ec,
           applicationId: zero.applicationId,
           revision: incomplete.revision,
           decision: 'approve',
@@ -242,7 +245,8 @@ test(
         .update({ secretaryMeeting: null });
       const missingMeeting = await current(zero.applicationId);
       await assert.rejects(
-        R.decide(db, approver, {
+        R.decide(db, actor, {
+          ...ec,
           applicationId: zero.applicationId,
           revision: missingMeeting.revision,
           decision: 'approve',
@@ -268,7 +272,8 @@ test(
             : { referrals: saved.referrals.map((r) => ({ ...r, verifiedAuthority: null })) };
         await db.doc('membershipApplications/' + zero.applicationId).update(broken);
         await assert.rejects(
-          R.decide(db, approver, {
+          R.decide(db, actor, {
+            ...ec,
             applicationId: zero.applicationId,
             revision: saved.revision,
             decision: 'approve',
@@ -293,15 +298,24 @@ test(
       );
       const ready = await current(zero.applicationId),
         decision = {
+          ...ec,
           applicationId: zero.applicationId,
           revision: ready.revision,
           decision: 'approve',
           membershipNumber: '0007',
           reason: 'Authorised admission; no financial eligibility asserted.'
         };
-      await assert.rejects(R.decide(db, actor, decision), { status: 403 });
-      const result = await R.decide(db, approver, decision);
-      assert.equal((await R.decide(db, approver, decision)).membershipId, result.membershipId);
+      // The approval module alone is not an office: it can read the queue but not record EC decisions.
+      await assert.rejects(R.decide(db, approver, decision), { status: 403 });
+      for (const missing of [
+        { ecResolutionDate: '2999-01-01' },
+        { ecResolutionDate: '' },
+        { ecResolutionReference: ' ' },
+        { ecResolutionReference: 'x'.repeat(121) }
+      ])
+        await assert.rejects(R.decide(db, actor, { ...decision, ...missing }), { status: 400 });
+      const result = await R.decide(db, actor, decision);
+      assert.equal((await R.decide(db, actor, decision)).membershipId, result.membershipId);
       const member = await S.session(db, who('new'));
       assert.equal(member.kind, 'non-member');
       assert.equal(member.membership, undefined);
@@ -345,8 +359,122 @@ test(
             declarationAccepted: true
           })
         ).state,
-        'in_person_review_required'
+        'pending_referral_verification'
       );
+      const indexed = async (name) =>
+        (
+          await db
+            .doc('_membershipApplicantIndex/' + (await S.session(db, who(name))).personId)
+            .get()
+        ).data();
+      const twoPath = (await indexed('two-path')).applicationId;
+      assert.equal(
+        (await S.session(db, who('two-path'))).application.inPersonReviewRequired,
+        false
+      );
+      // A different nominee cannot be arranged without a meeting.
+      await assert.rejects(change(twoPath, 1, refs[2], 'pending'), { status: 409 });
+      await change(twoPath, 1, refs[0], 'verified', true);
+      const half = await current(twoPath);
+      assert.equal(half.state, 'pending_referral_verification');
+      await assert.rejects(
+        R.decide(db, actor, {
+          ...ec,
+          applicationId: twoPath,
+          revision: half.revision,
+          decision: 'approve',
+          membershipNumber: '0021',
+          reason: 'Only one verified'
+        }),
+        { status: 409 }
+      );
+      await change(twoPath, 2, refs[1], 'verified', true);
+      const noMeeting = await current(twoPath);
+      assert.equal(noMeeting.state, 'ready_for_approval');
+      assert.equal(noMeeting.secretaryMeeting, undefined);
+      const approveTwo = {
+        ...ec,
+        applicationId: twoPath,
+        revision: noMeeting.revision,
+        decision: 'approve',
+        membershipNumber: '0021',
+        reason: 'EC approved without a meeting'
+      };
+      // A tampered flag cannot turn an unmet meeting requirement into an approval.
+      await db.doc('membershipApplications/' + twoPath).update({ meetingRequired: true });
+      await assert.rejects(R.decide(db, actor, approveTwo), { status: 409 });
+      await db.doc('membershipApplications/' + twoPath).update({ meetingRequired: false });
+      const admitted = await R.decide(db, actor, approveTwo),
+        record = (await db.doc('memberships/' + admitted.membershipId).get()).data(),
+        ecDecision = (
+          await db.doc('_membershipDecisions/' + record.admissionDecisionId).get()
+        ).data();
+      assert.equal(ecDecision.secretaryMeeting, null);
+      assert.equal(ecDecision.recordedAuthority, 'secretary');
+      assert.deepEqual(ecDecision.ecResolution, {
+        date: ec.ecResolutionDate,
+        reference: 'EC-TEST-1'
+      });
+      // A refusal needs a meeting, and re-verifying the refused nominee does not avoid it.
+      await activate('refused-path');
+      const refused = (
+        await A.submit(db, who('refused-path'), {
+          pathway: 'two_known',
+          referrerMembershipIds: refs.slice(0, 2),
+          declarationAccepted: true
+        })
+      ).applicationId;
+      await change(refused, 1, refs[0], 'verified', true);
+      await change(refused, 2, refs[1], 'not_verified');
+      assert.equal((await current(refused)).state, 'in_person_review_required');
+      assert.equal(
+        (await S.session(db, who('refused-path'))).application.inPersonReviewRequired,
+        true
+      );
+      await assert.rejects(change(refused, 2, refs[1], 'verified', true), { status: 409 });
+      await change(refused, 2, refs[1], 'pending');
+      assert.equal((await current(refused)).state, 'in_person_review_required');
+      await meet(refused);
+      await change(refused, 2, refs[2], 'pending');
+      await change(refused, 1, refs[0], 'verified', true);
+      await change(refused, 2, refs[2], 'verified', true);
+      const replaced = await current(refused);
+      assert.equal(replaced.state, 'ready_for_approval');
+      const rejected = await R.decide(db, actor, {
+        ...ec,
+        applicationId: refused,
+        revision: replaced.revision,
+        decision: 'reject',
+        reason: 'PRIVATE-REJECTION-NOTE'
+      });
+      assert.equal(rejected.state, 'rejected');
+      assert.equal(
+        JSON.stringify(await S.session(db, who('refused-path'))).includes('PRIVATE-REJECTION'),
+        false
+      );
+      // Two officers deciding the same revision: exactly one decision is kept.
+      await activate('race-path');
+      const race = (
+        await A.submit(db, who('race-path'), {
+          pathway: 'two_known',
+          referrerMembershipIds: refs.slice(0, 2),
+          declarationAccepted: true
+        })
+      ).applicationId;
+      await change(race, 1, refs[0], 'verified', true);
+      await change(race, 2, refs[1], 'verified', true);
+      const raced = { ...ec, applicationId: race, revision: (await current(race)).revision },
+        outcomes = await Promise.allSettled([
+          R.decide(db, actor, { ...raced, decision: 'reject', reason: 'First' }),
+          R.decide(db, actor, {
+            ...raced,
+            decision: 'approve',
+            membershipNumber: '0022',
+            reason: 'Second'
+          })
+        ]);
+      assert.equal(outcomes.filter((o) => o.status === 'fulfilled').length, 1);
+      assert.equal(outcomes.find((o) => o.status === 'rejected').reason.status, 409);
       await activate('bad');
       await assert.rejects(
         A.submit(db, who('bad'), {
@@ -405,7 +533,8 @@ test(
       assert.equal((await S.session(db, who('one-path'))).identityAssistancePending, true);
       const held = await current(onePath);
       await assert.rejects(
-        R.decide(db, approver, {
+        R.decide(db, actor, {
+          ...ec,
           applicationId: onePath,
           revision: held.revision,
           decision: 'approve',

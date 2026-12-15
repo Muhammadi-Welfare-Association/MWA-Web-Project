@@ -186,7 +186,8 @@ async function submit(db, who, input) {
         M.fail(409, 'A nominee changed. Review your selection.');
       reviewed.push(member.id);
     }
-    const state = count < 2 ? 'referral_assistance_required' : 'in_person_review_required',
+    const meetingRequired = count < 2,
+      state = meetingRequired ? 'referral_assistance_required' : 'pending_referral_verification',
       createdAt = new Date().toISOString();
     const referrals = [0, 1].map((slot) => ({
       slot: slot + 1,
@@ -207,11 +208,12 @@ async function submit(db, who, input) {
       state,
       referralPathway: input.pathway,
       referrals,
+      meetingRequired,
       declarationAcceptedAt: createdAt,
       submittedAt: createdAt,
       revision: 1
     });
-    tx.create(index, { applicationId, state, inPersonReviewRequired: true, createdAt });
+    tx.create(index, { applicationId, state, inPersonReviewRequired: meetingRequired, createdAt });
     tx.create(db.collection('auditLog').doc(), {
       module: 'membership',
       action: 'membership.application_submitted',

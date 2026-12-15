@@ -58,3 +58,31 @@ test('meeting dates use Sydney calendar days and reject invalid or future dates'
   assert.equal(M.validDate('2026-12-12', now), false);
   assert.equal(M.validDate('2026-02-30', now), false);
 });
+test('two applicant nominees need no meeting; missing, refused or officer-arranged nominees do', () => {
+  const own = () =>
+    refs().map((r) => ({ ...r, nominationSource: 'applicant', meetingRevision: null }));
+  assert.equal(M.required({ referrals: own() }), false);
+  assert.equal(M.required({ referrals: own().slice(0, 1) }), true);
+  assert.equal(M.required({}), true);
+  for (const change of [
+    { referrerMembershipId: null },
+    { verificationStatus: 'not_verified' },
+    { nominationSource: 'secretary' }
+  ]) {
+    const r = own();
+    Object.assign(r[1], change);
+    assert.equal(M.required({ referrals: r }), true);
+  }
+  // The stored flag wins, so a refusal is not cleared by verifying the same nominee again.
+  assert.equal(M.required({ meetingRequired: true, referrals: own() }), true);
+  assert.equal(M.satisfied({ meetingRequired: true, referrals: own() }), false);
+  assert.equal(M.satisfied({ meetingRequired: true, secretaryMeeting: meeting() }), true);
+  assert.equal(M.nextState(own(), null, false), 'ready_for_approval');
+  assert.equal(M.nextState(own(), null, true), 'in_person_review_required');
+  assert.equal(M.nextState(own(), null), 'in_person_review_required');
+  const pending = own();
+  pending[0].verificationStatus = 'pending';
+  assert.equal(M.nextState(pending, null, false), 'pending_referral_verification');
+  // Evidence gathered before a meeting was recorded does not carry over to it.
+  assert.notEqual(M.nextState(own(), meeting(), false), 'ready_for_approval');
+});

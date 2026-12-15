@@ -35,8 +35,26 @@ function complete(meeting) {
     !!meeting.notes.trim()
   );
 }
-function nextState(referrals, meeting) {
-  if (!complete(meeting))
+// A personal meeting is needed only when the applicant did not name two referees, or a nominee was
+// refused, removed or replaced. The stored flag is sticky: re-verifying a refused nominee never clears it.
+function required(app) {
+  if (typeof app?.meetingRequired === 'boolean') return app.meetingRequired;
+  const referrals = app?.referrals || [];
+  return (
+    referrals.length !== 2 ||
+    referrals.some(
+      (r) =>
+        !r.referrerMembershipId ||
+        r.nominationSource !== 'applicant' ||
+        r.verificationStatus === 'not_verified'
+    )
+  );
+}
+const satisfied = (app) => !required(app) || complete(app.secretaryMeeting);
+// Referee evidence is tied to the meeting it followed, or to null when no meeting took place.
+const evidenceRevision = (meeting) => (complete(meeting) ? meeting.revision : null);
+function nextState(referrals, meeting, meetingRequired = true) {
+  if (meetingRequired && !complete(meeting))
     return referrals.filter((r) => r.referrerMembershipId).length < 2
       ? 'referral_assistance_required'
       : 'in_person_review_required';
@@ -60,7 +78,7 @@ function nextState(referrals, meeting) {
         r.referrerNameSnapshot &&
         r.verificationStatus === 'verified' &&
         r.eligibilityAttested === true &&
-        r.meetingRevision === meeting.revision
+        (r.meetingRevision ?? null) === evidenceRevision(meeting)
     )
   )
     return 'ready_for_approval';
@@ -70,4 +88,12 @@ function nextState(referrals, meeting) {
     ? 'referral_assistance_required'
     : 'pending_referral_verification';
 }
-module.exports = { complete, nextState, validDate, sydneyToday };
+module.exports = {
+  complete,
+  required,
+  satisfied,
+  evidenceRevision,
+  nextState,
+  validDate,
+  sydneyToday
+};

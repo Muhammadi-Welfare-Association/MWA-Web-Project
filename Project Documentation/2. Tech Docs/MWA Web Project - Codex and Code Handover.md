@@ -361,6 +361,14 @@
     - Application form parity with the manual form PDF ("MWA_Membership_Form_Fillable.pdf", OneDrive Project Documentation/3. Modules/Membership Administration).
     - POLICY CHANGE (user, 15 Dec): no in-person meeting when the applicant selected referees from the MWA database; the Secretary or a delegated office verifies the referees and, if OK, the application proceeds to approval. A personal meeting is required only when a referee is denied or there are not enough referees. Conflicts with MEMBERSHIP.md line 43 ("They must attend MWA personally"). Needs a recorded decision, issue and code change.
     - Show the signed-in email and role somewhere visible on every page (website and admin).
+- **15 Dec — Issue #196 implemented on `feature/196-referee-meeting-rule` (not deployed).** Issues #196, #197 and #198 were raised from the user's window-5 requests; #197 and #198 are not started.
+  - **Decisions (user):** the EC decides and an officer records its resolution; the President or Treasurer may act for the Secretary; no personal meeting when the applicant names two existing members.
+  - **Rule:** two applicant nominees start in `pending_referral_verification` with `meetingRequired:false`. Fewer than two, or refusing, removing or replacing a nominee, or invalidating a meeting, sets `meetingRequired:true`, which stays set until a meeting is recorded.
+  - **Authority:** meeting, referee and decision writes need the Secretary, President or Treasurer office plus `membership-admin`, or Super Admin. **`membership-approval` alone can no longer record a decision.** Decisions need `ecResolutionDate` and `ecResolutionReference`.
+  - **Payment:** activation re-checks the same rule, including approvals with no meeting (`membership-payment-store.js`).
+  - **Files:** `membership-meeting.js`, `membership-secretary.js`, `membership-review.js`, `membership-application.js`, `membership-payment-store.js`, `MembershipApplications.jsx`, `MembershipApplication.jsx`, `MyMwa.jsx`, their tests, and `Website/MEMBERSHIP.md`.
+  - **Checks:** root `npm test` 0 fail (Website 127 pass, Website functions 357); lint 0 errors; format clean; Website build exit 0. First full emulator run: 73 pass, 1 fail, 2 skipped. The failure was `membership-drive.emulator.test.js` exiting with no assertion; that file passed alone twice. The result of a repeat full run is in the PR.
+  - **Not tested:** hosted site and real browser. V2-053 wording still describes the old meeting rule and needs updating when this is accepted.
 
 ### Audit publication and main-history reconciliation — 14 December 2026
 

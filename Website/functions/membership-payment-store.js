@@ -94,16 +94,19 @@ async function context(
     approval.category !== 'ordinary' ||
     approval.admissionType !== 'ordinary-ec-approval' ||
     approval.applicationId !== applicationId ||
-    !Meeting.complete(app.secretaryMeeting) ||
-    Meeting.nextState(app.referrals || [], app.secretaryMeeting) !== 'ready_for_approval' ||
-    Evidence.hash(approval.secretaryMeeting) !==
+    !Meeting.satisfied(app) ||
+    Meeting.nextState(app.referrals || [], app.secretaryMeeting, Meeting.required(app)) !==
+      'ready_for_approval' ||
+    Evidence.hash(approval.secretaryMeeting ?? null) !==
       Evidence.hash(
-        Object.fromEntries(
-          ['method', 'meetingDate', 'recordedBy', 'recordedAt', 'revision'].map((k) => [
-            k,
-            app.secretaryMeeting[k]
-          ])
-        )
+        Meeting.complete(app.secretaryMeeting)
+          ? Object.fromEntries(
+              ['method', 'meetingDate', 'recordedBy', 'recordedAt', 'revision'].map((k) => [
+                k,
+                app.secretaryMeeting[k]
+              ])
+            )
+          : null
       ) ||
     Evidence.hash(approval.referees) !==
       Evidence.hash(
