@@ -659,6 +659,25 @@
   border: 1px solid var(--line);
 }
 
+.expenses-declaration-box {
+  border: 1.5px solid color-mix(in srgb, var(--primary) 35%, var(--line));
+  border-radius: 12px;
+  padding: 14px;
+  background: color-mix(in srgb, var(--primary) 4%, var(--paper));
+  display: grid;
+  gap: 12px;
+}
+
+.expenses-declaration-legal {
+  border: 1px solid var(--line);
+  border-radius: 10px;
+  padding: 12px;
+  background: var(--surface);
+  font-size: 13px;
+  line-height: 1.55;
+  color: var(--ink);
+}
+
 @media (max-width: 640px) {
   .expenses-shell {
     padding: 20px 14px 56px;

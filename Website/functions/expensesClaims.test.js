@@ -414,6 +414,80 @@ test('3-mode claim lifecycle: draft, submit, idempotency, scoping (403), withdra
 
   const claimId = draftRes.body.claim.id;
 
+  // 2b. VS-5 Evidence Gate: submitting with 0 attachments fails closed (400 missing-evidence)
+  const missingEvidenceRes = createRes();
+  await handle(
+    createReq({
+      method: 'POST',
+      path: '/api/expenses/claims',
+      headers: {
+        Authorization: 'Bearer vol1Tok',
+        Origin: 'https://refreshed.muhammadiwelfare.org.au',
+        'Content-Type': 'application/json'
+      },
+      body: {
+        ...draftBody,
+        claimId,
+        mode: 'submit',
+        expectedVersion: 1,
+        idempotencyKey: 'submit-vol1-no-evidence'
+      }
+    }),
+    missingEvidenceRes,
+    { db, getAuth, origins: ORIGINS }
+  );
+  assert.equal(missingEvidenceRes.statusCode, 400);
+  assert.equal(missingEvidenceRes.body.code, 'missing-evidence');
+
+  // 2c. VS-5 Stale Certificate Gate: a no_receipt_certificate with a mismatched total is rejected
+  await db.doc(`_expensesUat_attachments/att_stale_cert`).set({
+    id: 'att_stale_cert',
+    expenseId: claimId,
+    kind: 'no_receipt_certificate',
+    status: 'active',
+    declaration: {
+      templateVersion: 'v1',
+      claimSettlementMode: 'personal_reimbursement',
+      claimTotalAmountCents: 9999 // mismatches 11000
+    }
+  });
+  const staleCertRes = createRes();
+  await handle(
+    createReq({
+      method: 'POST',
+      path: '/api/expenses/claims',
+      headers: {
+        Authorization: 'Bearer vol1Tok',
+        Origin: 'https://refreshed.muhammadiwelfare.org.au',
+        'Content-Type': 'application/json'
+      },
+      body: {
+        ...draftBody,
+        claimId,
+        mode: 'submit',
+        expectedVersion: 1,
+        idempotencyKey: 'submit-vol1-stale-cert'
+      }
+    }),
+    staleCertRes,
+    { db, getAuth, origins: ORIGINS }
+  );
+  assert.equal(staleCertRes.statusCode, 400);
+  assert.equal(staleCertRes.body.code, 'stale-no-receipt-certificate');
+
+  // Replace with matching active certificate so submit succeeds
+  await db.doc(`_expensesUat_attachments/att_stale_cert`).set({
+    id: 'att_stale_cert',
+    expenseId: claimId,
+    kind: 'no_receipt_certificate',
+    status: 'active',
+    declaration: {
+      templateVersion: 'v1',
+      claimSettlementMode: 'personal_reimbursement',
+      claimTotalAmountCents: 13200
+    }
+  });
+
   // 3. Volunteer submits the draft
   const submitRes = createRes();
   await handle(
@@ -439,6 +513,7 @@ test('3-mode claim lifecycle: draft, submit, idempotency, scoping (403), withdra
   assert.equal(submitRes.statusCode, 200);
   assert.equal(submitRes.body.claim.status, 'submitted');
   assert.equal(submitRes.body.claim.version, 2);
+  assert.equal(submitRes.body.claim.attachmentCount, 1);
 
   // 4. Cross-claimant & cross-portfolio reads fail closed (403)
   const crossVol = createRes();
@@ -485,6 +560,46 @@ test('3-mode claim lifecycle: draft, submit, idempotency, scoping (403), withdra
   assert.equal(withdrawRes.body.claim.status, 'withdrawn');
 
   // 6. Treasurer submits direct_supplier_invoice and checks Overview KPIs + Calendar events
+  const supplierDraft = createRes();
+  const supplierPayload = {
+    settlementMode: 'direct_supplier_invoice',
+    portfolioId: 'dept-events',
+    description: 'AV Equipment Rental',
+    supplierName: 'Sydney AV Pty Ltd',
+    invoiceNumber: 'INV-9001',
+    incurredDate: '2026-12-15',
+    lineItems: [
+      {
+        category: 'Venue & Equipment Hire',
+        description: 'PA system',
+        amountCents: 55000,
+        includesGst: true
+      }
+    ]
+  };
+  await handle(
+    createReq({
+      method: 'POST',
+      path: '/api/expenses/claims',
+      headers: {
+        Authorization: 'Bearer treasTok',
+        Origin: 'https://refreshed.muhammadiwelfare.org.au',
+        'Content-Type': 'application/json'
+      },
+      body: { ...supplierPayload, mode: 'draft' }
+    }),
+    supplierDraft,
+    { db, getAuth, origins: ORIGINS }
+  );
+  assert.equal(supplierDraft.statusCode, 200);
+  const supplierClaimId = supplierDraft.body.claim.id;
+  await db.doc(`_expensesUat_attachments/att_inv_9001`).set({
+    id: 'att_inv_9001',
+    expenseId: supplierClaimId,
+    kind: 'tax_invoice',
+    status: 'active'
+  });
+
   const supplierClaim = createRes();
   await handle(
     createReq({
@@ -495,23 +610,7 @@ test('3-mode claim lifecycle: draft, submit, idempotency, scoping (403), withdra
         Origin: 'https://refreshed.muhammadiwelfare.org.au',
         'Content-Type': 'application/json'
       },
-      body: {
-        mode: 'submit',
-        settlementMode: 'direct_supplier_invoice',
-        portfolioId: 'dept-events',
-        description: 'AV Equipment Rental',
-        supplierName: 'Sydney AV Pty Ltd',
-        invoiceNumber: 'INV-9001',
-        incurredDate: '2026-12-15',
-        lineItems: [
-          {
-            category: 'Venue & Equipment Hire',
-            description: 'PA system',
-            amountCents: 55000,
-            includesGst: true
-          }
-        ]
-      }
+      body: { ...supplierPayload, claimId: supplierClaimId, mode: 'submit' }
     }),
     supplierClaim,
     { db, getAuth, origins: ORIGINS }

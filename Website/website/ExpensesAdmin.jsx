@@ -168,7 +168,7 @@ export default function ExpensesAdmin() {
             remains <code>live: false</code> until Brief §10 sign-off.
           </div>
         </div>
-        <span className="expenses-badge is-uat">UAT Preview · VS-4</span>
+        <span className="expenses-badge is-uat">UAT Preview · VS-5</span>
       </div>
 
       <div className="expenses-header">

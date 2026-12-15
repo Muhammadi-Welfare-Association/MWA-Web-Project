@@ -8,12 +8,14 @@ import { fileURLToPath } from 'node:url';
 import React from 'react';
 import { renderToStaticMarkup } from 'react-dom/server';
 import {
+  DEFAULT_DECLARATION_TEMPLATES,
   WORKSPACE_TABS,
   computeGst10Cents,
   filterVisibleTabs,
   formatAudCents,
   formatFileBytes,
   inferClientMimeType,
+  isCertificateStale,
   parseAudDollarsToCents,
   resolveDefaultTab,
   summarizeAuditChange
@@ -175,7 +177,7 @@ test('ExpensesAdmin renders UAT banner when authorised and access alert when not
   };
   const okHtml = renderToStaticMarkup(React.createElement(ExpensesAdmin));
   assert.match(okHtml, /MWA · UAT TEST ENVIRONMENT/);
-  assert.match(okHtml, /UAT Preview · VS-4/);
+  assert.match(okHtml, /UAT Preview · VS-5/);
   assert.match(okHtml, /Expenses Administration/);
 });
 
@@ -249,6 +251,52 @@ test('ExpensesOverview, ExpensesNewClaimForm, and ExpensesClaimsList render clea
   assert.match(formHtml, /accept="image\/\*,\s*application\/pdf,\.heic,\.heif,\.pdf"/);
   assert.match(formHtml, /IMG_4021\.HEIC/);
   assert.match(formHtml, /HEIC WebP Preview/);
+  assert.match(formHtml, /No receipt available — complete Statutory\/Expense Declaration/);
+
+  assert.equal(Object.keys(DEFAULT_DECLARATION_TEMPLATES.variants).length, 3);
+  const sampleCert = {
+    id: 'att_cert_1',
+    originalFileName: 'Certificate_of_Expense_EXP-FY2026-27-0011.pdf',
+    kind: 'no_receipt_certificate',
+    status: 'active',
+    mimeType: 'application/pdf',
+    sizeBytes: 18420,
+    declaration: {
+      templateVersion: 'v1',
+      declarantName: 'Amina Hassan',
+      reasonCode: 'Lost or damaged receipt',
+      claimSettlementMode: 'personal_reimbursement',
+      claimTotalAmountCents: 6500
+    }
+  };
+  assert.equal(
+    isCertificateStale(sampleCert, {
+      settlementMode: 'personal_reimbursement',
+      totalAmountCents: 6500
+    }),
+    false
+  );
+  assert.equal(
+    isCertificateStale(sampleCert, {
+      settlementMode: 'personal_reimbursement',
+      totalAmountCents: 7000
+    }),
+    true
+  );
+
+  const certFormHtml = renderToStaticMarkup(
+    React.createElement(ExpensesNewClaimForm, {
+      api: noopApi,
+      portfolios: [{ id: 'dept-events', name: 'Events & Programs' }],
+      displayName: 'Amina Hassan',
+      initialAttachments: [sampleCert]
+    })
+  );
+  assert.match(certFormHtml, /Certificate PDF \(v1\)/);
+  assert.match(
+    certFormHtml,
+    /Generate &amp; Preview Certificate PDF|Regenerate &amp; Preview Certificate PDF/
+  );
 
   const viewerHtml = renderToStaticMarkup(
     React.createElement(ExpensesEvidenceViewer, {
