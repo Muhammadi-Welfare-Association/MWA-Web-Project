@@ -33,6 +33,11 @@ const {
   serializeOutboxNotification
 } = require('./expensesNotifications');
 const { loadActiveApprovalPolicy, evaluateClaimPolicyGate } = require('./expensesApprovalPolicies');
+const {
+  computeActorClaimPermissions,
+  serializeApprovalAction,
+  serializeApprovalSummary
+} = require('./expensesApprovals');
 
 const EXPENSE_CATEGORIES = Object.freeze([
   'Catering & Hospitality',
@@ -111,7 +116,12 @@ function serializeClaim(docData = {}) {
     },
     withdrawnReason: docData.withdrawnReason || '',
     returnReason: docData.returnReason || '',
+    rejectionReason: docData.rejectionReason || '',
     voidReason: docData.voidReason || null,
+    approvedByEmail: docData.approvedByEmail || null,
+    approvedAt: serializeTimestamp(docData.approvedAt),
+    payableAt: serializeTimestamp(docData.payableAt),
+    approvalSummary: serializeApprovalSummary(docData.approvalSummary),
     version: Number(docData.version ?? 1),
     submittedAt: serializeTimestamp(docData.submittedAt),
     withdrawnAt: serializeTimestamp(docData.withdrawnAt),
@@ -434,6 +444,35 @@ async function saveClaim(
       }
     }
 
+    const amountOrModeChanged =
+      Boolean(before) &&
+      (Number(before.totalAmountCents) !== totalAmountCents ||
+        before.settlementMode !== settlementMode);
+    const prevSummary = serializeApprovalSummary(before?.approvalSummary);
+    const nextApprovalSummary =
+      before?.status === 'returned_for_correction'
+        ? {
+            ...prevSummary,
+            endorsedByUid: null,
+            endorsedByEmail: null,
+            endorsedAt: null,
+            endorsementNote: '',
+            approvers: [],
+            ...(amountOrModeChanged
+              ? {
+                  coAuthorisedByUid: null,
+                  coAuthorisedByEmail: null,
+                  coAuthorisedRole: null,
+                  coAuthorisedAt: null,
+                  paymentAuthorisedByUid: null,
+                  paymentAuthorisedByEmail: null,
+                  paymentAuthorisedRole: null,
+                  paymentAuthorisedAt: null
+                }
+              : {})
+          }
+        : prevSummary;
+
     const validatedExpense = validateExpenseRecord(
       {
         schemaVersion: SCHEMA_VERSION,
@@ -461,9 +500,15 @@ async function saveClaim(
         retentionUntil,
         constitutionalGate: {
           payeeVerified,
-          expenditureAuthorised: Boolean(before?.constitutionalGate?.expenditureAuthorised),
-          paymentAuthorised: Boolean(before?.constitutionalGate?.paymentAuthorised),
-          ecMinutesRef: before?.constitutionalGate?.ecMinutesRef || null
+          expenditureAuthorised: amountOrModeChanged
+            ? false
+            : Boolean(before?.constitutionalGate?.expenditureAuthorised),
+          paymentAuthorised: amountOrModeChanged
+            ? false
+            : Boolean(before?.constitutionalGate?.paymentAuthorised),
+          ecMinutesRef: amountOrModeChanged
+            ? null
+            : before?.constitutionalGate?.ecMinutesRef || null
         },
         voidReason: null,
         version: nextVersion
@@ -478,7 +523,9 @@ async function saveClaim(
       supplierName: cleanSupplierName,
       paymentMethodNote: cleanPaymentMethod,
       returnReason: nextStatus === 'submitted' ? '' : before?.returnReason || '',
+      rejectionReason: before?.rejectionReason || '',
       withdrawnReason: before?.withdrawnReason || '',
+      approvalSummary: nextApprovalSummary,
       submittedAt: !isDraft ? serverNow : before?.submittedAt || null,
       withdrawnAt: before?.withdrawnAt || null,
       createdAt: before?.createdAt || serverNow,
@@ -716,6 +763,7 @@ async function getClaimDetail(db, principal, claimId, { env = process.env } = {}
   const auditCol = expensesCollection('financeAudit', env);
   const outboxCol = expensesCollection('outbox', env);
   const payeeCol = expensesCollection('payeeVault', env);
+  const actionsCol = expensesCollection('approvalActions', env);
 
   const payeeLookupId =
     expense.payeeVaultId ||
@@ -723,7 +771,7 @@ async function getClaimDetail(db, principal, claimId, { env = process.env } = {}
       ? volunteerPayeeId(expense.claimantEmail)
       : null);
 
-  const [linesSnap, attachmentsSnap, auditSnap, outboxSnap, activePolicy, payeeSnap] =
+  const [linesSnap, attachmentsSnap, auditSnap, outboxSnap, activePolicy, payeeSnap, actionsSnap] =
     await Promise.all([
       db
         .collection(lineItemsCol)
@@ -749,7 +797,13 @@ async function getClaimDetail(db, principal, claimId, { env = process.env } = {}
             .doc(`${payeeCol}/${payeeLookupId}`)
             .get()
             .catch(() => null)
-        : null
+        : null,
+      db
+        .collection(actionsCol)
+        .where('expenseId', '==', cleanId)
+        .orderBy('createdAt', 'asc')
+        .get()
+        .catch(() => null)
     ]);
 
   const lineItems = [];
@@ -819,13 +873,22 @@ async function getClaimDetail(db, principal, claimId, { env = process.env } = {}
     activePolicy || undefined
   );
 
+  const approvalActions = [];
+  if (actionsSnap && typeof actionsSnap.forEach === 'function') {
+    actionsSnap.forEach((docSnap) => {
+      approvalActions.push(serializeApprovalAction({ id: docSnap.id, ...docSnap.data() }));
+    });
+  }
+
   return {
     claim: serializedClaim,
     lineItems,
     attachments,
     timeline,
     notifications,
-    policyGate
+    approvalActions,
+    policyGate,
+    actorPermissions: computeActorClaimPermissions(principal, serializedClaim, policyGate)
   };
 }
 
@@ -837,6 +900,9 @@ async function getOverviewSummary(db, principal, { env = process.env } = {}) {
     submittedCount: 0,
     returnedCount: 0,
     approvedCount: 0,
+    awaitingGateCount: 0,
+    payableCount: 0,
+    rejectedCount: 0,
     withdrawnCount: 0,
     totalClaimedCents: 0,
     submittedAmountCents: 0,
@@ -869,6 +935,8 @@ async function getOverviewSummary(db, principal, { env = process.env } = {}) {
       summary.submittedAmountCents += c.totalAmountCents;
     } else if (c.status === 'returned_for_correction') {
       summary.returnedCount += 1;
+    } else if (c.status === 'rejected') {
+      summary.rejectedCount += 1;
     } else if (
       c.status === 'approved' ||
       c.status === 'payable' ||
@@ -878,6 +946,8 @@ async function getOverviewSummary(db, principal, { env = process.env } = {}) {
       c.status === 'reconciled'
     ) {
       summary.approvedCount += 1;
+      if (c.status === 'approved') summary.awaitingGateCount += 1;
+      if (c.status === 'payable') summary.payableCount += 1;
     } else if (c.status === 'withdrawn') {
       summary.withdrawnCount += 1;
     }

@@ -387,6 +387,21 @@ export default function ExpensesClaimsList({
                   </span>
                 </div>
 
+                {detail.claim.returnReason && (
+                  <div className="expenses-alert" role="status" style={{ margin: 0 }}>
+                    <span>
+                      <strong>Returned for correction:</strong> {detail.claim.returnReason}
+                    </span>
+                  </div>
+                )}
+                {detail.claim.rejectionReason && (
+                  <div className="expenses-alert" role="status" style={{ margin: 0 }}>
+                    <span>
+                      <strong>Rejection reason:</strong> {detail.claim.rejectionReason}
+                    </span>
+                  </div>
+                )}
+
                 <div className="expenses-stat">
                   <span>Summary</span>
                   <div style={{ fontSize: '14px', lineHeight: 1.5 }}>

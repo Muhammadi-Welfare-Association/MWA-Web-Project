@@ -2,6 +2,7 @@ import React, { useCallback, useEffect, useState } from 'react';
 import {
   Activity,
   Bell,
+  CheckSquare,
   PlusCircle,
   Receipt,
   RefreshCw,
@@ -50,6 +51,11 @@ export default function ExpensesOverview({ api, principal, portfolios = [], onNa
 
   const portfolioMap = new Map(portfolios.map((p) => [p.id, p.name || p.id]));
   const canSubmit = Boolean(principal?.capabilities?.includes('claims.submit'));
+  const canSeeApprovals = Boolean(
+    principal?.capabilities?.some((c) =>
+      ['claims.review_portfolio', 'claims.approve', 'claims.read_all'].includes(c)
+    )
+  );
   const canSeeSettings = Boolean(
     principal?.capabilities?.some((c) =>
       ['roles.manage', 'settings.manage', 'audit.read', 'backups.export'].includes(c)
@@ -161,6 +167,18 @@ export default function ExpensesOverview({ api, principal, portfolios = [], onNa
                   <span>Returned for correction</span>
                   <strong>{summary.returnedCount}</strong>
                 </div>
+                {(summary.awaitingGateCount ?? 0) > 0 && (
+                  <div className="expenses-stat">
+                    <span>Approved — awaiting gate</span>
+                    <strong>{summary.awaitingGateCount}</strong>
+                  </div>
+                )}
+                {(summary.payableCount ?? 0) > 0 && (
+                  <div className="expenses-stat">
+                    <span>Payable / gate ready</span>
+                    <strong>{summary.payableCount}</strong>
+                  </div>
+                )}
                 <div className="expenses-stat">
                   <span>Total active claimed</span>
                   <strong>{formatAudCents(summary.totalClaimedCents)}</strong>
@@ -186,6 +204,16 @@ export default function ExpensesOverview({ api, principal, portfolios = [], onNa
               </div>
 
               <div className="expenses-row-actions" style={{ marginBottom: '20px' }}>
+                {canSeeApprovals && onNavigateTab && (
+                  <button
+                    type="button"
+                    className="expenses-btn-sm"
+                    onClick={() => onNavigateTab('pending-approvals')}
+                  >
+                    <CheckSquare size={15} aria-hidden="true" /> Open Pending Approvals
+                    {summary.submittedCount > 0 ? ` (${summary.submittedCount})` : ''}
+                  </button>
+                )}
                 {canSubmit && onNavigateTab && (
                   <button
                     type="button"
