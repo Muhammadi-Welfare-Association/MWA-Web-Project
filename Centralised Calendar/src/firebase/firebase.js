@@ -16,12 +16,14 @@ export const usingFirebaseEmulators = import.meta.env.DEV && shouldUseEmulators(
 
 const app = firebaseConfigured ? initializeApp(firebaseConfig) : null;
 const appCheckKey = import.meta.env.VITE_FIREBASE_APPCHECK_SITE_KEY;
-if (app && appCheckKey && !usingFirebaseEmulators) {
-  initializeAppCheck(app, {
-    provider: new ReCaptchaEnterpriseProvider(appCheckKey),
-    isTokenAutoRefreshEnabled: true
-  });
-}
+// Shared with the Website's public forms (app-check-headers.js) so one App Check instance serves both.
+export const appCheck =
+  app && appCheckKey && !usingFirebaseEmulators
+    ? initializeAppCheck(app, {
+        provider: new ReCaptchaEnterpriseProvider(appCheckKey),
+        isTokenAutoRefreshEnabled: true
+      })
+    : null;
 
 export const auth = app ? getAuth(app) : { currentUser: null };
 export const db = app ? getFirestore(app) : null;

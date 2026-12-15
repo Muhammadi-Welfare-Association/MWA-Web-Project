@@ -2,6 +2,7 @@ import React, { useEffect, useRef, useState } from 'react';
 import { registrationApi, isFormOpen } from './registration-client.js';
 import { validateAnswers } from '../functions/registration-model.mjs';
 import { AnswerField } from './RegistrationFields.jsx';
+import { appCheckHeaders } from './app-check-headers.js';
 
 const funds = [
   'General Donation',
@@ -81,7 +82,7 @@ function ContactFlow({ topic, onClose }) {
   async function submit() {
     const response = await fetch('/api/enquiries/submit', {
       method: 'POST',
-      headers: { 'Content-Type': 'application/json' },
+      headers: { 'Content-Type': 'application/json', ...(await appCheckHeaders()) },
       body: JSON.stringify({
         ...value,
         message:
@@ -434,7 +435,7 @@ function DonationFlow({ fund: initialFund, mode, onClose }) {
     };
     const response = await fetch('/api/donations/checkout', {
       method: 'POST',
-      headers: { 'Content-Type': 'application/json' },
+      headers: { 'Content-Type': 'application/json', ...(await appCheckHeaders()) },
       body: JSON.stringify(body)
     });
     const result = await response.json();

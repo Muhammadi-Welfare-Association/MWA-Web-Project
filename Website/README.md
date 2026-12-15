@@ -28,6 +28,18 @@ The website header includes Home on every page. Approved admins see Admin Sign o
 
 CMS access waits for both Firebase sign-in restoration and the existing admin-team check. A CMS-specific login returns to `/cms`, while a normal admin login opens the console. The CMS backend intentionally keeps revoked-token checks enabled. Its runtime service account (`178942309467-compute@developer.gserviceaccount.com`) requires the single read permission `firebaseauth.users.get`; the custom role is in `infrastructure/cms-session-verifier-role.json`. Owner approval was received and the production binding was applied on 27 October 2026. This is a permanent, unconditional service-account permission, not a temporary grant to an individual admin. All approved MWA admins can edit and publish through the same CMS role check, including admins added later through the existing admin-team process. A signed-in admin who cannot be verified sees an access-check retry, rather than another sign-in link.
 
+### Build environment and App Check rollout (Issue #58)
+
+- **Env files:** the integrated build (website and both calendar bundles) reads one env folder, `Website/.env*`. `npm run setup-env` writes `Website/.env.local` and a copy at `Centralised Calendar/.env.local` for the standalone Calendar dev server. It preserves optional `VITE_` flags such as `VITE_MWA_AI_ENABLED` (MWA Khadim) when it regenerates the file, even with `--force`, which refreshes only the Firebase keys.
+- **Build guard:** a build for the real Firebase project stops unless `VITE_MWA_AI_ENABLED` is explicitly `true` or `false` (see `.env.example`). Synthetic `demo-mwa` CI builds only warn.
+- **App Check on public endpoints:** Website enquiry submit, registration submit, the public Niaz changes (`eoi`, `eoi-edit`, `consent`, `preferences`, `withdraw`) and donation checkout check App Check tokens. So do the Calendar `getPublicEvents`, `checkSlotConflicts` and `getVenueAvailability` callables.
+  - One functions setting per area: `MWA_APPCHECK_ENQUIRIES_MODE`, `MWA_APPCHECK_REGISTRATIONS_MODE`, `MWA_APPCHECK_NIAZ_MODE`, `MWA_APPCHECK_DONATIONS_MODE`, `MWA_APPCHECK_CALENDAR_PUBLIC_MODE`.
+  - Each is `off`, `monitor` (the default: verify and log `pass` / `missing` / `invalid`, never block) or `enforce` (reject without a valid token).
+  - Logs carry only the area, endpoint, mode and outcome.
+  - Switch an area to `enforce` only after its monitor logs show no legitimate `missing` / `invalid` traffic.
+- **Exempt:** `icalFeed` deliberately has no App Check, because calendar subscribers cannot present tokens.
+- **Browser side:** the public forms (and Khadim's enquiry and donation flows) attach a token from the shared App Check instance in `Centralised Calendar/src/firebase/firebase.js`. The token is requested only at submit time, with a 4-second cap, and the request is sent without one if App Check is unavailable.
+
 ### Branded calendar exports and booking shades
 
 Monthly and annual PDF exports share the current published website logo, Segoe UI/system fonts, and the selected appearance palette. PDFs always use a light paper background, including when the screen is in dark mode. Classic uses clean rules; Decorative adds a restrained frame and arch details. Both support A4 and A3. Crowded monthly listings continue on additional pages. Annual exports retain the twelve-month overview and add a complete programme listing when a month cannot hold its summary. Gregorian/Hijri calculations, existing export filters and public/admin permissions are preserved.

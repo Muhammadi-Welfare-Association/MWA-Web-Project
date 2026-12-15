@@ -17,6 +17,7 @@ const { onDocumentWritten } = require('firebase-functions/v2/firestore');
 const { setGlobalOptions } = require('firebase-functions/v2');
 const { defineSecret } = require('firebase-functions/params');
 const logger = require('firebase-functions/logger');
+const { checkPublicCallableAppCheck } = require('./appCheckGate');
 const express = require('express');
 const { rateLimit } = require('express-rate-limit');
 const { jsonBody } = require('./apiBody');
@@ -1557,6 +1558,7 @@ exports.deleteBooking = onCall({ secrets: emailSecrets }, async (request) => {
 // â”€â”€ Callable: live slot conflict check (public-safe) â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€
 // Public callers get only { hasConflict, count }; admins also get the conflicting bookings.
 exports.checkSlotConflicts = onCall(async (request) => {
+  checkPublicCallableAppCheck(request, 'checkSlotConflicts');
   const { venueId, startAt, endAt, excludeId, audience } = request.data || {};
   if (!venueId || typeof venueId !== 'string' || !startAt || !endAt) {
     throw new HttpsError('invalid-argument', 'venueId, startAt and endAt are required.');
@@ -1610,9 +1612,10 @@ async function readVenueAvailability(date, audience) {
     venues: require('./venueAvailability').venueAvailability(venues, events, audience, range)
   };
 }
-exports.getVenueAvailability = onCall(async (request) =>
-  readVenueAvailability(request.data?.date, request.data?.audience)
-);
+exports.getVenueAvailability = onCall(async (request) => {
+  checkPublicCallableAppCheck(request, 'getVenueAvailability');
+  return readVenueAvailability(request.data?.date, request.data?.audience);
+});
 
 exports.recomputeAllConflicts = onCall(async (request) => {
   const admin = await requireAdmin(request.auth);
@@ -1985,6 +1988,7 @@ exports.removeAdminEmail = onCall(async (request) => {
 
 // â”€â”€ Callable: public read of sanitized events (confirmed in full if public; private & pending masked) â”€â”€
 exports.getPublicEvents = onCall(async (request) => {
+  checkPublicCallableAppCheck(request, 'getPublicEvents');
   const { from, to, cursor: rawCursor } = request.data || {};
   const range = parseEventRange(from, to);
   let cursor = null;

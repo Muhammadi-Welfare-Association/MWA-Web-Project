@@ -1,3 +1,4 @@
+import { appCheckHeaders } from './app-check-headers.js';
 const form = document.querySelector('#contact-form');
 if (form) {
   let requestId = '',
@@ -23,7 +24,7 @@ if (form) {
     try {
       const response = await fetch('/api/enquiries/submit', {
         method: 'POST',
-        headers: { 'Content-Type': 'application/json' },
+        headers: { 'Content-Type': 'application/json', ...(await appCheckHeaders()) },
         body: JSON.stringify({ ...value, requestId })
       });
       const data = await response.json();
