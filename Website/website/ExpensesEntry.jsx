@@ -1,14 +1,27 @@
-import React, { useEffect, useState } from 'react';
+import React, { useCallback, useEffect, useState } from 'react';
 import { useAuth } from '@calendar/contexts/AuthContext.jsx';
+import { auth } from '@calendar/firebase/firebase.js';
 import { Landmark, PlusCircle, Receipt } from 'lucide-react';
+import ExpensesPayeeBankForm from './ExpensesPayeeBankForm.jsx';
 import './expenses.css';
 
 const CLAIMANT_TABS = [
+  {
+    id: 'payee-bank',
+    label: 'Payee Bank Details',
+    icon: Landmark,
+    slice: 'Live',
+    live: true,
+    title: 'My Reimbursement Bank Details',
+    description:
+      'Submit your BSB and account number securely into the AES-256-GCM encrypted payee vault for independent officer verification.'
+  },
   {
     id: 'my-expenses',
     label: 'My Expenses',
     icon: Receipt,
     slice: 'VS-3',
+    live: false,
     title: 'My Expense Claims',
     description:
       'Track your submitted claims, review status timelines, respond to return/correction requests, and download Certificates of Expense.'
@@ -18,18 +31,10 @@ const CLAIMANT_TABS = [
     label: 'New Expense',
     icon: PlusCircle,
     slice: 'VS-3',
+    live: false,
     title: 'Submit a New Expense Claim',
     description:
       'Submit Personal Reimbursements, Direct Supplier Invoices, or Petty Cash Acquittals with mobile camera receipt capture or No-Receipt Declarations.'
-  },
-  {
-    id: 'payee-bank',
-    label: 'Payee Bank Details',
-    icon: Landmark,
-    slice: 'VS-2',
-    title: 'My Reimbursement Bank Details',
-    description:
-      'Submit your BSB and account number securely into the AES-256-GCM encrypted payee vault for independent officer verification.'
   }
 ];
 
@@ -37,10 +42,37 @@ export default function ExpensesEntry() {
   const session = useAuth();
   const [busy, setBusy] = useState(false);
   const [localError, setLocalError] = useState('');
-  const [activeTab, setActiveTab] = useState('my-expenses');
+  const [activeTab, setActiveTab] = useState('payee-bank');
 
   useEffect(() => {
     window.mwaPageReady?.();
+  }, []);
+
+  const api = useCallback(async (subPath, options = {}) => {
+    const user = auth.currentUser;
+    if (!user) throw new Error('Sign in again.');
+    const headers = {
+      Authorization: 'Bearer ' + (await user.getIdToken()),
+      ...(options.body ? { 'Content-Type': 'application/json' } : {}),
+      ...(options.headers || {})
+    };
+    const response = await fetch('/api/expenses/' + subPath, {
+      ...options,
+      headers
+    });
+    let data = {};
+    try {
+      data = await response.json();
+    } catch {
+      data = {};
+    }
+    if (!response.ok) {
+      const err = new Error(data.error || 'Expenses request failed.');
+      err.status = response.status;
+      err.code = data.code || null;
+      throw err;
+    }
+    return data;
   }, []);
 
   async function handleGoogleSignIn() {
@@ -98,7 +130,7 @@ export default function ExpensesEntry() {
               formal go-live.
             </div>
           </div>
-          <span className="expenses-badge is-uat">UAT Preview · VS-1</span>
+          <span className="expenses-badge is-uat">UAT Preview · VS-2</span>
         </div>
 
         <div className="expenses-header">
@@ -154,20 +186,25 @@ export default function ExpensesEntry() {
           })}
         </nav>
 
-        <div className="expenses-panel" role="tabpanel">
-          <div className="expenses-panel-head">
-            <div>
-              <span className="expenses-badge is-uat">Scheduled for {currentTab.slice}</span>
-              <h2 style={{ marginTop: '10px' }}>{currentTab.title}</h2>
-              <p>{currentTab.description}</p>
-            </div>
+        {currentTab.id === 'payee-bank' ? (
+          <div role="tabpanel">
+            <ExpensesPayeeBankForm api={api} displayName={session.user?.displayName || ''} />
           </div>
-          <p style={{ color: 'var(--muted)', fontSize: '14px', margin: 0 }}>
-            Your verified Expenses session is active. Live encrypted Payee Bank Details arrive in{' '}
-            <strong>VS-2</strong>, and 3-mode Claim Submission &amp; My Expenses arrive in{' '}
-            <strong>VS-3</strong>.
-          </p>
-        </div>
+        ) : (
+          <div className="expenses-panel" role="tabpanel">
+            <div className="expenses-panel-head">
+              <div>
+                <span className="expenses-badge is-uat">Scheduled for {currentTab.slice}</span>
+                <h2 style={{ marginTop: '10px' }}>{currentTab.title}</h2>
+                <p>{currentTab.description}</p>
+              </div>
+            </div>
+            <p style={{ color: 'var(--muted)', fontSize: '14px', margin: 0 }}>
+              Your verified Expenses session is active. 3-mode Claim Submission &amp; My Expenses
+              arrive in <strong>VS-3</strong>.
+            </p>
+          </div>
+        )}
       </section>
     );
   }

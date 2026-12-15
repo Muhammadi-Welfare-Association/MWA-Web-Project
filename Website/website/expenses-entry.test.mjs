@@ -24,6 +24,8 @@ const output = await build({
       export { default as TreasurerDashboard } from './website/TreasurerDashboard.jsx';
       export { default as ExpensesAdmin } from './website/ExpensesAdmin.jsx';
       export { default as ExpensesRolesSettings } from './website/ExpensesRolesSettings.jsx';
+      export { default as ExpensesPayeeBankForm } from './website/ExpensesPayeeBankForm.jsx';
+      export { default as ExpensesPayeeVerification } from './website/ExpensesPayeeVerification.jsx';
     `,
     resolveDir: root,
     loader: 'jsx'
@@ -74,8 +76,15 @@ new Function('require', 'module', 'exports', output.outputFiles[0].text)(
   mod,
   mod.exports
 );
-const { AdminEntry, ExpensesEntry, TreasurerDashboard, ExpensesAdmin, ExpensesRolesSettings } =
-  mod.exports;
+const {
+  AdminEntry,
+  ExpensesEntry,
+  TreasurerDashboard,
+  ExpensesAdmin,
+  ExpensesRolesSettings,
+  ExpensesPayeeBankForm,
+  ExpensesPayeeVerification
+} = mod.exports;
 
 test('AdminEntry blocks non-admin Expense Claimants (403) from Admin Console modules', () => {
   globalThis.location = { search: '?module=donations', pathname: '/admin-login' };
@@ -153,8 +162,26 @@ test('ExpensesAdmin renders UAT banner when authorised and access alert when not
   };
   const okHtml = renderToStaticMarkup(React.createElement(ExpensesAdmin));
   assert.match(okHtml, /MWA · UAT TEST ENVIRONMENT/);
-  assert.match(okHtml, /UAT Preview · VS-1/);
+  assert.match(okHtml, /UAT Preview · VS-2/);
   assert.match(okHtml, /Expenses Administration/);
+});
+
+test('ExpensesPayeeBankForm and ExpensesPayeeVerification render cleanly in SSR', () => {
+  const noopApi = async () => ({ item: null, items: [], canSubmit: true, canVerify: false });
+  const bankHtml = renderToStaticMarkup(
+    React.createElement(ExpensesPayeeBankForm, { api: noopApi, displayName: 'Volunteer' })
+  );
+  assert.match(bankHtml, /My Reimbursement Bank Details/);
+  assert.match(bankHtml, /AES-256-GCM/);
+
+  const audVerifyHtml = renderToStaticMarkup(
+    React.createElement(ExpensesPayeeVerification, {
+      api: noopApi,
+      principal: { email: 'auditor@mwa.test', roles: ['auditor'], capabilities: ['audit.read'] }
+    })
+  );
+  assert.match(audVerifyHtml, /Payee Bank Verification Queue/);
+  assert.match(audVerifyHtml, /Read-only view/);
 });
 
 test('ExpensesRolesSettings renders Add person for managers and read-only notice for auditors', () => {

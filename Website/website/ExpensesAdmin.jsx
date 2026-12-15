@@ -18,6 +18,8 @@ import {
 } from 'lucide-react';
 import { ROLE_META, filterVisibleTabs, resolveDefaultTab } from './expenses-model.mjs';
 import ExpensesRolesSettings from './ExpensesRolesSettings.jsx';
+import ExpensesPayeeVerification from './ExpensesPayeeVerification.jsx';
+import ExpensesPayeeBankForm from './ExpensesPayeeBankForm.jsx';
 import './expenses.css';
 
 const TAB_ICONS = {
@@ -153,7 +155,7 @@ export default function ExpensesAdmin() {
             remains <code>live: false</code> until Brief §10 sign-off.
           </div>
         </div>
-        <span className="expenses-badge is-uat">UAT Preview · VS-1</span>
+        <span className="expenses-badge is-uat">UAT Preview · VS-2</span>
       </div>
 
       <div className="expenses-header">
@@ -222,6 +224,14 @@ export default function ExpensesAdmin() {
 
           {currentTab?.id === 'settings' ? (
             <>
+              {(principal?.capabilities?.includes('payees.verify') ||
+                principal?.capabilities?.includes('payees.manage') ||
+                principal?.capabilities?.includes('audit.read')) && (
+                <ExpensesPayeeVerification api={api} principal={principal} />
+              )}
+              {principal?.capabilities?.includes('claims.submit') && (
+                <ExpensesPayeeBankForm api={api} displayName={session.user?.displayName || ''} />
+              )}
               <ExpensesRolesSettings
                 api={api}
                 principal={principal}
@@ -238,14 +248,6 @@ export default function ExpensesAdmin() {
                   </div>
                 </div>
                 <div className="expenses-placeholder-grid">
-                  <article className="expenses-placeholder-card">
-                    <span className="expenses-badge is-uat">VS-2</span>
-                    <h3>Payee Bank Verification</h3>
-                    <p>
-                      AES-256-GCM encrypted payee bank vault with dual-control officer verification
-                      and masked display.
-                    </p>
-                  </article>
                   <article className="expenses-placeholder-card">
                     <span className="expenses-badge is-uat">VS-5</span>
                     <h3>No-Receipt Declaration Templates</h3>

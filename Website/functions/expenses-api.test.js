@@ -468,10 +468,295 @@ test('GET & POST /api/expenses/access enforce RBAC, auditor read-only, anti-self
   assert.equal(auditRes.body.items[0].note, 'Initial UAT onboarding');
 });
 
-test('expensesApi in Website/functions/index.js is isolated with zero websiteCmsApi secrets', () => {
+test('GET/POST /api/expenses/payees/me and /payees/verify enforce AES-256-GCM masking, dual-control, and zero plaintext', async () => {
+  const testKey = 'v1:' + 'a'.repeat(64);
+  const db = createMockDb({
+    'calendarSettings/auth': { passwordLoginDisabled: false },
+    'users/uid-treas': { role: 'admin', email: 'treasurer@mwa.test' },
+    'users/uid-pres': { role: 'admin', email: 'president@mwa.test' },
+    'users/uid-aud': { role: 'admin', email: 'auditor@mwa.test' },
+    'adminAllowlist/treasurer@mwa.test': {
+      email: 'treasurer@mwa.test',
+      uid: 'uid-treas',
+      modules: ['expenses']
+    },
+    'adminAllowlist/president@mwa.test': {
+      email: 'president@mwa.test',
+      uid: 'uid-pres',
+      modules: ['expenses']
+    },
+    'adminAllowlist/auditor@mwa.test': {
+      email: 'auditor@mwa.test',
+      uid: 'uid-aud',
+      modules: ['expenses']
+    },
+    '_expensesUat_access/treasurer@mwa.test': {
+      email: 'treasurer@mwa.test',
+      uid: 'uid-treas',
+      displayName: 'MWA Treasurer',
+      status: 'active',
+      claimantEligible: true,
+      roles: ['treasurer'],
+      portfolioIds: [],
+      revision: 1,
+      version: 1
+    },
+    '_expensesUat_access/president@mwa.test': {
+      email: 'president@mwa.test',
+      uid: 'uid-pres',
+      displayName: 'MWA President',
+      status: 'active',
+      claimantEligible: true,
+      roles: ['president'],
+      portfolioIds: [],
+      revision: 1,
+      version: 1
+    },
+    '_expensesUat_access/auditor@mwa.test': {
+      email: 'auditor@mwa.test',
+      uid: 'uid-aud',
+      displayName: 'MWA Auditor',
+      status: 'active',
+      claimantEligible: false,
+      roles: ['auditor'],
+      portfolioIds: [],
+      revision: 1,
+      version: 1
+    },
+    '_expensesUat_access/vol@mwa.test': {
+      email: 'vol@mwa.test',
+      uid: 'uid-vol',
+      displayName: 'MWA Volunteer',
+      status: 'active',
+      claimantEligible: true,
+      roles: ['volunteer'],
+      portfolioIds: [],
+      revision: 1,
+      version: 1
+    }
+  });
+
+  const getAuth = createMockAuth({
+    treasTok: {
+      uid: 'uid-treas',
+      email: 'treasurer@mwa.test',
+      email_verified: true,
+      firebase: { sign_in_provider: 'google.com' }
+    },
+    presTok: {
+      uid: 'uid-pres',
+      email: 'president@mwa.test',
+      email_verified: true,
+      firebase: { sign_in_provider: 'google.com' }
+    },
+    audTok: {
+      uid: 'uid-aud',
+      email: 'auditor@mwa.test',
+      email_verified: true,
+      firebase: { sign_in_provider: 'google.com' }
+    },
+    volTok: {
+      uid: 'uid-vol',
+      email: 'vol@mwa.test',
+      email_verified: true,
+      firebase: { sign_in_provider: 'google.com' }
+    }
+  });
+
+  // Volunteer submits own bank details
+  const volSave = createRes();
+  await handle(
+    createReq({
+      method: 'POST',
+      path: '/api/expenses/payees/me',
+      headers: {
+        Authorization: 'Bearer volTok',
+        Origin: 'https://refreshed.muhammadiwelfare.org.au',
+        'Content-Type': 'application/json'
+      },
+      body: {
+        accountHolder: 'Fatima Zahra',
+        bsb: '062-456',
+        accountNumber: '98767890',
+        displayName: 'MWA Volunteer',
+        expectedVersion: 0
+      }
+    }),
+    volSave,
+    { db, getAuth, origins: ORIGINS, payeeKey: () => testKey }
+  );
+  assert.equal(volSave.statusCode, 200);
+  assert.equal(volSave.body.item.maskedBsb, '***-456');
+  assert.equal(volSave.body.item.maskedAccountNumber, '****7890');
+  assert.equal(volSave.body.item.verificationStatus, 'pending_verification');
+  assert.equal(volSave.body.item.encryptedPayload, undefined);
+  assert.doesNotMatch(JSON.stringify(volSave.body), /062-456|98767890|Fatima Zahra/);
+
+  // Zero plaintext anywhere in Firestore store (vault doc + financeAudit)
+  const fullStoreJson = JSON.stringify(Array.from(db.store.entries()));
+  assert.doesNotMatch(fullStoreJson, /062-456|98767890|Fatima Zahra/);
+
+  // Treasurer submits own bank details and attempts self-verification -> 403
+  const treasSave = createRes();
+  await handle(
+    createReq({
+      method: 'POST',
+      path: '/api/expenses/payees/me',
+      headers: {
+        Authorization: 'Bearer treasTok',
+        Origin: 'https://refreshed.muhammadiwelfare.org.au',
+        'Content-Type': 'application/json'
+      },
+      body: {
+        accountHolder: 'Ali Hassan',
+        bsb: '062-111',
+        accountNumber: '11223344',
+        expectedVersion: 0
+      }
+    }),
+    treasSave,
+    { db, getAuth, origins: ORIGINS, payeeKey: () => testKey }
+  );
+  assert.equal(treasSave.statusCode, 200);
+
+  const selfVerify = createRes();
+  await handle(
+    createReq({
+      method: 'POST',
+      path: '/api/expenses/payees/verify',
+      headers: {
+        Authorization: 'Bearer treasTok',
+        Origin: 'https://refreshed.muhammadiwelfare.org.au',
+        'Content-Type': 'application/json'
+      },
+      body: {
+        payeeId: treasSave.body.item.id,
+        decision: 'verify',
+        expectedVersion: 1
+      }
+    }),
+    selfVerify,
+    { db, getAuth, origins: ORIGINS, payeeKey: () => testKey }
+  );
+  assert.equal(selfVerify.statusCode, 403);
+  assert.equal(selfVerify.body.code, 'self-payee-verification-blocked');
+
+  // Auditor can list masked payees read-only (canVerify: false) but cannot verify
+  const audList = createRes();
+  await handle(
+    createReq({ path: '/api/expenses/payees', headers: { Authorization: 'Bearer audTok' } }),
+    audList,
+    { db, getAuth, origins: ORIGINS, payeeKey: () => testKey }
+  );
+  assert.equal(audList.statusCode, 200);
+  assert.equal(audList.body.canVerify, false);
+  assert.equal(audList.body.items.length, 2);
+  assert.doesNotMatch(JSON.stringify(audList.body), /062-456|98767890|062-111|11223344/);
+
+  // Independent Office Bearer (President) verifies Volunteer's bank details
+  const presVerify = createRes();
+  await handle(
+    createReq({
+      method: 'POST',
+      path: '/api/expenses/payees/verify',
+      headers: {
+        Authorization: 'Bearer presTok',
+        Origin: 'https://refreshed.muhammadiwelfare.org.au',
+        'Content-Type': 'application/json'
+      },
+      body: {
+        payeeId: volSave.body.item.id,
+        decision: 'verify',
+        note: 'Confirmed via phone',
+        expectedVersion: 1
+      }
+    }),
+    presVerify,
+    { db, getAuth, origins: ORIGINS, payeeKey: () => testKey }
+  );
+  assert.equal(presVerify.statusCode, 200);
+  assert.equal(presVerify.body.item.verificationStatus, 'verified');
+  assert.equal(presVerify.body.item.verifiedByEmail, 'president@mwa.test');
+
+  // Volunteer editing bank details resets status back to pending_verification
+  const volEdit = createRes();
+  await handle(
+    createReq({
+      method: 'POST',
+      path: '/api/expenses/payees/me',
+      headers: {
+        Authorization: 'Bearer volTok',
+        Origin: 'https://refreshed.muhammadiwelfare.org.au',
+        'Content-Type': 'application/json'
+      },
+      body: {
+        accountHolder: 'Fatima Zahra',
+        bsb: '062-789',
+        accountNumber: '55443322',
+        expectedVersion: 2
+      }
+    }),
+    volEdit,
+    { db, getAuth, origins: ORIGINS, payeeKey: () => testKey }
+  );
+  assert.equal(volEdit.statusCode, 200);
+  assert.equal(volEdit.body.item.verificationStatus, 'pending_verification');
+  assert.equal(volEdit.body.item.verifiedByEmail, null);
+  assert.equal(volEdit.body.item.maskedBsb, '***-789');
+
+  // Rejecting without reason returns 400; rejecting with reason sets suspended
+  const badReject = createRes();
+  await handle(
+    createReq({
+      method: 'POST',
+      path: '/api/expenses/payees/verify',
+      headers: {
+        Authorization: 'Bearer presTok',
+        Origin: 'https://refreshed.muhammadiwelfare.org.au',
+        'Content-Type': 'application/json'
+      },
+      body: {
+        payeeId: volSave.body.item.id,
+        decision: 'reject',
+        note: '',
+        expectedVersion: 3
+      }
+    }),
+    badReject,
+    { db, getAuth, origins: ORIGINS, payeeKey: () => testKey }
+  );
+  assert.equal(badReject.statusCode, 400);
+
+  const okReject = createRes();
+  await handle(
+    createReq({
+      method: 'POST',
+      path: '/api/expenses/payees/verify',
+      headers: {
+        Authorization: 'Bearer presTok',
+        Origin: 'https://refreshed.muhammadiwelfare.org.au',
+        'Content-Type': 'application/json'
+      },
+      body: {
+        payeeId: volSave.body.item.id,
+        decision: 'reject',
+        note: 'BSB mismatch on phone confirmation',
+        expectedVersion: 3
+      }
+    }),
+    okReject,
+    { db, getAuth, origins: ORIGINS, payeeKey: () => testKey }
+  );
+  assert.equal(okReject.statusCode, 200);
+  assert.equal(okReject.body.item.verificationStatus, 'suspended');
+  assert.equal(okReject.body.item.rejectionReason, 'BSB mismatch on phone confirmation');
+});
+
+test('expensesApi in Website/functions/index.js is isolated and binds ONLY MWA_EXPENSES_PAYEE_KEY', () => {
   const src = readFileSync(path.join(__dirname, 'index.js'), 'utf8');
   const match = /exports\.expensesApi\s*=\s*onRequest\(\s*\{([\s\S]*?)\},/.exec(src);
   assert.ok(match, 'exports.expensesApi onRequest block must exist');
   assert.match(match[1], /region:\s*'australia-southeast1'/);
-  assert.doesNotMatch(match[1], /secrets\s*:/);
+  assert.match(match[1], /secrets:\s*\[\s*expensesPayeeKey\s*\]/);
+  assert.doesNotMatch(match[1], /posterAccessKey|galleryAccessKey|mailSecrets/);
 });
