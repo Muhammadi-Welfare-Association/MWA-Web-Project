@@ -599,10 +599,16 @@ async function getClaimDetail(db, principal, claimId, { env = process.env } = {}
   const expense = await getScopedExpense(db, principal, cleanId, { env });
 
   const lineItemsCol = expensesCollection('lineItems', env);
+  const attachmentsCol = expensesCollection('attachments', env);
   const auditCol = expensesCollection('financeAudit', env);
 
-  const [linesSnap, auditSnap] = await Promise.all([
+  const [linesSnap, attachmentsSnap, auditSnap] = await Promise.all([
     db.collection(lineItemsCol).where('expenseId', '==', cleanId).orderBy('lineIndex', 'asc').get(),
+    db
+      .collection(attachmentsCol)
+      .where('expenseId', '==', cleanId)
+      .orderBy('createdAt', 'asc')
+      .get(),
     db
       .collection(auditCol)
       .where('entityType', '==', 'expenses')
@@ -614,6 +620,32 @@ async function getClaimDetail(db, principal, claimId, { env = process.env } = {}
 
   const lineItems = [];
   linesSnap.forEach((docSnap) => lineItems.push({ id: docSnap.id, ...docSnap.data() }));
+
+  const attachments = [];
+  attachmentsSnap.forEach((docSnap) => {
+    const a = docSnap.data() || {};
+    attachments.push({
+      id: docSnap.id,
+      expenseId: a.expenseId || cleanId,
+      lineItemId: a.lineItemId || null,
+      kind: a.kind || 'receipt',
+      status: a.status || 'active',
+      r2BucketEnv: a.r2BucketEnv || 'uat',
+      originalFileName: a.originalFileName || '',
+      mimeType: a.mimeType || 'application/octet-stream',
+      sizeBytes: Number(a.sizeBytes ?? 0),
+      sha256: a.sha256 || '',
+      hasPreview: Boolean(a.previewR2Key),
+      uploadedByUid: a.uploadedByUid || '',
+      uploadedByEmail: a.uploadedByEmail || '',
+      financialYear: a.financialYear || '',
+      retentionUntil: a.retentionUntil || '',
+      supersededReason: a.supersededReason || '',
+      version: Number(a.version ?? 1),
+      createdAt: serializeTimestamp(a.createdAt),
+      updatedAt: serializeTimestamp(a.updatedAt)
+    });
+  });
 
   const timeline = [];
   auditSnap.forEach((docSnap) => {
@@ -632,6 +664,7 @@ async function getClaimDetail(db, principal, claimId, { env = process.env } = {}
   return {
     claim: serializeClaim(expense),
     lineItems,
+    attachments,
     timeline
   };
 }

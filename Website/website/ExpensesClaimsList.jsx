@@ -1,11 +1,27 @@
 import React, { useCallback, useEffect, useMemo, useState } from 'react';
-import { Clock, Eye, Pencil, PlusCircle, RefreshCw, Undo2, X } from 'lucide-react';
 import {
+  Clock,
+  Download,
+  Eye,
+  FileText,
+  Lock,
+  Paperclip,
+  Pencil,
+  PlusCircle,
+  RefreshCw,
+  Undo2,
+  X
+} from 'lucide-react';
+import {
+  ATTACHMENT_KIND_META,
   CLAIM_STATUS_META,
   SETTLEMENT_MODE_META,
   formatAudCents,
+  formatFileBytes,
   formatSydneyDateTime
 } from './expenses-model.mjs';
+import { triggerAuthenticatedDownload } from './expenses-documents-client.mjs';
+import ExpensesEvidenceViewer from './ExpensesEvidenceViewer.jsx';
 
 const EDITABLE_STATUSES = new Set(['draft', 'returned_for_correction']);
 const WITHDRAWABLE_STATUSES = new Set([
@@ -18,6 +34,7 @@ const WITHDRAWABLE_STATUSES = new Set([
 
 export default function ExpensesClaimsList({
   api,
+  getIdToken = null,
   scope = 'mine',
   portfolios = [],
   currentUserEmail = '',
@@ -39,6 +56,7 @@ export default function ExpensesClaimsList({
   const [detailError, setDetailError] = useState('');
   const [withdrawReason, setWithdrawReason] = useState('');
   const [withdrawing, setWithdrawing] = useState(false);
+  const [viewerAttachment, setViewerAttachment] = useState(null);
 
   const portfolioMap = useMemo(() => {
     const m = new Map();
@@ -65,7 +83,7 @@ export default function ExpensesClaimsList({
   }, [loadClaims, refreshToken]);
 
   async function openDetail(claimId) {
-    setDetail({ claim: { id: claimId }, lineItems: [], timeline: [] });
+    setDetail({ claim: { id: claimId }, lineItems: [], attachments: [], timeline: [] });
     setDetailLoading(true);
     setDetailError('');
     setWithdrawReason('');
@@ -245,6 +263,12 @@ export default function ExpensesClaimsList({
                         <span className="expenses-badge is-inactive">
                           {row.lineItemCount} {row.lineItemCount === 1 ? 'item' : 'items'}
                         </span>
+                        {Number(row.attachmentCount || 0) > 0 && (
+                          <span className="expenses-badge is-active">
+                            <Paperclip size={11} aria-hidden="true" /> {row.attachmentCount}{' '}
+                            {row.attachmentCount === 1 ? 'file' : 'files'}
+                          </span>
+                        )}
                       </div>
                     </td>
                     <td>
@@ -275,7 +299,7 @@ export default function ExpensesClaimsList({
                             onClick={async () => {
                               try {
                                 const full = await api(`claims/${row.id}`);
-                                onEditClaim(full.claim, full.lineItems);
+                                onEditClaim(full.claim, full.lineItems, full.attachments || []);
                               } catch (err) {
                                 setError(err?.message || 'Could not load draft for editing.');
                               }
@@ -416,6 +440,111 @@ export default function ExpensesClaimsList({
                 </div>
 
                 <div>
+                  <div
+                    style={{
+                      display: 'flex',
+                      justifyContent: 'space-between',
+                      alignItems: 'center',
+                      gap: '8px',
+                      flexWrap: 'wrap',
+                      marginBottom: '8px'
+                    }}
+                  >
+                    <h3 style={{ margin: 0, fontSize: '1rem' }}>
+                      <Paperclip size={15} aria-hidden="true" style={{ verticalAlign: '-2px' }} />{' '}
+                      Receipts &amp; Supporting Evidence
+                    </h3>
+                    {!EDITABLE_STATUSES.has(detail.claim.status) &&
+                      (detail.attachments || []).length > 0 && (
+                        <span
+                          className="expenses-badge is-inactive"
+                          title="Submitted financial evidence is retained for 7 years under ACNC Act 2012 s 55-5 & NSW Associations Incorporation Act 2009 s 50."
+                        >
+                          <Lock size={11} aria-hidden="true" /> Locked (7-yr retention)
+                        </span>
+                      )}
+                  </div>
+                  {(detail.attachments || []).length === 0 ? (
+                    <p style={{ color: 'var(--muted)', fontSize: '13px', margin: 0 }}>
+                      No receipts or tax invoices attached to this claim.
+                    </p>
+                  ) : (
+                    <div className="expenses-attachment-list">
+                      {(detail.attachments || []).map((att) => {
+                        const isSuperseded = att.status === 'superseded';
+                        const kindLabel = ATTACHMENT_KIND_META[att.kind]?.label || att.kind;
+                        return (
+                          <div
+                            key={att.id}
+                            className={`expenses-attachment-card${isSuperseded ? ' is-superseded' : ''}`}
+                          >
+                            <div className="expenses-attachment-top">
+                              <div>
+                                <strong style={{ fontSize: '13px', overflowWrap: 'anywhere' }}>
+                                  <FileText
+                                    size={14}
+                                    aria-hidden="true"
+                                    style={{ verticalAlign: '-2px', marginRight: '5px' }}
+                                  />
+                                  {att.originalFileName}
+                                </strong>
+                                <div className="expenses-pill-row" style={{ marginTop: '6px' }}>
+                                  <span className="expenses-badge">{kindLabel}</span>
+                                  <span className="expenses-badge is-inactive">
+                                    {formatFileBytes(att.sizeBytes)}
+                                  </span>
+                                  {isSuperseded && (
+                                    <span className="expenses-badge is-inactive">
+                                      Superseded (Retained)
+                                    </span>
+                                  )}
+                                  {att.hasPreview && (
+                                    <span className="expenses-badge is-uat">HEIC WebP Preview</span>
+                                  )}
+                                  {att.sha256 && (
+                                    <span
+                                      className="expenses-badge is-inactive"
+                                      title={`SHA-256: ${att.sha256}`}
+                                    >
+                                      SHA-256 {att.sha256.slice(0, 10)}…
+                                    </span>
+                                  )}
+                                </div>
+                              </div>
+                              <div className="expenses-row-actions">
+                                <button
+                                  type="button"
+                                  className="expenses-btn-sm"
+                                  onClick={() => setViewerAttachment(att)}
+                                >
+                                  <Eye size={14} aria-hidden="true" /> Preview
+                                </button>
+                                <button
+                                  type="button"
+                                  className="expenses-btn-sm"
+                                  onClick={() =>
+                                    triggerAuthenticatedDownload({
+                                      getIdToken,
+                                      attachment: att
+                                    }).catch((err) =>
+                                      setDetailError(
+                                        err?.message || 'Could not download attachment.'
+                                      )
+                                    )
+                                  }
+                                >
+                                  <Download size={14} aria-hidden="true" /> Original
+                                </button>
+                              </div>
+                            </div>
+                          </div>
+                        );
+                      })}
+                    </div>
+                  )}
+                </div>
+
+                <div>
                   <h3 style={{ margin: '0 0 8px', fontSize: '1rem' }}>
                     <Clock size={15} aria-hidden="true" style={{ verticalAlign: '-2px' }} /> Status
                     Timeline
@@ -478,8 +607,9 @@ export default function ExpensesClaimsList({
                           onClick={() => {
                             const c = detail.claim;
                             const l = detail.lineItems;
+                            const a = detail.attachments || [];
                             closeDetail();
-                            onEditClaim(c, l);
+                            onEditClaim(c, l, a);
                           }}
                         >
                           <Pencil size={15} aria-hidden="true" /> Edit this claim
@@ -511,6 +641,13 @@ export default function ExpensesClaimsList({
             )}
           </aside>
         </div>
+      )}
+      {viewerAttachment && (
+        <ExpensesEvidenceViewer
+          item={{ type: 'stored', attachment: viewerAttachment }}
+          getIdToken={getIdToken}
+          onClose={() => setViewerAttachment(null)}
+        />
       )}
     </div>
   );

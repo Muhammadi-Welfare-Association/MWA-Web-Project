@@ -45,6 +45,12 @@ export default function ExpensesEntry() {
     window.mwaPageReady?.();
   }, []);
 
+  const getIdToken = useCallback(async () => {
+    const user = auth.currentUser;
+    if (!user) throw new Error('Sign in again.');
+    return user.getIdToken();
+  }, []);
+
   const api = useCallback(async (subPath, options = {}) => {
     const user = auth.currentUser;
     if (!user) throw new Error('Sign in again.');
@@ -142,7 +148,7 @@ export default function ExpensesEntry() {
               formal go-live.
             </div>
           </div>
-          <span className="expenses-badge is-uat">UAT Preview · VS-3</span>
+          <span className="expenses-badge is-uat">UAT Preview · VS-4</span>
         </div>
 
         <div className="expenses-header">
@@ -208,11 +214,13 @@ export default function ExpensesEntry() {
             <ExpensesNewClaimForm
               key={editingClaim?.claim?.id || 'new'}
               api={api}
+              getIdToken={getIdToken}
               portfolios={portfolios}
               categories={categories}
               displayName={session.user?.displayName || ''}
               initialClaim={editingClaim?.claim || null}
               initialLineItems={editingClaim?.lineItems || null}
+              initialAttachments={editingClaim?.attachments || null}
               onCancelEdit={() => {
                 setEditingClaim(null);
                 setActiveTab('my-expenses');
@@ -227,6 +235,7 @@ export default function ExpensesEntry() {
           ) : (
             <ExpensesClaimsList
               api={api}
+              getIdToken={getIdToken}
               scope="mine"
               portfolios={portfolios}
               currentUserEmail={session.user?.email || ''}
@@ -235,8 +244,8 @@ export default function ExpensesEntry() {
                 setEditingClaim(null);
                 setActiveTab('new-expense');
               }}
-              onEditClaim={(claim, lineItems) => {
-                setEditingClaim({ claim, lineItems });
+              onEditClaim={(claim, lineItems, attachments = []) => {
+                setEditingClaim({ claim, lineItems, attachments });
                 setActiveTab('new-expense');
               }}
             />

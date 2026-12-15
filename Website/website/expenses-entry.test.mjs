@@ -12,6 +12,8 @@ import {
   computeGst10Cents,
   filterVisibleTabs,
   formatAudCents,
+  formatFileBytes,
+  inferClientMimeType,
   parseAudDollarsToCents,
   resolveDefaultTab,
   summarizeAuditChange
@@ -32,6 +34,7 @@ const output = await build({
       export { default as ExpensesOverview } from './website/ExpensesOverview.jsx';
       export { default as ExpensesNewClaimForm } from './website/ExpensesNewClaimForm.jsx';
       export { default as ExpensesClaimsList } from './website/ExpensesClaimsList.jsx';
+      export { default as ExpensesEvidenceViewer } from './website/ExpensesEvidenceViewer.jsx';
     `,
     resolveDir: root,
     loader: 'jsx'
@@ -92,7 +95,8 @@ const {
   ExpensesPayeeVerification,
   ExpensesOverview,
   ExpensesNewClaimForm,
-  ExpensesClaimsList
+  ExpensesClaimsList,
+  ExpensesEvidenceViewer
 } = mod.exports;
 
 test('AdminEntry blocks non-admin Expense Claimants (403) from Admin Console modules', () => {
@@ -171,7 +175,7 @@ test('ExpensesAdmin renders UAT banner when authorised and access alert when not
   };
   const okHtml = renderToStaticMarkup(React.createElement(ExpensesAdmin));
   assert.match(okHtml, /MWA · UAT TEST ENVIRONMENT/);
-  assert.match(okHtml, /UAT Preview · VS-3/);
+  assert.match(okHtml, /UAT Preview · VS-4/);
   assert.match(okHtml, /Expenses Administration/);
 });
 
@@ -219,7 +223,19 @@ test('ExpensesOverview, ExpensesNewClaimForm, and ExpensesClaimsList render clea
   const formHtml = renderToStaticMarkup(
     React.createElement(ExpensesNewClaimForm, {
       api: noopApi,
-      portfolios: [{ id: 'dept-events', name: 'Events & Programs' }]
+      portfolios: [{ id: 'dept-events', name: 'Events & Programs' }],
+      initialAttachments: [
+        {
+          id: 'att_heic_1',
+          originalFileName: 'IMG_4021.HEIC',
+          kind: 'receipt',
+          status: 'active',
+          mimeType: 'image/heic',
+          sizeBytes: 1540200,
+          sha256: 'a1b2c3d4e5f60718293a4b5c6d7e8f90a1b2c3d4e5f60718293a4b5c6d7e8f90',
+          hasPreview: true
+        }
+      ]
     })
   );
   assert.match(formHtml, /New Expense Claim/);
@@ -227,10 +243,51 @@ test('ExpensesOverview, ExpensesNewClaimForm, and ExpensesClaimsList render clea
   assert.match(formHtml, /Personal Reimbursement/);
   assert.match(formHtml, /Direct Supplier Invoice/);
   assert.match(formHtml, /Already Paid \/ Petty Cash Acquittal/);
+  assert.match(formHtml, /3\. Receipts &amp; Supporting Documents \(Private R2\)/);
+  assert.match(formHtml, /Take Receipt Photo/);
+  assert.match(formHtml, /capture="environment"/);
+  assert.match(formHtml, /accept="image\/\*,\s*application\/pdf,\.heic,\.heif,\.pdf"/);
+  assert.match(formHtml, /IMG_4021\.HEIC/);
+  assert.match(formHtml, /HEIC WebP Preview/);
+
+  const viewerHtml = renderToStaticMarkup(
+    React.createElement(ExpensesEvidenceViewer, {
+      item: {
+        type: 'stored',
+        attachment: {
+          id: 'att_pdf_1',
+          originalFileName: 'Tax-Invoice-101.pdf',
+          kind: 'tax_invoice',
+          mimeType: 'application/pdf',
+          sizeBytes: 84200,
+          sha256: 'f0e1d2c3b4a5968778695a4b3c2d1e0ff0e1d2c3b4a5968778695a4b3c2d1e0f',
+          hasPreview: false
+        }
+      },
+      onClose: () => {}
+    })
+  );
+  assert.match(viewerHtml, /Tax-Invoice-101\.pdf/);
+  assert.match(viewerHtml, /Download Untouched PDF/);
 
   const expensesCss = readFileSync(path.join(root, 'website/expenses.css'), 'utf8');
   assert.match(expensesCss, /\.expenses-check-row input\[type='radio'\]/);
   assert.match(expensesCss, /\.expenses-mode-card\.is-active/);
+  assert.match(expensesCss, /\.expenses-dropzone/);
+  assert.match(expensesCss, /\.expenses-viewer-frame/);
+
+  const hostingCfg = JSON.parse(readFileSync(path.join(root, 'firebase.json'), 'utf8'));
+  const webSite = hostingCfg.hosting.find((h) => h.target === 'website');
+  const docIdx = webSite.rewrites.findIndex((r) => r.source === '/api/expenses/documents/**');
+  const expIdx = webSite.rewrites.findIndex((r) => r.source === '/api/expenses/**');
+  assert.ok(
+    docIdx >= 0 && docIdx < expIdx,
+    'expensesDocumentsApi rewrite must precede expensesApi'
+  );
+  const csp = webSite.headers[0].headers.find((h) => h.key === 'Content-Security-Policy').value;
+  assert.match(csp, /frame-src 'self' blob:/);
+  const perm = webSite.headers[0].headers.find((h) => h.key === 'Permissions-Policy').value;
+  assert.match(perm, /camera=\(\)/);
 
   const listHtml = renderToStaticMarkup(
     React.createElement(ExpensesClaimsList, {
@@ -326,6 +383,13 @@ test('expenses-model filters the 11 Brief §4 tabs by capability and routes SoD-
   assert.equal(parseAudDollarsToCents('abc'), null);
   assert.equal(formatAudCents(12550), '$125.50');
   assert.equal(computeGst10Cents(1100), 100);
+  assert.equal(formatFileBytes(512), '512 B');
+  assert.equal(formatFileBytes(2 * 1024 * 1024), '2.00 MB');
+  assert.equal(inferClientMimeType({ name: 'IMG_001.HEIC', type: '' }), 'image/heic');
+  assert.equal(
+    inferClientMimeType({ name: 'inv.PDF', type: 'application/octet-stream' }),
+    'application/pdf'
+  );
 
   const summary = summarizeAuditChange({
     after: {
