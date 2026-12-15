@@ -113,6 +113,7 @@ function serializeAttachment(docData = {}) {
     financialYear: docData.financialYear || '',
     retentionUntil: docData.retentionUntil || '',
     supersededReason: docData.supersededReason || '',
+    declaration: docData.declaration || null,
     version: Number(docData.version ?? 1),
     createdAt: serializeTimestamp(docData.createdAt),
     updatedAt: serializeTimestamp(docData.updatedAt)

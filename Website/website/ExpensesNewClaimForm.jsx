@@ -3,6 +3,7 @@ import {
   Camera,
   Download,
   Eye,
+  FileCheck2,
   FileText,
   Paperclip,
   Plus,
@@ -15,6 +16,7 @@ import {
 import {
   ALLOWED_UPLOAD_MIMES,
   ATTACHMENT_KIND_META,
+  DEFAULT_DECLARATION_TEMPLATES,
   DEFAULT_EXPENSE_CATEGORIES,
   DEFAULT_UPLOAD_POLICY,
   SETTLEMENT_MODE_META,
@@ -23,9 +25,12 @@ import {
   formatAudCents,
   formatFileBytes,
   inferClientMimeType,
+  isCertificateStale,
   parseAudDollarsToCents
 } from './expenses-model.mjs';
 import {
+  fetchDeclarationTemplates,
+  generateNoReceiptCertificate,
   removeExpenseDocument,
   triggerAuthenticatedDownload,
   uploadExpenseDocument
@@ -130,9 +135,79 @@ export default function ExpensesNewClaimForm({
   const [viewerItem, setViewerItem] = useState(null);
   const [removingAttId, setRemovingAttId] = useState('');
 
+  const initialCert = useMemo(
+    () =>
+      (Array.isArray(initialAttachments) ? initialAttachments : []).find(
+        (a) => a.kind === 'no_receipt_certificate' && (a.status || 'active') === 'active'
+      ) || null,
+    [initialAttachments]
+  );
+
+  const [declarationTemplates, setDeclarationTemplates] = useState(DEFAULT_DECLARATION_TEMPLATES);
+  const [useNoReceiptDeclaration, setUseNoReceiptDeclaration] = useState(Boolean(initialCert));
+  const [declReason, setDeclReason] = useState(
+    initialCert?.declaration?.reasonCode ||
+      DEFAULT_DECLARATION_TEMPLATES.variants[
+        initialClaim?.settlementMode || 'personal_reimbursement'
+      ]?.reasonOptions?.[0] ||
+      ''
+  );
+  const [declExplanation, setDeclExplanation] = useState(
+    initialCert?.declaration?.explanation || ''
+  );
+  const [declVendorName, setDeclVendorName] = useState(
+    initialCert?.declaration?.vendorName || initialClaim?.supplierName || ''
+  );
+  const [declPaymentMethod, setDeclPaymentMethod] = useState(
+    initialCert?.declaration?.paymentMethodNote || initialClaim?.paymentMethodNote || ''
+  );
+  const [declDeclarantName, setDeclDeclarantName] = useState(
+    initialCert?.declaration?.declarantName || displayName || ''
+  );
+  const [declAttested, setDeclAttested] = useState(Boolean(initialCert));
+  const [generatingCert, setGeneratingCert] = useState(false);
+
   const [saving, setSaving] = useState(false);
   const [error, setError] = useState('');
   const [notice, setNotice] = useState('');
+
+  const activeTemplate = useMemo(
+    () =>
+      declarationTemplates?.variants?.[settlementMode] ||
+      DEFAULT_DECLARATION_TEMPLATES.variants[settlementMode] ||
+      DEFAULT_DECLARATION_TEMPLATES.variants.personal_reimbursement,
+    [declarationTemplates, settlementMode]
+  );
+
+  useEffect(() => {
+    if (
+      activeTemplate?.reasonOptions?.length &&
+      !activeTemplate.reasonOptions.includes(declReason)
+    ) {
+      setDeclReason(activeTemplate.reasonOptions[0]);
+    }
+  }, [activeTemplate, declReason]);
+
+  useEffect(() => {
+    if (!declDeclarantName && displayName) {
+      setDeclDeclarantName(displayName);
+    }
+  }, [displayName, declDeclarantName]);
+
+  useEffect(() => {
+    if (typeof getIdToken !== 'function') return undefined;
+    let cancelled = false;
+    fetchDeclarationTemplates({ getIdToken })
+      .then((res) => {
+        if (!cancelled && res?.templates?.variants) {
+          setDeclarationTemplates(res.templates);
+        }
+      })
+      .catch(() => {});
+    return () => {
+      cancelled = true;
+    };
+  }, [getIdToken]);
 
   useEffect(() => {
     if (!portfolioId && portfolios.length > 0) {
@@ -193,12 +268,26 @@ export default function ExpensesNewClaimForm({
     const activeStored = storedAttachments.filter((a) => (a.status || 'active') === 'active');
     const storedBytes = activeStored.reduce((acc, a) => acc + Number(a.sizeBytes || 0), 0);
     const queuedBytes = queuedFiles.reduce((acc, q) => acc + Number(q.file?.size || 0), 0);
+    const activeCert = activeStored.find((a) => a.kind === 'no_receipt_certificate') || null;
+    const uploadedEvidenceCount =
+      activeStored.filter((a) => a.kind !== 'no_receipt_certificate').length + queuedFiles.length;
     return {
       activeCount: activeStored.length + queuedFiles.length,
       activeBytes: storedBytes + queuedBytes,
-      storedActiveCount: activeStored.length
+      storedActiveCount: activeStored.length,
+      activeCert,
+      uploadedEvidenceCount
     };
   }, [storedAttachments, queuedFiles]);
+
+  const certificateStale = useMemo(
+    () =>
+      isCertificateStale(quotaStats.activeCert, {
+        settlementMode,
+        totalAmountCents: computedLines.totalAmountCents
+      }),
+    [quotaStats.activeCert, settlementMode, computedLines.totalAmountCents]
+  );
 
   function updateLine(key, patch) {
     setLines((prev) => prev.map((l) => (l.key === key ? { ...l, ...patch } : l)));
@@ -319,34 +408,29 @@ export default function ExpensesNewClaimForm({
     }
   }
 
-  async function submitWithMode(mode) {
-    if (saving) return;
-    setError('');
-    setNotice('');
-
+  function validateBaseClaimFields() {
     if (!portfolioId) {
       setError('Please select a portfolio.');
-      return;
+      return null;
     }
     if (!description.trim()) {
       setError('Please enter a short claim summary.');
-      return;
+      return null;
     }
-
     const payloadLines = [];
     for (let i = 0; i < computedLines.rows.length; i += 1) {
       const row = computedLines.rows[i];
       if (!row.description.trim()) {
         setError(`Line item ${i + 1} needs a description.`);
-        return;
+        return null;
       }
       if (row.amountCents === null || row.amountCents <= 0) {
         setError(`Line item ${i + 1} needs a valid AUD amount greater than $0.00.`);
-        return;
+        return null;
       }
       if (row.gstCents < 0 || row.gstCents > row.amountCents) {
         setError(`Line item ${i + 1} GST cannot exceed the line amount.`);
-        return;
+        return null;
       }
       payloadLines.push({
         category: row.category,
@@ -357,6 +441,164 @@ export default function ExpensesNewClaimForm({
         portfolioId,
         eventId: eventId || null
       });
+    }
+    return payloadLines;
+  }
+
+  function validateDeclarationFields() {
+    const effectiveVendor = (declVendorName || supplierName || '').trim();
+    const effectivePayment = (declPaymentMethod || paymentMethodNote || '').trim();
+    if (!declReason.trim()) {
+      setError('Select a reason why a receipt or tax invoice is unavailable.');
+      return null;
+    }
+    if (declExplanation.trim().length < 15) {
+      setError('Please explain the expense and missing receipt in at least 15 characters.');
+      return null;
+    }
+    if (activeTemplate.requireVendorName && effectiveVendor.length < 2) {
+      setError('Enter the vendor, merchant, or payee name for the No-Receipt Declaration.');
+      return null;
+    }
+    if (activeTemplate.requirePaymentMethod && effectivePayment.length < 2) {
+      setError('Enter the payment method or funding source for the No-Receipt Declaration.');
+      return null;
+    }
+    if (declDeclarantName.trim().length < 2) {
+      setError('Type your full legal name to electronically attest the declaration.');
+      return null;
+    }
+    if (!declAttested) {
+      setError(
+        'Tick the declaration attestation checkbox before generating the Certificate of Expense.'
+      );
+      return null;
+    }
+    return {
+      reasonCode: declReason.trim(),
+      explanation: declExplanation.trim(),
+      vendorName: effectiveVendor,
+      paymentMethodNote: effectivePayment,
+      declarantName: declDeclarantName.trim(),
+      attested: true
+    };
+  }
+
+  async function persistCertificateForClaim(targetClaim, declPayload) {
+    const certRes = await generateNoReceiptCertificate({
+      getIdToken,
+      claimId: targetClaim.id,
+      ...declPayload,
+      expectedClaimVersion: targetClaim?.version ? Number(targetClaim.version) : null,
+      idempotencyKey: makeIdempotencyKey('cert-gen')
+    });
+
+    if (certRes.attachment) {
+      setStoredAttachments((prev) => {
+        const nextList = prev
+          .map((item) => {
+            if (item.kind !== 'no_receipt_certificate' || (item.status || 'active') !== 'active') {
+              return item;
+            }
+            if (targetClaim.status === 'returned_for_correction') {
+              return { ...item, status: 'superseded' };
+            }
+            return null;
+          })
+          .filter(Boolean);
+        return [...nextList, certRes.attachment];
+      });
+    }
+
+    const updatedClaim = {
+      ...targetClaim,
+      version: certRes.claimVersion ?? targetClaim.version,
+      attachmentCount: certRes.attachmentCount ?? targetClaim.attachmentCount
+    };
+    setWorkingClaim(updatedClaim);
+    return { certRes, updatedClaim };
+  }
+
+  async function handleGenerateCertificate() {
+    if (saving || generatingCert) return;
+    setError('');
+    setNotice('');
+
+    const payloadLines = validateBaseClaimFields();
+    if (!payloadLines) return;
+    const declPayload = validateDeclarationFields();
+    if (!declPayload) return;
+
+    setGeneratingCert(true);
+    try {
+      let currentClaim = workingClaim;
+      const isReturnedClaim = currentClaim?.status === 'returned_for_correction';
+
+      // Save/sync draft first (or update returned claim fields in draft-compatible way)
+      // so the generated vector PDF matches the latest settlement mode, description, and line items.
+      if (!isReturnedClaim) {
+        const draftRes = await api('claims', {
+          method: 'POST',
+          body: JSON.stringify({
+            claimId: currentClaim?.id || null,
+            mode: 'draft',
+            settlementMode,
+            portfolioId,
+            eventId: eventId || null,
+            description: description.trim(),
+            incurredDate,
+            invoiceNumber: invoiceNumber.trim() || null,
+            supplierName: (supplierName || declPayload.vendorName).trim(),
+            paymentMethodNote: (paymentMethodNote || declPayload.paymentMethodNote).trim(),
+            lineItems: payloadLines,
+            displayName,
+            expectedVersion: currentClaim ? Number(currentClaim.version) : null,
+            idempotencyKey: makeIdempotencyKey('claim-cert-draft')
+          })
+        });
+        currentClaim = draftRes.claim;
+        setWorkingClaim(currentClaim);
+      }
+
+      const { certRes } = await persistCertificateForClaim(currentClaim, declPayload);
+      setNotice(
+        `Generated Certificate of Expense PDF (${certRes.attachment?.originalFileName || 'PDF'}) and stored it in private R2.`
+      );
+      if (certRes.attachment) {
+        setViewerItem({ type: 'stored', attachment: certRes.attachment });
+      }
+    } catch (err) {
+      setError(err?.message || 'Could not generate Certificate of Expense PDF.');
+    } finally {
+      setGeneratingCert(false);
+    }
+  }
+
+  async function submitWithMode(mode) {
+    if (saving || generatingCert) return;
+    setError('');
+    setNotice('');
+
+    const payloadLines = validateBaseClaimFields();
+    if (!payloadLines) return;
+
+    const needsCertificateGeneration =
+      mode === 'submit' &&
+      quotaStats.uploadedEvidenceCount === 0 &&
+      (!quotaStats.activeCert || certificateStale);
+
+    let declPayload = null;
+    if (needsCertificateGeneration) {
+      if (!useNoReceiptDeclaration) {
+        setError(
+          certificateStale
+            ? 'Your No-Receipt Certificate no longer matches the claim amount or settlement mode. Open the No-Receipt Declaration below to regenerate it before submitting.'
+            : 'Attach at least one receipt/tax invoice or tick "No receipt available — complete Statutory/Expense Declaration" below before submitting.'
+        );
+        return;
+      }
+      declPayload = validateDeclarationFields();
+      if (!declPayload) return;
     }
 
     setSaving(true);
@@ -369,11 +611,9 @@ export default function ExpensesNewClaimForm({
       const hasPendingUploads = queuedFiles.length > 0;
       const isReturnedClaim = currentClaim?.status === 'returned_for_correction';
 
-      // Step 1: If there are queued files and the claim does not yet exist (or is an unsubmitted draft),
-      // save/update the draft first so attachments upload against a persisted claimId and lineItemIds
-      // before transitioning to `submitted`. (For `returned_for_correction`, upload directly against
-      // `currentClaim.id` first, then resubmit with updated fields.)
-      if (hasPendingUploads && !isReturnedClaim) {
+      // Step 1: If there are queued files or a certificate to generate on an unsaved/draft claim,
+      // save/update the draft first so attachments/certificate bind to the persisted claimId & latest totals.
+      if ((hasPendingUploads || needsCertificateGeneration) && !isReturnedClaim) {
         const draftRes = await api('claims', {
           method: 'POST',
           body: JSON.stringify({
@@ -385,8 +625,8 @@ export default function ExpensesNewClaimForm({
             description: description.trim(),
             incurredDate,
             invoiceNumber: invoiceNumber.trim() || null,
-            supplierName: supplierName.trim(),
-            paymentMethodNote: paymentMethodNote.trim(),
+            supplierName: (supplierName || declPayload?.vendorName || '').trim(),
+            paymentMethodNote: (paymentMethodNote || declPayload?.paymentMethodNote || '').trim(),
             lineItems: payloadLines,
             displayName,
             expectedVersion: currentClaim ? Number(currentClaim.version) : null,
@@ -442,6 +682,14 @@ export default function ExpensesNewClaimForm({
         setUploadProgressText('');
       }
 
+      // Step 2b: If submitting via No-Receipt Declaration without a fresh certificate, generate it now.
+      if (needsCertificateGeneration && declPayload) {
+        setUploadProgressText('Generating server-side vector Certificate of Expense PDF…');
+        const { updatedClaim } = await persistCertificateForClaim(currentClaim, declPayload);
+        currentClaim = updatedClaim;
+        setUploadProgressText('');
+      }
+
       // Step 3: Perform the final claim save/submit if needed (always when mode === 'submit',
       // when editing a returned claim, or when there were no queued uploads).
       if (!hasPendingUploads || mode === 'submit' || isReturnedClaim) {
@@ -461,8 +709,8 @@ export default function ExpensesNewClaimForm({
             description: description.trim(),
             incurredDate,
             invoiceNumber: invoiceNumber.trim() || null,
-            supplierName: supplierName.trim(),
-            paymentMethodNote: paymentMethodNote.trim(),
+            supplierName: (supplierName || declPayload?.vendorName || '').trim(),
+            paymentMethodNote: (paymentMethodNote || declPayload?.paymentMethodNote || '').trim(),
             lineItems: payloadLines,
             displayName,
             expectedVersion: currentClaim ? Number(currentClaim.version) : null,
@@ -488,6 +736,11 @@ export default function ExpensesNewClaimForm({
         setLines([makeEmptyLine(safeCategories)]);
         setStoredAttachments([]);
         setQueuedFiles([]);
+        setUseNoReceiptDeclaration(false);
+        setDeclExplanation('');
+        setDeclVendorName('');
+        setDeclPaymentMethod('');
+        setDeclAttested(false);
       }
       onSaved?.(finalResult || { claim: currentClaim, lineItems: savedLineItems }, mode);
     } catch (err) {
@@ -947,9 +1200,177 @@ export default function ExpensesNewClaimForm({
             </span>
             <span>
               {quotaStats.activeCount === 0
-                ? 'No receipt attached yet (3-variant No-Receipt Declarations arrive in VS-5)'
+                ? 'Required before submit — upload a receipt or complete a No-Receipt Declaration below'
                 : 'Stored in isolated private R2 bucket'}
             </span>
+          </div>
+
+          <div className="expenses-declaration-box">
+            <label className="expenses-check-row">
+              <input
+                type="checkbox"
+                checked={useNoReceiptDeclaration}
+                onChange={(e) => setUseNoReceiptDeclaration(e.target.checked)}
+              />
+              <span>
+                <strong>
+                  <FileCheck2 size={15} aria-hidden="true" style={{ verticalAlign: '-2px' }} /> No
+                  receipt available — complete Statutory/Expense Declaration
+                </strong>
+                <small>
+                  Generates a signed, branded server-side vector Certificate of Expense PDF (
+                  {activeTemplate.templateVersion}) for <strong>{activeTemplate.shortLabel}</strong>{' '}
+                  and stores it in private R2.
+                </small>
+              </span>
+            </label>
+
+            {certificateStale && (
+              <div className="expenses-alert" role="alert" style={{ marginBottom: 0 }}>
+                <span>
+                  Your existing No-Receipt Certificate no longer matches the current settlement mode
+                  or claim total. Regenerate the Certificate of Expense PDF before submitting.
+                </span>
+              </div>
+            )}
+
+            {useNoReceiptDeclaration && (
+              <div style={{ display: 'grid', gap: '12px' }}>
+                <div className="expenses-pill-row">
+                  <span className="expenses-badge is-uat">
+                    Template {activeTemplate.templateVersion}
+                  </span>
+                  <span className="expenses-badge">{activeTemplate.shortLabel}</span>
+                </div>
+
+                <div className="expenses-field">
+                  <label htmlFor="decl-reason">Reason Receipt / Tax Invoice Is Unavailable *</label>
+                  <select
+                    id="decl-reason"
+                    value={declReason}
+                    onChange={(e) => setDeclReason(e.target.value)}
+                  >
+                    {(activeTemplate.reasonOptions || []).map((opt) => (
+                      <option key={opt} value={opt}>
+                        {opt}
+                      </option>
+                    ))}
+                  </select>
+                </div>
+
+                <div
+                  style={{
+                    display: 'grid',
+                    gridTemplateColumns: 'repeat(auto-fit, minmax(220px, 1fr))',
+                    gap: '12px'
+                  }}
+                >
+                  <div className="expenses-field">
+                    <label htmlFor="decl-vendor">
+                      Vendor / Merchant / Payee Paid {activeTemplate.requireVendorName ? '*' : ''}
+                    </label>
+                    <input
+                      id="decl-vendor"
+                      type="text"
+                      maxLength={140}
+                      placeholder={supplierName || 'e.g. Flemington Fresh Produce Stall'}
+                      value={declVendorName}
+                      onChange={(e) => setDeclVendorName(e.target.value)}
+                    />
+                  </div>
+
+                  <div className="expenses-field">
+                    <label htmlFor="decl-payment-method">
+                      {activeTemplate.paymentMethodLabel || 'Payment Method / Funding Source'}{' '}
+                      {activeTemplate.requirePaymentMethod ? '*' : ''}
+                    </label>
+                    <input
+                      id="decl-payment-method"
+                      type="text"
+                      maxLength={140}
+                      placeholder={paymentMethodNote || 'e.g. Cash or Personal Debit Card'}
+                      value={declPaymentMethod}
+                      onChange={(e) => setDeclPaymentMethod(e.target.value)}
+                    />
+                  </div>
+                </div>
+
+                <div className="expenses-field">
+                  <label htmlFor="decl-explanation">
+                    Detailed Explanation of Expense &amp; Missing Receipt *
+                  </label>
+                  <textarea
+                    id="decl-explanation"
+                    rows={3}
+                    maxLength={2000}
+                    placeholder="Explain what was purchased, for which MWA activity, and why a receipt or tax invoice could not be obtained (min. 15 characters)…"
+                    value={declExplanation}
+                    onChange={(e) => setDeclExplanation(e.target.value)}
+                  />
+                </div>
+
+                <div className="expenses-declaration-legal" aria-label="Formal declaration wording">
+                  <strong style={{ display: 'block', marginBottom: '4px', fontSize: '12px' }}>
+                    {activeTemplate.title} ({activeTemplate.templateVersion})
+                  </strong>
+                  {activeTemplate.legalNotice}
+                </div>
+
+                <div className="expenses-field">
+                  <label htmlFor="decl-name">
+                    Declarant Full Legal Name (Electronic Signature) *
+                  </label>
+                  <input
+                    id="decl-name"
+                    type="text"
+                    maxLength={120}
+                    placeholder="Type your full name as electronic attestation"
+                    value={declDeclarantName}
+                    onChange={(e) => setDeclDeclarantName(e.target.value)}
+                  />
+                </div>
+
+                <label className="expenses-check-row">
+                  <input
+                    type="checkbox"
+                    checked={declAttested}
+                    onChange={(e) => setDeclAttested(e.target.checked)}
+                  />
+                  <span>
+                    I confirm the above declaration is true and accurate, and authorise generation
+                    of a signed Certificate of Expense PDF stored for 7-year ACNC/NSW statutory
+                    retention.
+                  </span>
+                </label>
+
+                <div className="expenses-row-actions">
+                  <button
+                    type="button"
+                    className="btn alt"
+                    disabled={saving || generatingCert}
+                    onClick={handleGenerateCertificate}
+                  >
+                    <FileCheck2 size={15} aria-hidden="true" />{' '}
+                    {generatingCert
+                      ? 'Generating Certificate PDF…'
+                      : quotaStats.activeCert
+                        ? 'Regenerate & Preview Certificate PDF'
+                        : 'Generate & Preview Certificate PDF'}
+                  </button>
+                  {quotaStats.activeCert && !certificateStale && (
+                    <button
+                      type="button"
+                      className="expenses-btn-sm"
+                      onClick={() =>
+                        setViewerItem({ type: 'stored', attachment: quotaStats.activeCert })
+                      }
+                    >
+                      <Eye size={14} aria-hidden="true" /> Preview Certificate
+                    </button>
+                  )}
+                </div>
+              </div>
+            )}
           </div>
 
           {uploadProgressText && (
@@ -985,6 +1406,22 @@ export default function ExpensesNewClaimForm({
                             {isSuperseded ? 'Superseded (Retained)' : 'Stored in R2'}
                           </span>
                           <span className="expenses-badge">{kindLabel}</span>
+                          {att.kind === 'no_receipt_certificate' &&
+                            att.declaration?.templateVersion && (
+                              <span className="expenses-badge is-uat">
+                                Certificate PDF ({att.declaration.templateVersion})
+                              </span>
+                            )}
+                          {att.kind === 'no_receipt_certificate' &&
+                            !isSuperseded &&
+                            isCertificateStale(att, {
+                              settlementMode,
+                              totalAmountCents: computedLines.totalAmountCents
+                            }) && (
+                              <span className="expenses-badge is-suspended">
+                                Needs regeneration
+                              </span>
+                            )}
                           <span className="expenses-badge is-inactive">
                             {formatFileBytes(att.sizeBytes)}
                           </span>

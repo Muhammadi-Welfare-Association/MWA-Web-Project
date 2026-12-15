@@ -498,6 +498,12 @@ export default function ExpensesClaimsList({
                                       Superseded (Retained)
                                     </span>
                                   )}
+                                  {att.kind === 'no_receipt_certificate' &&
+                                    att.declaration?.templateVersion && (
+                                      <span className="expenses-badge is-uat">
+                                        Certificate PDF ({att.declaration.templateVersion})
+                                      </span>
+                                    )}
                                   {att.hasPreview && (
                                     <span className="expenses-badge is-uat">HEIC WebP Preview</span>
                                   )}
@@ -510,6 +516,18 @@ export default function ExpensesClaimsList({
                                     </span>
                                   )}
                                 </div>
+                                {att.kind === 'no_receipt_certificate' && att.declaration && (
+                                  <div
+                                    style={{
+                                      marginTop: '6px',
+                                      fontSize: '12px',
+                                      color: 'var(--muted)'
+                                    }}
+                                  >
+                                    Attested by <strong>{att.declaration.declarantName}</strong> ·{' '}
+                                    {att.declaration.reasonCode}
+                                  </div>
+                                )}
                               </div>
                               <div className="expenses-row-actions">
                                 <button
@@ -517,7 +535,10 @@ export default function ExpensesClaimsList({
                                   className="expenses-btn-sm"
                                   onClick={() => setViewerAttachment(att)}
                                 >
-                                  <Eye size={14} aria-hidden="true" /> Preview
+                                  <Eye size={14} aria-hidden="true" />{' '}
+                                  {att.kind === 'no_receipt_certificate'
+                                    ? 'Preview Certificate'
+                                    : 'Preview'}
                                 </button>
                                 <button
                                   type="button"
@@ -533,7 +554,10 @@ export default function ExpensesClaimsList({
                                     )
                                   }
                                 >
-                                  <Download size={14} aria-hidden="true" /> Original
+                                  <Download size={14} aria-hidden="true" />{' '}
+                                  {att.kind === 'no_receipt_certificate'
+                                    ? 'Download PDF'
+                                    : 'Original'}
                                 </button>
                               </div>
                             </div>
