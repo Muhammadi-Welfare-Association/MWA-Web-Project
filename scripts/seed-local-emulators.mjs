@@ -129,6 +129,65 @@ export function buildSeedDocuments(now = new Date().toISOString()) {
       uatAllowedDomains: ['muhammadiwelfare.org.au'],
       uatSinkEmail: null
     },
+    '_expensesUat_settings/approvalPolicy': {
+      id: 'approvalPolicy',
+      activePolicyId: 'default-v1',
+      activePolicyVersion: 1
+    },
+    '_expensesUat_approvalPolicies/default-v1': {
+      id: 'default-v1',
+      schemaVersion: 1,
+      policyVersion: 1,
+      active: true,
+      twoOfficeBearerThresholdCents: 50000,
+      ecResolutionThresholdCents: 50000,
+      dualSignatoryThresholdCents: 20000,
+      bands: [
+        {
+          id: 'band_1',
+          label: 'Minor Operational (<= $100)',
+          minCents: 0,
+          maxCents: 10000,
+          initialApproversRequired: 1,
+          requiresTwoOfficeBearers: true,
+          requiresEcResolution: false,
+          requiresDualPaymentAuthority: false
+        },
+        {
+          id: 'band_2',
+          label: 'Standard Operational ($100.01 - $500)',
+          minCents: 10001,
+          maxCents: 50000,
+          initialApproversRequired: 1,
+          requiresTwoOfficeBearers: true,
+          requiresEcResolution: false,
+          requiresDualPaymentAuthority: true
+        },
+        {
+          id: 'band_3',
+          label: 'Executive Committee ($500.01 - $2,000)',
+          minCents: 50001,
+          maxCents: 200000,
+          initialApproversRequired: 1,
+          requiresTwoOfficeBearers: false,
+          requiresEcResolution: true,
+          requiresDualPaymentAuthority: true
+        },
+        {
+          id: 'band_4',
+          label: 'Major Expenditure (> $2,000)',
+          minCents: 200001,
+          maxCents: null,
+          initialApproversRequired: 1,
+          requiresTwoOfficeBearers: false,
+          requiresEcResolution: true,
+          requiresDualPaymentAuthority: true
+        }
+      ],
+      note: 'Default MWA 4-band constitutional approval policy (v1).',
+      createdByEmail: 'system',
+      version: 1
+    },
     '_expensesUat_settings/declarationTemplates': {
       id: 'declarationTemplates',
       schemaVersion: 1,

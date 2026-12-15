@@ -32,6 +32,7 @@ const {
   resolveSubmitReviewerRecipients,
   serializeOutboxNotification
 } = require('./expensesNotifications');
+const { loadActiveApprovalPolicy, evaluateClaimPolicyGate } = require('./expensesApprovalPolicies');
 
 const EXPENSE_CATEGORIES = Object.freeze([
   'Catering & Hospitality',
@@ -714,23 +715,42 @@ async function getClaimDetail(db, principal, claimId, { env = process.env } = {}
   const attachmentsCol = expensesCollection('attachments', env);
   const auditCol = expensesCollection('financeAudit', env);
   const outboxCol = expensesCollection('outbox', env);
+  const payeeCol = expensesCollection('payeeVault', env);
 
-  const [linesSnap, attachmentsSnap, auditSnap, outboxSnap] = await Promise.all([
-    db.collection(lineItemsCol).where('expenseId', '==', cleanId).orderBy('lineIndex', 'asc').get(),
-    db
-      .collection(attachmentsCol)
-      .where('expenseId', '==', cleanId)
-      .orderBy('createdAt', 'asc')
-      .get(),
-    db
-      .collection(auditCol)
-      .where('entityType', '==', 'expenses')
-      .where('entityId', '==', cleanId)
-      .orderBy('timestamp', 'desc')
-      .limit(30)
-      .get(),
-    db.collection(outboxCol).where('entityId', '==', cleanId).get()
-  ]);
+  const payeeLookupId =
+    expense.payeeVaultId ||
+    (expense.settlementMode === 'personal_reimbursement' && expense.claimantEmail
+      ? volunteerPayeeId(expense.claimantEmail)
+      : null);
+
+  const [linesSnap, attachmentsSnap, auditSnap, outboxSnap, activePolicy, payeeSnap] =
+    await Promise.all([
+      db
+        .collection(lineItemsCol)
+        .where('expenseId', '==', cleanId)
+        .orderBy('lineIndex', 'asc')
+        .get(),
+      db
+        .collection(attachmentsCol)
+        .where('expenseId', '==', cleanId)
+        .orderBy('createdAt', 'asc')
+        .get(),
+      db
+        .collection(auditCol)
+        .where('entityType', '==', 'expenses')
+        .where('entityId', '==', cleanId)
+        .orderBy('timestamp', 'desc')
+        .limit(30)
+        .get(),
+      db.collection(outboxCol).where('entityId', '==', cleanId).get(),
+      loadActiveApprovalPolicy(db, { env, autoSeed: false }).catch(() => null),
+      payeeLookupId
+        ? db
+            .doc(`${payeeCol}/${payeeLookupId}`)
+            .get()
+            .catch(() => null)
+        : null
+    ]);
 
   const lineItems = [];
   linesSnap.forEach((docSnap) => lineItems.push({ id: docSnap.id, ...docSnap.data() }));
@@ -787,12 +807,25 @@ async function getClaimDetail(db, principal, claimId, { env = process.env } = {}
     )
   );
 
+  const payeeStatus = payeeSnap?.exists ? payeeSnap.data()?.verificationStatus || null : null;
+  const serializedClaim = serializeClaim(expense);
+  const policyGate = evaluateClaimPolicyGate(
+    {
+      totalAmountCents: serializedClaim.totalAmountCents,
+      settlementMode: serializedClaim.settlementMode,
+      constitutionalGate: serializedClaim.constitutionalGate,
+      payeeStatus
+    },
+    activePolicy || undefined
+  );
+
   return {
-    claim: serializeClaim(expense),
+    claim: serializedClaim,
     lineItems,
     attachments,
     timeline,
-    notifications
+    notifications,
+    policyGate
   };
 }
 

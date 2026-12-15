@@ -26,6 +26,7 @@ const {
   getOverviewSummary,
   loadCalendarEvents
 } = require('./expensesClaims');
+const { listApprovalPolicies, saveApprovalPolicyVersion } = require('./expensesApprovalPolicies');
 
 const ALLOWED_AUDIT_ENTITY_TYPES = new Set([
   'all',
@@ -404,6 +405,71 @@ async function handle(req, res, { db, getAuth, origins, payeeKey = null, env = p
         return res.json({
           ok: true,
           item: serializeAccessRecord(record),
+          environment
+        });
+      }
+
+      return res.status(405).json({ error: 'Method not allowed.' });
+    }
+
+    if (subPath === '/approval-policies') {
+      if (req.method === 'GET') {
+        const canManage = canPerform(principal, CAPABILITIES.SETTINGS_MANAGE).allowed;
+        const canAudit = canPerform(principal, CAPABILITIES.AUDIT_READ).allowed;
+        if (!canManage && !canAudit) {
+          return res.status(403).json({
+            error: 'Your account does not have permission to view Expenses approval policies.',
+            code: 'missing-capability'
+          });
+        }
+        const result = await listApprovalPolicies(db, { env, autoSeed: true });
+        return res.json({
+          ...result,
+          canManage,
+          environment
+        });
+      }
+
+      if (req.method === 'POST') {
+        if (!origin || !origins.has(origin)) {
+          return res.status(403).json({ error: 'Request origin is not allowed.' });
+        }
+        if (!req.is('application/json')) {
+          return res.status(415).json({ error: 'Use a JSON request body.' });
+        }
+        assertCapability(principal, CAPABILITIES.SETTINGS_MANAGE);
+
+        const body = req.body && typeof req.body === 'object' ? req.body : {};
+        const expectedVersion =
+          body.expectedVersion === null || body.expectedVersion === undefined
+            ? null
+            : Number(body.expectedVersion);
+        if (
+          expectedVersion !== null &&
+          (!Number.isInteger(expectedVersion) || expectedVersion < 1)
+        ) {
+          return res
+            .status(400)
+            .json({ error: 'expectedVersion must be a positive integer or null.' });
+        }
+
+        const policy = await saveApprovalPolicyVersion(db, {
+          actor: principal,
+          twoOfficeBearerThresholdCents: body.twoOfficeBearerThresholdCents,
+          ecResolutionThresholdCents: body.ecResolutionThresholdCents,
+          dualSignatoryThresholdCents: body.dualSignatoryThresholdCents,
+          bands: body.bands,
+          expectedVersion,
+          note: body.note || '',
+          env
+        });
+        const refreshed = await listApprovalPolicies(db, { env, autoSeed: false });
+        return res.json({
+          ok: true,
+          policy,
+          activePolicy: refreshed.activePolicy,
+          history: refreshed.history,
+          canManage: true,
           environment
         });
       }
