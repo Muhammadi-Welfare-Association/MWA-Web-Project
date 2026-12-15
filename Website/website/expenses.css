@@ -440,18 +440,47 @@
   cursor: pointer;
 }
 
-.expenses-check-row input[type='checkbox'] {
+.expenses-check-row input[type='checkbox'],
+.expenses-check-row input[type='radio'] {
   width: 18px;
   height: 18px;
   min-height: 18px;
-  margin-top: 2px;
+  margin: 2px 0 0;
   flex-shrink: 0;
+  accent-color: var(--primary);
 }
 
 .expenses-check-row small {
   display: block;
   color: var(--muted);
   font-size: 12px;
+  margin-top: 2px;
+}
+
+.expenses-mode-card {
+  border: 1.5px solid var(--line);
+  border-radius: 12px;
+  padding: 13px 14px;
+  background: var(--paper);
+  transition:
+    border-color 0.15s ease,
+    background-color 0.15s ease,
+    box-shadow 0.15s ease;
+}
+
+.expenses-mode-card:hover {
+  border-color: color-mix(in srgb, var(--primary) 55%, var(--line));
+}
+
+.expenses-mode-card.is-active {
+  border-color: var(--primary);
+  background: color-mix(in srgb, var(--primary) 8%, var(--surface));
+  box-shadow: 0 0 0 1px color-mix(in srgb, var(--primary) 25%, transparent);
+}
+
+.expenses-mode-card:focus-within {
+  outline: 2px solid color-mix(in srgb, var(--primary) 55%, transparent);
+  outline-offset: 2px;
 }
 
 .expenses-drawer-actions {

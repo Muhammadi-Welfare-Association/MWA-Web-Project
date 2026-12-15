@@ -223,9 +223,14 @@ test('ExpensesOverview, ExpensesNewClaimForm, and ExpensesClaimsList render clea
     })
   );
   assert.match(formHtml, /New Expense Claim/);
+  assert.match(formHtml, /expenses-mode-card is-active/);
   assert.match(formHtml, /Personal Reimbursement/);
   assert.match(formHtml, /Direct Supplier Invoice/);
   assert.match(formHtml, /Already Paid \/ Petty Cash Acquittal/);
+
+  const expensesCss = readFileSync(path.join(root, 'website/expenses.css'), 'utf8');
+  assert.match(expensesCss, /\.expenses-check-row input\[type='radio'\]/);
+  assert.match(expensesCss, /\.expenses-mode-card\.is-active/);
 
   const listHtml = renderToStaticMarkup(
     React.createElement(ExpensesClaimsList, {
