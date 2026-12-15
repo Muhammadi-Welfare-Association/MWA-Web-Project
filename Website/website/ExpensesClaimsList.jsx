@@ -1,0 +1,517 @@
+import React, { useCallback, useEffect, useMemo, useState } from 'react';
+import { Clock, Eye, Pencil, PlusCircle, RefreshCw, Undo2, X } from 'lucide-react';
+import {
+  CLAIM_STATUS_META,
+  SETTLEMENT_MODE_META,
+  formatAudCents,
+  formatSydneyDateTime
+} from './expenses-model.mjs';
+
+const EDITABLE_STATUSES = new Set(['draft', 'returned_for_correction']);
+const WITHDRAWABLE_STATUSES = new Set([
+  'draft',
+  'submitted',
+  'returned_for_correction',
+  'under_portfolio_review',
+  'pending_approval'
+]);
+
+export default function ExpensesClaimsList({
+  api,
+  scope = 'mine',
+  portfolios = [],
+  currentUserEmail = '',
+  onStartNew,
+  onEditClaim,
+  refreshToken = 0
+}) {
+  const [items, setItems] = useState([]);
+  const [loading, setLoading] = useState(true);
+  const [error, setError] = useState('');
+  const [notice, setNotice] = useState('');
+
+  const [search, setSearch] = useState('');
+  const [statusFilter, setStatusFilter] = useState('');
+  const [modeFilter, setModeFilter] = useState('');
+
+  const [detail, setDetail] = useState(null);
+  const [detailLoading, setDetailLoading] = useState(false);
+  const [detailError, setDetailError] = useState('');
+  const [withdrawReason, setWithdrawReason] = useState('');
+  const [withdrawing, setWithdrawing] = useState(false);
+
+  const portfolioMap = useMemo(() => {
+    const m = new Map();
+    for (const p of portfolios) m.set(p.id, p.name || p.id);
+    return m;
+  }, [portfolios]);
+
+  const loadClaims = useCallback(async () => {
+    setLoading(true);
+    setError('');
+    try {
+      const params = new URLSearchParams({ scope, limit: '100' });
+      const data = await api('claims?' + params.toString());
+      setItems(Array.isArray(data.items) ? data.items : []);
+    } catch (err) {
+      setError(err?.message || 'Could not load expense claims.');
+    } finally {
+      setLoading(false);
+    }
+  }, [api, scope]);
+
+  useEffect(() => {
+    loadClaims();
+  }, [loadClaims, refreshToken]);
+
+  async function openDetail(claimId) {
+    setDetail({ claim: { id: claimId }, lineItems: [], timeline: [] });
+    setDetailLoading(true);
+    setDetailError('');
+    setWithdrawReason('');
+    try {
+      const data = await api(`claims/${claimId}`);
+      setDetail(data);
+    } catch (err) {
+      setDetailError(err?.message || 'Could not load claim details.');
+    } finally {
+      setDetailLoading(false);
+    }
+  }
+
+  function closeDetail() {
+    if (withdrawing) return;
+    setDetail(null);
+    setDetailError('');
+    setWithdrawReason('');
+  }
+
+  async function handleWithdraw() {
+    if (!detail?.claim?.id || withdrawing) return;
+    setWithdrawing(true);
+    setDetailError('');
+    setNotice('');
+    try {
+      const res = await api(`claims/${detail.claim.id}/withdraw`, {
+        method: 'POST',
+        body: JSON.stringify({
+          reason: withdrawReason.trim() || 'Withdrawn by claimant',
+          expectedVersion: Number(detail.claim.version),
+          idempotencyKey: `withdraw:${detail.claim.id}:${Date.now()}`
+        })
+      });
+      setNotice(`Withdrew claim ${res.claim?.claimNumber || detail.claim.claimNumber}.`);
+      await Promise.all([loadClaims(), openDetail(detail.claim.id)]);
+    } catch (err) {
+      setDetailError(err?.message || 'Could not withdraw claim.');
+    } finally {
+      setWithdrawing(false);
+    }
+  }
+
+  const filtered = useMemo(() => {
+    const q = search.trim().toLowerCase();
+    return items.filter((row) => {
+      if (statusFilter && row.status !== statusFilter) return false;
+      if (modeFilter && row.settlementMode !== modeFilter) return false;
+      if (q) {
+        const hay =
+          `${row.claimNumber || ''} ${row.description || ''} ${row.claimantEmail || ''} ${row.supplierName || ''} ${row.invoiceNumber || ''}`.toLowerCase();
+        if (!hay.includes(q)) return false;
+      }
+      return true;
+    });
+  }, [items, search, statusFilter, modeFilter]);
+
+  const ownEmail = currentUserEmail.trim().toLowerCase();
+
+  return (
+    <div className="expenses-panel">
+      <div className="expenses-panel-head">
+        <div>
+          <h2>{scope === 'mine' ? 'My Expense Claims' : 'Expense Claims'}</h2>
+          <p>
+            {scope === 'mine'
+              ? 'View your drafts, submitted claims, status timelines, and withdraw open claims.'
+              : 'Role-scoped expense claims across your authorised portfolios.'}
+          </p>
+        </div>
+        <div className="expenses-row-actions">
+          <button
+            type="button"
+            className="expenses-btn-sm"
+            onClick={() => loadClaims()}
+            disabled={loading}
+          >
+            <RefreshCw size={15} aria-hidden="true" /> Refresh
+          </button>
+          {onStartNew && (
+            <button type="button" className="btn" onClick={onStartNew}>
+              <PlusCircle size={16} aria-hidden="true" /> New Expense
+            </button>
+          )}
+        </div>
+      </div>
+
+      {error && (
+        <div className="expenses-alert" role="alert">
+          <span>{error}</span>
+        </div>
+      )}
+      {notice && (
+        <div className="expenses-notice" role="status">
+          <span>{notice}</span>
+        </div>
+      )}
+
+      <div className="expenses-toolbar">
+        <input
+          type="search"
+          aria-label="Search claims by number, description, or invoice"
+          placeholder="Search by claim #, description, supplier, or invoice…"
+          value={search}
+          onChange={(e) => setSearch(e.target.value)}
+        />
+        <select
+          aria-label="Filter claims by status"
+          value={statusFilter}
+          onChange={(e) => setStatusFilter(e.target.value)}
+        >
+          <option value="">All statuses</option>
+          {Object.entries(CLAIM_STATUS_META).map(([key, meta]) => (
+            <option key={key} value={key}>
+              {meta.label}
+            </option>
+          ))}
+        </select>
+        <select
+          aria-label="Filter claims by settlement mode"
+          value={modeFilter}
+          onChange={(e) => setModeFilter(e.target.value)}
+        >
+          <option value="">All settlement modes</option>
+          {Object.entries(SETTLEMENT_MODE_META).map(([key, meta]) => (
+            <option key={key} value={key}>
+              {meta.label}
+            </option>
+          ))}
+        </select>
+      </div>
+
+      {loading ? (
+        <div className="expenses-empty" role="status">
+          Loading expense claims…
+        </div>
+      ) : filtered.length === 0 ? (
+        <div className="expenses-empty">
+          {items.length === 0
+            ? 'No expense claims found yet. Use New Expense to submit your first claim.'
+            : 'No claims match your current search or filters.'}
+        </div>
+      ) : (
+        <div className="expenses-table-wrap">
+          <table className="expenses-table">
+            <thead>
+              <tr>
+                <th>Claim #</th>
+                <th>Summary &amp; Portfolio</th>
+                <th>Mode</th>
+                <th>Total (AUD)</th>
+                <th>Status</th>
+                <th>Actions</th>
+              </tr>
+            </thead>
+            <tbody>
+              {filtered.map((row) => {
+                const st = CLAIM_STATUS_META[row.status] || {
+                  label: row.status,
+                  tone: 'inactive'
+                };
+                const mode = SETTLEMENT_MODE_META[row.settlementMode]?.short || row.settlementMode;
+                const isOwn = ownEmail && row.claimantEmail?.toLowerCase() === ownEmail;
+                const canEdit = isOwn && EDITABLE_STATUSES.has(row.status);
+                return (
+                  <tr key={row.id}>
+                    <td style={{ whiteSpace: 'nowrap' }}>
+                      <strong>{row.claimNumber}</strong>
+                      <div className="expenses-person-email">{row.incurredDate}</div>
+                    </td>
+                    <td>
+                      <span className="expenses-person-name">{row.description}</span>
+                      <div className="expenses-pill-row" style={{ marginTop: '6px' }}>
+                        <span className="expenses-badge">
+                          {portfolioMap.get(row.portfolioId) || row.portfolioId}
+                        </span>
+                        <span className="expenses-badge is-inactive">
+                          {row.lineItemCount} {row.lineItemCount === 1 ? 'item' : 'items'}
+                        </span>
+                      </div>
+                    </td>
+                    <td>
+                      <span className="expenses-badge">{mode}</span>
+                    </td>
+                    <td style={{ whiteSpace: 'nowrap', fontVariantNumeric: 'tabular-nums' }}>
+                      <strong>{formatAudCents(row.totalAmountCents)}</strong>
+                      <div className="expenses-person-email">
+                        GST {formatAudCents(row.totalGstCents)}
+                      </div>
+                    </td>
+                    <td>
+                      <span className={`expenses-badge is-${st.tone}`}>{st.label}</span>
+                    </td>
+                    <td>
+                      <div className="expenses-row-actions">
+                        <button
+                          type="button"
+                          className="expenses-btn-sm"
+                          onClick={() => openDetail(row.id)}
+                        >
+                          <Eye size={14} aria-hidden="true" /> View
+                        </button>
+                        {canEdit && onEditClaim && (
+                          <button
+                            type="button"
+                            className="expenses-btn-sm"
+                            onClick={async () => {
+                              try {
+                                const full = await api(`claims/${row.id}`);
+                                onEditClaim(full.claim, full.lineItems);
+                              } catch (err) {
+                                setError(err?.message || 'Could not load draft for editing.');
+                              }
+                            }}
+                          >
+                            <Pencil size={14} aria-hidden="true" /> Edit
+                          </button>
+                        )}
+                      </div>
+                    </td>
+                  </tr>
+                );
+              })}
+            </tbody>
+          </table>
+        </div>
+      )}
+
+      {detail && (
+        <div
+          className="expenses-drawer-backdrop"
+          role="presentation"
+          onClick={(e) => {
+            if (e.target === e.currentTarget) closeDetail();
+          }}
+        >
+          <aside
+            className="expenses-drawer"
+            role="dialog"
+            aria-modal="true"
+            aria-labelledby="claim-detail-drawer-title"
+          >
+            <div className="expenses-drawer-head">
+              <div>
+                <h2 id="claim-detail-drawer-title">
+                  {detail.claim?.claimNumber || 'Claim Details'}
+                </h2>
+                <p>
+                  {detail.claim?.claimantEmail || ''} · v{detail.claim?.version ?? 1} ·{' '}
+                  {detail.claim?.financialYear || ''}
+                </p>
+              </div>
+              <button
+                type="button"
+                className="expenses-btn-sm"
+                onClick={closeDetail}
+                aria-label="Close claim drawer"
+              >
+                <X size={16} aria-hidden="true" />
+              </button>
+            </div>
+
+            {detailError && (
+              <div className="expenses-alert" role="alert">
+                <span>{detailError}</span>
+              </div>
+            )}
+
+            {detailLoading ? (
+              <div className="expenses-empty" role="status">
+                Loading claim details and status timeline…
+              </div>
+            ) : (
+              <>
+                <div className="expenses-pill-row">
+                  <span
+                    className={`expenses-badge is-${(CLAIM_STATUS_META[detail.claim.status] || { tone: 'inactive' }).tone}`}
+                  >
+                    {
+                      (CLAIM_STATUS_META[detail.claim.status] || { label: detail.claim.status })
+                        .label
+                    }
+                  </span>
+                  <span className="expenses-badge">
+                    {SETTLEMENT_MODE_META[detail.claim.settlementMode]?.label ||
+                      detail.claim.settlementMode}
+                  </span>
+                  <span className="expenses-badge is-inactive">
+                    Retain until {detail.claim.retentionUntil || '—'}
+                  </span>
+                </div>
+
+                <div className="expenses-stat">
+                  <span>Summary</span>
+                  <div style={{ fontSize: '14px', lineHeight: 1.5 }}>
+                    {detail.claim.description}
+                  </div>
+                  <div style={{ fontSize: '12px', color: 'var(--muted)', marginTop: '6px' }}>
+                    Portfolio:{' '}
+                    {portfolioMap.get(detail.claim.portfolioId) || detail.claim.portfolioId} ·
+                    Incurred: {detail.claim.incurredDate}
+                    {detail.claim.invoiceNumber ? ` · Ref: ${detail.claim.invoiceNumber}` : ''}
+                    {detail.claim.supplierName ? ` · Supplier: ${detail.claim.supplierName}` : ''}
+                    {detail.claim.paymentMethodNote
+                      ? ` · Paid via: ${detail.claim.paymentMethodNote}`
+                      : ''}
+                  </div>
+                </div>
+
+                <div className="expenses-stats" style={{ marginBottom: 0 }}>
+                  <div className="expenses-stat">
+                    <span>Total Amount</span>
+                    <strong>{formatAudCents(detail.claim.totalAmountCents)}</strong>
+                  </div>
+                  <div className="expenses-stat">
+                    <span>Total GST</span>
+                    <strong>{formatAudCents(detail.claim.totalGstCents)}</strong>
+                  </div>
+                </div>
+
+                <div>
+                  <h3 style={{ margin: '0 0 8px', fontSize: '1rem' }}>Line Items</h3>
+                  <div className="expenses-table-wrap">
+                    <table className="expenses-table">
+                      <thead>
+                        <tr>
+                          <th>Category &amp; Description</th>
+                          <th>Amount</th>
+                          <th>GST</th>
+                        </tr>
+                      </thead>
+                      <tbody>
+                        {(detail.lineItems || []).map((li) => (
+                          <tr key={li.id}>
+                            <td>
+                              <strong>{li.category}</strong>
+                              <div className="expenses-person-email">{li.description}</div>
+                            </td>
+                            <td style={{ whiteSpace: 'nowrap' }}>
+                              {formatAudCents(li.amountCents)}
+                            </td>
+                            <td style={{ whiteSpace: 'nowrap' }}>{formatAudCents(li.gstCents)}</td>
+                          </tr>
+                        ))}
+                      </tbody>
+                    </table>
+                  </div>
+                </div>
+
+                <div>
+                  <h3 style={{ margin: '0 0 8px', fontSize: '1rem' }}>
+                    <Clock size={15} aria-hidden="true" style={{ verticalAlign: '-2px' }} /> Status
+                    Timeline
+                  </h3>
+                  {(detail.timeline || []).length === 0 ? (
+                    <p style={{ color: 'var(--muted)', fontSize: '13px', margin: 0 }}>
+                      No timeline events recorded yet.
+                    </p>
+                  ) : (
+                    <div style={{ display: 'grid', gap: '8px' }}>
+                      {detail.timeline.map((ev) => (
+                        <div
+                          key={ev.id}
+                          style={{
+                            border: '1px solid var(--line)',
+                            borderRadius: '10px',
+                            padding: '10px 12px',
+                            background: 'var(--paper)',
+                            fontSize: '13px'
+                          }}
+                        >
+                          <div
+                            style={{
+                              display: 'flex',
+                              justifyContent: 'space-between',
+                              gap: '8px',
+                              flexWrap: 'wrap'
+                            }}
+                          >
+                            <span className="expenses-badge">{ev.action}</span>
+                            <span style={{ color: 'var(--muted)', fontSize: '12px' }}>
+                              {formatSydneyDateTime(ev.timestamp)}
+                            </span>
+                          </div>
+                          <div style={{ marginTop: '6px', color: 'var(--muted)' }}>
+                            By {ev.actorEmail}
+                            {ev.note ? ` · ${ev.note}` : ''}
+                          </div>
+                        </div>
+                      ))}
+                    </div>
+                  )}
+                </div>
+
+                {ownEmail &&
+                  detail.claim.claimantEmail?.toLowerCase() === ownEmail &&
+                  WITHDRAWABLE_STATUSES.has(detail.claim.status) && (
+                    <div
+                      style={{
+                        borderTop: '1px solid var(--line)',
+                        paddingTop: '14px',
+                        display: 'grid',
+                        gap: '10px'
+                      }}
+                    >
+                      {EDITABLE_STATUSES.has(detail.claim.status) && onEditClaim && (
+                        <button
+                          type="button"
+                          className="btn"
+                          onClick={() => {
+                            const c = detail.claim;
+                            const l = detail.lineItems;
+                            closeDetail();
+                            onEditClaim(c, l);
+                          }}
+                        >
+                          <Pencil size={15} aria-hidden="true" /> Edit this claim
+                        </button>
+                      )}
+                      <div className="expenses-field">
+                        <label htmlFor="claim-withdraw-reason">Withdrawal Reason (optional)</label>
+                        <input
+                          id="claim-withdraw-reason"
+                          type="text"
+                          maxLength={300}
+                          placeholder="e.g. Duplicate submission or cancelled purchase"
+                          value={withdrawReason}
+                          onChange={(e) => setWithdrawReason(e.target.value)}
+                        />
+                      </div>
+                      <button
+                        type="button"
+                        className="btn alt"
+                        disabled={withdrawing}
+                        onClick={handleWithdraw}
+                      >
+                        <Undo2 size={15} aria-hidden="true" />{' '}
+                        {withdrawing ? 'Withdrawing…' : 'Withdraw claim'}
+                      </button>
+                    </div>
+                  )}
+              </>
+            )}
+          </aside>
+        </div>
+      )}
+    </div>
+  );
+}

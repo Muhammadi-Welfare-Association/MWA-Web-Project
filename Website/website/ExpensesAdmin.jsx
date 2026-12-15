@@ -20,6 +20,9 @@ import { ROLE_META, filterVisibleTabs, resolveDefaultTab } from './expenses-mode
 import ExpensesRolesSettings from './ExpensesRolesSettings.jsx';
 import ExpensesPayeeVerification from './ExpensesPayeeVerification.jsx';
 import ExpensesPayeeBankForm from './ExpensesPayeeBankForm.jsx';
+import ExpensesOverview from './ExpensesOverview.jsx';
+import ExpensesNewClaimForm from './ExpensesNewClaimForm.jsx';
+import ExpensesClaimsList from './ExpensesClaimsList.jsx';
 import './expenses.css';
 
 const TAB_ICONS = {
@@ -43,9 +46,12 @@ export default function ExpensesAdmin() {
   const [principal, setPrincipal] = useState(null);
   const [environment, setEnvironment] = useState('uat');
   const [portfolios, setPortfolios] = useState([]);
+  const [categories, setCategories] = useState([]);
   const [loading, setLoading] = useState(true);
   const [error, setError] = useState('');
   const [activeTab, setActiveTab] = useState('');
+  const [editingClaim, setEditingClaim] = useState(null);
+  const [claimsRefresh, setClaimsRefresh] = useState(0);
 
   const api = useCallback(async (subPath, options = {}) => {
     const user = auth.currentUser;
@@ -89,6 +95,7 @@ export default function ExpensesAdmin() {
         setPrincipal(data.principal || null);
         setEnvironment(data.environment || 'uat');
         setPortfolios(Array.isArray(data.portfolios) ? data.portfolios : []);
+        setCategories(Array.isArray(data.categories) ? data.categories : []);
       })
       .catch((err) => {
         if (!cancelled) setError(err?.message || 'Could not load your Expenses profile.');
@@ -155,7 +162,7 @@ export default function ExpensesAdmin() {
             remains <code>live: false</code> until Brief §10 sign-off.
           </div>
         </div>
-        <span className="expenses-badge is-uat">UAT Preview · VS-2</span>
+        <span className="expenses-badge is-uat">UAT Preview · VS-3</span>
       </div>
 
       <div className="expenses-header">
@@ -222,7 +229,53 @@ export default function ExpensesAdmin() {
             })}
           </nav>
 
-          {currentTab?.id === 'settings' ? (
+          {currentTab?.id === 'overview' ? (
+            <ExpensesOverview
+              api={api}
+              principal={principal}
+              portfolios={portfolios}
+              onNavigateTab={(tabId) => {
+                if (tabId === 'new-expense') setEditingClaim(null);
+                selectTab(tabId);
+              }}
+            />
+          ) : currentTab?.id === 'new-expense' ? (
+            <ExpensesNewClaimForm
+              key={editingClaim?.claim?.id || 'new'}
+              api={api}
+              portfolios={portfolios}
+              categories={categories}
+              displayName={session.user?.displayName || ''}
+              initialClaim={editingClaim?.claim || null}
+              initialLineItems={editingClaim?.lineItems || null}
+              onCancelEdit={() => {
+                setEditingClaim(null);
+                selectTab('my-expenses');
+              }}
+              onOpenBankDetails={() => selectTab('settings')}
+              onSaved={() => {
+                setEditingClaim(null);
+                setClaimsRefresh((n) => n + 1);
+                selectTab('my-expenses');
+              }}
+            />
+          ) : currentTab?.id === 'my-expenses' ? (
+            <ExpensesClaimsList
+              api={api}
+              scope="mine"
+              portfolios={portfolios}
+              currentUserEmail={principal?.email || session.user?.email || ''}
+              refreshToken={claimsRefresh}
+              onStartNew={() => {
+                setEditingClaim(null);
+                selectTab('new-expense');
+              }}
+              onEditClaim={(claim, lineItems) => {
+                setEditingClaim({ claim, lineItems });
+                selectTab('new-expense');
+              }}
+            />
+          ) : currentTab?.id === 'settings' ? (
             <>
               {(principal?.capabilities?.includes('payees.verify') ||
                 principal?.capabilities?.includes('payees.manage') ||
