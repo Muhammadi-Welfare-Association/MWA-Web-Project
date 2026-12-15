@@ -53,6 +53,12 @@ export default function ExpensesAdmin() {
   const [editingClaim, setEditingClaim] = useState(null);
   const [claimsRefresh, setClaimsRefresh] = useState(0);
 
+  const getIdToken = useCallback(async () => {
+    const user = auth.currentUser;
+    if (!user) throw new Error('Sign in again.');
+    return user.getIdToken();
+  }, []);
+
   const api = useCallback(async (subPath, options = {}) => {
     const user = auth.currentUser;
     if (!user) throw new Error('Sign in again.');
@@ -116,9 +122,9 @@ export default function ExpensesAdmin() {
       typeof location !== 'undefined' ? new URLSearchParams(location.search).get('tab') || '' : '';
     setActiveTab((prev) => {
       if (prev && visibleTabs.some((t) => t.id === prev)) return prev;
-      return resolveDefaultTab(visibleTabs, requested);
+      return resolveDefaultTab(visibleTabs, requested, principal);
     });
-  }, [visibleTabs]);
+  }, [visibleTabs, principal]);
 
   function selectTab(tabId) {
     setActiveTab(tabId);
@@ -162,7 +168,7 @@ export default function ExpensesAdmin() {
             remains <code>live: false</code> until Brief §10 sign-off.
           </div>
         </div>
-        <span className="expenses-badge is-uat">UAT Preview · VS-3</span>
+        <span className="expenses-badge is-uat">UAT Preview · VS-4</span>
       </div>
 
       <div className="expenses-header">
@@ -243,11 +249,13 @@ export default function ExpensesAdmin() {
             <ExpensesNewClaimForm
               key={editingClaim?.claim?.id || 'new'}
               api={api}
+              getIdToken={getIdToken}
               portfolios={portfolios}
               categories={categories}
               displayName={session.user?.displayName || ''}
               initialClaim={editingClaim?.claim || null}
               initialLineItems={editingClaim?.lineItems || null}
+              initialAttachments={editingClaim?.attachments || null}
               onCancelEdit={() => {
                 setEditingClaim(null);
                 selectTab('my-expenses');
@@ -262,6 +270,7 @@ export default function ExpensesAdmin() {
           ) : currentTab?.id === 'my-expenses' ? (
             <ExpensesClaimsList
               api={api}
+              getIdToken={getIdToken}
               scope="mine"
               portfolios={portfolios}
               currentUserEmail={principal?.email || session.user?.email || ''}
@@ -270,8 +279,8 @@ export default function ExpensesAdmin() {
                 setEditingClaim(null);
                 selectTab('new-expense');
               }}
-              onEditClaim={(claim, lineItems) => {
-                setEditingClaim({ claim, lineItems });
+              onEditClaim={(claim, lineItems, attachments = []) => {
+                setEditingClaim({ claim, lineItems, attachments });
                 selectTab('new-expense');
               }}
             />

@@ -183,6 +183,17 @@ export const WORKSPACE_TABS = Object.freeze([
   }
 ]);
 
+export const CLAIM_READ_CAPABILITIES = Object.freeze([
+  'claims.read_own',
+  'claims.read_portfolio',
+  'claims.read_all'
+]);
+
+export function canReadOverviewClaims(principal) {
+  const caps = principal?.capabilities || [];
+  return CLAIM_READ_CAPABILITIES.some((cap) => caps.includes(cap));
+}
+
 export function filterVisibleTabs(principal) {
   if (!principal) return [];
   const caps = new Set(principal.capabilities || []);
@@ -192,10 +203,13 @@ export function filterVisibleTabs(principal) {
   });
 }
 
-export function resolveDefaultTab(visibleTabs, requestedTab = '') {
+export function resolveDefaultTab(visibleTabs, requestedTab = '', principal = null) {
   const clean = typeof requestedTab === 'string' ? requestedTab.trim().toLowerCase() : '';
   if (clean && visibleTabs.some((t) => t.id === clean)) return clean;
-  // In VS-1, land directly on the live Settings & Backups tab when available.
+  if (principal && !canReadOverviewClaims(principal)) {
+    const altLiveTab = visibleTabs.find((t) => t.live && t.id !== 'overview');
+    if (altLiveTab) return altLiveTab.id;
+  }
   const liveTab = visibleTabs.find((t) => t.live);
   if (liveTab) return liveTab.id;
   return visibleTabs[0]?.id || 'overview';
@@ -321,4 +335,69 @@ export function centsToInputString(cents) {
 export function computeGst10Cents(amountCents) {
   const n = Number.isSafeInteger(amountCents) && amountCents > 0 ? amountCents : 0;
   return Math.floor((n + 5) / 11);
+}
+
+export const DEFAULT_UPLOAD_POLICY = Object.freeze({
+  maxFileBytes: 10 * 1024 * 1024,
+  maxFilesPerClaim: 10,
+  maxTotalBytesPerClaim: 25 * 1024 * 1024
+});
+
+export const ATTACHMENT_KIND_META = Object.freeze({
+  receipt: { label: 'Receipt', short: 'Receipt', userSelectable: true },
+  tax_invoice: { label: 'Tax Invoice', short: 'Tax Invoice', userSelectable: true },
+  supporting_document: {
+    label: 'Supporting Document',
+    short: 'Supporting Doc',
+    userSelectable: true
+  },
+  no_receipt_certificate: {
+    label: 'No-Receipt Certificate',
+    short: 'Certificate',
+    userSelectable: false
+  },
+  constitutional_evidence: {
+    label: 'Constitutional Evidence',
+    short: 'EC Evidence',
+    userSelectable: false
+  }
+});
+
+export const ALLOWED_UPLOAD_MIMES = Object.freeze([
+  'application/pdf',
+  'image/jpeg',
+  'image/png',
+  'image/webp',
+  'image/heic',
+  'image/heif'
+]);
+
+export function inferClientMimeType(file) {
+  const rawType = String(file?.type || '')
+    .split(';')[0]
+    .trim()
+    .toLowerCase();
+  if (rawType === 'image/jpg') return 'image/jpeg';
+  if (rawType === 'image/heic-sequence') return 'image/heic';
+  if (rawType === 'image/heif-sequence') return 'image/heif';
+  if (ALLOWED_UPLOAD_MIMES.includes(rawType)) return rawType;
+
+  const lowerName = String(file?.name || '')
+    .trim()
+    .toLowerCase();
+  if (lowerName.endsWith('.pdf')) return 'application/pdf';
+  if (lowerName.endsWith('.jpg') || lowerName.endsWith('.jpeg')) return 'image/jpeg';
+  if (lowerName.endsWith('.png')) return 'image/png';
+  if (lowerName.endsWith('.webp')) return 'image/webp';
+  if (lowerName.endsWith('.heic')) return 'image/heic';
+  if (lowerName.endsWith('.heif')) return 'image/heif';
+  return rawType;
+}
+
+export function formatFileBytes(bytes) {
+  const n = Number(bytes);
+  if (!Number.isFinite(n) || n <= 0) return '0 B';
+  if (n < 1024) return `${Math.round(n)} B`;
+  if (n < 1024 * 1024) return `${(n / 1024).toFixed(1)} KB`;
+  return `${(n / (1024 * 1024)).toFixed(2)} MB`;
 }
