@@ -92,6 +92,20 @@ export async function fetchExpenseDocumentBlob({
   return { blob, contentType, sha256 };
 }
 
+export function triggerBlobDownload({ blob, fileName }) {
+  const blobUrl = URL.createObjectURL(blob);
+  try {
+    const a = document.createElement('a');
+    a.href = blobUrl;
+    a.download = fileName || 'document.pdf';
+    document.body.appendChild(a);
+    a.click();
+    a.remove();
+  } finally {
+    setTimeout(() => URL.revokeObjectURL(blobUrl), 2500);
+  }
+}
+
 export async function triggerAuthenticatedDownload({ getIdToken, attachment }) {
   const { blob } = await fetchExpenseDocumentBlob({
     getIdToken,
@@ -99,17 +113,10 @@ export async function triggerAuthenticatedDownload({ getIdToken, attachment }) {
     variant: 'original',
     download: true
   });
-  const blobUrl = URL.createObjectURL(blob);
-  try {
-    const a = document.createElement('a');
-    a.href = blobUrl;
-    a.download = attachment.originalFileName || `${attachment.id}`;
-    document.body.appendChild(a);
-    a.click();
-    a.remove();
-  } finally {
-    setTimeout(() => URL.revokeObjectURL(blobUrl), 2500);
-  }
+  triggerBlobDownload({
+    blob,
+    fileName: attachment.originalFileName || `${attachment.id}`
+  });
 }
 
 export async function removeExpenseDocument({
@@ -228,4 +235,63 @@ export async function generateNoReceiptCertificate({
     throw err;
   }
   return data;
+}
+
+export async function requestTransferStatementPdf({
+  getIdToken,
+  claimIds = null,
+  portfolioId = null,
+  settlementMode = null,
+  note = '',
+  idempotencyKey = ''
+}) {
+  if (typeof getIdToken !== 'function') {
+    throw new Error('Sign in again to generate a Bank Transfer Statement PDF.');
+  }
+  const token = await getIdToken();
+  const response = await fetch('/api/expenses/transfer-statements', {
+    method: 'POST',
+    headers: {
+      Authorization: 'Bearer ' + token,
+      'Content-Type': 'application/json'
+    },
+    body: JSON.stringify({
+      claimIds: Array.isArray(claimIds) && claimIds.length > 0 ? claimIds : null,
+      portfolioId: portfolioId || null,
+      settlementMode: settlementMode || null,
+      note: note || '',
+      idempotencyKey: idempotencyKey || null
+    })
+  });
+
+  if (!response.ok) {
+    let data = {};
+    try {
+      data = await response.json();
+    } catch {
+      data = {};
+    }
+    const err = new Error(data.error || 'Could not generate Bank Transfer Statement PDF.');
+    err.status = response.status;
+    err.code = data.code || null;
+    throw err;
+  }
+
+  const blob = await response.blob();
+  const statementId = response.headers.get('X-Transfer-Statement-Id') || '';
+  const sha256 = response.headers.get('X-Expense-Sha256') || '';
+  const payableCount = Number(response.headers.get('X-Payable-Count') || 0);
+  const excludedCount = Number(response.headers.get('X-Excluded-Count') || 0);
+  const disposition = response.headers.get('Content-Disposition') || '';
+  const fnMatch = /filename="([^"]+)"/i.exec(disposition);
+  const fileName = fnMatch?.[1] || `MWA-Bank-Transfer-Statement-${statementId || 'latest'}.pdf`;
+
+  return {
+    blob,
+    fileName,
+    statementId,
+    sha256,
+    payableCount,
+    excludedCount
+  };
 }

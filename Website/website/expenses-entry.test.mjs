@@ -10,6 +10,7 @@ import { renderToStaticMarkup } from 'react-dom/server';
 import {
   DEFAULT_DECLARATION_TEMPLATES,
   WORKSPACE_TABS,
+  canGenerateUnmaskedTransferStatement,
   computeGst10Cents,
   filterVisibleTabs,
   formatAudCents,
@@ -36,6 +37,8 @@ const output = await build({
       export { default as ExpensesOverview } from './website/ExpensesOverview.jsx';
       export { default as ExpensesApprovalPolicies } from './website/ExpensesApprovalPolicies.jsx';
       export { default as ExpensesPendingApprovals } from './website/ExpensesPendingApprovals.jsx';
+      export { default as ExpensesPayments } from './website/ExpensesPayments.jsx';
+      export { default as ExpensesTransferStatementModal } from './website/ExpensesTransferStatementModal.jsx';
       export { default as ExpensesNewClaimForm } from './website/ExpensesNewClaimForm.jsx';
       export { default as ExpensesClaimsList } from './website/ExpensesClaimsList.jsx';
       export { default as ExpensesEvidenceViewer } from './website/ExpensesEvidenceViewer.jsx';
@@ -100,6 +103,8 @@ const {
   ExpensesOverview,
   ExpensesApprovalPolicies,
   ExpensesPendingApprovals,
+  ExpensesPayments,
+  ExpensesTransferStatementModal,
   ExpensesNewClaimForm,
   ExpensesClaimsList,
   ExpensesEvidenceViewer
@@ -181,7 +186,7 @@ test('ExpensesAdmin renders UAT banner when authorised and access alert when not
   };
   const okHtml = renderToStaticMarkup(React.createElement(ExpensesAdmin));
   assert.match(okHtml, /MWA · UAT TEST ENVIRONMENT/);
-  assert.match(okHtml, /UAT Preview · VS-8/);
+  assert.match(okHtml, /UAT Preview · VS-9/);
   assert.match(okHtml, /Expenses Administration/);
 });
 
@@ -569,4 +574,109 @@ test('VS-8 ExpensesPendingApprovals SSR renders Office Bearer, Portfolio Manager
   const expensesCss = readFileSync(path.join(root, 'website/expenses.css'), 'utf8');
   assert.match(expensesCss, /\.expenses-table input\[type='checkbox'\]/);
   assert.match(expensesCss, /\.expenses-bulk-bar/);
+});
+
+test('VS-9 ExpensesPayments, ExpensesTransferStatementModal, ephemeral PDF viewer, and RBAC tab/statement guards render cleanly in SSR', () => {
+  const noopApi = async () => ({
+    totals: {
+      evaluatedClaimCount: 0,
+      payableClaimCount: 0,
+      payablePayeeCount: 0,
+      totalPayableCents: 0,
+      excludedClaimCount: 0,
+      totalExcludedCents: 0
+    },
+    payeeGroups: [],
+    payableItems: [],
+    excludedItems: [],
+    items: []
+  });
+
+  const trPrincipal = {
+    email: 'treasurer@mwa.test',
+    roles: ['treasurer'],
+    capabilities: [
+      'claims.read_all',
+      'claims.approve',
+      'transfer_statements.generate_unmasked',
+      'payments.initiate',
+      'audit.read'
+    ]
+  };
+  const audPrincipal = {
+    email: 'auditor@mwa.test',
+    roles: ['auditor'],
+    capabilities: ['claims.read_all', 'audit.read']
+  };
+  const superOnlyPrincipal = {
+    email: 'admin@muhammadiwelfare.org.au',
+    roles: ['super_admin'],
+    capabilities: ['settings.manage', 'roles.manage', 'backups.export', 'audit.read']
+  };
+
+  assert.equal(canGenerateUnmaskedTransferStatement(trPrincipal), true);
+  assert.equal(canGenerateUnmaskedTransferStatement(audPrincipal), false);
+  assert.equal(canGenerateUnmaskedTransferStatement(superOnlyPrincipal), false);
+
+  const paymentsTab = WORKSPACE_TABS.find((t) => t.id === 'payments');
+  assert.ok(paymentsTab);
+  assert.equal(paymentsTab.live, true);
+  assert.equal(paymentsTab.liveInSlice, 'VS-9');
+
+  const trPaymentsHtml = renderToStaticMarkup(
+    React.createElement(ExpensesPayments, {
+      api: noopApi,
+      principal: trPrincipal,
+      portfolios: [{ id: 'dept-events', name: 'Events & Programs' }]
+    })
+  );
+  assert.match(trPaymentsHtml, /Payments &amp; Restricted Bank Transfer Statements/);
+  assert.match(trPaymentsHtml, /Office-Bearer Statement Access/);
+  assert.match(trPaymentsHtml, /Download Bank Transfer Statement PDF/);
+  assert.match(trPaymentsHtml, /Scheduled for VS-10 \(#183\)/);
+  assert.doesNotMatch(trPaymentsHtml, /Read-only masked oversight/);
+
+  const audPaymentsHtml = renderToStaticMarkup(
+    React.createElement(ExpensesPayments, {
+      api: noopApi,
+      principal: audPrincipal,
+      portfolios: [{ id: 'dept-events', name: 'Events & Programs' }]
+    })
+  );
+  assert.match(audPaymentsHtml, /Read-only masked oversight/);
+  assert.match(audPaymentsHtml, /Masked Audit View Only/);
+  assert.doesNotMatch(audPaymentsHtml, /Download Bank Transfer Statement PDF/);
+
+  const modalHtml = renderToStaticMarkup(
+    React.createElement(ExpensesTransferStatementModal, {
+      api: noopApi,
+      principal: trPrincipal,
+      context: {
+        title: 'Download Bank Transfer Statement PDF — EXP-FY2026-27-0004',
+        claimIds: ['exp_0004']
+      },
+      onClose: () => {},
+      onPreviewPdf: () => {}
+    })
+  );
+  assert.match(modalHtml, /Restricted Office-Bearer Statement/);
+  assert.match(modalHtml, /EXP-FY2026-27-0004/);
+  assert.match(modalHtml, /Download Bank Transfer Statement PDF/);
+  assert.match(modalHtml, /Download Full Payable Queue PDF/);
+
+  const ephemeralViewerHtml = renderToStaticMarkup(
+    React.createElement(ExpensesEvidenceViewer, {
+      item: {
+        type: 'ephemeral_pdf',
+        blob: { size: 24800 },
+        fileName: 'MWA-Bank-Transfer-Statement-BTS-20261216-ABCD.pdf',
+        sha256: '1234567890abcdef1234567890abcdef1234567890abcdef1234567890abcdef',
+        kind: 'bank_transfer_statement'
+      },
+      onClose: () => {}
+    })
+  );
+  assert.match(ephemeralViewerHtml, /MWA-Bank-Transfer-Statement-BTS-20261216-ABCD\.pdf/);
+  assert.match(ephemeralViewerHtml, /Restricted Bank Transfer Statement/);
+  assert.match(ephemeralViewerHtml, /Download Statement PDF/);
 });

@@ -33,6 +33,10 @@ const {
   bulkReviewClaims,
   recordConstitutionalEvidence
 } = require('./expensesApprovals');
+const {
+  previewTransferStatementQueue,
+  generateTransferStatementPdf
+} = require('./expensesTransferStatements');
 
 const ALLOWED_AUDIT_ENTITY_TYPES = new Set([
   'all',
@@ -40,6 +44,7 @@ const ALLOWED_AUDIT_ENTITY_TYPES = new Set([
   'expenses',
   'attachments',
   'payeeVault',
+  'transferStatements',
   'payments',
   'bankImports',
   'bankTransactions',
@@ -159,6 +164,10 @@ async function handle(req, res, { db, getAuth, origins, payeeKey = null, env = p
     res.set('Vary', 'Origin');
     res.set('Access-Control-Allow-Headers', 'Authorization, Content-Type');
     res.set('Access-Control-Allow-Methods', 'GET, POST, OPTIONS');
+    res.set(
+      'Access-Control-Expose-Headers',
+      'Content-Disposition, X-Transfer-Statement-Id, X-Expense-Sha256, X-Payable-Count, X-Excluded-Count'
+    );
   }
 
   if (req.method === 'OPTIONS') {
@@ -451,6 +460,61 @@ async function handle(req, res, { db, getAuth, origins, payeeKey = null, env = p
         ...result,
         environment
       });
+    }
+
+    if (subPath === '/transfer-statements/preview') {
+      if (req.method !== 'GET') return res.status(405).json({ error: 'Method not allowed.' });
+      const rawClaimIds =
+        typeof req.query?.claimIds === 'string' && req.query.claimIds.trim()
+          ? req.query.claimIds
+              .split(',')
+              .map((s) => s.trim())
+              .filter(Boolean)
+          : null;
+      const portfolioId =
+        typeof req.query?.portfolioId === 'string' ? req.query.portfolioId.trim() : null;
+      const settlementMode =
+        typeof req.query?.settlementMode === 'string' ? req.query.settlementMode.trim() : null;
+      const preview = await previewTransferStatementQueue(db, principal, {
+        claimIds: rawClaimIds,
+        portfolioId: portfolioId || null,
+        settlementMode: settlementMode || null,
+        env
+      });
+      return res.json({
+        ...preview,
+        environment
+      });
+    }
+
+    if (subPath === '/transfer-statements') {
+      if (req.method !== 'POST') return res.status(405).json({ error: 'Method not allowed.' });
+      if (!origin || !origins.has(origin)) {
+        return res.status(403).json({ error: 'Request origin is not allowed.' });
+      }
+      if (!req.is('application/json')) {
+        return res.status(415).json({ error: 'Use a JSON request body.' });
+      }
+      const body = req.body && typeof req.body === 'object' ? req.body : {};
+      const generated = await generateTransferStatementPdf(db, {
+        actor: principal,
+        claimIds: body.claimIds ?? null,
+        portfolioId: body.portfolioId ?? null,
+        settlementMode: body.settlementMode ?? null,
+        note: body.note || '',
+        idempotencyKey: body.idempotencyKey || null,
+        rawSecret: resolvePayeeSecret(payeeKey, env),
+        env
+      });
+      res.set('Cache-Control', 'no-store, no-cache, must-revalidate, private');
+      res.set('Pragma', 'no-cache');
+      res.set('Content-Type', 'application/pdf');
+      res.set('Content-Disposition', `attachment; filename="${generated.fileName}"`);
+      res.set('X-Transfer-Statement-Id', generated.statementId);
+      res.set('X-Expense-Sha256', generated.pdfSha256);
+      res.set('X-Payable-Count', String(generated.totals.payableClaimCount));
+      res.set('X-Excluded-Count', String(generated.totals.excludedClaimCount));
+      return res.status(200).send(generated.pdfBuffer);
     }
 
     if (subPath === '/access') {
