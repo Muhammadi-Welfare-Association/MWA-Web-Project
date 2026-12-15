@@ -71,7 +71,13 @@ async function list(db, actor, after = '') {
         category: a.category || null,
         submittedAt: a.submittedAt,
         name: [p.firstName, p.lastName].filter(Boolean).join(' '),
-        ...(privateAllowed ? { email: p.email || '', mobile: p.mobile || '' } : {}),
+        ...(privateAllowed
+          ? {
+              email: p.email || '',
+              mobile: p.mobile || '',
+              applicationForm: a.applicationForm || null
+            }
+          : {}),
         inPersonReviewComplete:
           Meeting.complete(a.secretaryMeeting) &&
           Secretary.valid(a.secretaryMeeting.recordedAuthority),

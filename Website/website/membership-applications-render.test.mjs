@@ -23,7 +23,7 @@ new Function('require', 'module', 'exports', built.outputFiles[0].text)(
   module,
   module.exports
 );
-const { SecretaryMeeting, RefereeReview, EcDecision } = module.exports;
+const { ApplicantForm, SecretaryMeeting, RefereeReview, EcDecision } = module.exports;
 const render = (component, props) =>
   renderToStaticMarkup(React.createElement(component, { busy: false, onSave() {}, ...props }));
 const referral = {
@@ -72,4 +72,26 @@ test('officers without authority get no controls and EC decisions require resolu
     /<option value="approve" disabled/
   );
   assert.equal(render(EcDecision, { app: { ...app, state: 'rejected' } }), '');
+});
+test('officers see the form answers, with reported history highlighted', () => {
+  const form = {
+    address: { street: '1 A St', suburb: 'Kemps Creek', state: 'NSW', postcode: '2178' },
+    age: 40,
+    nswResidentSince: '2010-01-01',
+    previousMember: false,
+    expelled: false,
+    organisations: [],
+    declarations: ['adult'],
+    signedName: 'Synthetic Person',
+    signedDate: '2026-12-15'
+  };
+  const plain = render(ApplicantForm, { form });
+  assert.match(plain, /1 A St, Kemps Creek NSW 2178/);
+  assert.doesNotMatch(plain, /Check before the EC decision/);
+  const flagged = render(ApplicantForm, {
+    form: { ...form, expelled: true, expulsionReason: '<b>Dispute</b>' }
+  });
+  assert.match(flagged, /reports an expulsion/);
+  assert.match(flagged, /&lt;b&gt;Dispute/);
+  assert.match(render(ApplicantForm, { form: null }), /before the full online form/);
 });

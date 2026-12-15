@@ -110,3 +110,12 @@
 .membership-badge-item:not([data-state=eligible]) .membership-badge-title{color:var(--muted)}
 .membership-badge-item[data-state=eligible] .membership-shield{filter:drop-shadow(0 3px 6px #17644640)}
 @media(max-width:420px){.membership-eligibility li.membership-badge-item{flex:1 1 0}.membership-eligibility .membership-badge-trigger{padding:12px 6px}.membership-badge-title{font-size:11.5px}}
+
+.membership-application-form :is(fieldset,.membership-fields){margin-block:1em}
+.membership-application-form legend{font-weight:700;padding-inline:.4em}
+.membership-nominee{display:flex;flex-wrap:wrap;align-items:center;justify-content:space-between;gap:.75em;margin-block:.5em}
+.membership-nominee span{min-width:0;overflow-wrap:anywhere}
+.membership-application-flag{border-inline-start:3px solid var(--primary);padding:.75em 1em;background:var(--soft)}
+.membership-application-answers{display:grid;grid-template-columns:repeat(auto-fit,minmax(min(100%,16em),1fr));gap:1em;margin:1em 0 0}
+.membership-application-answers dt{font-weight:700}
+.membership-application-answers dd{margin:.25em 0 0;overflow-wrap:anywhere;white-space:pre-line}

@@ -1,4 +1,59 @@
 import React, { useEffect, useRef, useState } from 'react';
+export function ApplicantForm({ form }) {
+  if (!form) return <p>This application was submitted before the full online form existed.</p>;
+  const { address } = form,
+    years = [form.previousFromYear, form.previousToYear].map((y) => y || 'unknown').join(' to '),
+    rows = [
+      ['Address', `${address.street}, ${address.suburb} ${address.state} ${address.postcode}`],
+      ['Home phone', form.homePhone || 'Not given'],
+      ['Alternate email', form.alternateEmail || 'Not given'],
+      ['Age when applying', form.age],
+      ['Living in NSW since', form.nswResidentSince],
+      [
+        'Previous MWA member',
+        form.previousMember ? `Yes, ${years}. Reason it lapsed: ${form.lapseReason}` : 'No'
+      ],
+      [
+        'Expelled in the last 10 years',
+        form.expelled ? `Yes. Reason: ${form.expulsionReason}` : 'No'
+      ],
+      [
+        'Other organisations',
+        form.organisations
+          .map((o) => [o.name, o.membershipNumber, o.joined, o.period].filter(Boolean).join(', '))
+          .join('; ') || 'None listed'
+      ],
+      ['Declarations', `All ${form.declarations.length} confirmed`],
+      ['Signed', `${form.signedName}, ${form.signedDate}`]
+    ];
+  return (
+    <>
+      {(form.previousMember || form.expelled) && (
+        <p className="membership-application-flag">
+          <strong>Check before the EC decision:</strong>{' '}
+          {[
+            form.expelled && 'the applicant reports an expulsion',
+            form.previousMember && 'the applicant reports earlier MWA membership'
+          ]
+            .filter(Boolean)
+            .join(', and ')}
+          .
+        </p>
+      )}
+      <details>
+        <summary>Application form answers</summary>
+        <dl className="membership-application-answers">
+          {rows.map(([label, value]) => (
+            <div key={label}>
+              <dt>{label}</dt>
+              <dd>{value}</dd>
+            </div>
+          ))}
+        </dl>
+      </details>
+    </>
+  );
+}
 export function SecretaryMeeting({ app, busy, onSave, canVerify }) {
   const [action, setAction] = useState('record');
   if (!app.meetingRequired && !app.secretaryMeeting)
@@ -394,6 +449,7 @@ export default function MembershipApplications({ request, session }) {
               {app.email} {app.mobile}
             </p>
           )}
+          {canAdmin && <ApplicantForm form={app.applicationForm} />}
           <SecretaryMeeting app={app} busy={busy} onSave={save} canVerify={canVerify} />
           {app.referrals.map((r) => (
             <RefereeReview

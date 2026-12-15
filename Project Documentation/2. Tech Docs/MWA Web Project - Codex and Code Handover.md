@@ -374,6 +374,13 @@
   - Conflicts resolved by keeping both sides: `Website/functions/index.js` (Membership functions and `expensesApi`), `AdminEntry.jsx`, `admin-entry-route.mjs`, root `package.json` test list.
   - Checks on the merged code: root `npm test` 0 fail (Website 133 pass, Website functions 366); lint 0 errors; format clean; build exit 0. Emulator suites are left to CI on PR #127.
   - **Before the next `functions:mwa-website` deploy:** `expensesApi` is now in this codebase and needs the `MWA_EXPENSES_PAYEE_KEY` secret (see the #175 section). That deploy would also publish the UAT Expenses API and screens, so it needs explicit approval. Nothing was deployed.
+- **15 Dec — #197 online application form parity and nominee panels built on `feature/197-application-form-parity` (plan confirmed by the user). Not merged or deployed.**
+  - **Decisions:** age in years (18+), address and NSW residence date (at least 6 months) required; history answers are highlighted, never blocking; seven separate declarations citing clause 3.1 of the 2026 constitution; typed name plus server date as signature; form answers need `membership-admin`; renewals unchanged.
+  - **Nominees:** choosing one replaces the search; Remove returns a blank search; each panel is bordered.
+  - **Files:** new `Website/functions/membership-application-form.js` and two test files; `membership-application.js`, `membership-review.js`, `MembershipApplication.jsx`, `MembershipApplications.jsx`, `membership.css`, emulator/render tests, `Website/MEMBERSHIP.md`.
+  - **Checks:** root `npm test` 0 fail (Website 136, Website functions 369); lint 0 errors; format clean; build exit 0; `my-mwa` and `membership-secretary` emulator suites pass. The full emulator suite was not run on this branch. Local browser page with a stubbed API: select/remove/reselect, keyboard focus, blocked empty and under-18 submissions, submitted data, officer view, no sideways scroll at 375px. Not tested on the hosted site.
+  - **Deploy note:** functions and Hosting must go together; the old page cannot submit to the new API. Applications submitted earlier show a "before the full online form" note.
+  - PR #127 is mergeable again after merging `main`: all 5 checks pass on `9178b14`, including the emulator job.
 
 ### Audit publication and main-history reconciliation — 14 December 2026
 
