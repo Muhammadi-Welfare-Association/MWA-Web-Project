@@ -12,6 +12,7 @@ async function handle(
     allowImportUpload = false,
     allowPayments = false,
     allowExport = false,
+    recoveryKey,
     stripe,
     paymentOptions
   }
@@ -281,6 +282,22 @@ async function handle(
       return res.json(
         await require('./claim-review').resolve(db, actor, req.body || {}, getAuth())
       );
+    if (path === '/contact-approval/request' && req.method === 'POST')
+      return res.json(
+        await require('./community-contact-approval').request(db, actor, req.body || {})
+      );
+    if (path === '/contact-approval/decision' && req.method === 'POST')
+      return res.json(
+        await require('./community-contact-approval').decide(db, actor, req.body || {})
+      );
+    if (path === '/contact-approval/code' && req.method === 'POST') {
+      if (recoveryKey === undefined) fail(404, 'Use the dedicated recovery code service.');
+      return res.json(
+        await require('./community-contact-approval').issue(db, actor, req.body || {}, {
+          key: recoveryKey
+        })
+      );
+    }
     if (path === '/claim-reviews' && req.method === 'GET')
       return res.json(await require('./membership-review').claims(db, actor, req.query?.after));
     if (path === '/applications' && req.method === 'GET')

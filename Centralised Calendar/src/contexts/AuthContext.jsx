@@ -331,6 +331,7 @@ export function AuthProvider({ children }) {
         isResponseViewer,
         isExpenseClaimant,
         isOwner,
+        membershipOffice: isAdmin ? teamEntry?.membershipOffice || null : null,
         modules,
         canAccess,
         accessExpired,

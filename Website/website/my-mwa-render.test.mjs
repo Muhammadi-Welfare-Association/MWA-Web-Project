@@ -26,7 +26,7 @@ const built = await build({
         }));
         b.onLoad({ filter: /.*/, namespace: 'fixture' }, () => ({
           contents:
-            'export const verifyMembershipCard=()=>{};export const communityAuth=null;export const communityReady=Promise.resolve();export const portalApi=()=>{};export const passwordLogin=()=>{};export const sendMobileLinkCode=()=>{};export const confirmMobileLink=()=>{};export const clearMobileVerifier=()=>{};export const enableExistingMobile=()=>{};export const existingAdminGoogle=()=>{};export const mobileRegistrationAvailable=false;export const sendMobileSignInCode=()=>{};export const confirmMobileSignIn=()=>{};',
+            'export const verifyMembershipCard=()=>{};export const communityAuth=null;export const communityReady=Promise.resolve();export const portalApi=()=>{};export const passwordLogin=()=>{};export const sendMobileLinkCode=()=>{};export const confirmMobileLink=()=>{};export const clearMobileVerifier=()=>{};export const enableExistingMobile=()=>{};export const googleSignIn=()=>{};export const emailCodeAvailable=true;export const sessionProvider=async()=>"custom";export const sendEmailCode=()=>{};export const confirmEmailCode=()=>{};export const contactChangeAvailable=true;export const membershipClaimAvailable=true;export const recoverAccount=()=>{};export const mobileRegistrationAvailable=false;export const sendMobileSignInCode=()=>{};export const confirmMobileSignIn=()=>{};',
           loader: 'js'
         }));
       }
@@ -274,4 +274,19 @@ test('renewal payments stay own-account and early verified payment exposes no pr
   assert.match(suspended, /Renew your existing membership/);
   assert.match(suspended, /Pay securely with Stripe/);
   assert.doesNotMatch(suspended, /Membership number: 0007|PRIVATE-BENEFIT|Your eligibility/);
+});
+test('applying needs both contacts verified, and the form opens once they are', () => {
+  const apply = { kind: 'non-member', canReadMemberDetails: false, action: 'apply', benefits: [] };
+  for (const contacts of [
+    { email: 'a@example.invalid', mobile: '' },
+    { email: '', mobile: '+61491570006' }
+  ]) {
+    const html = render({ ...apply, contacts });
+    assert.match(html, /Once your email and mobile are both verified/);
+    assert.doesNotMatch(html, /Submit membership application/);
+  }
+  assert.match(
+    render({ ...apply, contacts: { email: 'a@example.invalid', mobile: '+61491570006' } }),
+    /Submit membership application/
+  );
 });

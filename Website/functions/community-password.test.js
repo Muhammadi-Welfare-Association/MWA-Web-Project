@@ -67,8 +67,8 @@ test('email and verified indexed mobile resolve the same managed password and UI
     assert.equal(JSON.stringify(result).includes(e.user.email), false);
   }
 });
-test('missing/changed identifiers, wrong-password and admin accounts use generic failure and never mint a session', async () => {
-  for (const mode of ['unknown', 'changed-phone', 'wrong-password', 'admin', 'unverified']) {
+test('missing/changed identifiers, wrong-password and disabled accounts use generic failure and never mint a session', async () => {
+  for (const mode of ['unknown', 'changed-phone', 'wrong-password', 'disabled', 'unverified']) {
     const e = setup();
     let issued = false;
     e.auth.createCustomToken = async () => {
@@ -81,7 +81,7 @@ test('missing/changed identifiers, wrong-password and admin accounts use generic
       identifier = '0412345678';
       e.user.phoneNumber = '+61499999999';
     }
-    if (mode === 'admin') e.docs.set('users/u', { role: 'admin' });
+    if (mode === 'disabled') e.user.disabled = true;
     if (mode === 'unverified') e.user.emailVerified = false;
     if (mode === 'wrong-password')
       e.options.fetchImpl = async () => ({
@@ -94,6 +94,41 @@ test('missing/changed identifiers, wrong-password and admin accounts use generic
     });
     assert.equal(issued, false);
   }
+});
+test('an admin email signs in to My MWA as an ordinary user, with a session Admin refuses', async () => {
+  const e = setup(),
+    { resolveAdmin } = require('./moduleAccess');
+  let claims;
+  e.docs.set('users/u', { role: 'admin', email: e.user.email });
+  e.docs.set('adminAllowlist/' + e.user.email, { uid: 'u', modules: ['membership-admin'] });
+  e.auth.createCustomToken = async (_, value) => {
+    claims = value;
+    return 'ordinary';
+  };
+  const result = await P.login(
+    e.db,
+    e.auth,
+    { identifier: e.user.email, password: 'synthetic-password' },
+    e.options
+  );
+  assert.deepEqual(result, { customToken: 'ordinary' });
+  const token = (provider, extra) => ({
+    email: e.user.email,
+    email_verified: true,
+    firebase: { sign_in_provider: provider },
+    ...extra
+  });
+  assert.equal(await resolveAdmin(e.db, 'u', token('custom', claims)), null);
+  assert.equal(await resolveAdmin(e.db, 'u', token('custom')), null);
+  assert.equal(await resolveAdmin(e.db, 'u', token('phone')), null);
+  // Control: the registered Google sign-in still works, and password sign-in stays off.
+  assert.equal((await resolveAdmin(e.db, 'u', token('google.com'))).uid, 'u');
+  e.docs.set('calendarSettings/auth', { passwordLoginDisabled: true });
+  assert.equal(await resolveAdmin(e.db, 'u', token('password')), null);
+  assert.equal(
+    await resolveAdmin(e.db, 'u', { ...token('google.com'), email: 'other@example.invalid' }),
+    null
+  );
 });
 test('password gateway is off without configuration; attempt buckets limit guessing', async () => {
   const e = setup();

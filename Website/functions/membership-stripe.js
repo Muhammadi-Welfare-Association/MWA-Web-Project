@@ -112,7 +112,7 @@ function checkoutUrl(value) {
   M.fail(503, 'Stripe checkout is temporarily unavailable.');
 }
 async function ownerApplication(db, who) {
-  if (!who.passwordAuthenticated && !who.personalAdminGoogle)
+  if (!require('./my-mwa-model').accountAuthenticated(who))
     M.fail(403, 'Complete secure sign-in before paying.');
   const link = await db.doc('_communityAccountLinks/' + who.uid).get(),
     account = link.data();

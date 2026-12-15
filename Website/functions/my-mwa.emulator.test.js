@@ -17,7 +17,13 @@ test(
     const who = (n) => ({
         uid: 'user-' + n,
         email: `user-${n}@example.invalid`,
-        mobile: '',
+        // Distinct synthetic mobile per name: both contacts are needed before applying.
+        mobile:
+          '+6149' +
+          String(parseInt(require('./community-identity').hash(n).slice(0, 10), 16) % 1e7).padStart(
+            7,
+            '0'
+          ),
         passwordAuthenticated: true
       }),
       activate = (n) => S.activate(db, who(n), { privacyAccepted: true, profile: profile(n) });
@@ -151,6 +157,20 @@ test(
         }),
         { status: 400 }
       );
+      assert.equal((await db.collection('membershipApplications').get()).size, 0);
+      const unverifiedLink = db.doc('_communityAccountLinks/user-new');
+      for (const missing of ['email', 'mobile']) {
+        await unverifiedLink.update({ ['verifiedContacts.' + missing]: '' });
+        await assert.rejects(
+          A.submit(db, who('new'), {
+            pathway: 'assistance_needed',
+            referrerMembershipIds: [],
+            form
+          }),
+          { status: 409, message: /both your email and your mobile/ }
+        );
+        await unverifiedLink.update({ ['verifiedContacts.' + missing]: who('new')[missing] });
+      }
       assert.equal((await db.collection('membershipApplications').get()).size, 0);
       const zero = await A.submit(db, who('new'), {
         pathway: 'assistance_needed',
@@ -596,9 +616,12 @@ test(
       );
       await db.doc('memberships/' + result.membershipId).update({ status: 'suspended' });
       assert.equal((await S.session(db, who('new'))).canReadMemberDetails, false);
-      await assert.rejects(S.session(db, { ...who('new'), email: 'other@example.invalid' }), {
-        status: 403
-      });
+      await assert.rejects(
+        S.session(db, { ...who('new'), email: 'other@example.invalid', mobile: '' }),
+        {
+          status: 403
+        }
+      );
     } finally {
       await db.terminate();
       await deleteApp(app);

@@ -95,6 +95,8 @@ async function prepare(
       M.fail(409, 'Your existing verified contact needs assistance.');
     if (oldEmail) await indexes(db, tx, oldEmail, c, who.uid);
     if (value.email === oldEmail) M.fail(409, 'This email is already enabled for your account.');
+    if (oldEmail)
+      await require('./community-contact-change').guard(db, tx, who.uid, c.link, 'email', now);
     if (old?.status === 'pending' && old.expiresAt > now) {
       if (
         old.email !== value.email ||
@@ -175,9 +177,13 @@ async function complete(
     const previous = job.previousEmail
         ? await indexes(db, tx, job.previousEmail, c, who.uid)
         : null,
+      Change = require('./community-contact-change'),
+      waiver = previous ? await Change.guard(db, tx, who.uid, c.link, 'email', now) : null,
       stateRef = db.doc('_communityState/identity'),
       state = (await tx.get(stateRef)).data(),
       timestamp = new Date(now).toISOString();
+    if (waiver) tx.update(waiver, { status: 'used', usedAt: timestamp });
+    if (previous) Change.warn(db, tx, job.previousEmail, 'email', who.uid, now);
     // Retain old contact provenance privately; remove only this person's old active index entries.
     if (previous) {
       if (previous.login?.uid === who.uid) tx.delete(previous.loginRef);
@@ -192,7 +198,8 @@ async function complete(
       ...retainedLink,
       passwordCredentialMode: 'verified-email',
       verifiedContacts: { ...c.link.verifiedContacts, email: who.email },
-      contactVerifiedAt: { ...c.link.contactVerifiedAt, email: timestamp }
+      contactVerifiedAt: { ...c.link.contactVerifiedAt, email: timestamp },
+      ...(previous ? { lastContactChange: { field: 'email', changedAt: timestamp } } : {})
     });
     tx.update(c.personRef, {
       'profile.email': who.email,
@@ -222,7 +229,12 @@ async function complete(
     });
     return { ok: true, signInRequired: true };
   });
+  // Google for the old mailbox must stop opening the account once its email has moved on.
+  if (
+    user.providerData?.some((p) => p.providerId === 'google.com' && M.email(p.email) !== who.email)
+  )
+    await auth.updateUser(who.uid, { providersToUnlink: ['google.com'] });
   await auth.revokeRefreshTokens(who.uid);
   return result;
 }
-module.exports = { input, prepare, complete };
+module.exports = { input, prepare, complete, context };

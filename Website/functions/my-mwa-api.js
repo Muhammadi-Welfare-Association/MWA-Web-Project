@@ -13,6 +13,8 @@ async function handle(
     gatewayConfig,
     allowPasswordLogin = false,
     allowPayments = false,
+    allowEmailCode = false,
+    emailCode = {},
     stripe,
     paymentOptions
   }
@@ -42,6 +44,8 @@ async function handle(
       M.fail(404, 'Use the dedicated membership payment service.');
     if (path === '/mobile-password' && !allowPasswordLogin)
       M.fail(404, 'Use the dedicated community credential service.');
+    if (path.startsWith('/email-code/') && !allowEmailCode)
+      M.fail(404, 'Use the dedicated email code service.');
     if (path === '/password-login' && req.method === 'POST') {
       if (!allowPasswordLogin) M.fail(404, 'My MWA action not found.');
       return res.json(
@@ -52,6 +56,21 @@ async function handle(
           network: require('./clientIp').extractClientIp(req, { fallback: '' })
         })
       );
+    }
+    // Signed out by design: the in-person code and the new mailbox are the proof.
+    if (path.startsWith('/recovery/')) {
+      if (!allowEmailCode) M.fail(404, 'Use the dedicated email code service.');
+      if (req.method !== 'POST') M.fail(405, 'Use POST.');
+      const Approval = require('./community-contact-approval'),
+        options = {
+          ...emailCode,
+          network: require('./clientIp').extractClientIp(req, { fallback: '' })
+        };
+      if (path === '/recovery/start')
+        return res.json(await Approval.start(db, req.body || {}, options));
+      if (path === '/recovery/confirm')
+        return res.json(await Approval.finish(db, getAuth(), req.body || {}, options));
+      M.fail(404, 'My MWA action not found.');
     }
     if (path === '/card/verify' && req.method === 'POST')
       return res.json(
@@ -68,6 +87,22 @@ async function handle(
     } catch {
       M.fail(401, 'Sign in again to continue.');
     }
+    if (path.startsWith('/email-code/')) {
+      if (req.method !== 'POST') M.fail(405, 'Use POST.');
+      const account = Model.emailCodeIdentity(token, user),
+        Code = require('./community-email-code');
+      await Store.limit(db, account.uid);
+      if (path === '/email-code/send')
+        return res.json(
+          await Code.send(db, account, req.body || {}, {
+            ...emailCode,
+            network: require('./clientIp').extractClientIp(req, { fallback: '' })
+          })
+        );
+      if (path === '/email-code/confirm')
+        return res.json(await Code.confirm(db, getAuth(), account, req.body || {}, emailCode));
+      M.fail(404, 'My MWA action not found.');
+    }
     const who = Model.identity(token, user, {
       recent: [
         '/activate',
@@ -76,15 +111,11 @@ async function handle(
         '/contact-assistance',
         '/email-contact/prepare',
         '/email-contact/complete',
-        '/mobile-password'
+        '/mobile-password',
+        '/mobile-change/prepare',
+        '/mobile-change/complete'
       ].includes(path)
     });
-    if (token.firebase?.sign_in_provider === 'google.com')
-      who.personalAdminGoogle = !!(await require('./moduleAccess').resolveAdmin(
-        db,
-        token.uid,
-        token
-      ));
     await Store.limit(db, who.uid);
     if (path === '/mobile-password' && req.method === 'POST')
       return res.json(
@@ -169,6 +200,14 @@ async function handle(
       return res.json(await Store.requestAssistance(db, who, req.body || {}));
     if (path === '/link-mobile' && req.method === 'POST')
       return res.json(await Store.linkMobile(db, who));
+    if (path === '/mobile-change/prepare' && req.method === 'POST')
+      return res.json(await require('./community-contact-change').prepareMobile(db, who));
+    if (path === '/mobile-change/complete' && req.method === 'POST')
+      return res.json(
+        await require('./community-contact-change').completeMobile(db, getAuth(), who)
+      );
+    if (path === '/membership-claim' && req.method === 'POST')
+      return res.json(await require('./community-identity-link').claim(db, who, req.body || {}));
     if (path === '/credential-ready' && req.method === 'POST')
       return res.json(await Store.credentialReady(db, who));
     if (path === '/referrer-search' && req.method === 'POST')

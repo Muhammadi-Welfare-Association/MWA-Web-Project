@@ -118,6 +118,8 @@ async function submit(db, who, input) {
   const self = await account(db, who),
     count = counts[input?.pathway],
     ids = input?.referrerMembershipIds;
+  if (!self.contacts?.email || !self.contacts?.mobile)
+    M.fail(409, 'Verify both your email and your mobile in My MWA before applying.');
   if (
     count === undefined ||
     !Array.isArray(ids) ||
@@ -154,6 +156,8 @@ async function submit(db, who, input) {
       person.data().mergedInto
     )
       M.fail(409, 'Your community profile changed. Refresh before applying.');
+    if (!link.data().verifiedContacts?.email || !link.data().verifiedContacts?.mobile)
+      M.fail(409, 'Verify both your email and your mobile in My MWA before applying.');
     if (current.exists) {
       return {
         applicationId: current.data().applicationId,

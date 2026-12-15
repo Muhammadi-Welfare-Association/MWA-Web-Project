@@ -575,7 +575,18 @@ async function claims(db, actor, after = '') {
         requestedMobile: value.requestedMobile || '',
         type: value.type || 'account-claim',
         status: value.status,
-        createdAt: value.createdAt
+        createdAt: value.createdAt,
+        ...(value.type === 'membership-claim'
+          ? {
+              claimedNumber: value.claimedNumber || '',
+              previousContact: value.previousContact || '',
+              note: value.note || ''
+            }
+          : {}),
+        // The second officer needs the Secretary's evidence. Code details are never listed.
+        ...(['contact-waiver', 'contact-recovery'].includes(value.type)
+          ? { field: value.field, notes: value.notes || '', expiresAt: value.expiresAt }
+          : {})
       };
     }),
     next: snap.size > 50 ? snap.docs[49].id : null

@@ -99,8 +99,9 @@ async function activate(db, who, input) {
       verifiedAt: createdAt,
       createdAt,
       status: 'active',
-      passwordRequired: true,
-      passwordSetupRequired: !who.passwordAuthenticated && !who.personalAdminGoogle
+      passwordRequired: !who.googleAuthenticated,
+      passwordSetupRequired: !Model.accountAuthenticated(who),
+      ...(who.googleAuthenticated ? { signInProvider: 'google.com' } : {})
     });
     tx.create(db.doc('_communityPersonAccounts/' + personId), {
       uid: who.uid,
@@ -140,9 +141,10 @@ async function session(db, who) {
     };
   }
   const account = link.data();
-  if (who.passwordAuthenticated !== true && who.personalAdminGoogle !== true)
+  if (!Model.accountAuthenticated(who))
     return {
       accountStatus: 'password-required',
+      useGoogle: account.signInProvider === 'google.com',
       passwordSetupRequired: account.passwordSetupRequired === true,
       kind: 'non-member',
       canReadMemberDetails: false,
@@ -287,14 +289,35 @@ async function session(db, who) {
       lastName: data.lastName || '',
       preferredName: data.preferredName || ''
     },
-    security: { canLinkMobile: who.passwordAuthenticated === true },
+    security: { canLinkMobile: Model.accountAuthenticated(who) },
+    contacts: {
+      email: account.verifiedContacts?.email || '',
+      mobile: account.verifiedContacts?.mobile || ''
+    },
     identityAssistancePending: account.identityAssistancePending === true,
+    ...(account.identityRequest ? { identityRequest: account.identityRequest } : {}),
+    ...contactSecurity(account),
     ...projection
   };
 }
+/** The waiting periods, and the seven-day notice after a verified contact was replaced. */
+function contactSecurity(account, now = Date.now()) {
+  const Change = require('./community-contact-change'),
+    locks = Object.fromEntries(
+      ['email', 'mobile'].map((field) => {
+        const until = Change.lockedUntil(account, field, now);
+        return [field, until ? new Date(until).toISOString() : null];
+      })
+    ),
+    last = account.lastContactChange;
+  return {
+    contactLocks: locks,
+    ...(last && Date.parse(last.changedAt) + Change.WAIT > now ? { contactNotice: last } : {})
+  };
+}
 async function linkMobile(db, who) {
-  if (!who.passwordAuthenticated || !who.mobile)
-    M.fail(403, 'Sign in with your password and verify the mobile on this same account.');
+  if (!Model.accountAuthenticated(who) || !who.mobile)
+    M.fail(403, 'Confirm your sign-in and verify the mobile on this same account.');
   return db.runTransaction(async (tx) => {
     const ref = linkRef(db, who.uid),
       link = await tx.get(ref),
@@ -315,7 +338,7 @@ async function linkMobile(db, who) {
       M.fail(409, 'Your identity needs review.');
     if (
       (index.exists && index.data().uid !== who.uid) ||
-      contact.data()?.personIds?.some((id) => id !== data.personId)
+      contact.data()?.personIds?.some((id) => id !== data.personId && id !== data.awaitingPersonId)
     ) {
       tx.set(db.doc('_communityClaimReviews/' + who.uid + '-mobile-' + hash.slice(0, 16)), {
         uid: who.uid,
@@ -337,9 +360,13 @@ async function linkMobile(db, who) {
     }
     if (data.verifiedContacts?.mobile && data.verifiedContacts.mobile !== who.mobile)
       M.fail(409, 'Replacing a verified mobile needs the controlled contact-change workflow.');
+    // Confirming the same number again must not restart the wait before an email change.
+    if (data.verifiedContacts?.mobile === who.mobile && index.exists) return { ok: true };
     const timestamp = stamp();
     tx.set(indexRef, { uid: who.uid, personId: data.personId, verifiedAt: timestamp });
-    tx.set(contactRef, { personIds: [data.personId] });
+    tx.set(contactRef, {
+      personIds: [...new Set([...(contact.data()?.personIds || []), data.personId])]
+    });
     tx.update(ref, {
       verifiedContacts: { ...data.verifiedContacts, mobile: who.mobile },
       'contactVerifiedAt.mobile': timestamp
@@ -376,8 +403,8 @@ async function credentialReady(db, who) {
   });
 }
 async function requestAssistance(db, who, input) {
-  if (!who.passwordAuthenticated)
-    M.fail(403, 'Confirm your password before requesting contact assistance.');
+  if (!Model.accountAuthenticated(who))
+    M.fail(403, 'Confirm your sign-in before requesting contact assistance.');
   const mobile = M.mobile(input?.mobile);
   if (!mobile) M.fail(400, 'Choose a valid mobile for review.');
   return db.runTransaction(async (tx) => {
@@ -399,7 +426,7 @@ async function requestAssistance(db, who, input) {
         rate.data() && now - rate.data().windowStart < 86400000
           ? rate.data()
           : { windowStart: now, count: 0 };
-    if (old.exists)
+    if (['pending', 'recovery-required'].includes(old.data()?.status))
       return {
         status: 'assisted-review',
         message:
@@ -407,7 +434,7 @@ async function requestAssistance(db, who, input) {
       };
     if (period.count >= 3)
       M.fail(429, 'Please contact the Membership Secretary for further identity assistance.');
-    tx.create(request, {
+    tx.set(request, {
       uid: who.uid,
       personId: data.personId,
       type: 'native-contact-conflict',

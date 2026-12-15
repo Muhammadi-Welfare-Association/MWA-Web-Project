@@ -3,8 +3,8 @@ const M = require('./community-identity'),
   Dates = require('./membership-eligibility-model'),
   Fees = require('./membership-fees-model');
 async function context(db, tx, who) {
-  if (!who?.passwordAuthenticated || !M.validId(who.uid))
-    M.fail(403, 'Sign in with your account password to view private account records.');
+  if (!require('./my-mwa-model').accountAuthenticated(who) || !M.validId(who.uid))
+    M.fail(403, 'Sign in securely to view private account records.');
   const link = (await tx.get(db.doc('_communityAccountLinks/' + who.uid))).data();
   if (
     link?.status !== 'active' ||

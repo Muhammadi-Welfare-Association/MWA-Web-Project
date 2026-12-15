@@ -85,19 +85,38 @@ test('registration rejects missing App Check, anonymous/unverified identity and 
   }
 });
 
-test('CMS cannot broker member Stripe checkout or reconciliation', async () => {
+test('CMS cannot broker member Stripe checkout, reconciliation or emailed codes', async () => {
   for (const path of [
     '/renewal/payment/checkout',
     '/renewal/payment/reconcile',
     '/payment/checkout',
     '/payment/reconcile',
     '/reinstatement/payment/checkout',
-    '/reinstatement/payment/reconcile'
+    '/reinstatement/payment/reconcile',
+    '/email-code/send',
+    '/email-code/confirm',
+    '/recovery/start',
+    '/recovery/confirm'
   ]) {
     const e = env();
     e.req.path = '/api/my-mwa' + path;
     await handle(e.req, e.res, e.options);
     assert.equal(e.res.code, 404);
+    assert.equal(e.reads, 0);
+  }
+});
+
+test('signed-out recovery still needs website verification and is off by default', async () => {
+  for (const verified of [false, true]) {
+    const e = env(),
+      get = e.req.get;
+    e.req.path = '/api/my-mwa/recovery/start';
+    e.req.body = { code: 'ABCDE-FGHJK-23456', email: 'new@example.invalid' };
+    e.options.allowEmailCode = true;
+    e.options.emailCode = { key: 'k'.repeat(40) };
+    if (!verified) e.req.get = (key) => (key === 'X-Firebase-AppCheck' ? '' : get(key));
+    await handle(e.req, e.res, e.options);
+    assert.equal(e.res.code, verified ? 503 : 401);
     assert.equal(e.reads, 0);
   }
 });

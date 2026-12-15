@@ -68,7 +68,7 @@ async function memberContext(db, tx, memberId, { now = Date.now(), uid } = {}) {
 }
 async function owner(db, who) {
   const own = await Portal.session(db, who);
-  if (own.accountStatus !== 'active' || (!who.passwordAuthenticated && !who.personalAdminGoogle))
+  if (own.accountStatus !== 'active' || !require('./my-mwa-model').accountAuthenticated(who))
     M.fail(403, 'Complete secure sign-in with your existing account.');
   const rows = await db
     .collection('memberships')

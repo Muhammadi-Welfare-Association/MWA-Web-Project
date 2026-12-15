@@ -1,4 +1,5 @@
 import './cms-media.js';
+import HeaderIdentity from './HeaderIdentity.jsx';
 import './service-pages.js';
 import './mwa-assistant-mount.jsx';
 import { normaliseTextSize, applyTextSize } from '../shared/text-size.js';
@@ -225,6 +226,7 @@ function WebsiteSession() {
   }
   return (
     <>
+      <HeaderIdentity session={session} />
       {session.isAdmin ? (
         <button
           className="btn alt small admin-header"

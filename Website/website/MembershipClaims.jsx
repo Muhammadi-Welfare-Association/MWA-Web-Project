@@ -1,5 +1,18 @@
 import React, { useEffect, useRef, useState } from 'react';
-export default function MembershipClaims({ request }) {
+import ContactApprovals, { PersonSearch, TYPES, isApproval } from './ContactApprovals.jsx';
+const OPEN = ['pending', 'recovery-required', 'awaiting-member'],
+  STATUS = {
+    pending: 'Waiting for review',
+    'awaiting-member': 'Waiting for the person to update My MWA',
+    'recovery-required': 'Account recovery required',
+    linked: 'Linked',
+    rejected: 'Rejected',
+    'awaiting-approval': 'Waiting for a second officer',
+    approved: 'Approved',
+    declined: 'Declined',
+    used: 'Used'
+  };
+export default function MembershipClaims({ request, office }) {
   const [items, setItems] = useState([]),
     [error, setError] = useState(''),
     [busy, setBusy] = useState(true),
@@ -92,10 +105,14 @@ export default function MembershipClaims({ request }) {
         setDetail(null);
         setNotice(
           result.status === 'linked'
-            ? 'The existing profile is linked to the verified account. Historical records are preserved. The person must finish password setup.'
-            : result.status === 'recovery-required'
-              ? 'Account recovery is required. No account or contact was reassigned.'
-              : 'Request rejected. No account or contact was changed. Existing identity holds remain for further review.'
+            ? detail.type === 'account-claim'
+              ? 'The existing profile is linked to the verified account. Historical records are preserved. The person must finish password setup.'
+              : 'The membership is linked and its contacts now match the verified My MWA account. Its number, join date and standing are unchanged.'
+            : result.status === 'awaiting-member'
+              ? 'The request stays open. Ask the person to update their contact in My MWA, then review it again to finish linking.'
+              : result.status === 'recovery-required'
+                ? 'Account recovery is required. No account or contact was reassigned.'
+                : 'Request rejected. The person can use a different contact or submit a new application.'
         );
       }
     } catch (e) {
@@ -104,14 +121,21 @@ export default function MembershipClaims({ request }) {
       if (live.current) setBusy(false);
     }
   }
-  const person = detail?.candidates.find((x) => x.personId === detail.personId);
+  const person = detail?.candidates.find((x) => x.personId === detail.personId),
+    row = items.find((x) => x.id === detail?.reviewId),
+    // A request from someone who already has their own My MWA account.
+    owned = !!detail && detail.type !== 'account-claim',
+    ownProfile = owned && detail.personId === detail.accountPersonId,
+    noted = notes.trim().length >= 12,
+    canLink = detail?.linkingEnabled && checked && noted && method === 'in-person' && !ownProfile;
   return (
     <section>
       <h2>Identity assistance</h2>
       <p>
         Use an independent in-person check or verify a separate contact already recorded on the
         profile. A shared or claimed contact alone is insufficient. Record a short evidence summary
-        without identity document numbers or copies. Existing linked accounts require recovery.
+        without identity document numbers or copies. Linking someone's existing membership always
+        needs a face-to-face check.
       </p>
       {error && <p role="alert">{error}</p>}
       {notice && <p role="status">{notice}</p>}
@@ -138,16 +162,20 @@ export default function MembershipClaims({ request }) {
                 <td>{row.email || '—'}</td>
                 <td>{row.mobile || '—'}</td>
                 <td>{row.requestedMobile || '—'}</td>
-                <td>{row.type}</td>
-                <td>{row.status}</td>
+                <td>{TYPES[row.type] || row.type}</td>
+                <td>{STATUS[row.status] || row.status}</td>
                 <td>
-                  <button
-                    type="button"
-                    disabled={busy || row.status !== 'pending'}
-                    onClick={() => preview(row.id)}
-                  >
-                    Review identity request
-                  </button>
+                  {isApproval(row) ? (
+                    'See Contact approvals'
+                  ) : (
+                    <button
+                      type="button"
+                      disabled={busy || !OPEN.includes(row.status)}
+                      onClick={() => preview(row.id)}
+                    >
+                      Review identity request
+                    </button>
+                  )}
                 </td>
               </tr>
             ))}
@@ -162,6 +190,19 @@ export default function MembershipClaims({ request }) {
       {detail && (
         <section aria-label="Independent identity review">
           <h3>Independent identity review</h3>
+          {row?.type === 'membership-claim' && (
+            <p>
+              Claimed membership number: {row.claimedNumber || 'not given'} · Previous contact:{' '}
+              {row.previousContact || 'not given'} · Note: {row.note || 'none'}
+            </p>
+          )}
+          {owned && (
+            <PersonSearch
+              request={request}
+              label="Find the member record"
+              onChoose={(p) => preview(detail.reviewId, p.personId)}
+            />
+          )}
           <label>
             Existing profile
             <select
@@ -173,7 +214,9 @@ export default function MembershipClaims({ request }) {
               {detail.candidates.map((p) => (
                 <option key={p.personId} value={p.personId} disabled={p.merged}>
                   {[p.profile.firstName, p.profile.lastName].filter(Boolean).join(' ')} ·{' '}
-                  {p.personId}
+                  {p.personId === detail.accountPersonId
+                    ? 'created with this My MWA account'
+                    : p.profile.email || p.profile.mobile || p.personId}
                 </option>
               ))}
             </select>
@@ -189,7 +232,7 @@ export default function MembershipClaims({ request }) {
                 Recorded email: {person.profile.email || '—'} · Recorded mobile:{' '}
                 {person.profile.mobile || '—'}
               </p>
-              {detail.recoveryRequired && (
+              {detail.recoveryRequired && !owned && (
                 <p role="status">
                   An account is already linked. Linking is blocked; use recovery. This workflow
                   cannot move credentials or merge people.
@@ -245,29 +288,42 @@ export default function MembershipClaims({ request }) {
                 </span>
               </label>
               <div className="membership-actions">
+                {owned ? (
+                  <>
+                    <button
+                      type="button"
+                      disabled={busy || !canLink}
+                      onClick={() => decide('link')}
+                    >
+                      Link this membership and update its contacts from My MWA
+                    </button>
+                    <button
+                      type="button"
+                      disabled={busy || !canLink}
+                      onClick={() => decide('await-contact-change')}
+                    >
+                      Ask the person to update My MWA first
+                    </button>
+                  </>
+                ) : (
+                  <button
+                    type="button"
+                    disabled={busy || !checked || !noted || detail.recoveryRequired}
+                    onClick={() => decide('link')}
+                  >
+                    Link verified account to existing profile
+                  </button>
+                )}
                 <button
                   type="button"
-                  disabled={
-                    busy ||
-                    !checked ||
-                    notes.trim().length < 12 ||
-                    detail.recoveryRequired ||
-                    detail.type !== 'account-claim'
-                  }
-                  onClick={() => decide('link')}
-                >
-                  Link verified account to existing profile
-                </button>
-                <button
-                  type="button"
-                  disabled={busy || !checked || notes.trim().length < 12}
+                  disabled={busy || !checked || !noted}
                   onClick={() => decide('recovery-required')}
                 >
                   Record recovery required
                 </button>
                 <button
                   type="button"
-                  disabled={busy || !checked || notes.trim().length < 12}
+                  disabled={busy || !noted || (!owned && !checked)}
                   onClick={() => decide('reject')}
                 >
                   Reject this identity request
@@ -287,6 +343,18 @@ export default function MembershipClaims({ request }) {
           </button>
         </section>
       )}
+      <ContactApprovals
+        request={request}
+        office={office}
+        items={items.filter(isApproval)}
+        onChange={(id, change) =>
+          setItems((old) =>
+            old.some((x) => x.id === id)
+              ? old.map((x) => (x.id === id ? { ...x, ...change } : x))
+              : [...old, { id, ...change }]
+          )
+        }
+      />
     </section>
   );
 }
