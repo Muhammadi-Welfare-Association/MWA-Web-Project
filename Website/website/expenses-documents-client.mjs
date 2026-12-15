@@ -150,3 +150,82 @@ export async function removeExpenseDocument({
   }
   return data;
 }
+
+export async function fetchDeclarationTemplates({ getIdToken }) {
+  if (typeof getIdToken !== 'function') {
+    throw new Error('Sign in again to load declaration templates.');
+  }
+  const token = await getIdToken();
+  const response = await fetch('/api/expenses/documents/declaration-templates', {
+    method: 'GET',
+    headers: {
+      Authorization: 'Bearer ' + token
+    }
+  });
+  let data = {};
+  try {
+    data = await response.json();
+  } catch {
+    data = {};
+  }
+  if (!response.ok) {
+    const err = new Error(data.error || 'Could not load declaration templates.');
+    err.status = response.status;
+    err.code = data.code || null;
+    throw err;
+  }
+  return data;
+}
+
+export async function generateNoReceiptCertificate({
+  getIdToken,
+  claimId,
+  reasonCode,
+  explanation,
+  vendorName = '',
+  paymentMethodNote = '',
+  declarantName = '',
+  attested = false,
+  expectedClaimVersion = null,
+  idempotencyKey = ''
+}) {
+  if (typeof getIdToken !== 'function') {
+    throw new Error('Sign in again to generate a Certificate of Expense.');
+  }
+  const token = await getIdToken();
+  const headers = {
+    Authorization: 'Bearer ' + token,
+    'Content-Type': 'application/json'
+  };
+  if (idempotencyKey) headers['X-Idempotency-Key'] = String(idempotencyKey);
+
+  const response = await fetch('/api/expenses/documents/no-receipt-certificate', {
+    method: 'POST',
+    headers,
+    body: JSON.stringify({
+      claimId,
+      reasonCode,
+      explanation,
+      vendorName,
+      paymentMethodNote,
+      declarantName,
+      attested: attested === true,
+      expectedClaimVersion,
+      idempotencyKey: idempotencyKey || null
+    })
+  });
+
+  let data = {};
+  try {
+    data = await response.json();
+  } catch {
+    data = {};
+  }
+  if (!response.ok) {
+    const err = new Error(data.error || 'Could not generate Certificate of Expense PDF.');
+    err.status = response.status;
+    err.code = data.code || null;
+    throw err;
+  }
+  return data;
+}

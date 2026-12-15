@@ -15,6 +15,10 @@ const {
   readClaimAttachmentContent,
   removeOrSupersedeClaimAttachment
 } = require('./expensesDocuments');
+const {
+  loadDeclarationTemplates,
+  generateNoReceiptCertificate
+} = require('./expensesDeclarations');
 
 const ALLOWED_CORS_HEADERS = [
   'Authorization',
@@ -102,6 +106,56 @@ async function handle(
   }
 
   try {
+    // GET /api/expenses/documents/declaration-templates
+    if (req.method === 'GET' && subPath === '/declaration-templates') {
+      const templates = await loadDeclarationTemplates(db, { env, autoSeed: true });
+      return res.json({ templates, environment });
+    }
+
+    // POST /api/expenses/documents/no-receipt-certificate (JSON body -> vector PDF in R2)
+    if (req.method === 'POST' && subPath === '/no-receipt-certificate') {
+      if (!origin || !origins.has(origin)) {
+        return res.status(403).json({ error: 'Request origin is not allowed.' });
+      }
+      const body =
+        req.body && typeof req.body === 'object' && !Buffer.isBuffer(req.body) ? req.body : {};
+      const rawExpected = body.expectedClaimVersion;
+      const expectedClaimVersion =
+        rawExpected === null || rawExpected === undefined || rawExpected === ''
+          ? null
+          : Number(rawExpected);
+      if (
+        expectedClaimVersion !== null &&
+        (!Number.isInteger(expectedClaimVersion) || expectedClaimVersion < 1)
+      ) {
+        return res
+          .status(400)
+          .json({ error: 'expectedClaimVersion must be a positive integer or null.' });
+      }
+
+      const store = storeFactory({ env, r2AccessKeyId, r2SecretAccessKey });
+      const result = await generateNoReceiptCertificate(db, {
+        actor: principal,
+        claimId: body.claimId,
+        reasonCode: body.reasonCode,
+        explanation: body.explanation,
+        vendorName: body.vendorName,
+        paymentMethodNote: body.paymentMethodNote,
+        declarantName: body.declarantName,
+        attested: body.attested === true,
+        expectedClaimVersion,
+        idempotencyKey: body.idempotencyKey || req.get('X-Idempotency-Key') || null,
+        store,
+        env
+      });
+
+      return res.status(201).json({
+        ok: true,
+        ...result,
+        environment
+      });
+    }
+
     // GET /api/expenses/documents?claimId=... (or /claim/:claimId)
     const claimListMatch = /^\/claim\/([a-zA-Z0-9._:-]+)$/.exec(subPath);
     if (req.method === 'GET' && (subPath === '/' || claimListMatch)) {
