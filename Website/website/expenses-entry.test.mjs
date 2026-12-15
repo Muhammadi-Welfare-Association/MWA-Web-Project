@@ -177,7 +177,7 @@ test('ExpensesAdmin renders UAT banner when authorised and access alert when not
   };
   const okHtml = renderToStaticMarkup(React.createElement(ExpensesAdmin));
   assert.match(okHtml, /MWA · UAT TEST ENVIRONMENT/);
-  assert.match(okHtml, /UAT Preview · VS-5/);
+  assert.match(okHtml, /UAT Preview · VS-6/);
   assert.match(okHtml, /Expenses Administration/);
 });
 
@@ -467,4 +467,19 @@ test('adminModules.json keeps expenses feature-flagged live: false until formal 
   const expenses = catalog.modules.find((m) => m.id === 'expenses');
   assert.ok(expenses);
   assert.equal(expenses.live, false);
+});
+
+test('VS-6 notification delivery metadata and human-readable activity action labels work cleanly', async () => {
+  const { NOTIFICATION_DELIVERY_META, formatActivityActionLabel } =
+    await import('./expenses-model.mjs');
+  assert.equal(NOTIFICATION_DELIVERY_META.queued.label, 'Queued');
+  assert.equal(NOTIFICATION_DELIVERY_META.sent.label, 'Sent');
+  assert.equal(NOTIFICATION_DELIVERY_META.action_required.label, 'Action required');
+  assert.equal(NOTIFICATION_DELIVERY_META.suppressed.label, 'Suppressed');
+  assert.equal(formatActivityActionLabel('claim.submitted'), 'Claim submitted');
+  assert.equal(
+    formatActivityActionLabel('claim.no_receipt_certificate_generated'),
+    'Certificate of Expense PDF generated'
+  );
+  assert.equal(formatActivityActionLabel('custom.event'), 'custom.event');
 });

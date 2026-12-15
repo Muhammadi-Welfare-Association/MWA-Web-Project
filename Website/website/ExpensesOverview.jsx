@@ -1,10 +1,21 @@
 import React, { useCallback, useEffect, useState } from 'react';
-import { PlusCircle, Receipt, RefreshCw, Settings, ShieldAlert, ShieldCheck } from 'lucide-react';
+import {
+  Activity,
+  Bell,
+  PlusCircle,
+  Receipt,
+  RefreshCw,
+  Settings,
+  ShieldAlert,
+  ShieldCheck
+} from 'lucide-react';
 import {
   CLAIM_STATUS_META,
   SETTLEMENT_MODE_META,
   canReadOverviewClaims,
-  formatAudCents
+  formatActivityActionLabel,
+  formatAudCents,
+  formatSydneyDateTime
 } from './expenses-model.mjs';
 
 export default function ExpensesOverview({ api, principal, portfolios = [], onNavigateTab }) {
@@ -256,6 +267,66 @@ export default function ExpensesOverview({ api, principal, portfolios = [], onNa
                   </table>
                 </div>
               )}
+
+              <div className="expenses-overview-activity">
+                <div className="expenses-overview-activity-head">
+                  <h3 style={{ margin: 0, fontSize: '1.05rem' }}>
+                    <Activity size={16} aria-hidden="true" style={{ verticalAlign: '-2px' }} />{' '}
+                    Recent Activity &amp; Notifications
+                  </h3>
+                  {summary.notificationSummary && (
+                    <div className="expenses-pill-row" style={{ margin: 0 }}>
+                      <span className="expenses-badge is-uat">
+                        <Bell size={11} aria-hidden="true" /> Queued:{' '}
+                        {summary.notificationSummary.queued ?? 0}
+                      </span>
+                      <span className="expenses-badge is-active">
+                        Sent: {summary.notificationSummary.sent ?? 0}
+                      </span>
+                      {(summary.notificationSummary.actionRequired ?? 0) > 0 && (
+                        <span className="expenses-badge is-suspended">
+                          Action required: {summary.notificationSummary.actionRequired}
+                        </span>
+                      )}
+                      {(summary.notificationSummary.suppressed ?? 0) > 0 && (
+                        <span className="expenses-badge is-inactive">
+                          UAT suppressed: {summary.notificationSummary.suppressed}
+                        </span>
+                      )}
+                    </div>
+                  )}
+                </div>
+                {(summary.recentActivity || []).length === 0 ? (
+                  <div className="expenses-empty">
+                    No claim activity recorded yet. Submitting or updating a claim will appear here
+                    with live notification delivery status.
+                  </div>
+                ) : (
+                  <div className="expenses-activity-list">
+                    {summary.recentActivity.map((ev) => (
+                      <div key={ev.id} className="expenses-activity-card">
+                        <div className="expenses-activity-head">
+                          <div className="expenses-pill-row" style={{ margin: 0 }}>
+                            <span className="expenses-badge">
+                              {formatActivityActionLabel(ev.action)}
+                            </span>
+                            {ev.claimNumber && (
+                              <span className="expenses-badge is-inactive">{ev.claimNumber}</span>
+                            )}
+                          </div>
+                          <span className="expenses-activity-time">
+                            {formatSydneyDateTime(ev.timestamp)}
+                          </span>
+                        </div>
+                        <div className="expenses-activity-meta">
+                          By {ev.actorEmail}
+                          {ev.note ? ` · ${ev.note}` : ''}
+                        </div>
+                      </div>
+                    ))}
+                  </div>
+                )}
+              </div>
             </>
           ) : null}
         </>

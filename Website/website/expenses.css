@@ -701,3 +701,62 @@
     padding: 18px;
   }
 }
+
+/* VS-6: Claim Activity & Notification Delivery status cards */
+.expenses-overview-activity {
+  margin-top: 22px;
+  display: grid;
+  gap: 12px;
+}
+
+.expenses-overview-activity-head {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  justify-content: space-between;
+  gap: 10px;
+}
+
+.expenses-activity-list {
+  display: grid;
+  gap: 8px;
+}
+
+.expenses-activity-card {
+  border: 1px solid var(--line);
+  border-radius: 10px;
+  padding: 10px 12px;
+  background: var(--paper);
+  font-size: 13px;
+}
+
+.expenses-activity-head {
+  display: flex;
+  justify-content: space-between;
+  align-items: center;
+  gap: 8px;
+  flex-wrap: wrap;
+}
+
+.expenses-activity-time {
+  color: var(--muted);
+  font-size: 12px;
+  white-space: nowrap;
+}
+
+.expenses-activity-meta {
+  margin-top: 6px;
+  color: var(--muted);
+  line-height: 1.45;
+  overflow-wrap: anywhere;
+}
+
+.expenses-activity-note {
+  margin-top: 6px;
+  padding: 6px 8px;
+  border-radius: 8px;
+  background: color-mix(in srgb, var(--accent) 8%, var(--surface));
+  color: var(--ink);
+  font-size: 12px;
+  line-height: 1.45;
+}

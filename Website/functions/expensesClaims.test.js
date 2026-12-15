@@ -634,6 +634,26 @@ test('3-mode claim lifecycle: draft, submit, idempotency, scoping (403), withdra
   assert.equal(overviewRes.body.summary.submittedCount, 1);
   assert.equal(overviewRes.body.summary.withdrawnCount, 1);
   assert.equal(overviewRes.body.summary.totalClaimedCents, 55000);
+  assert.ok(Array.isArray(overviewRes.body.summary.recentActivity));
+  assert.ok(overviewRes.body.summary.recentActivity.length >= 2);
+  assert.ok(overviewRes.body.summary.notificationSummary.queued >= 1);
+
+  // Verify Claim Detail returns queued outbox notifications for submitted claims.
+  const detailRes = createRes();
+  await handle(
+    createReq({
+      path: `/api/expenses/claims/${supplierClaimId}`,
+      headers: { Authorization: 'Bearer treasTok' }
+    }),
+    detailRes,
+    { db, getAuth, origins: ORIGINS }
+  );
+  assert.equal(detailRes.statusCode, 200);
+  assert.ok(Array.isArray(detailRes.body.notifications));
+  assert.equal(detailRes.body.notifications.length, 1);
+  assert.equal(detailRes.body.notifications[0].deliveryStatus, 'queued');
+  assert.equal(detailRes.body.notifications[0].deliveryLabel, 'Queued');
+  assert.equal(detailRes.body.notifications[0].template, 'claim_submitted');
 
   const eventsRes = createRes();
   await handle(

@@ -1,10 +1,12 @@
 import React, { useCallback, useEffect, useMemo, useState } from 'react';
 import {
+  Bell,
   Clock,
   Download,
   Eye,
   FileText,
   Lock,
+  Mail,
   Paperclip,
   Pencil,
   PlusCircle,
@@ -15,7 +17,9 @@ import {
 import {
   ATTACHMENT_KIND_META,
   CLAIM_STATUS_META,
+  NOTIFICATION_DELIVERY_META,
   SETTLEMENT_MODE_META,
+  formatActivityActionLabel,
   formatAudCents,
   formatFileBytes,
   formatSydneyDateTime
@@ -570,40 +574,83 @@ export default function ExpensesClaimsList({
 
                 <div>
                   <h3 style={{ margin: '0 0 8px', fontSize: '1rem' }}>
-                    <Clock size={15} aria-hidden="true" style={{ verticalAlign: '-2px' }} /> Status
-                    Timeline
+                    <Mail size={15} aria-hidden="true" style={{ verticalAlign: '-2px' }} /> Email
+                    Notification Delivery
+                  </h3>
+                  {(detail.notifications || []).length === 0 ? (
+                    <p style={{ color: 'var(--muted)', fontSize: '13px', margin: 0 }}>
+                      {detail.claim.status === 'draft'
+                        ? 'Draft claims do not enqueue emails. Submit this claim to trigger notifications.'
+                        : 'No email notifications recorded for this claim yet.'}
+                    </p>
+                  ) : (
+                    <div className="expenses-activity-list">
+                      {(detail.notifications || []).map((notif) => {
+                        const meta = NOTIFICATION_DELIVERY_META[notif.deliveryStatus] || {
+                          label: notif.deliveryLabel || notif.state || 'Queued',
+                          tone: 'uat'
+                        };
+                        return (
+                          <div key={notif.id} className="expenses-activity-card">
+                            <div className="expenses-activity-head">
+                              <div className="expenses-pill-row" style={{ margin: 0 }}>
+                                <span className={`expenses-badge is-${meta.tone}`}>
+                                  <Bell size={11} aria-hidden="true" /> {meta.label}
+                                </span>
+                                <span className="expenses-badge">
+                                  {notif.templateLabel || notif.template}
+                                </span>
+                                <span className="expenses-badge is-inactive">
+                                  {notif.audience === 'reviewer' ? 'Reviewer' : 'Claimant'}
+                                </span>
+                              </div>
+                              <span className="expenses-activity-time">
+                                {formatSydneyDateTime(
+                                  notif.sentAt || notif.completedAt || notif.createdAt
+                                )}
+                              </span>
+                            </div>
+                            <div className="expenses-activity-meta">
+                              To <strong>{notif.recipientEmail}</strong>
+                              {notif.redirectedTo
+                                ? ` (UAT redirected to ${notif.redirectedTo})`
+                                : ''}
+                              {notif.attempts > 0
+                                ? ` · Attempt ${notif.attempts}/${notif.maxAttempts || 5}`
+                                : ''}
+                            </div>
+                            {notif.lastError && (
+                              <div className="expenses-activity-note">{notif.lastError}</div>
+                            )}
+                          </div>
+                        );
+                      })}
+                    </div>
+                  )}
+                </div>
+
+                <div>
+                  <h3 style={{ margin: '0 0 8px', fontSize: '1rem' }}>
+                    <Clock size={15} aria-hidden="true" style={{ verticalAlign: '-2px' }} /> Claim
+                    Activity Timeline
                   </h3>
                   {(detail.timeline || []).length === 0 ? (
                     <p style={{ color: 'var(--muted)', fontSize: '13px', margin: 0 }}>
-                      No timeline events recorded yet.
+                      No activity events recorded yet.
                     </p>
                   ) : (
-                    <div style={{ display: 'grid', gap: '8px' }}>
+                    <div className="expenses-activity-list">
                       {detail.timeline.map((ev) => (
-                        <div
-                          key={ev.id}
-                          style={{
-                            border: '1px solid var(--line)',
-                            borderRadius: '10px',
-                            padding: '10px 12px',
-                            background: 'var(--paper)',
-                            fontSize: '13px'
-                          }}
-                        >
-                          <div
-                            style={{
-                              display: 'flex',
-                              justifyContent: 'space-between',
-                              gap: '8px',
-                              flexWrap: 'wrap'
-                            }}
-                          >
-                            <span className="expenses-badge">{ev.action}</span>
-                            <span style={{ color: 'var(--muted)', fontSize: '12px' }}>
+                        <div key={ev.id} className="expenses-activity-card">
+                          <div className="expenses-activity-head">
+                            <span className="expenses-badge">
+                              {formatActivityActionLabel(ev.action)}
+                            </span>
+                            <span className="expenses-activity-time">
                               {formatSydneyDateTime(ev.timestamp)}
                             </span>
                           </div>
-                          <div style={{ marginTop: '6px', color: 'var(--muted)' }}>
+                          <div className="expenses-activity-meta">
                             By {ev.actorEmail}
                             {ev.note ? ` · ${ev.note}` : ''}
                           </div>
