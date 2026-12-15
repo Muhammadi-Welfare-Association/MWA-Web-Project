@@ -1,7 +1,13 @@
 export function adminReturnTarget(value) {
   if (typeof value !== 'string') return null;
   if (
-    /^\/admin-login\?module=(membership|donations|treasurer|social-media|gallery|form-builder|form-insights|insights-people|insights-detail|niaz|competitions)$/.test(
+    /^\/admin-login\?module=(membership|donations|expenses|treasurer|social-media|gallery|form-builder|form-insights|insights-people|insights-detail|niaz|competitions)$/.test(
+      value
+    )
+  )
+    return value;
+  if (
+    /^\/admin-login\?module=expenses&tab=(overview|new-expense|my-expenses|pending-approvals|payments|bank-reconciliation|suppliers|purchase-requests|budgets|reports|settings)$/.test(
       value
     )
   )

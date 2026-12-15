@@ -1,0 +1,416 @@
+// Isolated Expenses Management API handler (#174 / VS-1).
+// Serves /api/expenses/** via a dedicated 2nd Gen Cloud Function (`expensesApi`)
+// with zero unrelated websiteCmsApi secrets, strict MWA CORS/Origin checks,
+// capability-based RBAC, transactional access management, and financeAudit inspection.
+
+const { normalizeEmail } = require('./adminAccess');
+const { expensesCollection, expensesEnvironment } = require('./expensesNamespace');
+const { CAPABILITIES, canPerform } = require('./expensesRbac');
+const {
+  resolveExpensesPrincipal,
+  upsertExpensesAccess,
+  assertCapability
+} = require('./expensesAccess');
+const {
+  getOwnVolunteerPayee,
+  upsertOwnVolunteerPayee,
+  listPayeeVaultRecords,
+  verifyOrRejectPayee
+} = require('./expensesPayeeVault');
+
+const ALLOWED_AUDIT_ENTITY_TYPES = new Set([
+  'all',
+  'expenseAccess',
+  'expenses',
+  'payeeVault',
+  'payments',
+  'bankImports',
+  'bankTransactions',
+  'suppliers',
+  'purchaseRequests',
+  'budgets',
+  'approvalPolicies',
+  'settings',
+  'exportJobs'
+]);
+
+function serializeTimestamp(value) {
+  if (!value) return null;
+  if (typeof value === 'string') return value;
+  if (typeof value.toDate === 'function') return value.toDate().toISOString();
+  if (value instanceof Date) return value.toISOString();
+  return null;
+}
+
+function serializeAccessRecord(docData = {}) {
+  const revision = Number(docData.revision ?? docData.version ?? 0);
+  return {
+    email: normalizeEmail(docData.email),
+    displayName: typeof docData.displayName === 'string' ? docData.displayName : '',
+    status: docData.status || 'inactive',
+    claimantEligible: Boolean(docData.claimantEligible),
+    roles: Array.isArray(docData.roles) ? [...docData.roles] : [],
+    portfolioIds: Array.isArray(docData.portfolioIds) ? [...docData.portfolioIds] : [],
+    bound: Boolean(docData.uid),
+    revision,
+    version: revision,
+    createdAt: serializeTimestamp(docData.createdAt),
+    createdBy: docData.createdBy || null,
+    updatedAt: serializeTimestamp(docData.updatedAt),
+    updatedBy: docData.updatedBy || null
+  };
+}
+
+function serializeAuditRecord(id, docData = {}) {
+  return {
+    id,
+    entityType: docData.entityType || '',
+    entityId: docData.entityId || '',
+    entityVersion: docData.entityVersion ?? null,
+    action: docData.action || '',
+    actorEmail: docData.actorEmail || '',
+    actorRoles: Array.isArray(docData.actorRoles) ? [...docData.actorRoles] : [],
+    note: docData.note || '',
+    before: docData.before ?? null,
+    after: docData.after ?? null,
+    timestamp: serializeTimestamp(docData.timestamp)
+  };
+}
+
+function normalizeSubPath(rawPath) {
+  const clean = String(rawPath || '/').replace(/\/+$/, '') || '/';
+  if (clean === '/api/expenses') return '/';
+  if (clean.startsWith('/api/expenses/')) return clean.slice('/api/expenses'.length);
+  return clean;
+}
+
+async function authenticate(req, { db, getAuth, env }) {
+  try {
+    const match = /^Bearer (.+)$/.exec(req.get('Authorization') || '');
+    if (!match) return null;
+    const token = await getAuth().verifyIdToken(match[1], true);
+    return await resolveExpensesPrincipal(db, token.uid, token, { env });
+  } catch {
+    return null;
+  }
+}
+
+async function loadPortfolios(db) {
+  try {
+    const snap = await db.collection('departments').get();
+    const items = [];
+    snap.forEach((docSnap) => {
+      const data = docSnap.data() || {};
+      const name =
+        typeof data.name === 'string' && data.name.trim() ? data.name.trim() : docSnap.id;
+      items.push({
+        id: docSnap.id,
+        name,
+        color: typeof data.color === 'string' ? data.color : ''
+      });
+    });
+    items.sort((a, b) => a.name.localeCompare(b.name, 'en-AU'));
+    return items;
+  } catch {
+    return [];
+  }
+}
+
+function resolvePayeeSecret(payeeKey, env) {
+  if (typeof payeeKey === 'function') {
+    try {
+      const val = payeeKey();
+      if (typeof val === 'string' && val.trim()) return val;
+    } catch {
+      // Secret may be unset in local emulator; handled by parseKeyRing.
+    }
+  } else if (typeof payeeKey === 'string' && payeeKey.trim()) {
+    return payeeKey;
+  }
+  return env?.MWA_EXPENSES_PAYEE_KEY || '';
+}
+
+async function handle(req, res, { db, getAuth, origins, payeeKey = null, env = process.env }) {
+  res.set('Cache-Control', 'no-store');
+  res.set('X-Content-Type-Options', 'nosniff');
+
+  const origin = req.get('Origin');
+  if (origin && origins.has(origin)) {
+    res.set('Access-Control-Allow-Origin', origin);
+    res.set('Vary', 'Origin');
+    res.set('Access-Control-Allow-Headers', 'Authorization, Content-Type');
+    res.set('Access-Control-Allow-Methods', 'GET, POST, OPTIONS');
+  }
+
+  if (req.method === 'OPTIONS') {
+    return res.status(origin && origins.has(origin) ? 204 : 403).end();
+  }
+
+  const subPath = normalizeSubPath(req.path);
+  const environment = expensesEnvironment(env);
+
+  const principal = await authenticate(req, { db, getAuth, env });
+  if (!principal) {
+    return res.status(401).json({ error: 'Sign in with an authorised MWA account.' });
+  }
+
+  try {
+    if (subPath === '/me') {
+      if (req.method !== 'GET') return res.status(405).json({ error: 'Method not allowed.' });
+      const portfolios = await loadPortfolios(db);
+      return res.json({
+        principal,
+        environment,
+        portfolios
+      });
+    }
+
+    if (subPath === '/access') {
+      if (req.method === 'GET') {
+        const canManage = canPerform(principal, CAPABILITIES.ROLES_MANAGE).allowed;
+        const canAudit = canPerform(principal, CAPABILITIES.AUDIT_READ).allowed;
+        if (!canManage && !canAudit) {
+          return res.status(403).json({
+            error: 'Your account does not have permission to view Expenses roles and claimants.',
+            code: 'missing-capability'
+          });
+        }
+        const accessCol = expensesCollection('access', env);
+        const [snap, portfolios] = await Promise.all([
+          db.collection(accessCol).get(),
+          loadPortfolios(db)
+        ]);
+        const items = [];
+        snap.forEach((docSnap) => {
+          items.push(serializeAccessRecord({ email: docSnap.id, ...docSnap.data() }));
+        });
+        items.sort((a, b) => a.email.localeCompare(b.email, 'en-AU'));
+        return res.json({
+          items,
+          portfolios,
+          canManage,
+          environment
+        });
+      }
+
+      if (req.method === 'POST') {
+        if (!origin || !origins.has(origin)) {
+          return res.status(403).json({ error: 'Request origin is not allowed.' });
+        }
+        if (!req.is('application/json')) {
+          return res.status(415).json({ error: 'Use a JSON request body.' });
+        }
+        assertCapability(principal, CAPABILITIES.ROLES_MANAGE);
+
+        const body = req.body && typeof req.body === 'object' ? req.body : {};
+        const expectedRevision =
+          body.expectedRevision === null || body.expectedRevision === undefined
+            ? null
+            : Number(body.expectedRevision);
+        if (
+          expectedRevision !== null &&
+          (!Number.isInteger(expectedRevision) || expectedRevision < 0)
+        ) {
+          return res
+            .status(400)
+            .json({ error: 'expectedRevision must be a non-negative integer or null.' });
+        }
+
+        const record = await upsertExpensesAccess(db, {
+          actor: principal,
+          email: body.email,
+          displayName: body.displayName,
+          status: body.status,
+          claimantEligible: body.claimantEligible,
+          roles: body.roles,
+          portfolioIds: body.portfolioIds,
+          expectedRevision,
+          idempotencyKey: body.idempotencyKey || null,
+          note: body.note,
+          env
+        });
+
+        return res.json({
+          ok: true,
+          item: serializeAccessRecord(record),
+          environment
+        });
+      }
+
+      return res.status(405).json({ error: 'Method not allowed.' });
+    }
+
+    if (subPath === '/audit') {
+      if (req.method !== 'GET') return res.status(405).json({ error: 'Method not allowed.' });
+      assertCapability(principal, CAPABILITIES.AUDIT_READ);
+
+      const rawType =
+        typeof req.query?.entityType === 'string' && req.query.entityType.trim()
+          ? req.query.entityType.trim()
+          : 'expenseAccess';
+      if (!ALLOWED_AUDIT_ENTITY_TYPES.has(rawType)) {
+        return res.status(400).json({ error: 'Unsupported audit entityType filter.' });
+      }
+
+      const rawEntityId = typeof req.query?.entityId === 'string' ? req.query.entityId.trim() : '';
+      const entityId = rawType === 'expenseAccess' ? normalizeEmail(rawEntityId) : rawEntityId;
+
+      const parsedLimit = Number.parseInt(String(req.query?.limit ?? '50'), 10);
+      const limit = Number.isFinite(parsedLimit) ? Math.min(Math.max(parsedLimit, 1), 100) : 50;
+
+      const auditCol = expensesCollection('financeAudit', env);
+      let items = [];
+
+      if (rawType !== 'all' && entityId) {
+        const snap = await db
+          .collection(auditCol)
+          .where('entityType', '==', rawType)
+          .where('entityId', '==', entityId)
+          .orderBy('timestamp', 'desc')
+          .limit(limit)
+          .get();
+        snap.forEach((docSnap) => items.push(serializeAuditRecord(docSnap.id, docSnap.data())));
+      } else {
+        const fetchLimit = rawType === 'all' ? limit : Math.min(limit * 4, 200);
+        const snap = await db
+          .collection(auditCol)
+          .orderBy('timestamp', 'desc')
+          .limit(fetchLimit)
+          .get();
+        snap.forEach((docSnap) => {
+          const rec = serializeAuditRecord(docSnap.id, docSnap.data());
+          if (rawType === 'all' || rec.entityType === rawType) {
+            items.push(rec);
+          }
+        });
+        items = items.slice(0, limit);
+      }
+
+      return res.json({
+        items,
+        environment
+      });
+    }
+
+    if (subPath === '/payees/me') {
+      if (req.method === 'GET') {
+        const item = await getOwnVolunteerPayee(db, principal, { env });
+        return res.json({
+          item,
+          canSubmit: canPerform(principal, CAPABILITIES.CLAIMS_SUBMIT).allowed,
+          environment
+        });
+      }
+      if (req.method === 'POST') {
+        if (!origin || !origins.has(origin)) {
+          return res.status(403).json({ error: 'Request origin is not allowed.' });
+        }
+        if (!req.is('application/json')) {
+          return res.status(415).json({ error: 'Use a JSON request body.' });
+        }
+        const body = req.body && typeof req.body === 'object' ? req.body : {};
+        const expectedVersion =
+          body.expectedVersion === null || body.expectedVersion === undefined
+            ? null
+            : Number(body.expectedVersion);
+        if (
+          expectedVersion !== null &&
+          (!Number.isInteger(expectedVersion) || expectedVersion < 0)
+        ) {
+          return res
+            .status(400)
+            .json({ error: 'expectedVersion must be a non-negative integer or null.' });
+        }
+
+        const item = await upsertOwnVolunteerPayee(db, {
+          actor: principal,
+          accountHolder: body.accountHolder,
+          bsb: body.bsb,
+          accountNumber: body.accountNumber,
+          displayName: body.displayName,
+          expectedVersion,
+          idempotencyKey: body.idempotencyKey || null,
+          rawSecret: resolvePayeeSecret(payeeKey, env),
+          env
+        });
+        return res.json({
+          ok: true,
+          item,
+          environment
+        });
+      }
+      return res.status(405).json({ error: 'Method not allowed.' });
+    }
+
+    if (subPath === '/payees') {
+      if (req.method !== 'GET') return res.status(405).json({ error: 'Method not allowed.' });
+      const canVerify = canPerform(principal, CAPABILITIES.PAYEES_VERIFY).allowed;
+      const canManage = canPerform(principal, CAPABILITIES.PAYEES_MANAGE).allowed;
+      const canAudit = canPerform(principal, CAPABILITIES.AUDIT_READ).allowed;
+      if (!canVerify && !canManage && !canAudit) {
+        return res.status(403).json({
+          error: 'Your account does not have permission to view the payee verification queue.',
+          code: 'missing-capability'
+        });
+      }
+      const items = await listPayeeVaultRecords(db, principal, { env });
+      return res.json({
+        items,
+        canVerify,
+        environment
+      });
+    }
+
+    if (subPath === '/payees/verify') {
+      if (req.method !== 'POST') return res.status(405).json({ error: 'Method not allowed.' });
+      if (!origin || !origins.has(origin)) {
+        return res.status(403).json({ error: 'Request origin is not allowed.' });
+      }
+      if (!req.is('application/json')) {
+        return res.status(415).json({ error: 'Use a JSON request body.' });
+      }
+      const body = req.body && typeof req.body === 'object' ? req.body : {};
+      const expectedVersion =
+        body.expectedVersion === null || body.expectedVersion === undefined
+          ? null
+          : Number(body.expectedVersion);
+      if (expectedVersion !== null && (!Number.isInteger(expectedVersion) || expectedVersion < 1)) {
+        return res
+          .status(400)
+          .json({ error: 'expectedVersion must be a positive integer or null.' });
+      }
+
+      const item = await verifyOrRejectPayee(db, {
+        actor: principal,
+        payeeId: body.payeeId,
+        decision: body.decision,
+        note: body.note,
+        expectedVersion,
+        idempotencyKey: body.idempotencyKey || null,
+        env
+      });
+      return res.json({
+        ok: true,
+        item,
+        environment
+      });
+    }
+
+    return res.status(404).json({ error: 'Expenses route not found.' });
+  } catch (err) {
+    if (err?.status) {
+      return res.status(err.status).json({
+        error: err.message,
+        code: err.code || null
+      });
+    }
+    return res.status(503).json({ error: 'Expenses service is temporarily unavailable.' });
+  }
+}
+
+module.exports = {
+  handle,
+  normalizeSubPath,
+  serializeAccessRecord,
+  serializeAuditRecord
+};

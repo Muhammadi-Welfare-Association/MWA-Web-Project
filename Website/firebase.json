@@ -39,6 +39,13 @@
           }
         },
         {
+          "source": "/api/expenses/**",
+          "function": {
+            "functionId": "expensesApi",
+            "region": "australia-southeast1"
+          }
+        },
+        {
           "source": "/api/gallery/admin/upload",
           "function": {
             "functionId": "galleryUploadApi",
@@ -321,5 +328,11 @@
         "node sync-ai-calendar.mjs"
       ]
     }
-  ]
+  ],
+  "emulators": {
+    "functions": {
+      "host": "127.0.0.1",
+      "port": 5002
+    }
+  }
 }

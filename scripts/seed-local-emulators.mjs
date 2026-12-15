@@ -99,7 +99,14 @@ export function buildSeedDocuments(now = new Date().toISOString()) {
   const docs = {
     'calendarSettings/auth': { passwordLoginDisabled: false },
     'calendarSettings/hijri': { offsetDays: 0, overrides: [] },
-    'calendarSettings/websiteAppearance': { palette: 'garden', mode: 'system', textSize: 'default' }
+    'calendarSettings/websiteAppearance': {
+      palette: 'garden',
+      mode: 'system',
+      textSize: 'default'
+    },
+    'departments/dept-events': { name: 'Events & Programs', color: '#0f766e' },
+    'departments/dept-youth': { name: 'Youth & Education', color: '#2563eb' },
+    'departments/dept-facilities': { name: 'Facilities & Maintenance', color: '#b45309' }
   };
 
   for (const p of LOCAL_PERSONAS) {
