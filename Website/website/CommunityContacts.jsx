@@ -11,7 +11,7 @@ import {
   sessionProvider
 } from './community-auth.js';
 import PasswordInput from './PasswordInput.jsx';
-function useAction() {
+export function useAction() {
   const [busy, setBusy] = useState(false),
     [error, setError] = useState(''),
     live = useRef(true);
@@ -39,7 +39,7 @@ function useAction() {
   }
   return { busy, error, act, live };
 }
-function CodeField({ label, value, onChange }) {
+export function CodeField({ label, value, onChange }) {
   return (
     <label>
       {label}
@@ -69,8 +69,9 @@ function OwnerPassword({ value, onChange }) {
     </label>
   );
 }
-/** `fixedEmail` proves a new sign-up's own address; otherwise a mobile-first account adds one. */
-export function VerifyEmail({ fixedEmail, onDone }) {
+const GOOGLE_PROOF = <p>Google will ask you to confirm it is you.</p>;
+/** `fixedEmail` proves a new sign-up's own address; `replace` changes one already verified. */
+export function VerifyEmail({ fixedEmail, replace = false, google = false, onDone }) {
   const { busy, error, act, live } = useAction(),
     [email, setEmail] = useState(''),
     [password, setPassword] = useState(''),
@@ -83,7 +84,7 @@ export function VerifyEmail({ fixedEmail, onDone }) {
         onSubmit={(event) =>
           act(event, async () => {
             const address = fixedEmail || email.trim();
-            await sendEmailCode(address, fixedEmail ? '' : password);
+            await sendEmailCode(address, fixedEmail ? '' : password, replace);
             if (!live.current) return;
             setCode('');
             setSent(address);
@@ -93,7 +94,7 @@ export function VerifyEmail({ fixedEmail, onDone }) {
         {!fixedEmail && (
           <div className="membership-fields">
             <label>
-              Email
+              {replace ? 'New email' : 'Email'}
               <input
                 type="email"
                 autoComplete="email"
@@ -106,7 +107,11 @@ export function VerifyEmail({ fixedEmail, onDone }) {
                 }}
               />
             </label>
-            <OwnerPassword value={password} onChange={setPassword} />
+            {replace && google ? (
+              GOOGLE_PROOF
+            ) : (
+              <OwnerPassword value={password} onChange={setPassword} />
+            )}
           </div>
         )}
         <div className="membership-actions">
@@ -134,18 +139,14 @@ export function VerifyEmail({ fixedEmail, onDone }) {
     </>
   );
 }
-export function VerifyMobile({ linkedMobile, google, onDone }) {
+export function VerifyMobile({ linkedMobile, google, replace = false, onDone }) {
   const { busy, error, act, live } = useAction(),
     [mobile, setMobile] = useState(''),
     [password, setPassword] = useState(''),
     [verification, setVerification] = useState(''),
     [code, setCode] = useState('');
   useEffect(() => () => clearMobileVerifier(), []);
-  const proof = google ? (
-    <p>Google will ask you to confirm it is you.</p>
-  ) : (
-    <OwnerPassword value={password} onChange={setPassword} />
-  );
+  const proof = google ? GOOGLE_PROOF : <OwnerPassword value={password} onChange={setPassword} />;
   if (linkedMobile && !verification)
     return (
       <form
@@ -170,7 +171,7 @@ export function VerifyMobile({ linkedMobile, google, onDone }) {
       <form
         onSubmit={(event) =>
           act(event, async () => {
-            const id = await sendMobileLinkCode(mobile, password);
+            const id = await sendMobileLinkCode(mobile, password, replace);
             if (!live.current) return;
             setCode('');
             setVerification(id);
@@ -179,7 +180,7 @@ export function VerifyMobile({ linkedMobile, google, onDone }) {
       >
         <div className="membership-fields">
           <label>
-            Mobile number
+            {replace ? 'New mobile number' : 'Mobile number'}
             <input
               type="tel"
               autoComplete="tel"
@@ -203,7 +204,7 @@ export function VerifyMobile({ linkedMobile, google, onDone }) {
         <form
           onSubmit={(event) =>
             act(event, async () => {
-              const result = await confirmMobileLink(verification, code, password);
+              const result = await confirmMobileLink(verification, code, password, replace);
               if (live.current) onDone(result);
             })
           }

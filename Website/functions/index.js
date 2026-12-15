@@ -171,7 +171,22 @@ exports.communityEmailCodeApi = onRequest(
     secrets: [...require('./enquiries-gmail').mailSecrets, emailCodeKey]
   },
   async (req, res) => {
-    if (!['/api/my-mwa/email-code/send', '/api/my-mwa/email-code/confirm'].includes(req.path))
+    // Officers collect a recovery code here because only this service holds the signing key.
+    if (req.path === '/api/membership/contact-approval/code')
+      return require('./membership-api').handle(req, res, {
+        db,
+        getAuth,
+        origins,
+        recoveryKey: emailCodeKey.value()
+      });
+    if (
+      ![
+        '/api/my-mwa/email-code/send',
+        '/api/my-mwa/email-code/confirm',
+        '/api/my-mwa/recovery/start',
+        '/api/my-mwa/recovery/confirm'
+      ].includes(req.path)
+    )
       return res.status(404).json({ error: 'My MWA action not found.' });
     return require('./my-mwa-api').handle(req, res, {
       db,
@@ -450,6 +465,21 @@ exports.youtubeFeedRefresh = require('firebase-functions/v2/scheduler').onSchedu
 );
 
 const firestore = require('firebase-functions/v2/firestore');
+// Warns the old or remaining contact as soon as a verified contact is replaced.
+exports.communityContactNotice = firestore.onDocumentCreated(
+  {
+    document: '_communityContactNotices/{noticeId}',
+    region: 'australia-southeast1',
+    retry: true,
+    secrets: require('./enquiries-gmail').mailSecrets
+  },
+  async (event) => {
+    // A retry never blindly resends: the mail service reconciles by this notice's own key.
+    await require('./community-contact-change').deliver(db, event.params.noticeId, (message) =>
+      require('./enquiries-gmail').sendServiceNotice(db, { ...message, service: 'membership' })
+    );
+  }
+);
 exports.onNiazEventChanged = firestore.onDocumentWritten(
   { document: 'events/{eventId}', region: 'australia-southeast1', retry: true },
   async (event) => {

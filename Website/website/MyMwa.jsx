@@ -14,8 +14,10 @@ import {
   portalApi,
   passwordLogin,
   clearMobileVerifier,
+  contactChangeAvailable,
   emailCodeAvailable,
   googleSignIn,
+  membershipClaimAvailable,
   sessionProvider,
   mobileRegistrationAvailable
 } from './community-auth.js';
@@ -39,6 +41,7 @@ import MembershipRenewal from './MembershipRenewal.jsx';
 import MembershipRenewalPayment from './MembershipRenewalPayment.jsx';
 import MyMwaSignIn from './MyMwaSignIn.jsx';
 import CommunityContacts, { VerifyEmail, VerifyMobile } from './CommunityContacts.jsx';
+import { ChangeContact, ContactNotice, MembershipClaim } from './ContactSecurity.jsx';
 import {
   communityIdentity,
   maskMobile,
@@ -283,7 +286,7 @@ function MyMwaAccount() {
   /** A contact was verified: show the result, or ask for a fresh sign-in with the new contact. */
   function contactDone(result) {
     if (result?.signInRequired) {
-      nextNotice.current = 'Your email is verified. Please sign in again.';
+      nextNotice.current = result.message || 'Your email is verified. Please sign in again.';
       setMode('signin');
       signOut(communityAuth);
       return;
@@ -451,7 +454,12 @@ function MyMwaAccount() {
               [true, 'membership', 'My membership', IdCard],
               [active && historyEnabled, 'history', 'Payments', Receipt],
               [active && activityEnabled, 'activity', 'Activity', Activity],
-              [emailEnabled && !google, 'email', 'Email', Mail],
+              [
+                contactChangeAvailable ? active && data.contacts?.email : emailEnabled && !google,
+                'email',
+                'Email',
+                Mail
+              ],
               [
                 active && data.security?.canLinkMobile !== false,
                 'mobile',
@@ -495,7 +503,10 @@ function MyMwaAccount() {
               Sign out
             </button>
           </div>
-          {view === 'email' && <CommunityEmailContact key={user.uid} uid={user.uid} embedded />}
+          {view === 'email' && !contactChangeAvailable && (
+            <CommunityEmailContact key={user.uid} uid={user.uid} embedded />
+          )}
+          {active && <ContactNotice notice={data.contactNotice} />}
           {!user.emailVerified && !user.phoneNumber && emailCodeAvailable ? (
             <>
               <h2>Verify your email</h2>
@@ -732,7 +743,19 @@ function MyMwaAccount() {
                     uid={user.uid}
                     onSubmitted={() => setRefresh((n) => n + 1)}
                   />
+                  {membershipClaimAvailable && !data.canReadMemberDetails && !data.application && (
+                    <MembershipClaim
+                      request={data.identityRequest}
+                      onDone={() => setRefresh((n) => n + 1)}
+                    />
+                  )}
                 </>
+              )}
+              {active && view === 'email' && contactChangeAvailable && (
+                <section className="membership-embedded">
+                  <h2>Email</h2>
+                  <ChangeContact field="email" data={data} google={google} onDone={contactDone} />
+                </section>
               )}
               {active && view === 'history' && (
                 <MembershipOwnHistory key={user.uid} uid={user.uid} embedded />
@@ -744,7 +767,12 @@ function MyMwaAccount() {
                 <section className="membership-embedded">
                   <h2>Mobile sign-in</h2>
                   {data.contacts?.mobile ? (
-                    <p>Verified mobile: {data.contacts.mobile}</p>
+                    <ChangeContact
+                      field="mobile"
+                      data={data}
+                      google={google}
+                      onDone={contactDone}
+                    />
                   ) : (
                     <VerifyMobile
                       google={google}
