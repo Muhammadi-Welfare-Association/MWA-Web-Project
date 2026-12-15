@@ -59,15 +59,22 @@ exports.galleryUploadApi = onRequest(
     }
   }
 );
-// Isolated Expenses Management API (#174 / VS-1): zero websiteCmsApi secrets.
+// Isolated Expenses Management API (#174 / #175): binds ONLY Expenses secrets.
+const expensesPayeeKey = defineSecret('MWA_EXPENSES_PAYEE_KEY');
 exports.expensesApi = onRequest(
   {
     region: 'australia-southeast1',
-    maxInstances: 3
+    maxInstances: 3,
+    secrets: [expensesPayeeKey]
   },
   async (req, res) => {
     try {
-      return await require('./expenses-api').handle(req, res, { db, getAuth, origins });
+      return await require('./expenses-api').handle(req, res, {
+        db,
+        getAuth,
+        origins,
+        payeeKey: () => expensesPayeeKey.value()
+      });
     } catch (e) {
       return res
         .status(e?.status || 503)

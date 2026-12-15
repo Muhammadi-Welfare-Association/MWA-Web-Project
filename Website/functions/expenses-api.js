@@ -11,6 +11,12 @@ const {
   upsertExpensesAccess,
   assertCapability
 } = require('./expensesAccess');
+const {
+  getOwnVolunteerPayee,
+  upsertOwnVolunteerPayee,
+  listPayeeVaultRecords,
+  verifyOrRejectPayee
+} = require('./expensesPayeeVault');
 
 const ALLOWED_AUDIT_ENTITY_TYPES = new Set([
   'all',
@@ -110,7 +116,21 @@ async function loadPortfolios(db) {
   }
 }
 
-async function handle(req, res, { db, getAuth, origins, env = process.env }) {
+function resolvePayeeSecret(payeeKey, env) {
+  if (typeof payeeKey === 'function') {
+    try {
+      const val = payeeKey();
+      if (typeof val === 'string' && val.trim()) return val;
+    } catch {
+      // Secret may be unset in local emulator; handled by parseKeyRing.
+    }
+  } else if (typeof payeeKey === 'string' && payeeKey.trim()) {
+    return payeeKey;
+  }
+  return env?.MWA_EXPENSES_PAYEE_KEY || '';
+}
+
+async function handle(req, res, { db, getAuth, origins, payeeKey = null, env = process.env }) {
   res.set('Cache-Control', 'no-store');
   res.set('X-Content-Type-Options', 'nosniff');
 
@@ -268,6 +288,110 @@ async function handle(req, res, { db, getAuth, origins, env = process.env }) {
 
       return res.json({
         items,
+        environment
+      });
+    }
+
+    if (subPath === '/payees/me') {
+      if (req.method === 'GET') {
+        const item = await getOwnVolunteerPayee(db, principal, { env });
+        return res.json({
+          item,
+          canSubmit: canPerform(principal, CAPABILITIES.CLAIMS_SUBMIT).allowed,
+          environment
+        });
+      }
+      if (req.method === 'POST') {
+        if (!origin || !origins.has(origin)) {
+          return res.status(403).json({ error: 'Request origin is not allowed.' });
+        }
+        if (!req.is('application/json')) {
+          return res.status(415).json({ error: 'Use a JSON request body.' });
+        }
+        const body = req.body && typeof req.body === 'object' ? req.body : {};
+        const expectedVersion =
+          body.expectedVersion === null || body.expectedVersion === undefined
+            ? null
+            : Number(body.expectedVersion);
+        if (
+          expectedVersion !== null &&
+          (!Number.isInteger(expectedVersion) || expectedVersion < 0)
+        ) {
+          return res
+            .status(400)
+            .json({ error: 'expectedVersion must be a non-negative integer or null.' });
+        }
+
+        const item = await upsertOwnVolunteerPayee(db, {
+          actor: principal,
+          accountHolder: body.accountHolder,
+          bsb: body.bsb,
+          accountNumber: body.accountNumber,
+          displayName: body.displayName,
+          expectedVersion,
+          idempotencyKey: body.idempotencyKey || null,
+          rawSecret: resolvePayeeSecret(payeeKey, env),
+          env
+        });
+        return res.json({
+          ok: true,
+          item,
+          environment
+        });
+      }
+      return res.status(405).json({ error: 'Method not allowed.' });
+    }
+
+    if (subPath === '/payees') {
+      if (req.method !== 'GET') return res.status(405).json({ error: 'Method not allowed.' });
+      const canVerify = canPerform(principal, CAPABILITIES.PAYEES_VERIFY).allowed;
+      const canManage = canPerform(principal, CAPABILITIES.PAYEES_MANAGE).allowed;
+      const canAudit = canPerform(principal, CAPABILITIES.AUDIT_READ).allowed;
+      if (!canVerify && !canManage && !canAudit) {
+        return res.status(403).json({
+          error: 'Your account does not have permission to view the payee verification queue.',
+          code: 'missing-capability'
+        });
+      }
+      const items = await listPayeeVaultRecords(db, principal, { env });
+      return res.json({
+        items,
+        canVerify,
+        environment
+      });
+    }
+
+    if (subPath === '/payees/verify') {
+      if (req.method !== 'POST') return res.status(405).json({ error: 'Method not allowed.' });
+      if (!origin || !origins.has(origin)) {
+        return res.status(403).json({ error: 'Request origin is not allowed.' });
+      }
+      if (!req.is('application/json')) {
+        return res.status(415).json({ error: 'Use a JSON request body.' });
+      }
+      const body = req.body && typeof req.body === 'object' ? req.body : {};
+      const expectedVersion =
+        body.expectedVersion === null || body.expectedVersion === undefined
+          ? null
+          : Number(body.expectedVersion);
+      if (expectedVersion !== null && (!Number.isInteger(expectedVersion) || expectedVersion < 1)) {
+        return res
+          .status(400)
+          .json({ error: 'expectedVersion must be a positive integer or null.' });
+      }
+
+      const item = await verifyOrRejectPayee(db, {
+        actor: principal,
+        payeeId: body.payeeId,
+        decision: body.decision,
+        note: body.note,
+        expectedVersion,
+        idempotencyKey: body.idempotencyKey || null,
+        env
+      });
+      return res.json({
+        ok: true,
+        item,
         environment
       });
     }
