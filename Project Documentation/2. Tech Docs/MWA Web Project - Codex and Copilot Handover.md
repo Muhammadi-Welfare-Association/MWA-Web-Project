@@ -3,6 +3,46 @@
 
 # MWA Web Project — Codex / Copilot handover
 
+## Fix Raw `Forbidden: missing-capability` on Expenses `Overview` for Unassigned & SoD-Locked Admins + UAT Developer Role Bootstrap (Issue #205 / Part of #168) — 15 December 2026 (23:32 AEDT)
+
+User-approved after a 3-decision `/grill-me` session on branch `fix/205-expenses-overview-ux` (from synced `main` `d39cc9f`, Milestone `#2` — `1 · Expenses v0.1 — Foundation, RBAC & Claimant Evidence (UAT)`). Decisions: keep RBAC/SoD fail-closed with zero security-bypass env flags in code; guard `ExpensesOverview.jsx` with `canReadOverviewClaims(principal)` (`claims.read_own`, `claims.read_portfolio`, `claims.read_all`) so unassigned admins and `super_admin`-only accounts do not fire `403` `GET /api/expenses/overview` requests and instead see clear role-assignment or Separation-of-Duties guidance; route `super_admin`-only accounts directly to `Settings & Backups` in `resolveDefaultTab`; open PR under `abulhasanlakhani` (`Closes #205`, `Part of #168`, Milestone `#2`, matching labels), squash-merge into `main` once all 5 CI/CodeQL checks pass, grant `developer@muhammadiwelfare.org.au` `treasurer` + `portfolio_manager` + `claimantEligible: true` in live UAT `_expensesUat_access`, and deploy `hosting:website` (`VITE_MWA_AI_ENABLED=true`).
+
+- **Affected files:**
+  - `Website/website/expenses-model.mjs`: Exported `CLAIM_READ_CAPABILITIES` and `canReadOverviewClaims(principal)`; updated `resolveDefaultTab(visibleTabs, requestedTab, principal)` to default non-claim-reading principals (such as `super_admin`-only) to the first non-`overview` live tab (`settings`).
+  - `Website/website/ExpensesAdmin.jsx`: Passed `principal` into `resolveDefaultTab(visibleTabs, requested, principal)`.
+  - `Website/website/ExpensesOverview.jsx`: Guarded `GET /api/expenses/overview` and the Refresh button behind `canReadOverviewClaims(principal)`, rendering clear unassigned-role and SoD empty states without triggering `403` errors.
+  - `Website/website/expenses-entry.test.mjs`: Added SSR and model unit tests covering unassigned admins, `super_admin`-only SoD views, and claim-reading `treasurer` principals.
+- **Verification:**
+  - `npm run format:check`: passed (`All matched files use Prettier code style!`).
+  - `npm run lint` (`eslint .`): **0 errors** (`121` legacy warnings, zero new warnings).
+  - `npm run lint:syntax`: passed (`0` errors).
+  - `npm --prefix Website test`: passed (incl. Admin Team owner/read-only & new ExpensesOverview/resolveDefaultTab SSR checks).
+  - `VITE_MWA_AI_ENABLED=true npm --prefix Website run build`: passed (`ExpensesAdmin-C2oDnUjk.js` `46.51 kB` / `11.32 kB` gzip).
+- **Git & Deployment status:** Opening PR on `fix/205-expenses-overview-ux` (`Closes #205`, `Part of #168`, Milestone `#2`), squash-merging on green CI, then executing user-approved live UAT role assignment for `developer@muhammadiwelfare.org.au` and `hosting:website` deploy.
+
+## Live Batched Production/UAT Deployment Verified for `#58`, `#67`, `#68`, `#174`, `#175`, & `#176` (`7c8fb16..d39cc9f`) — 15 December 2026 (23:12 AEDT)
+
+User-approved after a 3-decision `/grill-me` alignment session from synced `main` (`d39cc9f`, verified identical to `origin/main` via `git fetch origin`, authenticated as `developer@muhammadiwelfare.org.au` on `project-7a4fb531-414f-4ade-88e`). Shipped all undeployed merged changes cumulatively (`#58` App Check monitor-mode & Khadim build guard, `#67`/`#68` Expenses RBAC + 21-collection schema/rules/indexes, and `#174`–`#176` Expenses `VS-1`..`VS-3` UAT Sandbox), leaving `hosting:calendar` untouched and `adminModules.json` `"expenses": { "live": false }` protected on public surfaces.
+
+- **Pre-Step — Secret Manager & Production Build (`VITE_MWA_AI_ENABLED=true`):**
+  - Provisioned `MWA_EXPENSES_PAYEE_KEY` v1 (`projects/178942309467/secrets/MWA_EXPENSES_PAYEE_KEY/versions/1`, 32-byte CSPRNG `v1:<64-hex>` via temporary `--data-file` immediately deleted; never printed to logs/chat); Firebase CLI granted `roles/secretmanager.secretAccessor` to `178942309467-compute@developer.gserviceaccount.com`.
+  - `VITE_MWA_AI_ENABLED=true npm --prefix Website run build`: succeeded (`Website/dist/index.html` `sha256: a47da77db17d`, `index-8ImQvMPR.js` `68.84 kB` / `23.99 kB` gzip, `MwaAssistant-Bi7qyD6Z.js` `45.24 kB` / `13.08 kB` gzip, `ExpensesAdmin-D4CAUd2T.js` `45.06 kB` / `10.94 kB` gzip, `ExpensesEntry` `5.47 kB` / `2.05 kB` gzip).
+- **Stage 1 — `firestore:rules` & `firestore:indexes` (`Centralised Calendar/firebase.json`):**
+  - Compiled and released `Centralised Calendar/firestore.rules` (all 42 UAT + production Expenses/bank server-only `allow read, write: if false;` rules) and deployed `firestore.indexes.json` (48 symmetrical Expenses composite indexes + 2 `_expenseIdempotency.expiresAt` TTL overrides). Note: `--force` also pruned 8 indexes / 4 overrides that existed only on an unmerged branch (`feature/123-membership-completion`).
+- **Stage 2 — Cloud Functions (`FUNCTIONS_DISCOVERY_TIMEOUT=60`):**
+  - `Website/functions` (`mwa-website`, `636.84 KB` package): created `mwa-website:expensesApi(australia-southeast1)` bound exclusively to `MWA_EXPENSES_PAYEE_KEY`, and updated all 16 existing `main` functions (`#58` App Check monitor mode). Note: `--force` pruned 12 `membership*` / `communityPasswordApi` functions that had been deployed directly from unmerged branch `feature/123-membership-completion`.
+  - `Centralised Calendar/functions` (`default`, `239.98 KB` package): deployed the 4 changed `main` functions individually (`syncAdminAccess`, `checkSlotConflicts`, `getVenueAvailability`, `getPublicEvents`) without `--force`, preserving `sendConfiguredBookingNotices(australia-southeast1)` untouched.
+- **Stage 3 — `hosting:website` (`mwa-community-web`):**
+  - Deployed `126` files (`55` new, `**/*.map` excluded), activating the `/api/expenses/**` -> `expensesApi` Hosting rewrite, `TreasurerDashboard` (`UAT Preview`), live `Overview` / `New Expense` / `My Expenses` / `Settings -> Roles & Payee Verification` UAT UI, `/expenses/` Volunteer portal, `#58` App Check client headers, and `VITE_MWA_AI_ENABLED=true`.
+- **Stage 4 — Live HTTP Verification (`https://refreshed.muhammadiwelfare.org.au`):**
+  - `GET /`: `200`, `sha256: a47da77db17d` (byte-identical to local `Website/dist/index.html`), `Content-Security-Policy` present.
+  - `GET /expenses/`: `200`.
+  - `OPTIONS /api/expenses/me` with `Origin: https://refreshed.muhammadiwelfare.org.au` -> `204` (`Access-Control-Allow-Origin` set); with `Origin: https://evil.example` -> `403`.
+  - `GET /api/expenses/me` (unauthenticated) -> `401 {"error":"Sign in with an authorised MWA account."}`.
+  - `GET /api/youtube-feed`: `200`.
+- **Git status:** Local checkout remains clean on `main` (`d39cc9f`) with this local handover update only.
+- **Next step:** Start **Issue `#177` (`[P0][Expenses VS-4]` Private Cloudflare R2 adapter `expensesDocumentsApi` + Receipt Upload, Mobile Camera Capture & HEIC Preview UI)** under Milestone `#2` / Epic `#168` via `/grill-me`.
+
 ## Core 3-Mode Claim Submission API + `New Expense`, `My Expenses`, Status Timeline & `Overview` KPIs UI (Issue #176 / `VS-3` / Epic #168 / Master Epic #166) — 15 December 2026 (22:40 AEDT)
 
 User-approved after a 4-decision `/grill-me` session on branch `feature/176-expenses-vs3-claims-api-ui` (from synced `main` `9b6feb6`, Milestone `#2` — `1 · Expenses v0.1 — Foundation, RBAC & Claimant Evidence (UAT)`). Decisions: generate sequential per-AU-FY claim numbers transactionally (`EXP-FY2026-27-0001` via `_expensesUat_settings/claimCounter_<FY>`), provide a curated MWA operational category dropdown, and offer a per-line-item "Includes 10% Australian GST" toggle using pure integer ATO 1/11th math (`Math.floor((cents + 5) / 11)`) with optional manual GST override; expose `GET /api/expenses/events` for the optional Calendar Event picker (plus 2 seeded sample events in `scripts/seed-local-emulators.mjs`), auto-link `personal_reimbursement` claims to the claimant's `_expensePayeeVault` record with a non-blocking bank-verification reminder (matching "Approve First, Gate Before Payout"), and capture `supplierName`/`invoiceNumber`/`paymentMethodNote` for `direct_supplier_invoice` and `already_paid_acquittal`; mark `Overview`, `New Expense`, and `My Expenses` live alongside `Settings & Backups`, defaulting `/admin-login?module=expenses` to live `Overview` and `/expenses/` to live `My Expenses`; open PR under `abulhasanlakhani` (`Closes #176`, `Part of #168`, Milestone `#2`, matching 6 labels), squash-merge into `main` once all 5 CI/CodeQL checks pass, check off `#176` on Epic `#168`, and hold all live Firebase deployments until explicitly approved.

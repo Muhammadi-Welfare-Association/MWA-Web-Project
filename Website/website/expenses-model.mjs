@@ -183,6 +183,17 @@ export const WORKSPACE_TABS = Object.freeze([
   }
 ]);
 
+export const CLAIM_READ_CAPABILITIES = Object.freeze([
+  'claims.read_own',
+  'claims.read_portfolio',
+  'claims.read_all'
+]);
+
+export function canReadOverviewClaims(principal) {
+  const caps = principal?.capabilities || [];
+  return CLAIM_READ_CAPABILITIES.some((cap) => caps.includes(cap));
+}
+
 export function filterVisibleTabs(principal) {
   if (!principal) return [];
   const caps = new Set(principal.capabilities || []);
@@ -192,10 +203,13 @@ export function filterVisibleTabs(principal) {
   });
 }
 
-export function resolveDefaultTab(visibleTabs, requestedTab = '') {
+export function resolveDefaultTab(visibleTabs, requestedTab = '', principal = null) {
   const clean = typeof requestedTab === 'string' ? requestedTab.trim().toLowerCase() : '';
   if (clean && visibleTabs.some((t) => t.id === clean)) return clean;
-  // In VS-1, land directly on the live Settings & Backups tab when available.
+  if (principal && !canReadOverviewClaims(principal)) {
+    const altLiveTab = visibleTabs.find((t) => t.live && t.id !== 'overview');
+    if (altLiveTab) return altLiveTab.id;
+  }
   const liveTab = visibleTabs.find((t) => t.live);
   if (liveTab) return liveTab.id;
   return visibleTabs[0]?.id || 'overview';

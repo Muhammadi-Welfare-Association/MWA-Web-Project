@@ -180,11 +180,41 @@ test('ExpensesOverview, ExpensesNewClaimForm, and ExpensesClaimsList render clea
   const ovHtml = renderToStaticMarkup(
     React.createElement(ExpensesOverview, {
       api: noopApi,
-      principal: { roles: ['treasurer'], capabilities: ['claims.submit', 'roles.manage'] },
+      principal: {
+        roles: ['treasurer'],
+        capabilities: ['claims.read_all', 'claims.submit', 'roles.manage']
+      },
       portfolios: [{ id: 'dept-events', name: 'Events & Programs' }]
     })
   );
   assert.match(ovHtml, /Expenses Overview/);
+  assert.match(ovHtml, /Refresh/);
+
+  const unassignedHtml = renderToStaticMarkup(
+    React.createElement(ExpensesOverview, {
+      api: noopApi,
+      principal: { roles: [], capabilities: [] },
+      portfolios: []
+    })
+  );
+  assert.match(unassignedHtml, /No Expenses role assigned yet/);
+  assert.doesNotMatch(unassignedHtml, /Loading live Expenses KPIs/);
+  assert.doesNotMatch(unassignedHtml, /Refresh/);
+
+  const sodHtml = renderToStaticMarkup(
+    React.createElement(ExpensesOverview, {
+      api: noopApi,
+      principal: {
+        roles: ['super_admin'],
+        capabilities: ['settings.manage', 'roles.manage', 'backups.export', 'audit.read']
+      },
+      portfolios: [],
+      onNavigateTab: () => {}
+    })
+  );
+  assert.match(sodHtml, /Separation-of-Duties view/);
+  assert.match(sodHtml, /Open Settings, Roles &amp; Payee Verification/);
+  assert.doesNotMatch(sodHtml, /Loading live Expenses KPIs/);
 
   const formHtml = renderToStaticMarkup(
     React.createElement(ExpensesNewClaimForm, {
@@ -255,20 +285,36 @@ test('ExpensesRolesSettings renders Add person for managers and read-only notice
   assert.doesNotMatch(auditorHtml, /Add person/);
 });
 
-test('expenses-model filters the 11 Brief §4 tabs by capability and defaults to live Settings in VS-1', () => {
+test('expenses-model filters the 11 Brief §4 tabs by capability and routes SoD-only admins to Settings', () => {
   assert.equal(WORKSPACE_TABS.length, 11);
 
-  const superTabs = filterVisibleTabs({
+  const superPrincipal = {
     roles: ['super_admin'],
     capabilities: ['settings.manage', 'roles.manage', 'backups.export', 'audit.read']
-  });
+  };
+  const superTabs = filterVisibleTabs(superPrincipal);
   const superIds = superTabs.map((t) => t.id);
   assert.ok(superIds.includes('settings'));
   assert.ok(superIds.includes('reports'));
   assert.ok(!superIds.includes('pending-approvals'));
   assert.ok(!superIds.includes('payments'));
-  assert.equal(resolveDefaultTab(superTabs), 'overview');
-  assert.equal(resolveDefaultTab(superTabs, 'reports'), 'reports');
+  assert.equal(resolveDefaultTab(superTabs, '', superPrincipal), 'settings');
+  assert.equal(resolveDefaultTab(superTabs, 'reports', superPrincipal), 'reports');
+
+  const treasurerPrincipal = {
+    roles: ['treasurer'],
+    capabilities: ['claims.read_all', 'claims.submit', 'roles.manage']
+  };
+  const treasurerTabs = filterVisibleTabs(treasurerPrincipal);
+  assert.equal(resolveDefaultTab(treasurerTabs, '', treasurerPrincipal), 'overview');
+
+  const unassignedPrincipal = { roles: [], capabilities: [] };
+  const unassignedTabs = filterVisibleTabs(unassignedPrincipal);
+  assert.deepEqual(
+    unassignedTabs.map((t) => t.id),
+    ['overview']
+  );
+  assert.equal(resolveDefaultTab(unassignedTabs, '', unassignedPrincipal), 'overview');
 
   assert.equal(parseAudDollarsToCents('125.50'), 12550);
   assert.equal(parseAudDollarsToCents('$1,200.05'), 120005);

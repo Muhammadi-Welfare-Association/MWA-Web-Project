@@ -116,9 +116,9 @@ export default function ExpensesAdmin() {
       typeof location !== 'undefined' ? new URLSearchParams(location.search).get('tab') || '' : '';
     setActiveTab((prev) => {
       if (prev && visibleTabs.some((t) => t.id === prev)) return prev;
-      return resolveDefaultTab(visibleTabs, requested);
+      return resolveDefaultTab(visibleTabs, requested, principal);
     });
-  }, [visibleTabs]);
+  }, [visibleTabs, principal]);
 
   function selectTab(tabId) {
     setActiveTab(tabId);
