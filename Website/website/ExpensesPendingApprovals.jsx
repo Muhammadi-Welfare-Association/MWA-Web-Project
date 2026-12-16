@@ -31,6 +31,7 @@ import {
   NOTIFICATION_DELIVERY_META,
   OFFICE_BEARER_ROLES,
   SETTLEMENT_MODE_META,
+  canGenerateUnmaskedTransferStatement,
   formatActivityActionLabel,
   formatAudCents,
   formatFileBytes,
@@ -41,6 +42,7 @@ import {
   uploadExpenseDocument
 } from './expenses-documents-client.mjs';
 import ExpensesEvidenceViewer from './ExpensesEvidenceViewer.jsx';
+import ExpensesTransferStatementModal from './ExpensesTransferStatementModal.jsx';
 
 export default function ExpensesPendingApprovals({
   api,
@@ -48,12 +50,14 @@ export default function ExpensesPendingApprovals({
   principal,
   portfolios = [],
   onOpenPayeeVerification = null,
+  onOpenPayments = null,
   onQueueChanged = null
 }) {
   const caps = useMemo(() => new Set(principal?.capabilities || []), [principal]);
   const roles = principal?.roles || [];
   const isOfficeBearer = roles.some((r) => OFFICE_BEARER_ROLES.includes(r));
   const canApproveAny = isOfficeBearer && caps.has('claims.approve');
+  const canGenerateStatements = canGenerateUnmaskedTransferStatement(principal);
   const canEndorseAny = caps.has('claims.review_portfolio');
   const canRecordEcAny = caps.has('governance.record_ec_evidence');
   const isReadOnlyAuditor = !canApproveAny && !canEndorseAny && !canRecordEcAny;
@@ -101,6 +105,8 @@ export default function ExpensesPendingApprovals({
   const [savingEvidence, setSavingEvidence] = useState(false);
 
   const [viewerAttachment, setViewerAttachment] = useState(null);
+  const [viewerEphemeralPdf, setViewerEphemeralPdf] = useState(null);
+  const [statementContext, setStatementContext] = useState(null);
 
   const portfolioMap = useMemo(() => {
     const m = new Map();
@@ -281,6 +287,20 @@ export default function ExpensesPendingApprovals({
       if (detail?.claim?.id === claim.id) {
         await openDetail(claim.id);
       }
+      if (
+        decision === 'approved' &&
+        canGenerateStatements &&
+        (updated.status === 'payable' || updated.status === 'approved')
+      ) {
+        setStatementContext({
+          title: `Download Bank Transfer Statement PDF — ${updated.claimNumber}`,
+          subtitle:
+            updated.status === 'payable'
+              ? `${updated.claimNumber} cleared all Constitutional Payability Gates and is ready for EFT disbursement.`
+              : `${updated.claimNumber} is initial-approved and awaiting remaining Payability Gate items (listed under Excluded Claims & Reasons on the PDF).`,
+          claimIds: [updated.id]
+        });
+      }
       return true;
     } catch (err) {
       const msg = err?.message || 'Could not record review decision.';
@@ -329,6 +349,19 @@ export default function ExpensesPendingApprovals({
       setSelectedIds((prev) => new Set([...prev].filter((id) => !succeededIds.has(id))));
       await loadQueue();
       onQueueChanged?.();
+      if (decision === 'approved' && canGenerateStatements && (res.succeeded || []).length > 0) {
+        const approvedBatchIds = res.succeeded
+          .filter((s) => s.status === 'payable' || s.status === 'approved')
+          .map((s) => s.claimId);
+        if (approvedBatchIds.length > 0) {
+          setStatementContext({
+            title: `Download Bank Transfer Statement PDF (${approvedBatchIds.length} Approved ${approvedBatchIds.length === 1 ? 'Claim' : 'Claims'})`,
+            subtitle:
+              'Immediate post-approval statement for your bulk Office-Bearer approval batch (includes payable EFT rows and any gated/acquittal exclusions).',
+            claimIds: approvedBatchIds
+          });
+        }
+      }
       return true;
     } catch (err) {
       setError(err?.message || 'Bulk review request failed.');
@@ -421,6 +454,22 @@ export default function ExpensesPendingApprovals({
       );
       await Promise.all([loadQueue(), openDetail(detail.claim.id)]);
       onQueueChanged?.();
+      if (
+        canGenerateStatements &&
+        (res.promotedToPayable ||
+          res.claim?.status === 'payable' ||
+          res.claim?.status === 'approved')
+      ) {
+        setStatementContext({
+          title: res.promotedToPayable
+            ? `Payability Gate Cleared — ${res.claim.claimNumber} Transfer Statement`
+            : `Constitutional Evidence Recorded — ${res.claim.claimNumber} Transfer Statement`,
+          subtitle: res.promotedToPayable
+            ? `${res.claim.claimNumber} is now Payable Ready. Download or preview the restricted Bank Transfer Statement PDF below.`
+            : `${res.claim.claimNumber} constitutional evidence updated. Review remaining gate status or download the current statement snapshot.`,
+          claimIds: [res.claim.id]
+        });
+      }
     } catch (err) {
       setDetailError(err?.message || 'Could not record constitutional evidence.');
     } finally {
@@ -448,6 +497,29 @@ export default function ExpensesPendingApprovals({
           <span className="expenses-badge is-uat">
             <Scale size={12} aria-hidden="true" /> Policy v{activePolicy?.policyVersion ?? 1}
           </span>
+          {canGenerateStatements && (
+            <button
+              type="button"
+              className="expenses-btn-sm"
+              disabled={loading || busyAction}
+              onClick={() =>
+                setStatementContext({
+                  title:
+                    selectedEntries.length > 0
+                      ? `Bank Transfer Statement PDF (${selectedEntries.length} Selected)`
+                      : 'Bank Transfer Statement PDF (Payable & Approved Queue)',
+                  subtitle:
+                    'Generate an unmasked A4 vector Bank Transfer Statement PDF showing verified payable EFT rows and Excluded Claims & Reasons.',
+                  claimIds:
+                    selectedEntries.length > 0 ? selectedEntries.map((e) => e.claim.id) : null,
+                  portfolioId: selectedEntries.length > 0 ? null : portfolioFilter || null,
+                  settlementMode: selectedEntries.length > 0 ? null : modeFilter || null
+                })
+              }
+            >
+              <Download size={14} aria-hidden="true" /> Bank Transfer Statement…
+            </button>
+          )}
           <button
             type="button"
             className="expenses-btn-sm"
@@ -1258,6 +1330,27 @@ export default function ExpensesPendingApprovals({
                         </div>
                       )}
 
+                    {canGenerateStatements &&
+                      ['approved', 'payable', 'partially_paid'].includes(detail.claim.status) && (
+                        <div>
+                          <button
+                            type="button"
+                            className="expenses-btn-sm"
+                            onClick={() =>
+                              setStatementContext({
+                                title: `Bank Transfer Statement PDF — ${detail.claim.claimNumber}`,
+                                subtitle:
+                                  'Generate a restricted vector Bank Transfer Statement PDF for this claim (or download the full payable queue).',
+                                claimIds: [detail.claim.id]
+                              })
+                            }
+                          >
+                            <Download size={14} aria-hidden="true" /> Download Bank Transfer
+                            Statement PDF…
+                          </button>
+                        </div>
+                      )}
+
                     {!isReadOnlyAuditor &&
                       [
                         'submitted',
@@ -1682,11 +1775,32 @@ export default function ExpensesPendingApprovals({
         </div>
       )}
 
+      {statementContext && (
+        <ExpensesTransferStatementModal
+          api={api}
+          getIdToken={getIdToken}
+          principal={principal}
+          context={statementContext}
+          onClose={() => setStatementContext(null)}
+          onPreviewPdf={(pdfItem) => setViewerEphemeralPdf(pdfItem)}
+          onOpenPayments={onOpenPayments}
+          onOpenPayeeVerification={onOpenPayeeVerification}
+        />
+      )}
+
       {viewerAttachment && (
         <ExpensesEvidenceViewer
           item={{ type: 'stored', attachment: viewerAttachment }}
           getIdToken={getIdToken}
           onClose={() => setViewerAttachment(null)}
+        />
+      )}
+
+      {viewerEphemeralPdf && (
+        <ExpensesEvidenceViewer
+          item={viewerEphemeralPdf}
+          getIdToken={getIdToken}
+          onClose={() => setViewerEphemeralPdf(null)}
         />
       )}
     </div>

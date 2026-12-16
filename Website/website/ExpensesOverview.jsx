@@ -3,6 +3,7 @@ import {
   Activity,
   Bell,
   CheckSquare,
+  CreditCard,
   PlusCircle,
   Receipt,
   RefreshCw,
@@ -54,6 +55,11 @@ export default function ExpensesOverview({ api, principal, portfolios = [], onNa
   const canSeeApprovals = Boolean(
     principal?.capabilities?.some((c) =>
       ['claims.review_portfolio', 'claims.approve', 'claims.read_all'].includes(c)
+    )
+  );
+  const canSeePayments = Boolean(
+    principal?.capabilities?.some((c) =>
+      ['payments.initiate', 'transfer_statements.generate_unmasked', 'claims.read_all'].includes(c)
     )
   );
   const canSeeSettings = Boolean(
@@ -212,6 +218,16 @@ export default function ExpensesOverview({ api, principal, portfolios = [], onNa
                   >
                     <CheckSquare size={15} aria-hidden="true" /> Open Pending Approvals
                     {summary.submittedCount > 0 ? ` (${summary.submittedCount})` : ''}
+                  </button>
+                )}
+                {canSeePayments && onNavigateTab && (
+                  <button
+                    type="button"
+                    className="expenses-btn-sm"
+                    onClick={() => onNavigateTab('payments')}
+                  >
+                    <CreditCard size={15} aria-hidden="true" /> Payments &amp; Transfer Statements
+                    {(summary.payableCount ?? 0) > 0 ? ` (${summary.payableCount} payable)` : ''}
                   </button>
                 )}
                 {canSubmit && onNavigateTab && (

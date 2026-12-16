@@ -113,8 +113,8 @@ export const WORKSPACE_TABS = Object.freeze([
   {
     id: 'payments',
     label: 'Payments',
-    liveInSlice: 'VS-10',
-    live: false,
+    liveInSlice: 'VS-9',
+    live: true,
     summary:
       'Restricted vector Bank Transfer Statement PDFs, payee verification gates, manual payment initiation, and multi-claim allocations.',
     requiredAnyCapabilities: [
@@ -192,6 +192,16 @@ export const CLAIM_READ_CAPABILITIES = Object.freeze([
 export function canReadOverviewClaims(principal) {
   const caps = principal?.capabilities || [];
   return CLAIM_READ_CAPABILITIES.some((cap) => caps.includes(cap));
+}
+
+export function canGenerateUnmaskedTransferStatement(principal) {
+  if (!principal) return false;
+  const roles = Array.isArray(principal.roles) ? principal.roles : [];
+  const caps = Array.isArray(principal.capabilities) ? principal.capabilities : [];
+  return (
+    roles.some((r) => OFFICE_BEARER_ROLES.includes(r)) &&
+    caps.includes('transfer_statements.generate_unmasked')
+  );
 }
 
 export function filterVisibleTabs(principal) {
@@ -364,6 +374,11 @@ export const ATTACHMENT_KIND_META = Object.freeze({
     label: 'Constitutional Evidence',
     short: 'EC Evidence',
     userSelectable: false
+  },
+  bank_transfer_statement: {
+    label: 'Restricted Bank Transfer Statement',
+    short: 'Transfer Statement',
+    userSelectable: false
   }
 });
 
@@ -514,7 +529,8 @@ export const ACTIVITY_ACTION_LABELS = Object.freeze({
   'payee.verified': 'Payee bank details verified',
   'payee.rejected': 'Payee bank details rejected',
   'access.updated': 'Expenses role updated',
-  'approvalPolicy.updated': 'Approval policy updated'
+  'approvalPolicy.updated': 'Approval policy updated',
+  'transferStatement.generated': 'Restricted Bank Transfer Statement PDF generated'
 });
 
 export function formatActivityActionLabel(action) {
