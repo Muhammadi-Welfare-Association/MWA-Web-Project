@@ -11,11 +11,15 @@ const test = require('node:test'),
   E = require('./membership-payment-evidence'),
   G = require('./membership-guest-payments'),
   Receipts = require('./membership-receipts'),
-  N = require('./membership-notifications');
+  N = require('./membership-notifications'),
+  Follow = require('./membership-fee-follow-up'),
+  Gmail = require('./enquiries-gmail');
+const MAIL = ['GMAIL_OAUTH_CLIENT_ID', 'GMAIL_OAUTH_CLIENT_SECRET', 'GMAIL_OAUTH_REFRESH_TOKEN'];
 const FLAGS = [
   'MWA_MEMBERSHIP_RENEWAL_PAYMENTS_ENABLED',
   'MWA_MEMBERSHIP_GUEST_PAYMENTS_ENABLED',
-  'MWA_MEMBERSHIP_RECEIPTS_ENABLED'
+  'MWA_MEMBERSHIP_RECEIPTS_ENABLED',
+  'MWA_MEMBERSHIP_FEE_FOLLOW_UP_ENABLED'
 ];
 test(
   'a membership fee can be paid without signing in, for the right member, once and at the recorded amount',
@@ -470,6 +474,171 @@ test(
       assert.deepEqual(await G.status(db, { token: statusToken(created.at(-2)) }, sdk, base()), {
         status: 'expired'
       });
+
+      // Officers see who still owes a fee. Only the Secretary may record calls or handle receipts.
+      const officer = async (office, modules = ['membership-admin']) => {
+          const uid = 'o-' + office,
+            email = office + '@officers.example.invalid';
+          await db.doc('users/' + uid).set({ role: 'admin', email });
+          await db.doc('adminAllowlist/' + email).set({ uid, modules, membershipOffice: office });
+          return {
+            uid,
+            token: {
+              uid,
+              email,
+              email_verified: true,
+              firebase: { sign_in_provider: 'google.com' }
+            }
+          };
+        },
+        secretary = await officer('secretary'),
+        president = await officer('president'),
+        plainAdmin = await officer('none'),
+        read = async (who = secretary, at = now) => {
+          const v = await Follow.list(db, who, { now: at });
+          return { ...v, of: (id) => v.items.find((i) => i.periodId === id) };
+        };
+      await assert.rejects(Follow.list(db, plainAdmin, { now }), { status: 403 });
+      const seen = await read(president),
+        quiet = await db
+          .collection('membershipPeriods')
+          .where('personId', '==', 'p-noemail')
+          .where('startDate', '==', '2027-07-01')
+          .get(),
+        quietId = quiet.docs[0].id;
+      assert.equal(seen.canUpdate, false);
+      assert.equal(seen.of(quietId).onPhoneList, true);
+      assert.equal(seen.of(quietId).emailState, 'no-email');
+      assert.equal(seen.of(quietId).mobile, '0491570157');
+      assert.equal(seen.of(quietId).callState, 'before-due');
+      assert.equal(seen.of(plain.periodId).onPhoneList, false);
+      assert.equal(seen.of(plain.periodId).mobile, null);
+      assert.equal(seen.of(plain.periodId).hasAccount, false);
+      assert.equal(seen.of(plain.periodId).lastReminder.state, 'sent');
+      assert.equal(seen.of(a.periodId), undefined);
+      const call = {
+        periodId: quietId,
+        requestId: 'call-one',
+        calledOn: '2027-04-02',
+        result: 'will-pay'
+      };
+      await assert.rejects(Follow.recordCall(db, president, call, { now }), { status: 403 });
+      await assert.rejects(
+        Follow.recordCall(db, secretary, { ...call, calledOn: '2027-04-03' }, { now }),
+        { status: 400 }
+      );
+      await assert.rejects(
+        Follow.recordCall(db, secretary, { ...call, result: 'card 4242' }, { now }),
+        { status: 400 }
+      );
+      await Promise.all([
+        Follow.recordCall(db, secretary, call, { now }),
+        Follow.recordCall(db, secretary, call, { now })
+      ]);
+      assert.equal((await db.collection('_membershipFeeCalls').get()).size, 1);
+      assert.equal((await read()).of(quietId).callState, 'done');
+      assert.equal(
+        (await read(secretary, Date.parse('2027-07-05T01:00:00Z'))).of(quietId).callState,
+        'grace'
+      );
+      await assert.rejects(
+        Follow.recordCall(
+          db,
+          secretary,
+          { ...call, periodId: a.periodId, requestId: 'x1' },
+          { now }
+        ),
+        { status: 409 }
+      );
+
+      // The receipt that could not go to a shared address waits for the Secretary.
+      const waiting = (await read()).receipts.find((x) => x.number === held.number);
+      assert.deepEqual(waiting.copies, [
+        { copy: 'member', state: 'not-sent', reason: 'shared-email' }
+      ]);
+      await assert.rejects(
+        Follow.receipt(db, president, { receiptId: waiting.receiptId, copy: 'member' }, { now }),
+        { status: 403 }
+      );
+      const { html } = await Follow.receipt(
+        db,
+        secretary,
+        { receiptId: waiting.receiptId, copy: 'member' },
+        { now }
+      );
+      assert.match(html, /Ali One/);
+      assert.doesNotMatch(html, /Khan|cid:/);
+      await Follow.receiptHandled(
+        db,
+        secretary,
+        { receiptId: waiting.receiptId, how: 'printed' },
+        { now }
+      );
+      assert.equal(
+        (await read()).receipts.some((x) => x.receiptId === waiting.receiptId),
+        false
+      );
+
+      // A returned reminder moves the member to the phone list until a later one gets through.
+      const realFetch = global.fetch,
+        mailEnv = Object.fromEntries(MAIL.map((k) => [k, process.env[k]]));
+      MAIL.forEach((k) => (process.env[k] = 'synthetic'));
+      let raw;
+      global.fetch = async (url, options = {}) => ({
+        ok: true,
+        status: 200,
+        json: async () => {
+          if (String(url).includes('oauth2')) return { access_token: 't', expires_in: 3600 };
+          if (String(url).includes('/send')) {
+            raw = Buffer.from(JSON.parse(options.body).raw, 'base64url').toString();
+            return { id: 'sent1' };
+          }
+          return {};
+        }
+      });
+      try {
+        await Gmail.sendServiceNotice(db, {
+          to: plain.email,
+          subject: 'Reminder',
+          body: 'Fee due',
+          key: 'bounce-test',
+          service: 'membership'
+        });
+      } finally {
+        global.fetch = realFetch;
+        MAIL.forEach((k) =>
+          mailEnv[k] === undefined ? delete process.env[k] : (process.env[k] = mailEnv[k])
+        );
+      }
+      const bounce = (values = {}) => {
+        const headers = {
+          From: 'Mail Delivery Subsystem <mailer-daemon@googlemail.com>',
+          Subject: 'Delivery Status Notification (Failure)',
+          'X-Failed-Recipients': plain.email,
+          'In-Reply-To': /Message-ID: (<[^>]+>)/.exec(raw)[1],
+          ...values
+        };
+        return Gmail.importMessage(db, {
+          id: 'b',
+          threadId: 'no-such-thread',
+          payload: { headers: Object.entries(headers).map(([n, value]) => ({ name: n, value })) }
+        });
+      };
+      for (const harmless of [
+        { From: 'stranger@example.com' },
+        { Subject: 'Delivery Status Notification (Delay)' },
+        { 'X-Failed-Recipients': 'someone.else@example.com' },
+        { 'In-Reply-To': '<made-up@example.com>' }
+      ])
+        await bounce(harmless);
+      assert.equal((await db.collection('_membershipEmailProblems').get()).size, 0);
+      assert.equal(await bounce(), true);
+      // Reminder clocks in this test run ahead of the real one that stamps the returned mail.
+      await Follow.problemRef(db, plain.email).set({ at: '2027-05-02T00:00:00.000Z' });
+      assert.equal((await read()).of(plain.periodId).emailState, 'undeliverable');
+      assert.equal((await read()).of(plain.periodId).onPhoneList, true);
+      await Follow.problemRef(db, plain.email).set({ at: '2027-04-20T00:00:00.000Z' });
+      assert.equal((await read()).of(plain.periodId).emailState, 'ok');
 
       const tidy = await G.cleanup(db, now + 3 * 86400000);
       assert.ok(tidy.removed > 0);

@@ -320,6 +320,13 @@ async function handle(
       );
     if (path === '/duplicates/recover' && req.method === 'POST')
       return res.json(await require('./community-merge').recover(db, actor, req.body || {}));
+    const followUp = {
+      'GET /fee-follow-up': (F) => F.list(db, actor),
+      'POST /fee-follow-up/call': (F) => F.recordCall(db, actor, req.body || {}),
+      'POST /fee-follow-up/receipt': (F) => F.receipt(db, actor, req.body || {}),
+      'POST /fee-follow-up/receipt-handled': (F) => F.receiptHandled(db, actor, req.body || {})
+    }[req.method + ' ' + path];
+    if (followUp) return res.json(await followUp(require('./membership-fee-follow-up')));
     if (path === '/people' && req.method === 'GET')
       return res.json(await Store.list(db, actor, req.query));
     if (path === '/memberships' && req.method === 'GET')

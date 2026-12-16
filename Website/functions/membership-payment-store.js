@@ -205,6 +205,13 @@ function activate(db, tx, c, allocationIds, actorUid, now = Date.now(), details 
     createdAt: timestamp,
     actorUid
   });
+  require('./membership-receipts').recordJoining(db, tx, c, {
+    decisionId,
+    periodId,
+    allocationIds,
+    details,
+    now
+  });
   tx.update(c.memberRef, {
     status: 'active',
     paymentState: 'verified',

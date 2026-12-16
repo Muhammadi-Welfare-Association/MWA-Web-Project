@@ -3,7 +3,8 @@ const Evidence = require('./membership-payment-evidence');
 const { randomUUID } = require('node:crypto'),
   M = require('./community-identity'),
   Payments = require('./membership-payment-store'),
-  Store = require('./community-store');
+  Store = require('./community-store'),
+  Fees = require('./membership-fees-model');
 const TAG = 'mwa-membership-v1',
   idOf = (x) => (typeof x === 'string' ? x : x?.id);
 function modeMatches(value, mode) {
@@ -328,13 +329,15 @@ async function fulfill(
         verifiedBy: 'stripe-server-verification',
         verifiedAt: timestamp
       });
+      c.receiptPayment = { mode, cardLast4: proof.cardLast4 || null };
       const result = Payments.activate(
         db,
         tx,
         c,
         [allocationId],
         'stripe-server-verification',
-        now
+        now,
+        [{ receivedDate: Fees.sydneyDate(proof.paidAt ? Date.parse(proof.paidAt) : now) }]
       );
       require('./membership-test-activation').mark(db, tx, testEvidence, c.memberRef.id);
       tx.update(checkoutRef, {

@@ -19,6 +19,7 @@ import {
   LifeBuoy,
   Megaphone,
   PencilLine,
+  Phone,
   Receipt,
   RotateCcw,
   Search,
@@ -46,6 +47,7 @@ import MembershipProfileCorrection from './MembershipProfileCorrection.jsx';
 import MembershipSourceReview from './MembershipSourceReview.jsx';
 import MembershipSourceInventory from './MembershipSourceInventory.jsx';
 import MembershipRespondentBridge from './MembershipRespondentBridge.jsx';
+import MembershipFeeFollowUp from './MembershipFeeFollowUp.jsx';
 import MembershipPayments from './MembershipPayments.jsx';
 import MembershipReinstatements from './MembershipReinstatements.jsx';
 import MembershipElection from './MembershipElection.jsx';
@@ -79,6 +81,11 @@ const blank = () => ({
   mobile: '',
   suburb: ''
 });
+// The server decides; this only hides the section from people who could not open it.
+export const canFollowUp = (session) =>
+  session.isAdmin &&
+  session.canAccess('membership-admin') &&
+  (session.isOwner === true || !!session.membershipOffice);
 export default function MembershipAdmin() {
   const session = useAuth(),
     community = session.isAdmin && session.canAccess('membership-community'),
@@ -88,6 +95,7 @@ export default function MembershipAdmin() {
     election = session.isAdmin && session.canAccess('membership-election'),
     drive = session.isAdmin && session.canAccess('membership-drive'),
     exporter = session.isAdmin && session.canAccess('membership-export');
+  const followUp = canFollowUp(session);
   const sourceKinds = [
     ...(session.canAccess('niaz') ? ['niaz-sponsor', 'niaz-eoi'] : []),
     ...(finance && session.canAccess('donations') ? ['sandbox-donation'] : []),
@@ -310,6 +318,7 @@ export default function MembershipAdmin() {
       items: [
         [finance, 'fees', 'Fees', Receipt],
         [finance, 'payments', 'Payments & activation', CreditCard],
+        [followUp, 'follow-up', 'Fee follow-up', Phone],
         [finance, 'benefits', 'Benefits', Gift]
       ]
     },
@@ -450,6 +459,9 @@ export default function MembershipAdmin() {
               request={api}
               canApprove={approval}
             />
+          )}
+          {tab === 'follow-up' && followUp && (
+            <MembershipFeeFollowUp key={session.user?.uid} request={api} />
           )}
           {tab === 'payments' && finance && (
             <MembershipPayments key={session.user?.uid} request={api} />

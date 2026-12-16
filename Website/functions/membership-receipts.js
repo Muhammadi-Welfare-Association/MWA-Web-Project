@@ -4,6 +4,7 @@
 const { FieldValue } = require('firebase-admin/firestore'),
   { randomUUID } = require('node:crypto'),
   M = require('./community-identity'),
+  Fee = require('./membership-fees-model'),
   { escapeHtml } = require('./enquiries-core');
 const enabled = () => process.env.MWA_MEMBERSHIP_RECEIPTS_ENABLED === 'true',
   ref = (db, id) => db.doc('_membershipReceipts/' + id),
@@ -42,41 +43,120 @@ const longDate = (date) =>
     year: 'numeric',
     timeZone: 'UTC'
   }).format(new Date(date + 'T00:00:00Z'));
-/** Called inside the settlement transaction, after its reads: writes only. */
-function record(db, tx, c, { decisionId, allocationIds, now }) {
-  if (!enabled() || !allocationIds.length) return;
-  const { before, proposed, incoming } = c.dailyLedger,
-    amountCents = incoming.reduce((n, r) => n + r.amountCents, 0);
-  if (!(amountCents > 0)) return;
-  const payment = c.receiptPayment || {},
-    lateFeeCents = proposed.lateFeePaidCents - before.lateFeePaidCents;
-  tx.create(ref(db, decisionId), {
-    decisionId,
-    allocationIds,
-    periodId: c.period.periodId,
-    membershipId: c.member.id,
-    personId: c.member.personId,
-    period: { startDate: c.period.startDate, endDate: c.period.endDate },
-    amountCents,
-    lateFeeCents,
-    fullyPaid: proposed.fullyPaid,
+/**
+ * Called inside the settlement transaction, after its reads: writes only. `items` is how the total
+ * is made up; it is printed on the member's copy only, and only when there is more than one.
+ */
+function create(db, tx, value, now) {
+  if (!enabled() || !value.allocationIds.length || !(value.amountCents > 0)) return;
+  const { payment, ...rest } = value;
+  tx.create(ref(db, value.decisionId), {
+    ...rest,
+    items: value.items.filter((item) => item.cents > 0),
+    period: { startDate: value.period.startDate, endDate: value.period.endDate },
     currency: 'AUD',
-    paidOn: incoming
-      .map((r) => r.receivedDate)
-      .sort()
-      .at(-1),
-    payer: payment.payer || null,
-    cardLast4: payment.cardLast4 || null,
-    test:
-      payment.mode === 'test' ||
-      !!c.period.syntheticTestBilling ||
-      !!c.member.syntheticTestActivation,
+    payer: payment?.payer || null,
+    cardLast4: payment?.cardLast4 || null,
+    test: payment?.mode === 'test' || !!value.test,
     state: 'pending',
     copies: {},
     attempts: 0,
     nextAttempt: now,
     createdAt: iso(now)
   });
+}
+const sum = (rows) => rows.reduce((n, r) => n + r.amountCents, 0),
+  lastDate = (rows, now) =>
+    rows
+      .map((r) => r.receivedDate)
+      .filter(Boolean)
+      .sort()
+      .at(-1) || Fee.sydneyDate(now);
+function recordRenewal(db, tx, c, { decisionId, allocationIds, now }) {
+  const { before, proposed, incoming } = c.dailyLedger,
+    amountCents = sum(incoming),
+    lateFeeCents = proposed.lateFeePaidCents - before.lateFeePaidCents;
+  create(
+    db,
+    tx,
+    {
+      kind: 'renewal',
+      decisionId,
+      allocationIds,
+      periodId: c.period.periodId,
+      membershipId: c.member.id,
+      personId: c.member.personId,
+      period: c.period,
+      amountCents,
+      items: [
+        { label: 'Annual membership fee', cents: amountCents - lateFeeCents },
+        { label: 'Late fee', cents: lateFeeCents }
+      ],
+      fullyPaid: proposed.fullyPaid,
+      paidOn: lastDate(incoming, now),
+      payment: c.receiptPayment,
+      test: !!c.period.syntheticTestBilling || !!c.member.syntheticTestActivation
+    },
+    now
+  );
+}
+function recordJoining(db, tx, c, { decisionId, periodId, allocationIds, details, now }) {
+  create(
+    db,
+    tx,
+    {
+      kind: 'joining',
+      decisionId,
+      allocationIds,
+      periodId,
+      membershipId: c.memberRef.id,
+      personId: c.app.applicantPersonId,
+      period: c.snapshot.period,
+      amountCents: c.snapshot.totalCents,
+      items: [
+        { label: 'Annual membership fee', cents: c.snapshot.annualFeeCents },
+        { label: 'Joining fee', cents: c.snapshot.joiningFeeCents }
+      ],
+      fullyPaid: true,
+      paidOn: lastDate(details, now),
+      payment: c.receiptPayment,
+      test: !!c.member.syntheticTestActivation
+    },
+    now
+  );
+}
+function recordReturn(db, tx, c, { allocationIds, details, now }) {
+  const s = c.statement,
+    owing = (line) => line.expectedCents - line.verifiedPaidCents,
+    current = s.lines.filter((l) => l.periodId === s.currentPeriodId),
+    total = (lines) => lines.reduce((n, l) => n + owing(l), 0);
+  create(
+    db,
+    tx,
+    {
+      kind: 'return',
+      decisionId: c.app.statementId,
+      allocationIds,
+      periodId: s.currentPeriodId,
+      membershipId: c.memberRef.id,
+      personId: c.member.personId,
+      period: s.period,
+      amountCents: s.totalCents,
+      items: [
+        {
+          label: 'Earlier membership fees',
+          cents: total(s.lines.filter((l) => l.periodId !== s.currentPeriodId))
+        },
+        { label: 'Annual membership fee', cents: total(current) },
+        { label: 'Late fee', cents: s.lateFeeCents - s.waivedLateFeeCents }
+      ],
+      fullyPaid: true,
+      paidOn: lastDate(details || [], now),
+      payment: c.receiptPayment,
+      test: !!c.member.syntheticTestActivation
+    },
+    now
+  );
 }
 function details(receipt, person, member, methods, copy) {
   const p = person.profile || {},
@@ -96,7 +176,14 @@ function details(receipt, person, member, methods, copy) {
     label: toPayer ? 'Payer’s copy' : 'Member’s copy',
     greeting: toPayer
       ? `Dear ${nameOnly(receipt.payer.name).split(' ')[0] || 'friend'}, thank you for paying this membership fee.`
-      : `Dear ${nameOnly(p.preferredName || p.firstName) || 'member'}, your annual membership fee ${receipt.fullyPaid ? 'has been paid' : 'payment has been received'}.`,
+      : `Dear ${nameOnly(p.preferredName || p.firstName) || 'member'}, ${
+          receipt.kind === 'joining'
+            ? 'welcome. Your membership fee has been paid'
+            : receipt.kind === 'return'
+              ? 'we have received the fees for your return to membership. An office-bearer will now review your return'
+              : 'your annual membership fee ' +
+                (receipt.fullyPaid ? 'has been paid' : 'payment has been received')
+        }.`,
     rows: [
       ['Receipt number', receipt.number],
       ['Date paid', longDate(receipt.paidOn)],
@@ -119,20 +206,17 @@ function details(receipt, person, member, methods, copy) {
         : []),
       ['Payment method', method],
       // How the total is made up is the member's business, not the payer's.
-      ...(!toPayer && receipt.lateFeeCents > 0
-        ? [
-            ['Annual membership fee', money(receipt.amountCents - receipt.lateFeeCents)],
-            ['Late fee', money(receipt.lateFeeCents)]
-          ]
+      ...(!toPayer && receipt.items.length > 1
+        ? receipt.items.map((item) => [item.label, money(item.cents)])
         : [])
     ],
     totalNote: toPayer
       ? 'Membership fee'
       : !receipt.fullyPaid
         ? 'Part payment'
-        : receipt.lateFeeCents > 0
-          ? 'Membership fee and late fee'
-          : 'Annual membership fee',
+        : receipt.items.length > 1
+          ? 'Total of the fees above'
+          : receipt.items[0]?.label || 'Membership fee',
     total: money(receipt.amountCents),
     note: toPayer
       ? 'For privacy, only part of the member’s name and number is shown. Paying a fee does not give access to the member’s record.'
@@ -255,6 +339,7 @@ async function deliver(
           body: renderText(view),
           html: renderHtml(view),
           key: `membership-receipt:${id}:${key}`,
+          receipt: { id, copy: key },
           service: 'membership'
         });
         copies[key] = { state: 'sent', at: iso(now), gmailId: sent?.gmailId || null };
@@ -271,6 +356,7 @@ async function deliver(
     tx.update(ref(db, id), {
       copies,
       lease: FieldValue.delete(),
+      needsOfficer: Object.values(copies).some((c) => ['not-sent', 'attention'].includes(c.state)),
       state: failed
         ? 'retry'
         : Object.values(copies).some((c) => c.state === 'attention')
@@ -280,6 +366,32 @@ async function deliver(
     });
   });
   return { number: r.number, copies };
+}
+/** The same receipt as a web page, for the Secretary to print for someone who cannot be emailed. */
+async function printable(db, id, copy) {
+  const r = (await ref(db, id).get()).data();
+  if (!r?.number || !r.copies?.[copy]) M.fail(404, 'This receipt copy is not available.');
+  const [person, member, ...allocations] = await Promise.all(
+    [
+      'communityPeople/' + r.personId,
+      'memberships/' + r.membershipId,
+      ...r.allocationIds.map((a) => '_membershipPaymentAllocations/' + a)
+    ].map(async (path) => (await db.doc(path).get()).data())
+  );
+  if (!person || person.mergedInto || member?.personId !== r.personId)
+    M.fail(409, 'Review this member’s identity before giving out the receipt.');
+  const logo = require('node:fs').readFileSync(
+    require('node:path').join(__dirname, 'assets/mwa-logo.png')
+  );
+  return renderHtml(
+    details(
+      r,
+      person,
+      member,
+      allocations.map((a) => a?.method),
+      copy
+    )
+  ).replace('cid:mwa-logo', 'data:image/png;base64,' + logo.toString('base64'));
 }
 async function run(db, options = {}) {
   if (!enabled()) return { disabled: true };
@@ -295,7 +407,10 @@ async function run(db, options = {}) {
 }
 module.exports = {
   enabled,
-  record,
+  recordRenewal,
+  recordJoining,
+  recordReturn,
+  printable,
   deliver,
   run,
   memberEmail,

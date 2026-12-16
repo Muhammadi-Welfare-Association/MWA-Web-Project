@@ -119,3 +119,12 @@
 .membership-application-answers{display:grid;grid-template-columns:repeat(auto-fit,minmax(min(100%,16em),1fr));gap:1em;margin:1em 0 0}
 .membership-application-answers dt{font-weight:700}
 .membership-application-answers dd{margin:.25em 0 0;overflow-wrap:anywhere;white-space:pre-line}
+.membership-follow-up article{border:1px solid var(--line);border-radius:12px;padding:12px 16px;margin:12px 0;background:var(--surface)}
+.membership-follow-up article h4{margin:0 0 6px}
+.membership-follow-up article .membership-badge{margin-inline-start:0}
+.membership-follow-up-form{display:flex;flex-wrap:wrap;gap:12px;align-items:flex-end;margin:10px 0 0}
+.membership-follow-up-form label{flex:0 1 240px;min-width:0}
+.membership-follow-up-filter{display:block;margin:8px 0 12px}
+.membership-follow-up-filter input{width:auto}
+.membership-follow-up td small{display:block}
+.membership-follow-up a[href^="tel:"]{color:var(--primary);text-decoration:underline;font-weight:600}

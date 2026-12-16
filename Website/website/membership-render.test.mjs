@@ -130,3 +130,28 @@ test('export-only grants expose the export form without directory or finance con
   assert.doesNotMatch(html, /Save person|Membership fees|Save approved benefits/);
   delete globalThis.__membershipSession;
 });
+
+test('fee follow-up appears only for register access held with an office, or the owner', () => {
+  for (const [session, shown] of [
+    [{ membershipOffice: 'secretary' }, true],
+    [{ membershipOffice: 'treasurer' }, true],
+    [{ isOwner: true }, true],
+    [{}, false]
+  ]) {
+    globalThis.__membershipSession = {
+      isAdmin: true,
+      canAccess: (id) => ['membership-admin', 'membership-finance'].includes(id),
+      ...session
+    };
+    const html = renderToStaticMarkup(React.createElement(module.exports.default));
+    assert.equal(html.includes('Finance</button>'), true);
+    assert.equal(module.exports.canFollowUp(globalThis.__membershipSession), shown);
+  }
+  globalThis.__membershipSession = {
+    isAdmin: true,
+    membershipOffice: 'secretary',
+    canAccess: (id) => id === 'membership-finance'
+  };
+  assert.equal(module.exports.canFollowUp(globalThis.__membershipSession), false);
+  delete globalThis.__membershipSession;
+});
