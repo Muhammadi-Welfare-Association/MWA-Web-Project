@@ -126,7 +126,10 @@ async function fulfill(
           replayed: true
         };
       const c = await R.paymentContext(db, tx, key, { now });
-      if (c.app.applicantUid !== checkout.uid || E.hash(c.snapshot) !== checkout.feeHash)
+      if (
+        (c.app.applicantUid && c.app.applicantUid !== checkout.uid) ||
+        E.hash(c.snapshot) !== checkout.feeHash
+      )
         M.fail(409, 'The dues statement changed.');
       const referenceId = E.hash(['stripe', mode, proof.reference]),
         sourceRef = db.doc('_membershipPaymentReferences/' + referenceId),
@@ -165,7 +168,11 @@ async function fulfill(
         verifiedBy: 'stripe-server-verification',
         verifiedAt: new Date(now).toISOString()
       });
-      c.receiptPayment = { mode, cardLast4: proof.cardLast4 || null };
+      c.receiptPayment = {
+        mode,
+        payer: checkout.payer || null,
+        cardLast4: proof.cardLast4 || null
+      };
       const result = R.settle(db, tx, c, [allocationId], 'stripe-server-verification', now, [
         { allocationId, amountCents: proof.totalCents, receivedDate }
       ]);
@@ -224,6 +231,7 @@ async function ensure(db, stripe, checkout) {
       mode: 'payment',
       allowed_payment_method_types: ['card'],
       client_reference_id: checkout.applicationId,
+      ...(checkout.payer ? { customer_email: checkout.payer.email } : {}),
       metadata,
       payment_intent_data: { metadata },
       line_items,
@@ -268,24 +276,30 @@ async function checkout(db, who, stripe, options = {}) {
   if (own.app.state === 'awaiting_payment')
     await db.runTransaction((tx) => R.paymentContext(db, tx, key, { now }));
   if (previous && !['expired-unpaid', 'closed-unpaid'].includes(previous.status)) {
-    const session = await ensure(db, stripe, previous),
-      result = await fulfill(db, key, session, previous, {
-        mode,
-        allowTestActivation,
-        prelaunchTestActivation,
-        now
-      });
+    let session = await ensure(db, stripe, previous);
+    // Never hand the member a page opened by someone else paying for them.
+    const others = !!previous.payer;
+    if (others && session.status === 'open') session = await provider().closeOther(stripe, session);
+    const result = await fulfill(db, key, session, previous, {
+      mode,
+      allowTestActivation,
+      prelaunchTestActivation,
+      now
+    });
     if (
       result.paymentVerified ||
       result.status === 'payment-review-required' ||
-      session.status !== 'open'
+      (session.status !== 'open' && !(others && result.status === 'expired-unpaid'))
     )
       return result;
-    return { status: 'checkout-ready', url: provider().checkoutUrl(session.url) };
+    if (others && session.status === 'open')
+      M.fail(409, 'Another payment for this fee is open. Try again in a few minutes.');
+    if (!others) return { status: 'checkout-ready', url: provider().checkoutUrl(session.url) };
   }
   const attempt = await db.runTransaction(async (tx) => {
     const c = await R.paymentContext(db, tx, key, { now });
-    if (c.app.applicantUid !== who.uid) M.fail(403, 'Use your own account.');
+    if (c.app.applicantUid ? c.app.applicantUid !== who.uid : c.uid !== who.uid)
+      M.fail(403, 'Use your own account.');
     const old = (await tx.get(ref)).data();
     if (old && !['expired-unpaid', 'closed-unpaid'].includes(old.status)) return old;
     const limitRef = db.doc('_membershipPaymentState/checkout-limit-' + who.uid),

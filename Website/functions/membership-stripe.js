@@ -558,7 +558,7 @@ async function checkout(
   }
   const attempt = await db.runTransaction(async (tx) => {
     const c = await Payments.context(db, tx, own.applicationId, { now });
-    if (guest ? c.target !== 'renewal' : c.app.applicantUid !== who.uid)
+    if (guest ? !['renewal', 'reinstatement'].includes(c.target) : c.app.applicantUid !== who.uid)
       M.fail(403, 'Use your own application.');
     const old = await tx.get(ref);
     if (old.exists && !['closed-unpaid', 'expired-unpaid'].includes(old.data().status)) {
@@ -579,6 +579,13 @@ async function checkout(
       M.fail(429, 'Please contact MWA before starting more checkout sessions.');
     const v = {
       ...(c.target === 'renewal' ? { target: 'renewal', periodId: c.period.periodId } : {}),
+      // Someone paying for a return sees the total only, not how it is made up.
+      ...(c.target === 'reinstatement'
+        ? {
+            target: 'reinstatement',
+            lines: [{ label: 'MWA membership fee', amountCents: c.snapshot.totalCents }]
+          }
+        : {}),
       applicationId: own.applicationId,
       uid: guest ? c.app.applicantUid : who.uid,
       ...(guest ? { payer, payerKind: 'guest', statusToken: guest.statusToken } : {}),
@@ -689,6 +696,7 @@ async function closeUnpaid(db, actor, stripe, applicationId, options = {}) {
   return { status: 'closed-unpaid' };
 }
 module.exports = {
+  closeOther,
   TAG,
   verifySession,
   checkoutUrl,

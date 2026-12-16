@@ -121,7 +121,8 @@ async function list(db, actor, { now = Date.now() } = {}) {
     ]);
   if (bills.size > MAX)
     M.fail(422, 'There are too many unpaid fees to list at once. No partial list was shown.');
-  const items = [],
+  const returns = await require('./membership-reinstatement').inProgress(db),
+    items = [],
     docs = bills.docs.filter(
       (d) => M.validId(d.data().personId) && M.validId(d.data().membershipId)
     );
@@ -159,7 +160,9 @@ async function list(db, actor, { now = Date.now() } = {}) {
     canUpdate: office === 'secretary',
     today: Fee.sydneyDate(now),
     items,
-    receipts: unsent
+    receipts: unsent,
+    returns: returns.sort((a, b) => a.name.localeCompare(b.name)),
+    returnsEnabled: process.env.MWA_MEMBERSHIP_REINSTATEMENT_ENABLED === 'true'
   };
 }
 async function recordCall(db, actor, input, { now = Date.now() } = {}) {
@@ -248,7 +251,15 @@ async function receiptHandled(db, actor, input, { now = Date.now() } = {}) {
     return { handled: true, replayed: false };
   });
 }
+const returns = () => {
+  if (!enabled()) M.fail(503, 'Membership fee follow-up is not enabled.');
+  return require('./membership-reinstatement');
+};
+const findReturn = async (...args) => returns().findForReturn(...args),
+  startReturn = async (...args) => returns().submitAssisted(...args);
 module.exports = {
+  findReturn,
+  startReturn,
   enabled,
   stage,
   callState,

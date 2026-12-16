@@ -37,6 +37,21 @@ const RESULTS = {
     printed: 'Printed and given or posted',
     phoned: 'Told by phone',
     checked: 'Checked: it was delivered'
+  },
+  HOW = { 'in-person': 'In person', phone: 'By phone', writing: 'In writing' },
+  RETURN_STATE = {
+    awaiting_dues_assessment: 'Waiting for the Treasurer to confirm the amount',
+    awaiting_payment: 'Waiting for payment',
+    awaiting_office_approval: 'Paid. Waiting for final approval'
+  },
+  LINK = {
+    pending: 'The payment link has not been emailed yet.',
+    sending: 'The payment link is being emailed.',
+    retry: 'The payment link email will be tried again.',
+    sent: 'The payment link was emailed.',
+    undeliverable: 'The payment link email could not be delivered. Please phone them.',
+    attention: 'Not certain the payment link was emailed. Check the sent mail, then phone them.',
+    'not-sent': 'No payment link was emailed. Please phone them about paying another way.'
   };
 function print(html) {
   const frame = document.createElement('iframe');
@@ -90,6 +105,119 @@ function CallForm({ item, today, busy, onSave, onCancel }) {
         </button>
       </div>
     </form>
+  );
+}
+function ReturnForm({ request, today, onSaved, onCancel }) {
+  const [member, setMember] = useState(null),
+    [error, setError] = useState(''),
+    [busy, setBusy] = useState(false),
+    heading = useRef(null);
+  useEffect(() => {
+    if (member) heading.current?.focus();
+  }, [member]);
+  async function send(event, work) {
+    event.preventDefault();
+    const form = new FormData(event.currentTarget);
+    setBusy(true);
+    setError('');
+    try {
+      await work(form);
+    } catch (e) {
+      setError(e.message);
+    } finally {
+      setBusy(false);
+    }
+  }
+  const cancel = (
+    <button type="button" disabled={busy} onClick={onCancel}>
+      Cancel
+    </button>
+  );
+  return (
+    <article>
+      {error && <p role="alert">{error}</p>}
+      {!member ? (
+        <form
+          className="membership-follow-up-form"
+          onSubmit={(e) =>
+            send(e, async (form) =>
+              setMember(
+                await request('/fee-follow-up/return-find', {
+                  membershipNumber: form.get('membershipNumber')
+                })
+              )
+            )
+          }
+        >
+          <label>
+            Membership number
+            <input name="membershipNumber" required maxLength={60} autoComplete="off" />
+          </label>
+          <div className="membership-actions">
+            <button disabled={busy}>Find member</button>
+            {cancel}
+          </div>
+        </form>
+      ) : (
+        <form
+          onSubmit={(e) =>
+            send(e, async (form) => {
+              await request('/fee-follow-up/return-start', {
+                membershipId: member.membershipId,
+                explanation: form.get('explanation'),
+                how: form.get('how'),
+                receivedOn: form.get('receivedOn'),
+                identityConfirmed: form.get('identity') === 'on'
+              });
+              onSaved();
+            })
+          }
+        >
+          <h4 ref={heading} tabIndex={-1}>
+            {member.name} · {member.membershipNumber}
+          </h4>
+          <p>Membership ended {day(member.endedOn)}. This member has no My MWA account.</p>
+          <label>
+            Why the membership lapsed and why they want to return, in the member’s words
+            <textarea name="explanation" required maxLength={2400} />
+          </label>
+          <div className="membership-follow-up-form">
+            <label>
+              How it was given
+              <select name="how" required defaultValue="">
+                <option value="">Choose one</option>
+                {Object.entries(HOW).map(([id, label]) => (
+                  <option key={id} value={id}>
+                    {label}
+                  </option>
+                ))}
+              </select>
+            </label>
+            <label>
+              Date given
+              <input
+                type="date"
+                name="receivedOn"
+                required
+                min={member.endedOn}
+                max={today}
+                defaultValue={today}
+              />
+            </label>
+          </div>
+          <label>
+            <span>
+              <input type="checkbox" name="identity" required /> I confirmed that this person is the
+              member.
+            </span>
+          </label>
+          <div className="membership-actions">
+            <button disabled={busy}>Start return</button>
+            {cancel}
+          </div>
+        </form>
+      )}
+    </article>
   );
 }
 function Receipt({ item, canUpdate, busy, onPrint, onHandled }) {
@@ -259,6 +387,52 @@ export default function MembershipFeeFollowUp({ request }) {
                     Record a call
                   </button>
                 ))}
+            </article>
+          ))}
+          <h3>Returning members ({data.returns.length})</h3>
+          <p>
+            For a member whose membership ended over unpaid fees and who has no My MWA account. The
+            Treasurer confirms the amount, the member pays, then an office-bearer gives final
+            approval under Reinstatements.
+          </p>
+          {data.canUpdate &&
+            (!data.returnsEnabled ? (
+              <p>Returns are not switched on yet.</p>
+            ) : open === 'return' ? (
+              <ReturnForm
+                request={request}
+                today={data.today}
+                onCancel={() => setOpen('')}
+                onSaved={() => act(async () => {}, 'Return started.')}
+              />
+            ) : (
+              <button type="button" disabled={busy} onClick={() => setOpen('return')}>
+                Start a return
+              </button>
+            ))}
+          {!data.returns.length && <p>No returns in progress.</p>}
+          {data.returns.map((r) => (
+            <article key={r.requestId}>
+              <h4>
+                {r.name} · {r.membershipNumber}
+              </h4>
+              <p>
+                <span className="membership-badge">{RETURN_STATE[r.state]}</span>{' '}
+                {r.totalCents !== null && money(r.totalCents) + '. '}
+                {r.assisted
+                  ? `Explanation given ${HOW[r.assisted.how].toLowerCase()} on ${day(r.assisted.receivedOn)}.`
+                  : 'Requested in My MWA.'}
+              </p>
+              {r.link && <p>{LINK[r.link.state]}</p>}
+              {r.mobile !== null && (
+                <p>
+                  {r.mobile ? (
+                    <a href={'tel:' + r.mobile.replace(/[^\d+]/g, '')}>{r.mobile}</a>
+                  ) : (
+                    'No phone number on record'
+                  )}
+                </p>
+              )}
             </article>
           ))}
           <h3>Receipts not emailed ({data.receipts.length})</h3>
