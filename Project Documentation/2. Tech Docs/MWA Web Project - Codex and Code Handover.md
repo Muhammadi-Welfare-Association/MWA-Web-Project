@@ -490,6 +490,13 @@
   - **Closes** the gap noted in part 4: the reminder email's bank transfer wording is now true. The CBA statement import (D22) is still not built.
   - **Checks:** root `npm test` 0 fail (scripts 21, Website 157, Calendar 100, Website functions 411, Calendar functions 208 passed; emulator-only skipped there); Website emulator suite and account suite 0 fail; lint 0 errors; syntax, format and build pass. Not tested: the changed forms in a browser, the hosted site.
   - **Next:** #204 part 1, reclaiming an existing membership, then part 2, invitations.
+- **16 Dec — #204 part 1 built on `feature/204-reclaim-membership` (on top of `feature/220-bank-transfer`, PR #226): existing members reclaim their membership. Not merged, not deployed, switched off.**
+  - **Sign-up change (amends #198):** someone whose verified contact is on an unclaimed member record, and whose name matches exactly one such record, is no longer stopped at sign-up (`recognised` in `community-identity-link.js`, used by `my-mwa-store.js` and `community-contact-change.js`). Other known contacts still go to the Secretary.
+  - **Instant reclaim:** `reclaimable` and `reclaim`, route `/membership-reclaim`, screen `MembershipReclaim`. Needs verified email, verified mobile and name all matching one record, with neither contact shared. Not offered once the Secretary has decided a claim.
+  - **Secretary (amends #210):** may link after a phone or email check using a recorded contact that is neither shared nor claimed. A contact still listed on an unclaimed family record no longer blocks the link; one belonging to another account does.
+  - **Gates:** the existing `MWA_COMMUNITY_MEMBERSHIP_CLAIM_ENABLED` and `VITE_MWA_MEMBERSHIP_CLAIM_ENABLED`, default off.
+  - **Checks:** root `npm test` 0 fail (scripts 21, Website 158, Calendar 100, Website functions 411, Calendar functions 208 passed; emulator-only skipped there); Website emulator suite 95 and account suite 64 passed; lint 0 errors; syntax, format and build pass. Browser check at 375px with made-up data: reclaim, decline, and the bank transfer option from PR #226. Not tested: real sign-up on the hosted site.
+  - **Next:** #204 part 2, invitations: list check, pilot of about 10, confirmed sends, reminders at 2 and 4 weeks, phone list. No real member import or email without separate approval.
 
 ### Audit publication and main-history reconciliation — 14 December 2026
 

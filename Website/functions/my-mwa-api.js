@@ -208,6 +208,8 @@ async function handle(
       );
     if (path === '/membership-claim' && req.method === 'POST')
       return res.json(await require('./community-identity-link').claim(db, who, req.body || {}));
+    if (path === '/membership-reclaim' && req.method === 'POST')
+      return res.json(await require('./community-identity-link').reclaim(db, who, req.body || {}));
     if (path === '/credential-ready' && req.method === 'POST')
       return res.json(await Store.credentialReady(db, who));
     if (path === '/referrer-search' && req.method === 'POST')

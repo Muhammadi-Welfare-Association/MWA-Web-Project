@@ -75,6 +75,18 @@ test('the seven-day notice and claim status use plain messages', () => {
   assert.match(claim('rejected'), /apply for membership.*<form/s);
 });
 
+test('a matched membership shows only a partly hidden name and number before it is connected', () => {
+  const html = render(Security.MembershipReclaim, {
+    data: { name: 'Ali H.', number: 'ending 123' },
+    onDone() {},
+    onDecline() {}
+  });
+  assert.match(html, /Ali H\..*membership number ending 123/s);
+  assert.match(html, /nothing to pay/);
+  assert.match(html, /disabled=""[^>]*>Connect my membership/);
+  assert.match(html, /This is not mine/);
+});
+
 test('each officer sees only their own step of a contact approval', () => {
   const row = (extra) => ({
       id: 'synthetic',

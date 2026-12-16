@@ -86,7 +86,7 @@ async function read(db, reader, reviewId, personId) {
   if (r.personId) ids.add(r.personId);
   if (r.type) {
     // The recorded contacts may all be out of date, so the Secretary can also choose by number
-    // or from the directory. The face-to-face check, not a matching contact, is the evidence.
+    // or from the directory. The Secretary's identity check, not a matching contact, is the evidence.
     if (r.claimedNumber)
       for (const m of (
         await reader.get(
@@ -227,8 +227,6 @@ async function resolve(db, actor, input, auth) {
       if (['link', 'await-contact-change'].includes(input.action)) {
         if (!Link.enabled()) M.fail(503, 'Linking a member record is not available yet.');
         await require('./membership-secretary').authority(db, actor, tx);
-        if (proof.method !== 'in-person')
-          M.fail(400, 'Identify this person face to face before linking a member record.');
         if (r.uid === actor.uid) M.fail(403, 'Another officer must review your own request.');
         move = await (input.action === 'link' ? Link.plan : Link.context)(
           db,

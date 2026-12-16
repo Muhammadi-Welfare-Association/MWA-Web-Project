@@ -41,7 +41,12 @@ import MembershipRenewal from './MembershipRenewal.jsx';
 import MembershipRenewalPayment from './MembershipRenewalPayment.jsx';
 import MyMwaSignIn from './MyMwaSignIn.jsx';
 import CommunityContacts, { VerifyEmail, VerifyMobile } from './CommunityContacts.jsx';
-import { ChangeContact, ContactNotice, MembershipClaim } from './ContactSecurity.jsx';
+import {
+  ChangeContact,
+  ContactNotice,
+  MembershipClaim,
+  MembershipReclaim
+} from './ContactSecurity.jsx';
 import {
   communityIdentity,
   maskMobile,
@@ -200,7 +205,8 @@ function MyMwaAccount() {
     [error, setError] = useState(''),
     [notice, setNotice] = useState(''),
     [refresh, setRefresh] = useState(0),
-    [view, setView] = useState('membership');
+    [view, setView] = useState('membership'),
+    [notMine, setNotMine] = useState(false);
   const epoch = useRef(0),
     controller = useRef(null),
     credentialRetry = useRef(null);
@@ -230,6 +236,7 @@ function MyMwaAccount() {
           setPassword('');
           setPasswordAgain('');
           setCredentialConfirmed(false);
+          setNotMine(false);
           setBusy(false);
           setError('');
           setNotice(nextNotice.current);
@@ -411,6 +418,7 @@ function MyMwaAccount() {
     });
   }
   const active = data?.accountStatus === 'active',
+    reclaim = membershipClaimAvailable && !notMine ? data?.reclaim : null,
     historyEnabled = import.meta.env?.VITE_MWA_OWN_HISTORY_ENABLED === 'true',
     activityEnabled = import.meta.env?.VITE_MWA_OWN_ACTIVITY_ENABLED === 'true',
     emailEnabled = import.meta.env?.VITE_MWA_EMAIL_CONTACT_ENABLED === 'true';
@@ -738,17 +746,28 @@ function MyMwaAccount() {
                     data.financialStatus === 'paid-current-period' && (
                       <MembershipCard key={user.uid} uid={user.uid} />
                     )}
-                  <MembershipStatus
-                    data={data}
-                    uid={user.uid}
-                    onSubmitted={() => setRefresh((n) => n + 1)}
-                  />
-                  {membershipClaimAvailable && !data.canReadMemberDetails && !data.application && (
-                    <MembershipClaim
-                      request={data.identityRequest}
+                  {reclaim ? (
+                    <MembershipReclaim
+                      data={reclaim}
                       onDone={() => setRefresh((n) => n + 1)}
+                      onDecline={() => setNotMine(true)}
+                    />
+                  ) : (
+                    <MembershipStatus
+                      data={data.reclaim ? { ...data, action: 'apply' } : data}
+                      uid={user.uid}
+                      onSubmitted={() => setRefresh((n) => n + 1)}
                     />
                   )}
+                  {membershipClaimAvailable &&
+                    !reclaim &&
+                    !data.canReadMemberDetails &&
+                    !data.application && (
+                      <MembershipClaim
+                        request={data.identityRequest}
+                        onDone={() => setRefresh((n) => n + 1)}
+                      />
+                    )}
                 </>
               )}
               {active && view === 'email' && contactChangeAvailable && (

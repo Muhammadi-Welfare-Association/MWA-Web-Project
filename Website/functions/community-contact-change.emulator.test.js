@@ -457,7 +457,7 @@ test(
       w.decide(secretary, reviewId, record.personId, 'link', {
         method: 'existing-contact',
         contactType: 'email',
-        contact: oldEmail
+        contact: who.email
       }),
       bad(400)
     );
@@ -540,3 +540,133 @@ test(
     assert.equal((await Link.claim(w.db, who, {})).status, 'pending');
   }
 );
+
+test('an existing member reclaims at once only when everything matches', options, async (t) => {
+  const w = await world(t),
+    email = w.mail('returning'),
+    mobile = w.phone(),
+    record = await w.member('returning', { email, mobile }),
+    session = (who) => Store.session(w.db, who),
+    reclaim = (who) => Link.reclaim(w.db, who, { confirmed: true });
+  // Signing up with the email alone works like any other sign-up and reveals nothing.
+  const first = await w.account('returning', { email, mobile: '' });
+  await w.db.doc('_communityAccountLinks/' + first.uid).update({ passwordSetupRequired: false });
+  assert.equal((await session(first)).reclaim, undefined);
+  await assert.rejects(reclaim(first), bad(409));
+  await w.auth.updateUser(first.uid, { phoneNumber: mobile });
+  const who = { ...first, mobile };
+  assert.equal((await Store.linkMobile(w.db, who)).ok, true);
+  const offered = await session(who);
+  assert.equal(offered.action, 'reclaim-membership');
+  assert.equal(offered.canReadMemberDetails, false);
+  assert.deepEqual(offered.reclaim, {
+    name: 'returning S.',
+    number: 'ending ' + w.tag.slice(-3)
+  });
+  assert.doesNotMatch(
+    JSON.stringify(offered),
+    new RegExp(record.personId + '|' + record.record.membershipNumber)
+  );
+  await assert.rejects(Link.reclaim(w.db, who, {}), bad(400));
+  await assert.rejects(reclaim({ ...who, passwordAuthenticated: false }), bad(403));
+  const own = (await w.link(who.uid)).personId,
+    results = await Promise.allSettled([reclaim(who), reclaim(who)]);
+  assert.equal(results.filter((r) => r.status === 'fulfilled').length, 1);
+  assert.equal(results.find((r) => r.status === 'rejected').reason.status, 409);
+  assert.equal((await w.link(who.uid)).personId, record.personId);
+  assert.equal((await w.get('_communityPersonAccounts/' + record.personId)).uid, who.uid);
+  assert.equal((await w.get('communityPeople/' + own)).mergedInto, record.personId);
+  for (const field of ['email', 'mobile'])
+    assert.deepEqual(
+      (await w.get('_communityContactIndex/' + w.keyOf(field, who[field]))).personIds,
+      [record.personId]
+    );
+  // The number, join date and standing are untouched, and nothing was charged.
+  assert.deepEqual(await record.membership(), record.record);
+  const decision = (await w.get(`_communityClaimReviews/${who.uid}-membership-claim`)).decision;
+  assert.equal(decision.method, 'verified-contacts-and-name');
+  assert.equal((await session(who)).reclaim, undefined);
+});
+
+test('a name, contact or sharing difference is never reclaimed at once', options, async (t) => {
+  const w = await world(t),
+    secretary = await w.officer('secretary');
+  async function ready(name, { email, mobile }) {
+    const who = await w.account(name, { email, mobile });
+    await w.db.doc('_communityAccountLinks/' + who.uid).update({ passwordSetupRequired: false });
+    return who;
+  }
+  const refused = async (who) => {
+    assert.equal((await Store.session(w.db, who)).reclaim, undefined);
+    await assert.rejects(Link.reclaim(w.db, who, { confirmed: true }), bad(409));
+  };
+  /** Signing up with a known contact, where the person is held for the Secretary. */
+  const held = async (name, contacts) => {
+    const { uid } = await w.auth.createUser({ email: contacts.email, emailVerified: true }),
+      result = await Store.activate(
+        w.db,
+        { uid, ...contacts, passwordAuthenticated: true },
+        { privacyAccepted: true, profile: { firstName: name, lastName: 'Synthetic' } }
+      );
+    await w.auth.deleteUser(uid);
+    assert.equal(result.accountStatus, 'assisted-review');
+  };
+  const family = { email: w.mail('home'), mobile: w.phone() };
+  await w.member('parent', family);
+  await held('child', family);
+  // Same name and email, but a new mobile: the Secretary checks the old mobile by phone.
+  const oldMobile = w.phone(),
+    email = w.mail('moved'),
+    record = await w.member('moved', { email, mobile: oldMobile }),
+    who = await ready('moved', { email });
+  await refused(who);
+  await Link.claim(w.db, who, {});
+  const reviewId = who.uid + '-membership-claim',
+    byContact = (contactType, contact) =>
+      w.decide(secretary, reviewId, record.personId, 'link', {
+        method: 'existing-contact',
+        contactType,
+        contact
+      });
+  await assert.rejects(byContact('email', email), bad(400), 'the claimed contact proves nothing');
+  await byContact('mobile', oldMobile);
+  assert.equal((await w.link(who.uid)).personId, record.personId);
+  assert.equal((await w.get('communityPeople/' + record.personId)).profile.mobile, who.mobile);
+  assert.deepEqual(await record.membership(), record.record);
+  // A couple share both contacts on their old records. The Secretary attaches the right one.
+  const shared = { email: w.mail('couple'), mobile: w.phone() },
+    wife = await w.member('wife', shared),
+    husband = await w.member('husband', shared);
+  for (const hash of M.contactHashes(shared))
+    await w.db
+      .doc('_communityContactIndex/' + hash)
+      .set({ personIds: [wife.personId, husband.personId] });
+  const spouse = await ready('wife', shared);
+  await refused(spouse);
+  await Link.claim(w.db, spouse, {});
+  const claim = spouse.uid + '-membership-claim',
+    sharedCheck = { method: 'existing-contact', contactType: 'mobile', contact: shared.mobile };
+  await assert.rejects(w.decide(secretary, claim, wife.personId, 'link', sharedCheck), bad(400));
+  await w.decide(secretary, claim, wife.personId, 'link');
+  assert.equal((await w.link(spouse.uid)).personId, wife.personId);
+  assert.equal(await w.get('_communityPersonAccounts/' + husband.personId), undefined);
+  // A rejected claim can be sent again, but is never completed without the Secretary.
+  const exact = { email: w.mail('again'), mobile: w.phone() },
+    again = await w.member('again', exact),
+    person = await ready('again', exact),
+    id = person.uid + '-membership-claim';
+  assert.ok((await Store.session(w.db, person)).reclaim);
+  await Link.claim(w.db, person, {});
+  await w.decide(secretary, id, again.personId, 'reject', {
+    identityChecked: false,
+    notes: 'Synthetic: the person could not be confirmed.'
+  });
+  await refused(person);
+  assert.equal((await Link.claim(w.db, person, {})).status, 'pending');
+  // With the feature off, a known contact goes to the Secretary exactly as before.
+  process.env.MWA_COMMUNITY_MEMBERSHIP_CLAIM_ENABLED = 'false';
+  const off = { email: w.mail('off'), mobile: w.phone() };
+  await w.member('off', off);
+  await held('off', off);
+  process.env.MWA_COMMUNITY_MEMBERSHIP_CLAIM_ENABLED = 'true';
+});
