@@ -156,7 +156,7 @@ function register(deps) {
       try {
         if (req.method === 'POST') {
           const origin = req.get('origin');
-          if (origin && origin !== ORIGIN && origin !== 'https://mwa-community-web.web.app')
+          if (!origin || (origin !== ORIGIN && origin !== 'https://mwa-community-web.web.app'))
             failure('Please open the original email link to confirm this request.');
           if (data?.confirm !== 'yes') failure('Please use the confirmation button.');
           const result = await actions.decide(token, decision);

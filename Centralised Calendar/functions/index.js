@@ -1926,13 +1926,12 @@ exports.syncAdminAccess = onCall(async (request) => {
     await userRef.set({ role: 'revoked', revokedAt: now }, { merge: true });
   }
   // A disabled password session is only refused, not revoked: the same uid may be linked to Google.
-  await writeAudit({
-    entityType: 'admin',
-    entityId: email || auth.uid,
-    action: 'admin.signin_denied',
+  await require('./adminAuditThrottle').recordThrottledSigninDenied({
+    db,
+    identity: email || auth.uid,
+    reason: decision.reason || decision.action,
     userId: auth.uid,
-    userEmail: email,
-    note: decision.reason || decision.action
+    userEmail: email
   });
   return { admin: false, reason: decision.reason || 'not-listed' };
 });
