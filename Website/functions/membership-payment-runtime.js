@@ -43,7 +43,7 @@ exports.membershipPaymentApi = onRequest(
           req.path
         ),
       admin =
-        /^\/api\/membership\/(?:payments(?:\/(historical-late-preview|historical-late-record|stripe-excess-record|stripe-excess-inspect|duplicate-receipt-preview|duplicate-receipt-certify|excess-returns|excess-return-preview|excess-return-record|verify-manual|close-stripe|fee-review-preview|fee-review|renewals|renewal-preview|renewal-issue|renewal-reviews|renewal-dues|daily-dues-members|daily-dues-preview|manual-preview|late-fee-waiver-preview|late-fee-waiver))?|reinstatements(?:\/(preview|issue|verify-manual|close-stripe|approve))?)$/.test(
+        /^\/api\/membership\/(?:payments(?:\/(historical-late-preview|historical-late-record|stripe-excess-record|stripe-excess-inspect|duplicate-receipt-preview|duplicate-receipt-certify|excess-returns|excess-return-preview|excess-return-record|verify-manual|close-stripe|fee-review-preview|fee-review|renewals|renewal-preview|renewal-issue|renewal-reviews|renewal-dues|daily-dues-members|daily-dues-preview|manual-preview|holds|hold-propose|hold-decide|hold-note|hold-phoned|hold-end|late-fee-waiver-preview|late-fee-waiver))?|reinstatements(?:\/(preview|issue|verify-manual|close-stripe|approve))?)$/.test(
           req.path
         );
     const guest = /^\/api\/membership-fee\/(find|open|checkout|status)$/.test(req.path);
@@ -56,6 +56,7 @@ exports.membershipPaymentApi = onRequest(
           own ||
           (guest && /\/(checkout|status)$/.test(req.path)) ||
           req.path.endsWith('/close-stripe') ||
+          /\/hold-(propose|decide)$/.test(req.path) ||
           req.path.endsWith('/stripe-excess-inspect') ||
           req.path.endsWith('/stripe-excess-record'),
         stripeEnabled = needsStripe && process.env.MWA_MEMBERSHIP_STRIPE_ENABLED === 'true',

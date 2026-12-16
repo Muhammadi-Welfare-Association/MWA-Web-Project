@@ -216,6 +216,17 @@ async function handle(
         )
       );
     }
+    const holds = {
+      'GET /payments/holds': (H) => H.list(db, actor),
+      'POST /payments/hold-propose': (H) =>
+        H.propose(db, actor, stripe, req.body || {}, paymentOptions),
+      'POST /payments/hold-decide': (H) =>
+        H.decide(db, actor, stripe, req.body || {}, paymentOptions),
+      'POST /payments/hold-note': (H) => H.addNote(db, actor, req.body || {}),
+      'POST /payments/hold-phoned': (H) => H.phoned(db, actor, req.body || {}),
+      'POST /payments/hold-end': (H) => H.allowEnd(db, actor, req.body || {})
+    }[req.method + ' ' + path];
+    if (holds) return res.json(await holds(require('./membership-payment-holds')));
     if (path === '/payments' && req.method === 'GET')
       return res.json(
         await require('./membership-payment-store').pending(db, actor, req.query?.after)

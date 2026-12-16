@@ -537,6 +537,15 @@
   - **Deployment:** none. Needs the Firestore rules, the changed functions and Hosting. Emails stay off until `MWA_MEMBERSHIP_NOTIFICATIONS_ENABLED` is approved; that switch also starts renewal reminders.
   - **Open decision:** whether and when someone who was not approved may apply again. The website blocks it today.
   - **Next:** review and merge, then clearing held payments (D21).
+- **17 Dec — Payments on hold built (Issue #242, D21, branch `feature/242-payment-holds`, PR to `main`).**
+  - **Before this:** PR #238 (applicant emails) merged into `main` as `7f8f84c` with all five required checks passing. Nothing was deployed.
+  - **Rules agreed by the user (17 Dec):** Treasurer proposes; President or Secretary approves or refuses; Super Admin views only; nobody can force a payment through; three outcomes (accept, the money went back, keep on hold with a note); a membership never ends automatically after a returned payment.
+  - **Built:** `Website/functions/membership-payment-holds.js`, routes `/api/membership/payments/holds` and `/hold-*`, Finance screen `MembershipPaymentHolds.jsx`. Every counted card payment now saves the fee records as they were, so a returned payment can be undone exactly. New private collections `_membershipPaymentHolds` and `_membershipPaymentBaselines`. Details: `Website/MEMBERSHIP.md`, "Payments on hold".
+  - **Changed around it:** holds keep the status of a payment already counted; a Stripe message about an earlier attempt no longer marks a newer payment; disputes MWA won can be cleared; resolved holds no longer block a new-year fee or a return's dues; the daily standing check, receipts, reports, My MWA and payment history recognise returned payments; return receipts get their own number when a return is paid twice.
+  - **Known limits (kept on hold for technical help):** undoing a counted payment once a later year's bill exists (next year's bills are normally issued from April) or after the paid year has finished; payments counted before this change; holds with no Stripe page recorded.
+  - **Tests:** emulator suites 102 pass/0 fail and 71/0; project tests 21/162/100/415/208 pass, 0 fail; build, format and syntax pass; lint 0 errors, 150 warnings (one new, the same pattern as existing screens). Stripe was simulated throughout. The screen was checked with made-up data at 375px and 1024px. Nothing was tested on the hosted site or against real Stripe.
+  - **Deployment:** none. Needs the Firestore rules, the changed functions and Hosting. Gate `MWA_MEMBERSHIP_PAYMENT_HOLDS_ENABLED`, default off. Do not switch on Membership card payments without it.
+  - **Next:** review and merge, then the privacy acknowledgement on the application (D18).
 
 ### Audit publication and main-history reconciliation — 14 December 2026
 

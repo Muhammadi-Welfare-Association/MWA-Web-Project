@@ -221,7 +221,7 @@ async function session(db, who) {
         benefits: await require('./membership-benefits').own(db, record, { who }),
         renewal: await require('./membership-renewal').own(db, record, { who })
       };
-    if (record.status === 'ceased') {
+    if (record.status === 'ceased' || record.returnedPaymentRequestId) {
       const reinstatement = await require('./membership-reinstatement').status(db, who, record);
       if (reinstatement) projection = { ...projection, action: 'reinstate', reinstatement };
     }

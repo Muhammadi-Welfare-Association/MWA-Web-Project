@@ -126,6 +126,7 @@ async function list(
           receivedDate = Dates.validDate(ref.receivedDate) ? ref.receivedDate : null;
         }
       }
+      if (a.reversedAt) status = 'returned';
       items.push({
         id: doc.id,
         amountCents: validAmount(a.amountCents) ? a.amountCents : null,

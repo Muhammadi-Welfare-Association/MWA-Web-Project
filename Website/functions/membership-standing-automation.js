@@ -4,7 +4,8 @@ const { randomUUID } = require('node:crypto'),
   E = require('./membership-payment-evidence'),
   Fee = require('./membership-fees-model'),
   R = require('./membership-renewal-payments'),
-  Ledger = require('./membership-daily-ledger');
+  Ledger = require('./membership-daily-ledger'),
+  Holds = require('./membership-payment-holds');
 const flag = () => process.env.MWA_MEMBERSHIP_STANDING_AUTOMATION_ENABLED === 'true';
 function boundary(year) {
   Fee.period(year);
@@ -58,6 +59,7 @@ async function member(db, membershipId, { now = Date.now() } = {}) {
         M.fail(409, 'Review existing payment exceptions before changing standing.');
       if (
         c.period.expectedCents > 0 &&
+        !Holds.extended(c.period) &&
         l.before.principalPaidOn &&
         l.before.principalPaidOn >= dates.ceaseOn
       )
@@ -120,7 +122,8 @@ async function member(db, membershipId, { now = Date.now() } = {}) {
         previousAdmissionDecisionId: c.billing.admissionDecisionId,
         effectiveDate: dates.suspendOn
       });
-    const ceased = today >= dates.ceaseOn,
+    // After a returned payment only the Secretary or President can let a membership end.
+    const ceased = today >= dates.ceaseOn && !Holds.extended(c.period),
       cessationId = E.hash(['annual-fee-cessation', membershipId, periodId]);
     if (ceased)
       event(cessationId, {

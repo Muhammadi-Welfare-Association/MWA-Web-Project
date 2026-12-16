@@ -78,7 +78,12 @@ function verifySession(session, checkout, { mode = 'test' } = {}) {
     idOf(charge.payment_intent) !== intent.id
   )
     M.fail(409, 'Stripe payment evidence needs financial review.');
-  if (charge.refunded || charge.amount_refunded > 0 || charge.disputed)
+  // Stripe keeps "disputed" set after MWA wins; two officers clear it (#242).
+  if (
+    charge.refunded ||
+    charge.amount_refunded > 0 ||
+    (charge.disputed && !checkout.clearedDisputes?.length)
+  )
     return {
       ready: false,
       reviewRequired: true,
@@ -141,7 +146,7 @@ async function ownerApplication(db, who) {
     M.fail(403, 'Your account needs assistance.');
   return { applicationId, app };
 }
-async function hold(db, applicationId, proof, reason) {
+async function hold(db, applicationId, proof, reason, detail = null) {
   const key = Evidence.hash(['stripe', proof.mode, proof.reference || proof.sessionId]);
   await db.runTransaction(async (tx) => {
     const ref = db.doc('_membershipStripeCheckouts/' + applicationId),
@@ -168,6 +173,7 @@ async function hold(db, applicationId, proof, reason) {
         totalCents: proof.totalCents,
         currency: 'AUD',
         reason,
+        detail,
         status: 'needs-review',
         updatedAt: new Date().toISOString()
       },
@@ -196,6 +202,8 @@ async function fulfill(
     now = Date.now()
   } = {}
 ) {
+  if (await require('./membership-payment-holds').wasReturned(db, applicationId, session.id))
+    return { activated: false, status: 'expired-unpaid', returned: true };
   if (checkout?.target === 'renewal')
     return require('./membership-renewal-stripe').fulfill(db, applicationId, session, checkout, {
       mode,
@@ -330,6 +338,12 @@ async function fulfill(
         verifiedAt: timestamp
       });
       c.receiptPayment = { mode, cardLast4: proof.cardLast4 || null };
+      require('./membership-payment-holds').recordBaseline(db, tx, {
+        allocationId,
+        applicationId,
+        periods: { [Evidence.hash([c.memberRef.id, c.snapshot.period.startYear])]: null },
+        now
+      });
       const result = Payments.activate(
         db,
         tx,
@@ -349,7 +363,8 @@ async function fulfill(
       return { ...result, status: 'active' };
     });
   } catch (e) {
-    if (e.status === 409) return hold(db, applicationId, proof, 'activation-evidence-needs-review');
+    if (e.status === 409)
+      return hold(db, applicationId, proof, 'activation-evidence-needs-review', e.message);
     throw e;
   }
 }
@@ -669,6 +684,7 @@ async function closeUnpaid(db, actor, stripe, applicationId, options = {}) {
     });
   }
   const result = await fulfill(db, applicationId, session, doc.data(), options);
+  if (result.returned) return { status: 'closed-unpaid' };
   if (
     result.activated ||
     result.paymentVerified ||

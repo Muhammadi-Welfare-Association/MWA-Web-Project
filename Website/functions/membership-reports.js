@@ -48,6 +48,8 @@ function money(rows, allocations, references, today) {
     }
   }
   for (const a of allocations) {
+    // Money that went back is neither received nor waiting for review.
+    if (a.reversedAt) continue;
     if (
       !M.validId(a.referenceId) ||
       !Number.isSafeInteger(a.amountCents) ||

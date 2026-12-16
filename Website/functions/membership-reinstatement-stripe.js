@@ -6,7 +6,8 @@ const { randomUUID } = require('node:crypto'),
 function provider() {
   return require('./membership-stripe');
 }
-async function hold(db, key, checkout, reason) {
+async function hold(db, key, checkout, reason, session, detail = null) {
+  const sessionId = session?.id || checkout.sessionId || null;
   await db.runTransaction(async (tx) => {
     const ref = db.doc('_membershipStripeCheckouts/' + key),
       current = (await tx.get(ref)).data(),
@@ -20,20 +21,26 @@ async function hold(db, key, checkout, reason) {
         : null;
     tx.set(
       db.doc(
-        '_membershipPaymentExceptions/' +
-          E.hash(['reinstatement', checkout.sessionId || checkout.attemptId])
+        '_membershipPaymentExceptions/' + E.hash(['reinstatement', sessionId || checkout.attemptId])
       ),
       {
         applicationId: key,
         requestId: key.slice(3),
         source: 'stripe',
+        mode: checkout.mode || null,
+        sessionId,
+        totalCents: checkout.totalCents ?? null,
         reason,
+        detail,
         status: 'needs-review',
         updatedAt: new Date().toISOString()
       },
       { merge: true }
     );
-    if (current?.attemptId === checkout.attemptId) {
+    if (
+      current?.attemptId === checkout.attemptId &&
+      (!current.sessionId || current.sessionId === sessionId)
+    ) {
       tx.update(ref, {
         financialReviewRequired: true,
         status: current.status === 'settled' ? 'settled' : 'payment-review-required'
@@ -61,10 +68,10 @@ async function fulfill(
   try {
     proof = provider().verifySession(session, checkout, { mode });
   } catch (e) {
-    if (e.status === 409) return hold(db, key, checkout, 'provider-evidence-mismatch');
+    if (e.status === 409) return hold(db, key, checkout, 'provider-evidence-mismatch', session);
     throw e;
   }
-  if (proof.reviewRequired) return hold(db, key, checkout, 'refunded-or-disputed');
+  if (proof.reviewRequired) return hold(db, key, checkout, 'refunded-or-disputed', session);
   if (!proof.ready) {
     await db.runTransaction(async (tx) => {
       const ref = db.doc('_membershipStripeCheckouts/' + key),
@@ -99,7 +106,7 @@ async function fulfill(
     // authority, so report that rather than turning the verified payment into an exception.
     if (await require('./membership-test-activation').settledReplay(db, key, checkout, proof))
       return { activated: false, status: 'test-authorisation-required', replayed: true };
-    return hold(db, key, checkout, 'test-payment-cannot-verify-here');
+    return hold(db, key, checkout, 'test-payment-cannot-verify-here', session);
   }
   try {
     return await db.runTransaction(async (tx) => {
@@ -173,6 +180,12 @@ async function fulfill(
         payer: checkout.payer || null,
         cardLast4: proof.cardLast4 || null
       };
+      require('./membership-payment-holds').recordBaseline(db, tx, {
+        allocationId,
+        applicationId: key,
+        periods: c.periodsBefore,
+        now
+      });
       const result = R.settle(db, tx, c, [allocationId], 'stripe-server-verification', now, [
         { allocationId, amountCents: proof.totalCents, receivedDate }
       ]);
@@ -185,7 +198,8 @@ async function fulfill(
       return result;
     });
   } catch (e) {
-    if (e.status === 409) return hold(db, key, checkout, 'dues-evidence-needs-review');
+    if (e.status === 409)
+      return hold(db, key, checkout, 'dues-evidence-needs-review', session, e.message);
     throw e;
   }
 }

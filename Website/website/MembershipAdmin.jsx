@@ -7,6 +7,7 @@ import {
   BadgeCheck,
   BarChart3,
   BookUser,
+  CirclePause,
   Copy,
   CreditCard,
   Database,
@@ -50,6 +51,7 @@ import MembershipSourceReview from './MembershipSourceReview.jsx';
 import MembershipSourceInventory from './MembershipSourceInventory.jsx';
 import MembershipRespondentBridge from './MembershipRespondentBridge.jsx';
 import MembershipFeeFollowUp from './MembershipFeeFollowUp.jsx';
+import MembershipPaymentHolds from './MembershipPaymentHolds.jsx';
 import MembershipInvitations from './MembershipInvitations.jsx';
 import MembershipPayments from './MembershipPayments.jsx';
 import MembershipReinstatements from './MembershipReinstatements.jsx';
@@ -311,6 +313,7 @@ export default function MembershipAdmin() {
       items: [
         [finance, 'fees', 'Fees', Receipt],
         [finance, 'payments', 'Payments & activation', CreditCard],
+        [finance || followUp, 'holds', 'Payments on hold', CirclePause],
         [followUp, 'follow-up', 'Fee follow-up', Phone],
         [finance, 'benefits', 'Benefits', Gift]
       ]
@@ -461,6 +464,9 @@ export default function MembershipAdmin() {
           )}
           {tab === 'payments' && finance && (
             <MembershipPayments key={session.user?.uid} request={api} />
+          )}
+          {tab === 'holds' && (finance || followUp) && (
+            <MembershipPaymentHolds key={session.user?.uid} request={api} />
           )}
           {tab === 'benefits' && finance && (
             <MembershipBenefits key={session.user?.uid} request={api} />
