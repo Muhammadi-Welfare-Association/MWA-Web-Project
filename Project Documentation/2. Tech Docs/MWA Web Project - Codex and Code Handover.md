@@ -435,6 +435,12 @@
   - **Checks:** root `npm test` 0 fail (scripts 21, Website 151, Calendar 100, Website functions 400, Calendar functions 207 passed; emulator-only tests skipped there); Website emulator suite 91 passed and My MWA account suite 60 passed, 0 fail; lint 0 errors; syntax, format and build pass. GitHub's checks, including the CodeQL rescan, run on PR #127 after this push.
   - `npm run test:account-emulator` starts its own emulators: run it by itself, not inside another `emulators:exec`.
   - **#204 decision (user):** the Secretary can check a manual claim face to face, or by phone or email using a contact already on the old record that is neither shared nor the one being claimed. Otherwise face to face. `claim-review.js` `resolve()` currently accepts only `in-person` for linking, so this needs changing in the #204 build. This relaxes the #210 face-to-face rule for membership claims.
+- **16 Dec — Planning only: Issue #220 opened for members who will not use My MWA; #204 invitation process agreed. No code changed, not deployed.**
+  - PR #127 at `3ea2a7a`: all checks passed, including the CodeQL rescan (alerts 19 and 20 fixed). It stays a draft and needs separate approval for `main`.
+  - **#204 decision (user):** list check, pilot of about 10, then the rest with a Secretary/President-confirmed count, up to two reminders at 2 and 4 weeks to people who have not reclaimed, and a phone list. Real import and emails still need separate approval.
+  - **#220 requirements (user):** fee reminders with a payment link; Donate page → Membership Fee; find yourself or another member by mobile or email; amount comes from the record and is not editable; only office-bearers change dues; code only after the process is approved.
+  - **Facts checked:** `membership-notifications.js` sends renewal reminders only to members with an active, verified My MWA account and links to My MWA. `membership-renewal-payments.js` `owned()` requires the member's own sign-in. The Donate form has no membership option and posts to the separate sandbox donation ledger; `#220` payments must use the membership bill instead.
+  - **Next:** settle the open #220 decisions one at a time, starting with what the public member search asks for and reveals.
 
 ### Audit publication and main-history reconciliation — 14 December 2026
 
