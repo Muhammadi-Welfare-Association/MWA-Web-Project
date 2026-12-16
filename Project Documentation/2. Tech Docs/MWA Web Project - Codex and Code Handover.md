@@ -522,6 +522,12 @@
   - **Live leftover:** `sendConfiguredBookingNotices` is live but exists only in the Membership branch until PR #127 merges.
   - **Recommended, not yet agreed:** launch the core module first; move drafts and withdrawal, two-person payment exceptions, and yearly reports to after launch.
   - **Next:** after PR #127 merges, agree the test-site deployment with the user and the Expenses developer.
+- **16 Dec — Membership brief updated to Version 2.1 (documentation only; Issue #123).**
+  - **File:** `Project Documentation/3. Modules/Membership Administration/MWA Membership Management - Master Brief v2.1.md`. Kept locally and Git-ignored like the earlier briefs, because this repository is public. Version 2.0 is unchanged.
+  - **Content:** status of every section checked against the code, changed requirements marked, section 15 replaced by the recorded decisions, and one list of remaining work.
+  - **Recommended before launch, not yet agreed:** applicant emails; clearing held payments with two approvers (D21); privacy acknowledgement on the application (D18); referee help queue (D20); live backups and alerts (D31, D32); Google 2-Step Verification for officers (D12).
+  - **Changed advice:** clearing held payments moves from after launch to before real payments, because a payment held by mistake cannot be cleared today.
+  - **Next:** the user confirms the launch scope; then one issue and branch per item.
 
 ### Audit publication and main-history reconciliation — 14 December 2026
 
