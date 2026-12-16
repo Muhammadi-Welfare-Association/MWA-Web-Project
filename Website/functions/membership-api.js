@@ -329,6 +329,12 @@ async function handle(
       'POST /fee-follow-up/receipt-handled': (F) => F.receiptHandled(db, actor, req.body || {})
     }[req.method + ' ' + path];
     if (followUp) return res.json(await followUp(require('./membership-fee-follow-up')));
+    const invitations = {
+      'GET /invitations': (I) => I.list(db, actor),
+      'POST /invitations/send': (I) => I.confirm(db, actor, req.body || {}),
+      'POST /invitations/call': (I) => I.recordCall(db, actor, req.body || {})
+    }[req.method + ' ' + path];
+    if (invitations) return res.json(await invitations(require('./membership-invitations')));
     if (path === '/people' && req.method === 'GET')
       return res.json(await Store.list(db, actor, req.query));
     if (path === '/memberships' && req.method === 'GET')

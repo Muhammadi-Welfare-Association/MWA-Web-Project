@@ -83,10 +83,44 @@ const followUp = {
     }
   ]
 };
+const invitee = (n, extra) => ({
+  membershipId: 'i' + n,
+  membershipNumber: 'SYN-1' + String(n).padStart(2, '0'),
+  name: 'Synthetic Member ' + n,
+  state: 'ready',
+  emailIssue: null,
+  mobileIssue: null,
+  mobile: null,
+  sameName: false,
+  uncertain: false,
+  calls: [],
+  ...extra
+});
+const invitations = {
+  enabled: true,
+  canSend: true,
+  canCall: true,
+  pilotDone: false,
+  pilotLimit: 15,
+  sendLimit: 300,
+  today: '2027-03-01',
+  items: [
+    ...Array.from({ length: 18 }, (_, n) => invitee(n + 1)),
+    invitee(19, { state: 'reminder-due', mobileIssue: 'shared-mobile' }),
+    invitee(20, {
+      state: 'cannot-email',
+      emailIssue: 'no-email',
+      phone: true,
+      mobile: '+61 400 000 001',
+      calls: [{ calledOn: '2027-02-20', result: 'no-answer' }]
+    }),
+    invitee(21, { state: 'joined' })
+  ]
+};
 const entry = (page) =>
   page === 'admin'
     ? `import React from 'react';import {createRoot} from 'react-dom/client';import Admin from './website/MembershipAdmin.jsx';
-window.calls=[];window.fetch=async(url,o)=>({ok:!String(url).includes('/fee-settings'),json:async()=>(o?.body&&window.calls.push([String(url),JSON.parse(o.body)]),String(url).includes('/return-find')?{membershipId:'m1',membershipNumber:'SYN-011',name:'Synthetic Former',endedOn:'2026-10-01'}:String(url).includes('/fee-follow-up')?${JSON.stringify(followUp)}:String(url).endsWith('/api/membership/payments')?{manualEnabled:true,items:[{applicationId:'a1',name:'Synthetic Payer',revision:1,feeSnapshot:{totalCents:14000,annualFeeCents:12000,joiningFeeCents:2000,period:{label:'2027-2028'}}}],next:null}:String(url).includes('/people')?{items:${JSON.stringify(people)},next:null}:{items:[],next:null})});
+window.calls=[];window.fetch=async(url,o)=>({ok:!String(url).includes('/fee-settings'),json:async()=>(o?.body&&window.calls.push([String(url),JSON.parse(o.body)]),String(url).includes('/return-find')?{membershipId:'m1',membershipNumber:'SYN-011',name:'Synthetic Former',endedOn:'2026-10-01'}:String(url).endsWith('/invitations')?${JSON.stringify(invitations)}:String(url).includes('/fee-follow-up')?${JSON.stringify(followUp)}:String(url).endsWith('/api/membership/payments')?{manualEnabled:true,items:[{applicationId:'a1',name:'Synthetic Payer',revision:1,feeSnapshot:{totalCents:14000,annualFeeCents:12000,joiningFeeCents:2000,period:{label:'2027-2028'}}}],next:null}:String(url).includes('/people')?{items:${JSON.stringify(people)},next:null}:{items:[],next:null})});
 createRoot(document.getElementById('root')).render(<Admin/>);`
     : `import React from 'react';import {createRoot} from 'react-dom/client';import MyMwa from './website/MyMwa.jsx';
 createRoot(document.getElementById('root')).render(<MyMwa/>);`;

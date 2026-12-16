@@ -146,6 +146,8 @@ test('fee follow-up appears only for register access held with an office, or the
     const html = renderToStaticMarkup(React.createElement(module.exports.default));
     assert.equal(html.includes('Finance</button>'), true);
     assert.equal(module.exports.canFollowUp(globalThis.__membershipSession), shown);
+    // Invitations sit in the first group, so the button itself is visible here.
+    assert.equal(html.includes('Invitations</button>'), shown);
   }
   globalThis.__membershipSession = {
     isAdmin: true,

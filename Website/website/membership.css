@@ -126,5 +126,6 @@
 .membership-follow-up-form label{flex:0 1 240px;min-width:0}
 .membership-follow-up-filter{display:block;margin:8px 0 12px}
 .membership-follow-up-filter input{width:auto}
+.membership-invite-names{max-height:320px;overflow:auto}
 .membership-follow-up td small{display:block}
 .membership-follow-up a[href^="tel:"]{color:var(--primary);text-decoration:underline;font-weight:600}

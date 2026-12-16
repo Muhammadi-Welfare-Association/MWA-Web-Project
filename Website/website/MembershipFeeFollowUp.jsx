@@ -66,7 +66,9 @@ function print(html) {
   frame.srcdoc = html;
   document.body.append(frame);
 }
-function CallForm({ item, today, busy, onSave, onCancel }) {
+// Also used by the invitations phone list.
+export { day };
+export function CallForm({ results = RESULTS, today, busy, onSave, onCancel }) {
   const [calledOn, setCalledOn] = useState(today),
     [result, setResult] = useState('');
   return (
@@ -74,7 +76,7 @@ function CallForm({ item, today, busy, onSave, onCancel }) {
       className="membership-follow-up-form"
       onSubmit={(e) => {
         e.preventDefault();
-        onSave({ periodId: item.periodId, calledOn, result });
+        onSave({ calledOn, result });
       }}
     >
       <label>
@@ -91,7 +93,7 @@ function CallForm({ item, today, busy, onSave, onCancel }) {
         Result
         <select required value={result} onChange={(e) => setResult(e.target.value)}>
           <option value="">Choose a result</option>
-          {Object.entries(RESULTS).map(([id, label]) => (
+          {Object.entries(results).map(([id, label]) => (
             <option key={id} value={id}>
               {label}
             </option>
@@ -376,10 +378,9 @@ export default function MembershipFeeFollowUp({ request }) {
               {data.canUpdate &&
                 (open === i.periodId ? (
                   <CallForm
-                    item={i}
                     today={data.today}
                     busy={busy}
-                    onSave={saveCall}
+                    onSave={(value) => saveCall({ periodId: i.periodId, ...value })}
                     onCancel={() => setOpen('')}
                   />
                 ) : (
