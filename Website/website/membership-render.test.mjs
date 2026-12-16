@@ -157,3 +157,49 @@ test('fee follow-up appears only for register access held with an office, or the
   assert.equal(module.exports.canFollowUp(globalThis.__membershipSession), false);
   delete globalThis.__membershipSession;
 });
+
+test('a member record shows contact and fee details only when the server sent them', async () => {
+  const { MemberDetail } = await loadRegister(),
+    item = {
+      membershipId: 'm1',
+      status: 'ceased',
+      category: 'ordinary',
+      joinedOn: '2001-02-03',
+      endedOn: '2026-10-01',
+      hasAccount: false,
+      contact: null,
+      fees: null
+    },
+    show = (extra) =>
+      renderToStaticMarkup(React.createElement(MemberDetail, { item: { ...item, ...extra } }));
+  assert.match(show(), /3 February 2001.*Ended on 1 October 2026.*No account/s);
+  assert.doesNotMatch(show(), /Email|Mobile|Fees/);
+  assert.match(
+    show({
+      contact: { email: 'a@example.invalid', mobile: '' },
+      fees: [
+        { period: '2027–28', state: 'unpaid', paidCents: 0, dueCents: 14000 },
+        { period: '2026–27', state: 'unpaid', paidCents: 5000, dueCents: null }
+      ]
+    }),
+    /a@example\.invalid.*Not recorded.*\$140\.00 due.*\$50\.00 received.*needs an officer/s
+  );
+});
+async function loadRegister() {
+  const built = await build({
+      entryPoints: [path.join(directory, 'MembershipRegister.jsx')],
+      bundle: true,
+      write: false,
+      platform: 'node',
+      format: 'cjs',
+      jsx: 'automatic',
+      packages: 'external'
+    }),
+    loaded = { exports: {} };
+  new Function('require', 'module', 'exports', built.outputFiles[0].text)(
+    createRequire(import.meta.url),
+    loaded,
+    loaded.exports
+  );
+  return loaded.exports;
+}

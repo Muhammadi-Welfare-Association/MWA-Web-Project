@@ -8,6 +8,7 @@ const State = require('./insights-state'),
   Mapping = require('./insights-mapping');
 const { createHash, randomUUID } = require('node:crypto');
 const enabled = !!process.env.FIRESTORE_EMULATOR_HOST;
+const Register = require('./membership-register');
 test(
   'membership transactions, explicit grants, collisions, source preservation and stale bridges',
   { skip: !enabled },
@@ -87,10 +88,10 @@ test(
       assert.equal((await db.collection('memberships').get()).size, 0);
       await grant(['membership-admin']);
       await assert.rejects(S.list(db, actor), { status: 403 });
-      assert.equal((await S.register(db, actor)).items.length, 0);
+      assert.equal((await Register.search(db, actor, {})).total, 0);
       await assert.rejects(S.migrationPreview(db, actor, [profile]), { status: 403 });
       await grant(['membership-community']);
-      await assert.rejects(S.register(db, actor), { status: 403 });
+      await assert.rejects(Register.search(db, actor, {}), { status: 403 });
       await assert.rejects(S.respondentPreview(db, actor, randomUUID()), { status: 403 });
       await grant(['membership-community', 'membership-admin', 'form-insights-people']);
       const respondentId = randomUUID(),
