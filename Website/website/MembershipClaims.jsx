@@ -127,15 +127,16 @@ export default function MembershipClaims({ request, office }) {
     owned = !!detail && detail.type !== 'account-claim',
     ownProfile = owned && detail.personId === detail.accountPersonId,
     noted = notes.trim().length >= 12,
-    canLink = detail?.linkingEnabled && checked && noted && method === 'in-person' && !ownProfile;
+    canLink = detail?.linkingEnabled && checked && noted && !ownProfile;
   return (
     <section>
       <h2>Identity assistance</h2>
       <p>
         Use an independent in-person check or verify a separate contact already recorded on the
         profile. A shared or claimed contact alone is insufficient. Record a short evidence summary
-        without identity document numbers or copies. Linking someone's existing membership always
-        needs a face-to-face check.
+        without identity document numbers or copies. To check by phone or email, contact the person
+        using a detail already on the old record that is not shared and not the one being claimed.
+        Without one, see them face to face.
       </p>
       {error && <p role="alert">{error}</p>}
       {notice && <p role="status">{notice}</p>}

@@ -86,7 +86,7 @@ const followUp = {
 const entry = (page) =>
   page === 'admin'
     ? `import React from 'react';import {createRoot} from 'react-dom/client';import Admin from './website/MembershipAdmin.jsx';
-window.calls=[];window.fetch=async(url,o)=>({ok:!String(url).includes('/fee-settings'),json:async()=>(o?.body&&window.calls.push([String(url),JSON.parse(o.body)]),String(url).includes('/return-find')?{membershipId:'m1',membershipNumber:'SYN-011',name:'Synthetic Former',endedOn:'2026-10-01'}:String(url).includes('/fee-follow-up')?${JSON.stringify(followUp)}:String(url).includes('/people')?{items:${JSON.stringify(people)},next:null}:{items:[],next:null})});
+window.calls=[];window.fetch=async(url,o)=>({ok:!String(url).includes('/fee-settings'),json:async()=>(o?.body&&window.calls.push([String(url),JSON.parse(o.body)]),String(url).includes('/return-find')?{membershipId:'m1',membershipNumber:'SYN-011',name:'Synthetic Former',endedOn:'2026-10-01'}:String(url).includes('/fee-follow-up')?${JSON.stringify(followUp)}:String(url).endsWith('/api/membership/payments')?{manualEnabled:true,items:[{applicationId:'a1',name:'Synthetic Payer',revision:1,feeSnapshot:{totalCents:14000,annualFeeCents:12000,joiningFeeCents:2000,period:{label:'2027-2028'}}}],next:null}:String(url).includes('/people')?{items:${JSON.stringify(people)},next:null}:{items:[],next:null})});
 createRoot(document.getElementById('root')).render(<Admin/>);`
     : `import React from 'react';import {createRoot} from 'react-dom/client';import MyMwa from './website/MyMwa.jsx';
 createRoot(document.getElementById('root')).render(<MyMwa/>);`;
@@ -129,11 +129,14 @@ async function bundle(page) {
               : a.path.includes('firebase/')
                 ? `export const auth={currentUser:{uid:'fixture',getIdToken:async()=>'fixture-only'}};`
                 : a.path === 'firebase-auth'
-                  ? `const member=${page === 'member'};const user={uid:'fixture',email:'synthetic.a@example.invalid',emailVerified:true,reload:async()=>{}};
+                  ? `const member=${page !== 'signin'};const user={uid:'fixture',email:'synthetic.a@example.invalid',emailVerified:true,reload:async()=>{}};
 export const onAuthStateChanged=(_a,cb)=>{setTimeout(()=>cb(member?user:null));return()=>{}};
 export const createUserWithEmailAndPassword=async()=>{};export const signInWithEmailAndPassword=async()=>{};export const sendEmailVerification=async()=>{};export const sendPasswordResetEmail=async()=>{};export const signOut=async()=>{};export const updatePassword=async()=>{};export const verifyBeforeUpdateEmail=async()=>{};export const reload=async()=>{};`
                   : `export const communityAuth={currentUser:null};export const communityReady=Promise.resolve();
-export const portalApi=async()=>({accountStatus:'active',kind:'member',canReadMemberDetails:true,financialStatus:'unpaid',profile:{firstName:'Synthetic',preferredName:'Synthetic'},membership:{membershipNumber:'SYN-A001',status:'active'},benefits:[],security:{canLinkMobile:true},governance:{voting:{status:'eligible'},ecElectionVoting:{status:'not_yet_eligible',reason:'twelve-month-wait',tenureRemaining:{months:3,days:4}},officeHolding:{status:'review_required',reason:'review-required'}}});
+window.calls=[];let connected=${page !== 'reclaim'};
+export const portalApi=async(path,body)=>{if(body)window.calls.push([path,body]);if(path==='/membership-reclaim'){connected=true;return{status:'linked'};}return connected?member:reclaim;};
+const reclaim={accountStatus:'active',kind:'non-member',canReadMemberDetails:false,action:'reclaim-membership',reclaim:{name:'Synthetic A.',number:'ending 001'},contacts:{email:'synthetic.a@example.invalid',mobile:'+61400000001'},profile:{firstName:'Synthetic',preferredName:'Synthetic'},benefits:[],security:{canLinkMobile:true}};
+const member=({accountStatus:'active',kind:'member',canReadMemberDetails:true,financialStatus:'unpaid',profile:{firstName:'Synthetic',preferredName:'Synthetic'},membership:{membershipNumber:'SYN-A001',status:'active'},benefits:[],security:{canLinkMobile:true},governance:{voting:{status:'eligible'},ecElectionVoting:{status:'not_yet_eligible',reason:'twelve-month-wait',tenureRemaining:{months:3,days:4}},officeHolding:{status:'review_required',reason:'review-required'}}});
 export const passwordLogin=async()=>{};export const sendMobileLinkCode=async()=>{};export const confirmMobileLink=async()=>{};export const clearMobileVerifier=()=>{};export const enableExistingMobile=async()=>{};export const existingAdminGoogle=async()=>{};export const mobileRegistrationAvailable=true;export const sendMobileSignInCode=async()=>{};export const confirmMobileSignIn=async()=>{};export const verifyMembershipCard=async()=>{};
 export const emailCodeAvailable=true;export const contactChangeAvailable=true;export const membershipClaimAvailable=true;export const googleSignIn=async()=>{};export const sendEmailCode=async()=>{};export const confirmEmailCode=async()=>{};export const recoverAccount=async()=>{};export const sessionProvider=async()=>'custom';`
           }));
@@ -146,7 +149,8 @@ export const emailCodeAvailable=true;export const contactChangeAvailable=true;ex
 const pages = {
   admin: await bundle('admin'),
   signin: await bundle('signin'),
-  member: await bundle('member')
+  member: await bundle('member'),
+  reclaim: await bundle('reclaim')
 };
 // Real site styles: the built index stylesheet and inline styles plus the module stylesheets.
 const html = fs.readFileSync('dist/index.html', 'utf8');

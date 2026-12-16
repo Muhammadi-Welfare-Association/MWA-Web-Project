@@ -65,12 +65,18 @@ async function rows(db, tx, field, value, uid, link) {
     people = contact.data()?.personIds || [],
     // The Secretary may already have confirmed that this record belongs to the same person.
     allowed = [link.personId, link.awaitingPersonId];
+  let others = people.filter((id) => !allowed.includes(id));
+  if (others.length) {
+    // Adding the contact on your own unclaimed member record is how that record is found.
+    const own = (await tx.get(db.doc('communityPeople/' + link.personId))).data();
+    if (await require('./community-identity-link').recognised(db, tx, others, own?.profile))
+      others = [];
+  }
   return {
     k,
     people,
     login: login.data(),
-    conflict:
-      people.some((id) => !allowed.includes(id)) || (login.exists && login.data().uid !== uid)
+    conflict: others.length > 0 || (login.exists && login.data().uid !== uid)
   };
 }
 /** Queue a warning to a contact being replaced, or to the one that stays. A trigger delivers it. */

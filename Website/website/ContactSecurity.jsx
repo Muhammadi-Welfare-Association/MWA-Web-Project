@@ -62,14 +62,60 @@ export function ChangeContact({ field, data, google, onDone }) {
 }
 const CLAIM = {
   pending:
-    'Your request is with the Membership Secretary. Please see them in person so they can confirm who you are.',
+    'Your request is with the Membership Secretary. They will contact you using the details already on your membership record, or ask to see you in person.',
   'recovery-required':
-    'Your request is with the Membership Secretary. Please see them in person so they can confirm who you are.',
+    'Your request is with the Membership Secretary. Please contact them so they can confirm who you are.',
   'awaiting-member':
     'The Membership Secretary confirmed who you are. Please update your email or mobile here as they asked, then tell them it is done.',
   rejected:
     'Your request was not accepted. You can apply for membership, or send another request if something was missing.'
 };
+/** Verified email, mobile and name all matched one unclaimed membership. */
+export function MembershipReclaim({ data, onDone, onDecline }) {
+  const { busy, error, act, live } = useAction(),
+    [confirmed, setConfirmed] = useState(false);
+  return (
+    <section>
+      <h3>Is this your membership?</h3>
+      <p>
+        We found an existing MWA membership that matches your name, verified email and verified
+        mobile: <strong>{data.name}</strong>
+        {data.number && `, membership number ${data.number}`}.
+      </p>
+      <p>
+        Your membership number, join date and standing stay the same. There is nothing to pay to
+        connect it.
+      </p>
+      {error && <p role="alert">{error}</p>}
+      <form
+        onSubmit={(event) =>
+          act(event, async () => {
+            await portalApi('/membership-reclaim', { confirmed });
+            if (live.current) onDone();
+          })
+        }
+      >
+        <label>
+          <span>
+            <input
+              type="checkbox"
+              required
+              checked={confirmed}
+              onChange={(e) => setConfirmed(e.target.checked)}
+            />{' '}
+            This is my own membership.
+          </span>
+        </label>
+        <div className="membership-actions">
+          <button disabled={busy || !confirmed}>Connect my membership</button>
+          <button type="button" className="btn alt" disabled={busy} onClick={onDecline}>
+            This is not mine
+          </button>
+        </div>
+      </form>
+    </section>
+  );
+}
 /** Asks the Secretary to find an existing membership. It never shows whether one was matched. */
 export function MembershipClaim({ request, onDone }) {
   const { busy, error, act, live } = useAction(),

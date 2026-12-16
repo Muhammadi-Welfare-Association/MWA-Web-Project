@@ -90,6 +90,137 @@ async function context(db, tx, uid, targetId) {
   if (members.empty) M.fail(409, 'The chosen record does not have a membership.');
   return { ref, link, source, target };
 }
+/**
+ * The one member record that a new contact may share with this person while they sign up: nobody
+ * has claimed it and it has their name. Anything else goes to the Secretary. Reads only.
+ */
+async function recognised(db, tx, ids, profile) {
+  const others = [...new Set(ids)].filter(M.validId),
+    name = M.keys(profile || {}).name;
+  if (!enabled() || !name || !others.length || others.length > 20) return null;
+  const rows = await Promise.all(
+      others.map(async (id) => ({
+        id,
+        person: (await tx.get(db.doc('communityPeople/' + id))).data(),
+        owner: await tx.get(db.doc('_communityPersonAccounts/' + id))
+      }))
+    ),
+    named = rows.filter((r) => M.keys(r.person?.profile || {}).name === name);
+  if (rows.some((r) => !r.person || r.person.mergedInto || r.owner.exists) || named.length !== 1)
+    return null;
+  return (await one(db, tx, 'memberships', 'personId', named[0].id)).empty ? null : named[0].id;
+}
+/**
+ * The existing membership this account may reclaim at once: verified email, verified mobile and
+ * name all match one unclaimed record, and neither contact is shared. Null in every other case.
+ */
+async function reclaimable(db, tx, uid, link) {
+  const v = link?.verifiedContacts || {};
+  if (
+    !enabled() ||
+    link?.status !== 'active' ||
+    link.identityAssistancePending ||
+    link.passwordSetupRequired ||
+    !v.email ||
+    !v.mobile
+  )
+    return null;
+  const doc = (path) => tx.get(db.doc(path)),
+    [own, review, ...indexes] = await Promise.all([
+      doc('communityPeople/' + link.personId),
+      tx.get(claimRef(db, uid)),
+      ...['email', 'mobile'].map((f) => tx.get(Change.contactRef(db, Change.key(f, v[f]))))
+    ]),
+    others = indexes.map((s) => (s.data()?.personIds || []).filter((id) => id !== link.personId));
+  // Once the Secretary has looked at a claim, the Secretary decides.
+  if (![undefined, 'pending'].includes(review.data()?.status)) return null;
+  if (others.some((ids) => ids.length !== 1) || others[0][0] !== others[1][0]) return null;
+  const targetId = await recognised(db, tx, others[0], own.data()?.profile);
+  if (!targetId) return null;
+  const [person, members] = await Promise.all([
+      doc('communityPeople/' + targetId),
+      tx.get(db.collection('memberships').where('personId', '==', targetId).limit(2))
+    ]),
+    recorded = M.keys(person.data().profile || {});
+  if (recorded.email !== v.email || recorded.mobile !== v.mobile || members.size !== 1) return null;
+  return { targetId, profile: person.data().profile, member: members.docs[0].data(), review };
+}
+/** Enough to recognise your own membership, and no more, until it is reclaimed. */
+function summary(found) {
+  const R = require('./membership-receipts');
+  return {
+    name: R.maskedPerson(found.profile.firstName, found.profile.lastName),
+    number: R.numberEnding(found.member.membershipNumber)
+  };
+}
+async function reclaim(db, who, input, { now = Date.now() } = {}) {
+  if (!enabled()) M.fail(503, 'Membership claims are not available yet.');
+  if (!require('./my-mwa-model').accountAuthenticated(who))
+    M.fail(403, 'Confirm your sign-in first.');
+  if (input?.confirmed !== true) M.fail(400, 'Confirm that this is your own membership.');
+  return db.runTransaction(async (tx) => {
+    const c = await require('./community-email-contact').context(db, tx, who),
+      v = c.link.verifiedContacts || {},
+      found = await reclaimable(db, tx, who.uid, c.link);
+    if (
+      !found ||
+      !((who.email && who.email === v.email) || (who.mobile && who.mobile === v.mobile))
+    )
+      M.fail(
+        409,
+        'This could not be completed online. Please ask the Membership Secretary to connect your membership.'
+      );
+    const p = await plan(db, tx, who.uid, found.targetId),
+      ref = found.review.ref,
+      old = found.review.data(),
+      timestamp = iso(now),
+      decision = {
+        action: 'link',
+        method: 'verified-contacts-and-name',
+        identityChecked: true,
+        notes: 'Verified email, verified mobile and name matched one record.',
+        actorUid: who.uid,
+        createdAt: timestamp,
+        personId: found.targetId
+      };
+    apply(db, tx, who.uid, p, ref.id, now);
+    tx.update(c.ref, {
+      personId: found.targetId,
+      awaitingPersonId: FieldValue.delete(),
+      identityRequest: { type: 'membership-claim', status: 'linked' }
+    });
+    tx.set(ref, {
+      ...(old || {
+        uid: who.uid,
+        type: 'membership-claim',
+        submittedProfile: {
+          firstName: c.person.profile?.firstName || '',
+          lastName: c.person.profile?.lastName || ''
+        },
+        createdAt: timestamp
+      }),
+      personId: found.targetId,
+      verifiedContacts: v,
+      status: 'linked',
+      decision,
+      revision: (old?.revision || 0) + 1,
+      updatedAt: timestamp
+    });
+    tx.create(ref.collection('history').doc(), {
+      beforeStatus: old?.status || null,
+      afterStatus: 'linked',
+      ...decision
+    });
+    tx.create(db.collection('auditLog').doc(), {
+      module: 'membership',
+      action: 'membership.membership_reclaimed',
+      userId: who.uid,
+      personId: found.targetId,
+      timestamp
+    });
+    return { status: 'linked' };
+  });
+}
 /** Reads everything needed to move the account; refuses if its own profile has other records. */
 async function plan(db, tx, uid, targetId) {
   const c = await context(db, tx, uid, targetId),
@@ -125,8 +256,13 @@ async function plan(db, tx, uid, targetId) {
         ]),
         people = index.data()?.personIds || [],
         mine = verified[v.field] === v.value;
-      if (mine && people.some((id) => ![sourceId, targetId].includes(id)))
-        M.fail(409, 'A verified contact is shared with another record and needs assisted review.');
+      // A family record may still list this contact, but not one that has its own account.
+      const others = mine ? people.filter((id) => ![sourceId, targetId].includes(id)) : [],
+        owners = await Promise.all(
+          others.map((id) => tx.get(db.doc('_communityPersonAccounts/' + id)))
+        );
+      if (others.length > 20 || owners.some((o) => o.exists))
+        M.fail(409, 'A verified contact belongs to another account and needs assisted review.');
       return { ...v, k, people, mine, login: login.data() };
     })
   );
@@ -192,4 +328,14 @@ function apply(db, tx, uid, p, reviewId, now) {
   if (recorded && p.verified.email && recorded !== p.verified.email)
     Change.warn(db, tx, recorded, 'email', uid, now);
 }
-module.exports = { enabled, claim, context, plan, apply };
+module.exports = {
+  enabled,
+  claim,
+  context,
+  plan,
+  apply,
+  recognised,
+  reclaimable,
+  reclaim,
+  summary
+};

@@ -51,9 +51,13 @@ async function activate(db, who, input) {
       identifiers = await Promise.all(
         hashes.map((key) => tx.get(db.doc('_communityLoginIdentifiers/' + key)))
       );
-    const collision =
-      contacts.some((doc) => doc.data()?.personIds?.length) ||
-      identifiers.some((doc) => doc.exists);
+    // Someone recognised by contact and name signs up normally, so they can verify their other
+    // contact and reclaim the membership. Everyone else with a known contact goes to the Secretary.
+    const holders = contacts.flatMap((doc) => doc.data()?.personIds || []),
+      collision =
+        identifiers.some((doc) => doc.exists) ||
+        (holders.length > 0 &&
+          !(await require('./community-identity-link').recognised(db, tx, holders, profile)));
     const createdAt = stamp();
     tx.set(db.doc('_communityAccountLimits/' + who.uid), {
       windowStart: count ? previous.windowStart : now,
@@ -108,8 +112,10 @@ async function activate(db, who, input) {
       personId,
       createdAt
     });
-    for (const key of hashes) {
-      tx.set(db.doc('_communityContactIndex/' + key), { personIds: [personId] });
+    for (const [i, key] of hashes.entries()) {
+      tx.set(db.doc('_communityContactIndex/' + key), {
+        personIds: [...(contacts[i].data()?.personIds || []), personId].sort()
+      });
       tx.create(db.doc('_communityLoginIdentifiers/' + key), {
         uid: who.uid,
         personId,
@@ -280,6 +286,12 @@ async function session(db, who) {
           : {})
       }
     };
+  if (memberships.empty && projection.action === 'apply') {
+    const Link = require('./community-identity-link'),
+      found = await db.runTransaction((tx) => Link.reclaimable(db, tx, who.uid, account));
+    if (found)
+      projection = { ...projection, action: 'reclaim-membership', reclaim: Link.summary(found) };
+  }
   const data = person.data().profile || {};
   return {
     accountStatus: 'active',
@@ -336,9 +348,18 @@ async function linkMobile(db, who) {
     ]);
     if (!person.exists || person.data().mergedInto || owner.data()?.uid !== who.uid)
       M.fail(409, 'Your identity needs review.');
+    const others = (contact.data()?.personIds || []).filter(
+      (id) => id !== data.personId && id !== data.awaitingPersonId
+    );
     if (
       (index.exists && index.data().uid !== who.uid) ||
-      contact.data()?.personIds?.some((id) => id !== data.personId && id !== data.awaitingPersonId)
+      (others.length > 0 &&
+        !(await require('./community-identity-link').recognised(
+          db,
+          tx,
+          others,
+          person.data().profile
+        )))
     ) {
       tx.set(db.doc('_communityClaimReviews/' + who.uid + '-mobile-' + hash.slice(0, 16)), {
         uid: who.uid,
