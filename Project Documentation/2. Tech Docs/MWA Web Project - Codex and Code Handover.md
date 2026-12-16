@@ -441,7 +441,8 @@
   - **#220 requirements (user):** fee reminders with a payment link; Donate page → Membership Fee; find yourself or another member by mobile or email; amount comes from the record and is not editable; only office-bearers change dues; code only after the process is approved.
   - **Facts checked:** `membership-notifications.js` sends renewal reminders only to members with an active, verified My MWA account and links to My MWA. `membership-renewal-payments.js` `owned()` requires the member's own sign-in. The Donate form has no membership option and posts to the separate sandbox donation ledger; `#220` payments must use the membership bill instead.
   - **#220 decision (user):** the public search needs the full mobile or email plus surname, shows only a partly hidden name and the amount due, gives one "contact MWA" answer for no match or several, and limits repeated attempts.
-  - **Next:** settle the remaining #220 decisions one at a time; next is which members can pay online.
+  - **Next:** settle the remaining #220 decisions one at a time; next is receipts and telling the member when someone else pays.
+  - **#220 decision (user):** online payment is always the full amount due. Allowed when due, in July grace, or suspended for non-payment (with any unwaived late fee). Ceased members pay only by a link issued after their return is approved. Other suspensions, records under review and nothing due all get one "contact the Membership Secretary" message. Part payments go through an office-bearer.
 
 ### Audit publication and main-history reconciliation — 14 December 2026
 
