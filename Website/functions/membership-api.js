@@ -337,8 +337,11 @@ async function handle(
     if (invitations) return res.json(await invitations(require('./membership-invitations')));
     if (path === '/people' && req.method === 'GET')
       return res.json(await Store.list(db, actor, req.query));
-    if (path === '/memberships' && req.method === 'GET')
-      return res.json(await Store.register(db, actor, req.query));
+    // Searches are sent in the body so names never reach request logs.
+    if (path === '/memberships/search' && req.method === 'POST')
+      return res.json(await require('./membership-register').search(db, actor, req.body || {}));
+    if (path === '/memberships/detail' && req.method === 'POST')
+      return res.json(await require('./membership-register').detail(db, actor, req.body || {}));
     if (path === '/people' && req.method === 'POST')
       return res.status(201).json(await Store.createPerson(db, actor, req.body || {}));
     if (path === '/migration-preview' && req.method === 'POST')

@@ -509,6 +509,13 @@
   - **Shared effects listed in the PR:** admin sessions refuse phone and My MWA sign-ins; booking emails are checked against Notification Settings; new `sendConfiguredBookingNotices` job; this handover file is renamed compared with `main`.
   - **Dependency audit:** two high advisories remain, `exceljs` and its `unzipper` dependency. No fix applied.
   - **Next:** the user's final review of PR #127. Then a coordinated pre-launch deployment and hosted tests with made-up members, each separately approved.
+- **16 Dec — Membership Register search built on `feature/234-register-search` (Issue #234). Not merged, not deployed. PR #127 is unchanged.**
+  - **Decision (user, 16 Dec):** Membership Admin sees search, filters, join date and standing. Fees also need Membership Finance; email and mobile also need Community Database access.
+  - **Files:** new `functions/membership-register.js` with its emulator test, and `website/MembershipRegister.jsx`. Changed: `membership-api.js` (`POST /memberships/search` and `/detail` replace `GET /memberships`), `community-store.js` (old `register` removed), `MembershipAdmin.jsx`, `membership.css`, the preview fixture, render tests and `MEMBERSHIP.md`.
+  - **Behaviour:** every search covers the whole register and gives a true total; above 5,000 memberships it stops with a message. An amount due that the payment service cannot confirm is not shown.
+  - **Also fixed:** Membership tables made the page slide sideways on phones, including Community Database.
+  - **Verified:** emulator suites 98/0 and 67/0; root tests 0 failures; build, format and syntax pass; lint 0 errors, 149 warnings. Browser check with made-up members at 375px and 1280px. The 5,000 limit has no test, and nothing was tested on the hosted site.
+  - **Next:** review the PR. Merging it into `feature/123-membership-completion` adds it to PR #127 and reruns those checks.
 
 ### Audit publication and main-history reconciliation — 14 December 2026
 

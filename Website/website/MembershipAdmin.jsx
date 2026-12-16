@@ -43,6 +43,7 @@ import MembershipFees from './MembershipFees.jsx';
 import MembershipDrive from './MembershipDrive.jsx';
 import MembershipBenefits from './MembershipBenefits.jsx';
 import MembershipExport from './MembershipExport.jsx';
+import MembershipRegister from './MembershipRegister.jsx';
 import MembershipReports from './MembershipReports.jsx';
 import MembershipProfileCorrection from './MembershipProfileCorrection.jsx';
 import MembershipSourceReview from './MembershipSourceReview.jsx';
@@ -147,12 +148,7 @@ export default function MembershipAdmin() {
     };
   }, [session.user?.uid, community, register, approval, finance, election, drive, exporter]);
   useEffect(() => {
-    if (
-      (tab === 'community' && !community) ||
-      (tab === 'register' && !register) ||
-      !['community', 'register'].includes(tab)
-    )
-      return;
+    if (tab !== 'community' || !community) return;
     const control = new AbortController(),
       epoch = ++generation.current;
     request.current?.abort();
@@ -161,11 +157,7 @@ export default function MembershipAdmin() {
     setError('');
     setItems([]);
     setNext(null);
-    api(
-      tab === 'community' ? '/people?q=' + encodeURIComponent(search) : '/memberships',
-      null,
-      control.signal
-    )
+    api('/people?q=' + encodeURIComponent(search), null, control.signal)
       .then((data) => {
         if (epoch === generation.current) {
           setItems(data.items);
@@ -179,7 +171,7 @@ export default function MembershipAdmin() {
         if (epoch === generation.current) setBusy(false);
       });
     return () => control.abort();
-  }, [tab, search, reload, session.user?.uid, community, register]);
+  }, [tab, search, reload, session.user?.uid, community]);
   async function action(fn) {
     const epoch = generation.current;
     setBusy(true);
@@ -195,11 +187,9 @@ export default function MembershipAdmin() {
   }
   async function more() {
     await action(async (epoch) => {
-      const path =
-        tab === 'community'
-          ? '/people?q=' + encodeURIComponent(search) + '&after='
-          : '/memberships?after=';
-      const data = await api(path + encodeURIComponent(next));
+      const data = await api(
+        '/people?q=' + encodeURIComponent(search) + '&after=' + encodeURIComponent(next)
+      );
       if (epoch === generation.current) {
         setItems((old) => [...old, ...data.items]);
         setNext(data.next);
@@ -707,51 +697,12 @@ export default function MembershipAdmin() {
             </>
           )}
           {tab === 'register' && register && (
-            <>
-              <h2>Membership Register</h2>
-              <p>
-                Membership status and financial eligibility are separate. No imported payment status
-                is treated as verified.
-              </p>
-              <div className="membership-table">
-                <table>
-                  <caption>Membership records</caption>
-                  <thead>
-                    <tr>
-                      <th>Membership number</th>
-                      <th>Name</th>
-                      <th>Category</th>
-                      <th>Recorded status</th>
-                      <th>Membership ID</th>
-                    </tr>
-                  </thead>
-                  <tbody>
-                    {items.map((m) => (
-                      <tr key={m.membershipId}>
-                        <td>{m.membershipNumber}</td>
-                        <td>
-                          {m.firstName} {m.lastName}
-                        </td>
-                        <td>
-                          {m.category === 'ordinary'
-                            ? 'Ordinary'
-                            : m.category === 'honorary'
-                              ? 'Honorary'
-                              : 'Requires category review'}
-                        </td>
-                        <td>{m.status}</td>
-                        <td>{m.membershipId}</td>
-                      </tr>
-                    ))}
-                  </tbody>
-                </table>
-              </div>
-              {!busy && !items.length && (
-                <p>No membership records yet. Production migration has not been performed.</p>
-              )}
-            </>
+            <MembershipRegister
+              key={[session.user?.uid, finance, community].join(':')}
+              request={api}
+            />
           )}
-          {next && ['community', 'register'].includes(tab) && (
+          {next && tab === 'community' && (
             <button type="button" disabled={busy} onClick={more}>
               Load more
             </button>

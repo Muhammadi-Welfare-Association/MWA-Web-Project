@@ -332,39 +332,11 @@ async function bridgeRespondent(
     return { personId: input.personId, replayed: false };
   });
 }
-async function register(db, actor, { after = '' } = {}) {
-  await requireAccess(db, actor, ['membership-admin']);
-  if (after && !M.validId(after)) M.fail(400, 'Choose a valid page cursor.');
-  let query = db.collection('memberships').orderBy('__name__');
-  if (after) query = query.startAfter(after);
-  const snap = await query.limit(51).get(),
-    items = [];
-  for (const doc of snap.docs.slice(0, 50)) {
-    const data = doc.data(),
-      person = M.validId(data.personId)
-        ? await db.doc('communityPeople/' + data.personId).get()
-        : null;
-    const profile = person?.data()?.profile || {};
-    items.push({
-      membershipId: doc.id,
-      personId: data.personId,
-      membershipNumber: data.membershipNumber,
-      category: data.category || null,
-      status: data.status || 'review-required',
-      firstName: profile.firstName || '',
-      lastName: profile.lastName || ''
-    });
-  }
-  await requireAccess(db, actor, ['membership-admin']);
-  await readAudit(db, actor, 'membership.register_viewed', items.length);
-  return { items, next: snap.size > 50 ? snap.docs[49].id : null };
-}
 module.exports = {
   requireAccess,
   inventory,
   migrationPreview,
   list,
-  register,
   createPerson,
   respondentPreview,
   bridgeRespondent

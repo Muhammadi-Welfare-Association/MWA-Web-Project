@@ -15,7 +15,7 @@
 .membership-admin details{border:1px solid var(--line);border-radius:.6em;background:var(--surface);padding:1em;margin-block:1.5em}
 .membership-admin summary{cursor:pointer}
 .membership-fields{display:grid;grid-template-columns:repeat(auto-fit,minmax(min(100%,16em),1fr));gap:1em}
-.membership-table{max-width:100%;overflow:auto;margin-block:1em}
+.membership-table{position:relative;max-width:100%;overflow:auto;margin-block:1em}
 .membership-table table{width:100%;min-width:44em;border-collapse:collapse;color:var(--ink);background:var(--surface)}
 .membership-table th{white-space:nowrap}
 .membership-table caption{text-align:start;color:var(--muted);padding-block:.75em}
@@ -81,6 +81,11 @@
 .membership-people .membership-row-toggle[aria-expanded=true]{background:var(--soft);border-color:var(--accent)}
 .membership-badge{display:inline-block;margin-inline-start:8px;border:1px solid var(--line);border-radius:20px;padding:1px 9px;background:var(--soft);font-size:11px;font-weight:600;color:var(--ink);vertical-align:middle}
 .membership-drawer>td{background:color-mix(in srgb,var(--primary) 4%,var(--surface));padding:4px 14px 16px!important;box-shadow:inset 3px 0 var(--action-background,#176446)}
+.membership-people.membership-register tr>td:last-child{text-align:start;width:auto}
+.membership-register .membership-row-toggle{display:flex;margin-top:6px}
+/* The details stay within the screen while the table itself scrolls sideways. */
+.membership-register-detail{position:sticky;left:14px;width:min(100%,calc(100vw - 142px))}
+.membership-register-detail dl{gap:.75em}
 .membership-drawer .mwa-module-menu{margin:8px 0 4px}
 .membership-drawer-id{margin:8px 0 0;font-size:12px;color:var(--muted);overflow-wrap:anywhere}
 .membership-admin details.membership-embedded{margin-block:12px 0;border-radius:10px}
