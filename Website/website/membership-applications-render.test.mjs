@@ -23,7 +23,8 @@ new Function('require', 'module', 'exports', built.outputFiles[0].text)(
   module,
   module.exports
 );
-const { ApplicantForm, SecretaryMeeting, RefereeReview, EcDecision } = module.exports;
+const { ApplicantEmails, ApplicantForm, SecretaryMeeting, RefereeReview, EcDecision } =
+  module.exports;
 const render = (component, props) =>
   renderToStaticMarkup(React.createElement(component, { busy: false, onSave() {}, ...props }));
 const referral = {
@@ -94,4 +95,23 @@ test('officers see the form answers, with reported history highlighted', () => {
   assert.match(flagged, /reports an expulsion/);
   assert.match(flagged, /&lt;b&gt;Dispute/);
   assert.match(render(ApplicantForm, { form: null }), /before the full online form/);
+});
+test('officers see what happened to each applicant email and when to phone instead', () => {
+  const at = '2026-12-17T02:00:00.000Z',
+    html = render(ApplicantEmails, {
+      emails: [
+        { kind: 'received', state: 'sent', reason: null, at },
+        { kind: 'referee', state: 'not-sent', reason: 'application-moved-on', at },
+        { kind: 'approved', state: 'not-sent', reason: 'undeliverable', at }
+      ]
+    });
+  assert.match(html, /Application received: sent 17 Dec(ember)? 2026/);
+  assert.match(html, /not sent, because the application had already moved on/);
+  assert.match(html, /not delivered, because the email was returned\. Please phone/);
+  assert.equal(html.match(/Please phone/g).length, 1);
+  assert.match(
+    render(ApplicantEmails, { emails: [{ kind: 'rejected', state: 'attention', at }] }),
+    /Check the MWA mailbox/
+  );
+  assert.equal(render(ApplicantEmails, { emails: [] }), '');
 });

@@ -282,6 +282,59 @@ export function RefereeReview({ app, referral: r, busy, request, onSave, canVeri
     </section>
   );
 }
+const EMAILS = {
+    received: 'Application received',
+    referee: 'Referee could not be confirmed',
+    approved: 'Approved and ready to pay',
+    rejected: 'Not approved'
+  },
+  EMAIL_REASONS = {
+    'application-moved-on': 'the application had already moved on',
+    'application-missing': 'the application was not found',
+    'fee-review-required': 'the fee needs review for the new year',
+    'switched-off': 'this email is switched off in Notifications',
+    'identity-review-required': 'the applicant’s account needs review',
+    'verified-account-required': 'the applicant’s sign-in email needs review',
+    'no-email': 'there is no verified email',
+    undeliverable: 'the email was returned'
+  },
+  // These mean nothing is wrong, so the applicant does not need a call.
+  NO_ACTION = ['application-moved-on', 'switched-off'];
+export function ApplicantEmails({ emails }) {
+  if (!emails?.length) return null;
+  const day = (at) =>
+    new Intl.DateTimeFormat('en-AU', { dateStyle: 'medium', timeZone: 'Australia/Sydney' }).format(
+      new Date(at)
+    );
+  return (
+    <section>
+      <h4>Emails to the applicant</h4>
+      <ul>
+        {emails.map((e) => (
+          <li key={e.kind + e.at}>
+            {EMAILS[e.kind] || 'Application update'}:{' '}
+            {e.state === 'sent' ? (
+              `sent ${day(e.at)}`
+            ) : e.state === 'waiting' ? (
+              'waiting to be sent'
+            ) : e.state === 'attention' ? (
+              <strong>
+                may not have been sent. Check the MWA mailbox, or phone the applicant.
+              </strong>
+            ) : NO_ACTION.includes(e.reason) ? (
+              `not sent, because ${EMAIL_REASONS[e.reason]}`
+            ) : (
+              <strong>
+                not delivered, because {EMAIL_REASONS[e.reason] || 'it needs review'}. Please phone
+                the applicant.
+              </strong>
+            )}
+          </li>
+        ))}
+      </ul>
+    </section>
+  );
+}
 export function EcDecision({ app, busy, onSave }) {
   const [decision, setDecision] = useState('');
   if (['approved', 'approved_pending_payment', 'rejected'].includes(app.state)) return null;
@@ -450,6 +503,7 @@ export default function MembershipApplications({ request, session }) {
             </p>
           )}
           {canAdmin && <ApplicantForm form={app.applicationForm} />}
+          <ApplicantEmails emails={app.emails} />
           <SecretaryMeeting app={app} busy={busy} onSave={save} canVerify={canVerify} />
           {app.referrals.map((r) => (
             <RefereeReview

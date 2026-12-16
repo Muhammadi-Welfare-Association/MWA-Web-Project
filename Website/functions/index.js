@@ -641,10 +641,14 @@ exports.membershipNotificationWorker = require('firebase-functions/v2/scheduler'
     const invitations = await require('./membership-invitations')
       .run(db)
       .catch(() => ({ failed: true }));
+    const applicants = await require('./membership-applicant-emails')
+      .run(db)
+      .catch(() => ({ failed: true }));
     return {
       receipts,
       returnLinks,
       invitations,
+      applicants,
       reminders: await require('./membership-notifications').run(db)
     };
   }

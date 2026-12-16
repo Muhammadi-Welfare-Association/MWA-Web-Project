@@ -1,6 +1,6 @@
 # Membership Management
 
-Implementation is on Issue [#123](https://github.com/Muhammadi-Welfare-Association/MWA-Web-Project/issues/123), branch `feature/123-membership-completion`, draft PR [#127](https://github.com/Muhammadi-Welfare-Association/MWA-Web-Project/pull/127). It is not deployed or release-complete. Do not merge without review/approval or enable live providers, imports, notices, financial changes or production deployment without the required approval.
+Implementation is on Issue [#123](https://github.com/Muhammadi-Welfare-Association/MWA-Web-Project/issues/123), merged into `main` on 16 December 2026 through PR [#127](https://github.com/Muhammadi-Welfare-Association/MWA-Web-Project/pull/127). Later work uses one issue and branch per item. No Membership or My MWA function is live, and it is not release-complete. Do not merge without review/approval or enable live providers, imports, notices, financial changes or production deployment without the required approval.
 
 The Version 2.0 master brief, original prompt, Word companion and reference XLSX are in the original canonical checkout's `Project Documentation/3. Modules/Membership Administration/`. Approved chat decisions override earlier proposals in those documents. The single authoritative change history, actual test results and remaining work are in [the shared handover](<../Project Documentation/2. Tech Docs/MWA Web Project - Codex and Code Handover.md>). This guide describes current behavior; earlier checkpoint descriptions remain in Git history and the handover.
 
@@ -131,6 +131,24 @@ Protected officers can download a current uploader-owned review workbook through
 Gates include `MWA_MEMBERSHIP_IMPORT_STAGING_ENABLED`, `MWA_MEMBERSHIP_IMPORT_COMMIT_ENABLED`, `MWA_MEMBERSHIP_HISTORICAL_ADMISSION_ENABLED`, `MWA_COMMUNITY_PROFILE_CORRECTIONS_ENABLED` and `MWA_COMMUNITY_MERGE_ENABLED`. The default-off `MWA_COMMUNITY_SOURCE_REVIEW_ENABLED` workflow exposes reviewed Form Insights bridging plus fixed-schema Niaz sponsor/EOI, sandbox donation-payer and event/booking-contact adapters in community rows. Community plus each native module scope is mandatory; donation linkage additionally needs protected membership-finance. Independent evidence/reference/confirmation, source/person/index-bound previews and immutable private operations protect linking/rereview. Source/native person or account conflicts, shared contacts and Niaz name discrepancies require assistance. Revoking an association preserves original sources and review history, including when a native record disappears; foreign-person reassignment is held. Form Insights source/mapping/generation checks retain original responses/respondents/reviewed links. No account, membership, finance or consent authority is inferred. Other source adapters, automatic ingestion and safe account-bound duplicate cases remain incomplete.
 
 Exports require protected export authority plus independent source scopes. Complete `mwa-membership-export-v1` workbook has no status filter and includes person/member/period/application/referral/source/payment/standing/recruitment/receipt/audit metadata with whitelisted fields; directory/register/outreach are separate scopes. Donation data is labelled sandbox. Sensitive downloads require confirmation/purpose, audit and no-store authenticated in-memory delivery; no public URL/server export file is retained. All strings remain native XLSX text, including formula-looking prefixes and `+61`/leading-zero identifiers. Synchronous limits are 5,000 per collection / 15,000 overall, outreach 2,000; excess fails explicitly, never silently truncates. Larger asynchronous export jobs, further historical/financial corrections and complete recovery acceptance remain unfinished. Gate `MWA_MEMBERSHIP_EXPORT_ENABLED` remains subject to release approval.
+
+## Applicant emails (#236)
+
+`membership-applicant-emails.js` sends four plain service emails to the applicant's verified email, from info@muhammadiwelfare.org.au. Wording was approved on 17 December 2026; keep `compose()` and the approved text in step.
+
+| Email | Queued when | Notification rule |
+| --- | --- | --- |
+| Application received (three versions: two, one or no referees named) | the application is submitted | `membership.application-received` |
+| Referee could not be confirmed | a referee is marked not verified, unless one is already waiting to be replaced | `membership.application-referee` |
+| Approved and ready to pay | the EC approval is recorded | `membership.application-approved` |
+| Not approved | the EC refusal is recorded | `membership.application-not-approved` |
+
+- **Switch:** `MWA_MEMBERSHIP_NOTIFICATIONS_ENABLED`, the same one as renewal reminders. While off, nothing is queued, so applicants who pass a step during that time are not emailed about it later.
+- **Delivery:** queued in the same transaction as the step, in the private collection `_membershipApplicantEmails`, and sent by `membershipNotificationWorker`. The application, rule, account link and sign-in email are read again before sending; an email that is out of date is cancelled. Clear failures are retried up to five times. An uncertain send is never repeated.
+- **Approved email:** offers My MWA payment only when Membership card payments are on; otherwise it asks the applicant to contact the Secretary. It is not sent once the fee year has ended, because the fee then needs review.
+- **Privacy:** no referee name, officer note or Committee reason appears in any email.
+- **Officer view:** each application lists its emails and says when to phone the applicant instead. Returned mail is matched to its application.
+- **Known gap:** the website does not let someone apply again after a refusal, so the refusal email does not invite it.
 
 ## Recruitment, reports and notifications
 

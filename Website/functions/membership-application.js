@@ -2,7 +2,8 @@
 const { randomUUID } = require('node:crypto');
 const M = require('./community-identity'),
   Store = require('./my-mwa-store'),
-  Model = require('./my-mwa-model');
+  Model = require('./my-mwa-model'),
+  ApplicantEmails = require('./membership-applicant-emails');
 const counts = { two_known: 2, one_known: 1, assistance_needed: 0 };
 function searchTokens(record, profile) {
   const tokens = new Set(['number:' + M.hash(String(record.membershipNumber || ''))]);
@@ -219,6 +220,7 @@ async function submit(db, who, input) {
       revision: 1
     });
     tx.create(index, { applicationId, state, inPersonReviewRequired: meetingRequired, createdAt });
+    ApplicantEmails.queue(db, tx, { applicationId, kind: 'received', step: 1 });
     tx.create(db.collection('auditLog').doc(), {
       module: 'membership',
       action: 'membership.application_submitted',

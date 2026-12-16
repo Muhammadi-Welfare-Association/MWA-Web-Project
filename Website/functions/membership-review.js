@@ -4,7 +4,8 @@ const M = require('./community-identity'),
   Store = require('./community-store'),
   Meeting = require('./membership-meeting'),
   Model = require('./my-mwa-model'),
-  Secretary = require('./membership-secretary');
+  Secretary = require('./membership-secretary'),
+  ApplicantEmails = require('./membership-applicant-emails');
 function id(value) {
   if (!M.validId(value)) M.fail(400, 'Choose a valid application or membership ID.');
   return value;
@@ -55,6 +56,10 @@ async function list(db, actor, after = '') {
     count: Math.min(snap.size, 50),
     timestamp: new Date().toISOString()
   });
+  const emails = await ApplicantEmails.statuses(
+    db,
+    snap.docs.slice(0, 50).map((doc) => doc.id)
+  );
   return {
     items: snap.docs.slice(0, 50).map((doc) => {
       const a = doc.data(),
@@ -85,7 +90,8 @@ async function list(db, actor, after = '') {
           ? { ...a.secretaryMeeting, ...(!privateAllowed ? { notes: undefined } : {}) }
           : null,
         referrals: a.referrals || [],
-        membershipId: a.membershipId || null
+        membershipId: a.membershipId || null,
+        emails: emails[doc.id] || []
       };
     }),
     next: snap.size > 50 ? snap.docs[49].id : null,
@@ -307,6 +313,9 @@ async function referral(db, actor, input) {
       createdAt: stamp,
       revision
     });
+    // One email covers every referee refused before the first of them is replaced.
+    if (status === 'not_verified' && !ApplicantEmails.refused(app.referrals))
+      ApplicantEmails.queue(db, tx, { applicationId, kind: 'referee', step: revision });
     audit(db, tx, actor, 'membership.referral_reviewed', { applicationId, slot, status, revision });
     return { applicationId, state, revision };
   });
@@ -538,6 +547,11 @@ async function decide(db, actor, input) {
           }
         : {}),
       updatedAt: stamp
+    });
+    ApplicantEmails.queue(db, tx, {
+      applicationId,
+      kind: decision === 'approve' ? 'approved' : 'rejected',
+      step: app.revision + 1
     });
     audit(db, tx, actor, 'membership.application_' + newState, {
       applicationId,
