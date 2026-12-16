@@ -405,24 +405,7 @@ async function owned(db, who, { now = Date.now() } = {}) {
     !['active', 'suspended'].includes(record.status)
   )
     M.fail(409, 'An existing admitted Ordinary membership is required.');
-  const currentYear = Fee.currentYear(now),
-    years = [currentYear, currentYear + 1].filter(
-      (y) => y >= Fee.Policy.baseline.effectiveFromYear
-    ),
-    candidates = [];
-  for (const year of years) {
-    const periodId = E.hash([index.membershipId, year]),
-      p = (await db.doc('membershipPeriods/' + periodId).get()).data();
-    if (p?.feeSnapshot?.purpose === 'renewal' && M.validId(p.billingDecisionId))
-      candidates.push({ periodId, p });
-  }
-  const selected =
-    candidates.find(
-      (c) =>
-        c.p.verifiedPaidCents !== c.p.expectedCents ||
-        !['verified', 'verified-no-charge'].includes(c.p.paymentStatus) ||
-        record.currentPeriodId !== c.periodId
-    ) || candidates[candidates.length - 1];
+  const selected = await selectBill(db, index.membershipId, record, now);
   if (!selected) M.fail(404, 'No issued annual renewal bill is available.');
   return {
     applicationId: key(selected.periodId),
@@ -434,6 +417,28 @@ async function owned(db, who, { now = Date.now() } = {}) {
         : 'awaiting_payment'
     }
   };
+}
+/** The oldest current or upcoming renewal bill still to be settled, else the latest one. */
+async function selectBill(db, membershipId, record, now) {
+  const currentYear = Fee.currentYear(now),
+    years = [currentYear, currentYear + 1].filter(
+      (y) => y >= Fee.Policy.baseline.effectiveFromYear
+    ),
+    candidates = [];
+  for (const year of years) {
+    const periodId = E.hash([membershipId, year]),
+      p = (await db.doc('membershipPeriods/' + periodId).get()).data();
+    if (p?.feeSnapshot?.purpose === 'renewal' && M.validId(p.billingDecisionId))
+      candidates.push({ periodId, p });
+  }
+  return (
+    candidates.find(
+      (c) =>
+        c.p.verifiedPaidCents !== c.p.expectedCents ||
+        !['verified', 'verified-no-charge'].includes(c.p.paymentStatus) ||
+        record.currentPeriodId !== c.periodId
+    ) || candidates[candidates.length - 1]
+  );
 }
 async function rollover(db, periodId, { now = Date.now() } = {}) {
   if (!flag()) return { disabled: true };
@@ -694,6 +699,7 @@ module.exports = {
   settle,
   activate,
   owned,
+  selectBill,
   rollover,
   pending,
   status,

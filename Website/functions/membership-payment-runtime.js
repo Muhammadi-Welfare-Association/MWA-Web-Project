@@ -46,10 +46,15 @@ exports.membershipPaymentApi = onRequest(
         /^\/api\/membership\/(?:payments(?:\/(historical-late-preview|historical-late-record|stripe-excess-record|stripe-excess-inspect|duplicate-receipt-preview|duplicate-receipt-certify|excess-returns|excess-return-preview|excess-return-record|verify-manual|close-stripe|fee-review-preview|fee-review|renewals|renewal-preview|renewal-issue|renewal-reviews|renewal-dues|daily-dues-members|daily-dues-preview|manual-preview|late-fee-waiver-preview|late-fee-waiver))?|reinstatements(?:\/(preview|issue|verify-manual|close-stripe|approve))?)$/.test(
           req.path
         );
-    if (!own && !admin) return res.status(404).json({ error: 'Payment action not found.' });
+    const guest = /^\/api\/membership-fee\/(find|open|checkout|status)$/.test(req.path);
+    if (guest && process.env.MWA_MEMBERSHIP_GUEST_PAYMENTS_ENABLED !== 'true')
+      return res.status(503).json({ error: 'Online membership fee payment is not available yet.' });
+    if (!own && !admin && !guest)
+      return res.status(404).json({ error: 'Payment action not found.' });
     try {
       const needsStripe =
           own ||
+          (guest && /\/(checkout|status)$/.test(req.path)) ||
           req.path.endsWith('/close-stripe') ||
           req.path.endsWith('/stripe-excess-inspect') ||
           req.path.endsWith('/stripe-excess-record'),
@@ -68,6 +73,7 @@ exports.membershipPaymentApi = onRequest(
         },
         stripe
       };
+      if (guest) return require('./membership-guest-payments').handle(req, res, args);
       return require(own ? './my-mwa-api' : './membership-api').handle(req, res, args);
     } catch {
       return res.status(503).json({ error: 'Membership payment service is not configured.' });
@@ -104,6 +110,10 @@ exports.membershipPaymentWorker = onSchedule(
   async () => {
     if (process.env.MWA_MEMBERSHIP_STRIPE_ENABLED !== 'true') return { disabled: true };
     const options = configuration();
+    if (require('./membership-guest-payments').flag())
+      await require('./membership-guest-payments')
+        .cleanup(getFirestore())
+        .catch(() => {});
     return require('./membership-payment-events').run(getFirestore(), client(options), options);
   }
 );

@@ -214,6 +214,13 @@
           }
         },
         {
+          "source": "/api/membership-fee/**",
+          "function": {
+            "functionId": "membershipPaymentApi",
+            "region": "australia-southeast1"
+          }
+        },
+        {
           "source": "/api/**",
           "function": {
             "functionId": "websiteCmsApi",

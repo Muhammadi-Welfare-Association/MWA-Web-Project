@@ -1,0 +1,378 @@
+const test = require('node:test'),
+  assert = require('node:assert/strict'),
+  { initializeApp, deleteApp } = require('firebase-admin/app'),
+  { getFirestore } = require('firebase-admin/firestore'),
+  { randomUUID } = require('node:crypto'),
+  M = require('./community-identity'),
+  B = require('./membership-renewal-billing'),
+  R = require('./membership-renewal-payments'),
+  S = require('./membership-stripe'),
+  F = require('./membership-fees-model'),
+  E = require('./membership-payment-evidence'),
+  G = require('./membership-guest-payments');
+const FLAGS = ['MWA_MEMBERSHIP_RENEWAL_PAYMENTS_ENABLED', 'MWA_MEMBERSHIP_GUEST_PAYMENTS_ENABLED'];
+test(
+  'a membership fee can be paid without signing in, for the right member, once and at the recorded amount',
+  { skip: !process.env.FIRESTORE_EMULATOR_HOST },
+  async () => {
+    const before = FLAGS.map((k) => process.env[k]);
+    FLAGS.forEach((k) => (process.env[k] = 'true'));
+    const app = initializeApp(
+        { projectId: 'demo-mwa-guest-' + randomUUID().slice(0, 8) },
+        'guest-' + randomUUID()
+      ),
+      db = getFirestore(app),
+      now = Date.parse('2027-04-02T01:00:00Z'),
+      site = 'https://refreshed.muhammadiwelfare.org.au',
+      actor = {
+        uid: 'treasurer',
+        token: {
+          uid: 'treasurer',
+          email: 'treasurer@example.invalid',
+          email_verified: true,
+          firebase: { sign_in_provider: 'google.com' }
+        }
+      };
+    let network = 0;
+    const base = () => ({
+      now,
+      site,
+      network: 'n' + ++network,
+      enabled: true,
+      mode: 'test',
+      allowTestActivation: true
+    });
+    async function seed(name, { profile, uid = null, bill = true } = {}) {
+      const membershipId = 'm-' + name,
+        personId = 'p-' + name,
+        priorId = E.hash([membershipId, 2026]),
+        joinedAt = '2026-07-01T02:00:00Z',
+        details = {
+          firstName: 'Ali',
+          lastName: 'Hussain',
+          email: name + '@example.invalid',
+          mobile: '',
+          ...profile
+        },
+        member = {
+          membershipId,
+          personId,
+          membershipNumber: '000-' + name,
+          category: 'ordinary',
+          status: 'active',
+          admissionDecisionId: 'admission-' + name,
+          currentPeriodId: priorId,
+          joinedAt
+        };
+      await Promise.all([
+        db.doc('memberships/' + membershipId).set(member),
+        db.doc('membershipPeriods/' + priorId).set({
+          periodId: priorId,
+          membershipId,
+          personId,
+          startDate: '2026-07-01',
+          endDate: '2027-06-30',
+          feeSnapshot: F.quote('ordinary', 2026, 'new-member'),
+          expectedCents: 14000,
+          verifiedPaidCents: 14000,
+          paymentStatus: 'verified'
+        }),
+        db.doc('_membershipDecisions/' + member.admissionDecisionId).set({
+          state: 'approved',
+          category: 'ordinary',
+          admissionType: 'ordinary-payment-activation',
+          membershipId,
+          personId,
+          paymentVerified: true,
+          periodId: priorId,
+          createdAt: joinedAt
+        }),
+        db.doc('communityPeople/' + personId).set({ personId, profile: details }),
+        db.doc('_communityMembershipIndex/' + personId).set({ membershipId }),
+        db.doc('_membershipNumbers/' + E.hash(member.membershipNumber)).set({ membershipId })
+      ]);
+      for (const hash of M.contactHashes(details)) {
+        const ref = db.doc('_communityContactIndex/' + hash),
+          old = (await ref.get()).data()?.personIds || [];
+        await ref.set({ personIds: [...old, personId].sort() });
+      }
+      if (uid) {
+        await db.doc('_communityPersonAccounts/' + personId).set({ uid });
+        await db.doc('_communityAccountLinks/' + uid).set({
+          uid,
+          personId,
+          status: 'active',
+          verifiedContacts: { email: details.email }
+        });
+      }
+      let periodId = null;
+      if (bill) {
+        const preview = await B.preview(db, actor, { membershipId }, { now });
+        periodId = (
+          await B.issue(
+            db,
+            actor,
+            {
+              membershipId,
+              proposalHash: preview.proposalHash,
+              reviewed: true,
+              notes: 'Verified annual renewal.',
+              requestId: randomUUID()
+            },
+            { now, enabled: true }
+          )
+        ).periodId;
+      }
+      return { membershipId, personId, uid, periodId, email: details.email, member };
+    }
+    // Pretend Stripe: sessions stay open until paid or expired.
+    const sessions = new Map(),
+      created = [];
+    const sdk = {
+      checkout: {
+        sessions: {
+          create: async (p) => {
+            created.push(p);
+            const total = p.line_items.reduce((n, l) => n + l.price_data.unit_amount, 0),
+              id = 'cs_' + created.length,
+              s = {
+                id,
+                livemode: false,
+                mode: 'payment',
+                metadata: p.metadata,
+                client_reference_id: p.client_reference_id,
+                currency: 'aud',
+                amount_total: total,
+                amount_subtotal: total,
+                status: 'open',
+                payment_status: 'unpaid',
+                payment_intent: null,
+                url: 'https://checkout.stripe.com/c/pay/' + id
+              };
+            sessions.set(id, s);
+            return s;
+          },
+          retrieve: async (id) => sessions.get(id),
+          expire: async (id) => {
+            const s = sessions.get(id);
+            if (s.status !== 'open') throw Error('Not open');
+            s.status = 'expired';
+          }
+        }
+      }
+    };
+    const pay = (id) => {
+      const s = sessions.get(id);
+      Object.assign(s, {
+        status: 'complete',
+        payment_status: 'paid',
+        url: null,
+        payment_intent: {
+          id: 'pi_' + id,
+          livemode: false,
+          status: 'succeeded',
+          currency: 'aud',
+          amount: s.amount_total,
+          amount_received: s.amount_total,
+          metadata: s.metadata,
+          latest_charge: {
+            id: 'ch_' + id,
+            livemode: false,
+            paid: true,
+            captured: true,
+            currency: 'aud',
+            amount: s.amount_total,
+            payment_intent: 'pi_' + id,
+            created: Math.floor(now / 1000)
+          }
+        }
+      });
+    };
+    const zahra = { name: 'Zahra Khan', email: 'zahra@example.invalid' },
+      statusToken = (p) => /membershipFee=([^#]+)#donate$/.exec(p.success_url)[1],
+      find = (contact, surname = 'Hussain') => G.lookup(db, { contact, surname }, base());
+    try {
+      await db.doc('users/' + actor.uid).set({ role: 'admin', email: actor.token.email });
+      await db
+        .doc('adminAllowlist/' + actor.token.email)
+        .set({ uid: actor.uid, modules: ['membership-finance'], membershipOffice: 'treasurer' });
+
+      // Search: full contact plus surname; a masked name and the amount, nothing else.
+      const a = await seed('a', { profile: { mobile: '0491570006' } }),
+        found = await find('0491 570 006', '  hussain ');
+      assert.deepEqual(
+        { ...found, token: typeof found.token },
+        {
+          found: true,
+          token: 'string',
+          member: 'Ali H.',
+          period: found.period,
+          totalCents: 14000,
+          currency: 'AUD'
+        }
+      );
+      assert.equal((await find(a.email)).member, 'Ali H.');
+      const stored = JSON.stringify(
+        (await db.collection('_membershipFeeTokens').get()).docs.map((d) => [d.id, d.data()])
+      );
+      assert.equal(stored.includes(found.token), false);
+
+      // Everything that cannot be paid online gives one identical answer.
+      const neutral = { found: false, message: G.NEUTRAL };
+      await seed('nobill', { bill: false });
+      const suspended = await seed('suspended');
+      await db
+        .doc('memberships/' + suspended.membershipId)
+        .update({ status: 'suspended', suspensionDecisionId: 'disciplinary' });
+      await db.doc('_membershipDecisions/disciplinary').set({
+        state: 'suspended',
+        reason: 'conduct',
+        membershipId: suspended.membershipId
+      });
+      const ceased = await seed('ceased');
+      await db.doc('memberships/' + ceased.membershipId).update({ status: 'ceased' });
+      await seed('twin1', { profile: { mobile: '0491570110' } });
+      await seed('twin2', { profile: { firstName: 'Reza', mobile: '0491570110' } });
+      for (const [contact, surname] of [
+        [a.email, 'Khan'],
+        ['nobody@example.invalid', 'Hussain'],
+        ['nobill@example.invalid', 'Hussain'],
+        [suspended.email, 'Hussain'],
+        [ceased.email, 'Hussain'],
+        ['0491570110', 'Hussain']
+      ])
+        assert.deepEqual(await find(contact, surname), neutral, contact);
+      // Family sharing a contact but not a surname is still one exact person.
+      await seed('spouse', { profile: { lastName: 'Rizvi', mobile: '0491570006' } });
+      assert.equal((await find('0491570006')).member, 'Ali H.');
+      await assert.rejects(find('not-a-contact'), { status: 400 });
+      await assert.rejects(find(a.email, ' '), { status: 400 });
+
+      // Guessing is limited per contact and per network.
+      for (let i = 0; i < 10; i++) await find('guess@example.invalid', 'Name' + i);
+      await assert.rejects(find('guess@example.invalid'), { status: 429 });
+      const one = { ...base(), network: 'attacker' };
+      for (let i = 0; i < 20; i++)
+        await G.lookup(db, { contact: `try${i}@example.invalid`, surname: 'X' }, one);
+      await assert.rejects(G.lookup(db, { contact: a.email, surname: 'Hussain' }, one), {
+        status: 429
+      });
+
+      // The browser cannot set the amount, and an expired search cannot be used.
+      await assert.rejects(
+        G.checkout(db, { ...zahra, email: 'bad', token: found.token }, sdk, base()),
+        { status: 400 }
+      );
+      const changed = await G.checkout(
+        db,
+        { ...zahra, token: found.token, totalCents: 100 },
+        sdk,
+        base()
+      );
+      assert.equal(changed.status, 'amount-changed');
+      assert.equal(changed.totalCents, 14000);
+      assert.equal(created.length, 0);
+      await assert.rejects(
+        G.checkout(db, { ...zahra, token: found.token, totalCents: 14000 }, sdk, {
+          ...base(),
+          now: now + 31 * 60000
+        }),
+        { status: 409 }
+      );
+
+      // Payment for someone else: total only on Stripe, receipt address prefilled, bill settled.
+      const input = { ...zahra, token: found.token, totalCents: 14000 },
+        ready = await G.checkout(db, input, sdk, base());
+      assert.deepEqual(Object.keys(ready).sort(), ['status', 'url']);
+      assert.equal(created[0].customer_email, zahra.email);
+      assert.equal(created[0].line_items.length, 1);
+      assert.equal(created[0].line_items[0].price_data.unit_amount, 14000);
+      assert.equal(/Ali|Hussain|Zahra/.test(JSON.stringify(created[0])), false);
+      // The same payer returning reuses the open page.
+      assert.equal((await G.checkout(db, input, sdk, base())).url, ready.url);
+      assert.equal(created.length, 1);
+      const token = statusToken(created[0]);
+      assert.deepEqual(await G.status(db, { token }, sdk, base()), { status: 'processing' });
+      pay('cs_1');
+      assert.deepEqual(await G.status(db, { token }, sdk, base()), { status: 'paid' });
+      assert.deepEqual(await G.status(db, { token }, sdk, base()), { status: 'paid' });
+      const period = (await db.doc('membershipPeriods/' + a.periodId).get()).data();
+      assert.equal(period.verifiedPaidCents, 14000);
+      assert.equal(period.paymentStatus, 'verified');
+      const checkout = (
+        await db.doc('_membershipStripeCheckouts/' + R.key(a.periodId)).get()
+      ).data();
+      assert.equal(checkout.status, 'settled');
+      assert.deepEqual(checkout.payer, zahra);
+      assert.equal(checkout.uid, null);
+      // Paid: the member keeps the same record, and nothing more can be paid.
+      assert.deepEqual((await db.doc('memberships/' + a.membershipId).get()).data(), a.member);
+      assert.deepEqual(await find(a.email), neutral);
+      await assert.rejects(G.checkout(db, input, sdk, base()), { status: 409 });
+      assert.equal(created.length, 1);
+      assert.equal((await db.collection('donations').get()).size, 0);
+
+      // Private link: one bill only, dead once paid, and only its hash is stored.
+      const l = await seed('link', { uid: 'u-link' }),
+        link = await G.createLink(db, l.periodId, { now });
+      assert.equal((await db.doc('_membershipFeeTokens/' + link).get()).exists, false);
+      assert.equal((await db.doc('_membershipFeeTokens/' + G.tokenId(link)).get()).exists, true);
+      assert.equal((await G.open(db, { token: link }, base())).member, 'Ali H.');
+      await assert.rejects(G.open(db, { token: 'short' }, base()), { status: 400 });
+      const who = { uid: l.uid, email: l.email, passwordAuthenticated: true };
+      const own = await S.checkout(db, who, sdk, { ...base(), renewal: true });
+      assert.equal(own.status, 'checkout-ready');
+      assert.equal('attemptId' in own, false);
+      assert.equal(created.at(-1).customer_email, undefined);
+      // A relative starting to pay closes the member's unpaid page: never two open at once.
+      const guestInput = { ...zahra, token: link, totalCents: 14000 },
+        second = await G.checkout(db, guestInput, sdk, base());
+      assert.equal(sessions.get('cs_2').status, 'expired');
+      assert.notEqual(second.url, own.url);
+      assert.equal([...sessions.values()].filter((s) => s.status === 'open').length, 1);
+      // Paid on the first page at the last moment: it is recorded and no second page opens.
+      pay('cs_3');
+      const late = await S.checkout(db, who, sdk, { ...base(), renewal: true });
+      assert.equal(late.paymentVerified, true);
+      assert.equal(sessions.size, 3);
+      assert.deepEqual(await G.open(db, { token: link }, base()), {
+        found: false,
+        message: G.LINK_CLOSED
+      });
+      await assert.rejects(G.createLink(db, l.periodId, { now }), { status: 409 });
+
+      // Refund after payment is held for an officer, and the payer is told only to contact MWA.
+      sessions.get('cs_3').payment_intent.latest_charge.amount_refunded = 14000;
+      const guestCheckout = (
+        await db.doc('_membershipStripeCheckouts/' + R.key(l.periodId)).get()
+      ).data();
+      await S.fulfill(db, guestCheckout.applicationId, sessions.get('cs_3'), guestCheckout, base());
+      assert.deepEqual(await G.status(db, { token: statusToken(created[2]) }, sdk, base()), {
+        status: 'review'
+      });
+
+      // Another person's payer details start a new page; the abandoned one reports expired.
+      const x = await seed('switch'),
+        t = (await find(x.email)).token,
+        pick = (who) => G.checkout(db, { ...who, token: t, totalCents: 14000 }, sdk, base());
+      await pick(zahra);
+      await pick({ name: 'Omar Said', email: 'omar@example.invalid' });
+      assert.deepEqual(await G.status(db, { token: statusToken(created[3]) }, sdk, base()), {
+        status: 'expired'
+      });
+
+      const tidy = await G.cleanup(db, now + 3 * 86400000);
+      assert.ok(tidy.removed > 0);
+      assert.equal((await db.doc('_membershipFeeTokens/' + G.tokenId(link)).get()).exists, true);
+
+      // Switched off: nothing answers.
+      process.env[FLAGS[1]] = 'false';
+      await assert.rejects(find(a.email), { status: 503 });
+    } finally {
+      FLAGS.forEach((k, i) =>
+        before[i] === undefined ? delete process.env[k] : (process.env[k] = before[i])
+      );
+      await deleteApp(app);
+    }
+  }
+);
