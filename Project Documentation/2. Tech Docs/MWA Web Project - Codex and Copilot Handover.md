@@ -3,6 +3,12 @@
 
 # MWA Web Project — Codex / Copilot handover
 
+## Two-page Events & Bookings quick guide (Issue #229, PR #230)
+
+Revised the module PDF at the user's request. Page one illustrates finding an event, submitting a venue request and recognising the decision. Page two shows the administrator approval and conflict decision tree plus eight shortcuts for other workflows. The previous 13-page edition is recorded below and available in Git history.
+
+Verified two A4 pages and two bookmarks, rendered both pages, checked all text bounds and reviewed both layouts visually. The reviewed source and delivered PDF copies are identical. Documentation-only revision for the existing issue branch and draft PR. MWA reader review is outstanding.
+
 ## Events & Bookings visual user guide (Issue #229) - 16 December 2026
 
 Added `Project Documentation/3. Modules/Events and Bookings/MWA Events and Bookings - User Guide.pdf`. The guide covers the public calendar and requests, administrator scheduling and approvals, recurring events, cancellations and deletion, programme records and merges, Excel imports, exports, and venue/type settings. A decision chart illustrates overlap and buffer handling. Screen labels and operating rules were checked against main at `273063f`. This was a source review without a live booking or administrator transaction.
