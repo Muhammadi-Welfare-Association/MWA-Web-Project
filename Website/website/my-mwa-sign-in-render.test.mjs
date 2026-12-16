@@ -49,7 +49,9 @@ import {
   adminIdentity,
   communityIdentity,
   hasCommunitySession,
-  maskMobile
+  maskMobile,
+  publishCommunityIdentity,
+  readCommunityIdentity
 } from './community-identity-display.mjs';
 const { SignIn, Contacts, IdentityList } = module.exports;
 const render = (component, props) => renderToStaticMarkup(React.createElement(component, props));
@@ -96,6 +98,36 @@ test('the header shows nothing when signed out and labels both sign-ins with the
     'Member'
   );
   assert.equal(communityIdentity(phoneOnly, null).role, 'Account setup not finished');
+});
+test('the saved header identity never contains a contact, and is ignored for another account', () => {
+  const saved = new Map(),
+    storage = {
+      getItem: (key) => saved.get(key) ?? null,
+      setItem: (key, value) => saved.set(key, value),
+      removeItem: (key) => saved.delete(key)
+    },
+    before = [globalThis.sessionStorage, globalThis.window];
+  try {
+    Object.defineProperty(globalThis, 'sessionStorage', {
+      value: storage,
+      configurable: true,
+      writable: true
+    });
+    globalThis.window = { dispatchEvent() {} };
+    const user = { uid: 'u', email: 'person@example.invalid', phoneNumber: '+61491570006' },
+      identity = communityIdentity(user, { accountStatus: 'active' });
+    publishCommunityIdentity(identity);
+    assert.deepEqual(
+      [...saved.values()].map((v) => JSON.parse(v)),
+      [{ uid: 'u', role: 'Community member' }]
+    );
+    assert.deepEqual(readCommunityIdentity(user, storage), identity);
+    assert.equal(readCommunityIdentity({ ...user, uid: 'other' }, storage), null);
+    publishCommunityIdentity(null);
+    assert.equal(readCommunityIdentity(user, storage), null);
+  } finally {
+    [globalThis.sessionStorage, globalThis.window] = before;
+  }
 });
 test('public pages only load the community sign-in when a saved session exists', () => {
   assert.equal(hasCommunitySession({}), false);

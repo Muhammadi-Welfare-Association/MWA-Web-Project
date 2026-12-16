@@ -68,7 +68,8 @@ export const onAuthStateChanged=(_a,cb)=>{setTimeout(()=>cb(member?user:null));r
 export const createUserWithEmailAndPassword=async()=>{};export const signInWithEmailAndPassword=async()=>{};export const sendEmailVerification=async()=>{};export const sendPasswordResetEmail=async()=>{};export const signOut=async()=>{};export const updatePassword=async()=>{};export const verifyBeforeUpdateEmail=async()=>{};export const reload=async()=>{};`
                   : `export const communityAuth={currentUser:null};export const communityReady=Promise.resolve();
 export const portalApi=async()=>({accountStatus:'active',kind:'member',canReadMemberDetails:true,financialStatus:'unpaid',profile:{firstName:'Synthetic',preferredName:'Synthetic'},membership:{membershipNumber:'SYN-A001',status:'active'},benefits:[],security:{canLinkMobile:true},governance:{voting:{status:'eligible'},ecElectionVoting:{status:'not_yet_eligible',reason:'twelve-month-wait',tenureRemaining:{months:3,days:4}},officeHolding:{status:'review_required',reason:'review-required'}}});
-export const passwordLogin=async()=>{};export const sendMobileLinkCode=async()=>{};export const confirmMobileLink=async()=>{};export const clearMobileVerifier=()=>{};export const enableExistingMobile=async()=>{};export const existingAdminGoogle=async()=>{};export const mobileRegistrationAvailable=true;export const sendMobileSignInCode=async()=>{};export const confirmMobileSignIn=async()=>{};export const verifyMembershipCard=async()=>{};`
+export const passwordLogin=async()=>{};export const sendMobileLinkCode=async()=>{};export const confirmMobileLink=async()=>{};export const clearMobileVerifier=()=>{};export const enableExistingMobile=async()=>{};export const existingAdminGoogle=async()=>{};export const mobileRegistrationAvailable=true;export const sendMobileSignInCode=async()=>{};export const confirmMobileSignIn=async()=>{};export const verifyMembershipCard=async()=>{};
+export const emailCodeAvailable=true;export const contactChangeAvailable=true;export const membershipClaimAvailable=true;export const googleSignIn=async()=>{};export const sendEmailCode=async()=>{};export const confirmEmailCode=async()=>{};export const recoverAccount=async()=>{};export const sessionProvider=async()=>'custom';`
           }));
         }
       }
@@ -100,12 +101,15 @@ const css = [
   .join('\n');
 http
   .createServer((req, res) => {
-    const page = req.url.replace(/^\/|\.js$/g, '') || 'admin';
-    if (req.url.endsWith('.js') && pages[page]) {
+    // Match against the known pages so nothing from the request reaches the response.
+    const script = req.url.endsWith('.js'),
+      wanted = req.url.replace(/^\/|\.js$/g, '') || 'admin',
+      page = Object.keys(pages).find((name) => name === wanted);
+    if (!page) return res.writeHead(404).end();
+    if (script) {
       res.setHeader('Content-Type', 'text/javascript');
       return res.end(pages[page]);
     }
-    if (!pages[page]) return res.writeHead(404).end();
     res.setHeader('Content-Type', 'text/html');
     res.end(
       `<!doctype html><meta name="viewport" content="width=device-width,initial-scale=1"><style>${inline}\n${css}</style><body class="garden"><div class="wrap" style="padding:20px"><div id="root"></div></div><script src="/${page}.js"></script></body>`

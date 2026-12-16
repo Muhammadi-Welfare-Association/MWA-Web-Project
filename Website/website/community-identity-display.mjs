@@ -20,13 +20,13 @@ export function adminIdentity(session) {
           : '';
   return role ? { contact: session.user.email || '', role } : null;
 }
+const contactOf = (user) =>
+  user.emailVerified ? user.email : maskMobile(user.phoneNumber) || `${user.email} (unverified)`;
 export function communityIdentity(user, data) {
   if (!user) return null;
   return {
     uid: user.uid,
-    contact: user.emailVerified
-      ? user.email
-      : maskMobile(user.phoneNumber) || `${user.email} (unverified)`,
+    contact: contactOf(user),
     role:
       data?.kind === 'member' && data.canReadMemberDetails === true
         ? 'Member'
@@ -35,17 +35,20 @@ export function communityIdentity(user, data) {
           : 'Account setup not finished'
   };
 }
-export function readCommunityIdentity(storage) {
+/** Only the account id and role are saved. The contact always comes from the signed-in account. */
+export function readCommunityIdentity(user, storage) {
   try {
     const value = JSON.parse(storage.getItem(KEY));
-    return value?.uid && value.contact && value.role ? value : null;
+    return value?.role && value.uid === user.uid
+      ? { uid: user.uid, contact: contactOf(user), role: value.role }
+      : null;
   } catch {
     return null;
   }
 }
 export function publishCommunityIdentity(value) {
   try {
-    if (value) sessionStorage.setItem(KEY, JSON.stringify(value));
+    if (value) sessionStorage.setItem(KEY, JSON.stringify({ uid: value.uid, role: value.role }));
     else sessionStorage.removeItem(KEY);
   } catch {
     /* Storage can be unavailable; the header still updates for this page. */

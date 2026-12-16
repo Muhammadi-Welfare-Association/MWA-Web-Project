@@ -34,8 +34,8 @@ async function loadCommunity() {
   await communityAuth?.authStateReady();
   const user = communityAuth?.currentUser;
   if (!user) return null;
-  const cached = readCommunityIdentity(sessionStorage);
-  if (cached?.uid === user.uid) return cached;
+  const cached = readCommunityIdentity(user, sessionStorage);
+  if (cached) return cached;
   // An unverified sign-up has no session to read yet.
   const data =
     user.emailVerified || user.phoneNumber ? await portalApi('/session').catch(() => null) : null;
