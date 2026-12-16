@@ -95,6 +95,9 @@ function verifySession(session, checkout, { mode = 'test' } = {}) {
     sessionId: session.id,
     ...(Number.isSafeInteger(charge.created) && charge.created > 0 && charge.created < 253402300800
       ? { paidAt: new Date(charge.created * 1000).toISOString() }
+      : {}),
+    ...(/^\d{4}$/.test(charge.payment_method_details?.card?.last4 || '')
+      ? { cardLast4: charge.payment_method_details.card.last4 }
       : {})
   };
 }

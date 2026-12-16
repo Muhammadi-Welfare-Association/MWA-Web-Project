@@ -9,8 +9,14 @@ const test = require('node:test'),
   S = require('./membership-stripe'),
   F = require('./membership-fees-model'),
   E = require('./membership-payment-evidence'),
-  G = require('./membership-guest-payments');
-const FLAGS = ['MWA_MEMBERSHIP_RENEWAL_PAYMENTS_ENABLED', 'MWA_MEMBERSHIP_GUEST_PAYMENTS_ENABLED'];
+  G = require('./membership-guest-payments'),
+  Receipts = require('./membership-receipts'),
+  N = require('./membership-notifications');
+const FLAGS = [
+  'MWA_MEMBERSHIP_RENEWAL_PAYMENTS_ENABLED',
+  'MWA_MEMBERSHIP_GUEST_PAYMENTS_ENABLED',
+  'MWA_MEMBERSHIP_RECEIPTS_ENABLED'
+];
 test(
   'a membership fee can be paid without signing in, for the right member, once and at the recorded amount',
   { skip: !process.env.FIRESTORE_EMULATOR_HOST },
@@ -183,6 +189,7 @@ test(
             currency: 'aud',
             amount: s.amount_total,
             payment_intent: 'pi_' + id,
+            payment_method_details: { card: { last4: '4242' } },
             created: Math.floor(now / 1000)
           }
         }
@@ -294,8 +301,14 @@ test(
       const token = statusToken(created[0]);
       assert.deepEqual(await G.status(db, { token }, sdk, base()), { status: 'processing' });
       pay('cs_1');
-      assert.deepEqual(await G.status(db, { token }, sdk, base()), { status: 'paid' });
-      assert.deepEqual(await G.status(db, { token }, sdk, base()), { status: 'paid' });
+      assert.deepEqual(await G.status(db, { token }, sdk, base()), {
+        status: 'paid',
+        receipt: true
+      });
+      assert.deepEqual(await G.status(db, { token }, sdk, base()), {
+        status: 'paid',
+        receipt: true
+      });
       const period = (await db.doc('membershipPeriods/' + a.periodId).get()).data();
       assert.equal(period.verifiedPaidCents, 14000);
       assert.equal(period.paymentStatus, 'verified');
@@ -311,6 +324,43 @@ test(
       await assert.rejects(G.checkout(db, input, sdk, base()), { status: 409 });
       assert.equal(created.length, 1);
       assert.equal((await db.collection('donations').get()).size, 0);
+
+      // One receipt with one number, sent to both people, each seeing only part of the other.
+      const mail = [];
+      let failPayer = true;
+      const send = async (_, m) => {
+        if (failPayer && m.to === zahra.email) {
+          failPayer = false;
+          throw Error('Temporary');
+        }
+        mail.push(m);
+        return { gmailId: 'g' + mail.length };
+      };
+      const all = async () =>
+        (await db.collection('_membershipReceipts').get()).docs.map((d) => ({
+          id: d.id,
+          ...d.data()
+        }));
+      assert.equal((await all()).length, 1);
+      await Receipts.run(db, { now, send });
+      assert.deepEqual(
+        mail.map((m) => m.to),
+        [a.email]
+      );
+      assert.equal((await all())[0].state, 'retry');
+      await Receipts.run(db, { now: now + 1000, send });
+      assert.equal(mail.length, 1);
+      await Receipts.run(db, { now: now + 600000, send });
+      await Receipts.run(db, { now: now + 9000000, send });
+      assert.deepEqual(
+        mail.map((m) => m.to),
+        [a.email, zahra.email]
+      );
+      assert.equal((await all())[0].state, 'complete');
+      assert.match(mail[0].body, /Member: Ali Hussain[^]*ending [^]*Paid by: Zahra K\./);
+      assert.match(mail[1].body, /Paid for: Ali H\.[^]*Card ending 4242/);
+      assert.doesNotMatch(mail[1].body, /Hussain/);
+      for (const m of mail) assert.match(m.body, /MWA-TEST-2027-000001/);
 
       // Private link: one bill only, dead once paid, and only its hash is stored.
       const l = await seed('link', { uid: 'u-link' }),
@@ -351,13 +401,73 @@ test(
         status: 'review'
       });
 
+      // A member paying with the email on their record gets one copy; with a shared address, the
+      // member's copy waits for the Secretary instead of reaching someone else.
+      const settle = async (contact, payer, surname) => {
+        const f = await find(contact, surname);
+        await G.checkout(db, { ...payer, token: f.token, totalCents: 14000 }, sdk, base());
+        pay('cs_' + created.length);
+        await G.status(db, { token: statusToken(created.at(-1)) }, sdk, base());
+      };
+      await Receipts.run(db, { now: now + 9000000, send });
+      mail.length = 0;
+      const self = await seed('self');
+      await settle(self.email, { name: 'Ali Hussain', email: self.email.toUpperCase() });
+      await Receipts.run(db, { now: now + 9000000, send });
+      assert.equal(mail.length, 1);
+      assert.match(mail[0].body, /Member: Ali Hussain[^]*Paid by: Ali Hussain/);
+      mail.length = 0;
+      await seed('fam1', { profile: { email: 'family@example.invalid', lastName: 'One' } });
+      await seed('fam2', { profile: { email: 'family@example.invalid', lastName: 'Two' } });
+      await settle('family@example.invalid', zahra, 'One');
+      await Receipts.run(db, { now: now + 9000000, send });
+      assert.deepEqual(
+        mail.map((m) => m.to),
+        [zahra.email]
+      );
+      const held = (await all()).find((x) => x.personId === 'p-fam1');
+      assert.deepEqual(held.copies.member, { state: 'not-sent', reason: 'shared-email' });
+      const numbers = (await all()).map((x) => x.number);
+      assert.equal(new Set(numbers).size, numbers.length);
+
+      // Reminders: a member with no account is emailed a working private link; one with no usable
+      // email is not, and neither is anyone who has paid.
+      const remind = Date.parse('2027-05-01T01:00:00Z'),
+        plain = await seed('plain');
+      await seed('noemail', { profile: { email: '', mobile: '0491570157' } });
+      await N.prepare(db, { enabled: true, now: remind });
+      const jobs = (await db.collection('_membershipNotificationOutbox').get()).docs,
+        queued = jobs.map((d) => d.data().personId);
+      assert.ok(queued.includes(plain.personId));
+      for (const id of ['p-noemail', 'p-fam2', a.personId, self.personId])
+        assert.equal(queued.includes(id), false, id);
+      const reminders = [];
+      await N.deliver(db, jobs.find((d) => d.data().personId === plain.personId).id, {
+        enabled: true,
+        now: remind,
+        lookupUser: async () => {
+          throw Error('There is no account to look up.');
+        },
+        send: async (_, m) => {
+          reminders.push(m);
+          return { gmailId: 'r' };
+        }
+      });
+      assert.equal(reminders[0].to, plain.email);
+      assert.doesNotMatch(reminders[0].body, /my-mwa/);
+      const sentLink = /#membership-fee=([A-Za-z0-9_-]{43})\n/.exec(reminders[0].body)[1];
+      assert.equal(
+        (await G.open(db, { token: sentLink }, { ...base(), now: remind })).totalCents,
+        14000
+      );
+
       // Another person's payer details start a new page; the abandoned one reports expired.
       const x = await seed('switch'),
         t = (await find(x.email)).token,
         pick = (who) => G.checkout(db, { ...who, token: t, totalCents: 14000 }, sdk, base());
       await pick(zahra);
       await pick({ name: 'Omar Said', email: 'omar@example.invalid' });
-      assert.deepEqual(await G.status(db, { token: statusToken(created[3]) }, sdk, base()), {
+      assert.deepEqual(await G.status(db, { token: statusToken(created.at(-2)) }, sdk, base()), {
         status: 'expired'
       });
 

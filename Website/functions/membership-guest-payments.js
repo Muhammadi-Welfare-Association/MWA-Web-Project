@@ -243,7 +243,8 @@ async function status(db, input, stripe, options = {}) {
   if (after?.attemptId !== saved.attemptId) return { status: 'expired' };
   if (after.financialReviewRequired || after.status === 'payment-review-required')
     return { status: 'review' };
-  if (after.status === 'settled') return { status: 'paid' };
+  if (after.status === 'settled')
+    return { status: 'paid', receipt: require('./membership-receipts').enabled() };
   return { status: after.status === 'expired-unpaid' ? 'expired' : 'processing' };
 }
 /** Remove spent search, link and result tokens and old rate-limit windows. */

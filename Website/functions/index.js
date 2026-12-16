@@ -630,7 +630,13 @@ exports.membershipNotificationWorker = require('firebase-functions/v2/scheduler'
     concurrency: 1,
     secrets: mailSecrets
   },
-  () => require('./membership-notifications').run(db)
+  async () => {
+    // Receipts and reminders have their own switches; one failing never stops the other.
+    const receipts = await require('./membership-receipts')
+      .run(db)
+      .catch(() => ({ failed: true }));
+    return { receipts, reminders: await require('./membership-notifications').run(db) };
+  }
 );
 exports.niazNotificationWorker = require('firebase-functions/v2/scheduler').onSchedule(
   {

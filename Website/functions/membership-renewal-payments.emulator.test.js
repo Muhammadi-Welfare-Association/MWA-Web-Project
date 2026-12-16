@@ -12,7 +12,8 @@ const test = require('node:test'),
   Model = require('./my-mwa-model'),
   Policy = require('./membership-eligibility-model'),
   N = require('./membership-notifications'),
-  Events = require('./membership-payment-events');
+  Events = require('./membership-payment-events'),
+  Receipts = require('./membership-receipts');
 test(
   'verified annual renewal payments preserve early rights, roll over once and retain original tenure and payment history',
   { skip: !process.env.FIRESTORE_EMULATOR_HOST },
@@ -203,10 +204,28 @@ test(
       });
       const queued = await N.prepare(db, { enabled: true, now });
       assert.equal(queued.queued, 1);
+      process.env.MWA_MEMBERSHIP_RECEIPTS_ENABLED = 'true';
       const result = await Promise.all([
         P.verifyManual(db, actor, value, { enabled: true, now }),
         P.verifyManual(db, actor, value, { enabled: true, now })
       ]);
+      delete process.env.MWA_MEMBERSHIP_RECEIPTS_ENABLED;
+      // A payment an officer records twice by accident still creates one receipt, for the member only.
+      const receipts = await db.collection('_membershipReceipts').get();
+      assert.equal(receipts.size, 1);
+      assert.equal(receipts.docs[0].data().amountCents, 14000);
+      assert.equal(receipts.docs[0].data().payer, null);
+      const mailed = [];
+      await Receipts.deliver(db, receipts.docs[0].id, {
+        now,
+        send: async (_, m) => {
+          mailed.push(m);
+          return { gmailId: 'manual' };
+        }
+      });
+      assert.equal(mailed.length, 1);
+      assert.match(mailed[0].body, /Payment method: Cash/);
+      assert.doesNotMatch(mailed[0].body, /Paid by|receipt-/);
       assert.equal(
         result.every((r) => r.paymentVerified && !r.activated && r.status === 'renewal-paid-ahead'),
         true
@@ -668,6 +687,7 @@ test(
       });
       assert.equal((await db.collection('membershipApplications').get()).size, 0);
     } finally {
+      delete process.env.MWA_MEMBERSHIP_RECEIPTS_ENABLED;
       previousFlag === undefined
         ? delete process.env.MWA_MEMBERSHIP_RENEWAL_PAYMENTS_ENABLED
         : (process.env.MWA_MEMBERSHIP_RENEWAL_PAYMENTS_ENABLED = previousFlag);

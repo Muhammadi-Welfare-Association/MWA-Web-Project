@@ -194,6 +194,11 @@ async function fulfill(
         verifiedBy: 'stripe-server-verification',
         verifiedAt: createdAt
       });
+      c.receiptPayment = {
+        mode,
+        payer: checkout.payer || null,
+        cardLast4: proof.cardLast4 || null
+      };
       const result = R.settle(db, tx, c, [allocationId], 'stripe-server-verification', now);
       require('./membership-test-activation').mark(db, tx, testEvidence, c.member.id);
       tx.update(ref, {

@@ -192,6 +192,8 @@ service cloud.firestore {
     match /_membershipRenewalReviews/{path=**} { allow read, write: if false; }
     match /_membershipRenewalAutomation/{path=**} { allow read, write: if false; }
     match /_membershipFeeTokens/{path=**} { allow read, write: if false; }
+    match /_membershipReceipts/{path=**} { allow read, write: if false; }
+    match /_membershipReceiptState/{path=**} { allow read, write: if false; }
     match /_membershipFeeLimits/{path=**} { allow read, write: if false; }
     match /_membershipPaymentState/{path=**} { allow read, write: if false; }
     match /membershipFeeSchedules/{path=**} { allow read, write: if false; }
