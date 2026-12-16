@@ -55,3 +55,29 @@ test('unconfigured mail retries without marking delivery successful', async () =
   assert.equal(v.delivery[0], 'pending');
   assert.ok(v.nextAttempt > Date.now());
 });
+
+test('disabled notification policy is terminal suppression, never a successful send or retry', async () => {
+  const v = { state: 'pending', nextAttempt: 0, delivery: {} };
+  let calls = 0;
+  await deliver(
+    fixture(v),
+    'id',
+    async () => [{}],
+    async () => {
+      calls++;
+      return { sent: false, suppressed: true };
+    }
+  );
+  assert.equal(v.state, 'suppressed');
+  assert.equal(v.delivery[0], 'suppressed');
+  await deliver(
+    fixture(v),
+    'id',
+    async () => [{}],
+    async () => {
+      calls++;
+      return { sent: true };
+    }
+  );
+  assert.equal(calls, 1);
+});

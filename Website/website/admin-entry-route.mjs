@@ -1,7 +1,7 @@
 export function adminReturnTarget(value) {
   if (typeof value !== 'string') return null;
   if (
-    /^\/admin-login\?module=(donations|expenses|treasurer|social-media|gallery|form-builder|form-insights|insights-people|insights-detail|niaz|competitions)$/.test(
+    /^\/admin-login\?module=(membership|donations|expenses|treasurer|social-media|gallery|form-builder|form-insights|insights-people|insights-detail|niaz|competitions)$/.test(
       value
     )
   )
@@ -19,7 +19,7 @@ export function adminReturnTarget(value) {
   )
     return value;
   if (value === '/admin-login?module=niaz&tools=notifications') return value;
-  if (/^\/tools-automation\/\?tab=(team|audit)$/.test(value)) return value;
+  if (/^\/tools-automation\/\?tab=(team|audit|notifications)$/.test(value)) return value;
   if (
     ['/cms', '/calendar-management/', '/tools-automation/', '/calendar/?view=admin'].includes(value)
   )

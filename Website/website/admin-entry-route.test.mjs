@@ -28,6 +28,7 @@ test('approved admin deep links preserve exact destinations without opening redi
     '/admin-login?module=niaz&tab=sponsors',
     '/admin-login?module=niaz&tab=workspace',
     '/tools-automation/?tab=team',
+    '/tools-automation/?tab=notifications',
     '/admin-login?module=niaz&tools=notifications'
   ])
     assert.equal(adminReturnTarget(target), target);

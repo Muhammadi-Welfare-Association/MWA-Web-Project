@@ -12,12 +12,16 @@
   };
   const modes = [...document.querySelectorAll('input[name="donation-mode"]')];
   function sync() {
-    const niaz = fund.value === 'Niaz Contribution',
+    const membership = fund.value === 'Membership Fee',
+      niaz = fund.value === 'Niaz Contribution',
       specific = niaz && scope.value === 'event';
     toggle('niaz-fields', niaz);
     toggle('niaz-event-fields', specific);
     toggle('khums-fields', fund.value === 'Khums Contribution');
     toggle('fitra-fields', fund.value === 'Fitra');
+    toggle('membership-fields', membership);
+    for (const id of ['mode', 'mobile', 'notes']) toggle(`donation-${id}-fields`, !membership);
+    $('donation-sandbox-note').hidden = membership;
     for (const choice of modes) {
       const locked = specific && choice.value !== 'one_off';
       choice.disabled = locked;
@@ -27,14 +31,14 @@
         else pill.removeAttribute('title');
       }
     }
-    if (specific) modes.find((c) => c.value === 'one_off').checked = true;
+    if (specific || membership) modes.find((c) => c.value === 'one_off').checked = true;
     const mode = modes.find((c) => c.checked)?.value || 'one_off';
     const opt = $('recurring-opt-in');
     opt.checked = mode !== 'one_off';
     opt.disabled = specific;
     opt.closest('.donation-recurring').hidden = !opt.checked;
     toggle('recurring-fields', opt.checked);
-    toggle('one-off-fields', mode !== 'recurring_only');
+    toggle('one-off-fields', !membership && mode !== 'recurring_only');
     $('donation-mode-help').textContent =
       mode === 'recurring_only'
         ? 'Save your payment method securely with Stripe. No one-off donation; recurring charges start on your selected date.'
@@ -43,8 +47,9 @@
           : 'Make a single donation today.';
     const lockNote = $('donation-mode-lock');
     if (lockNote) lockNote.hidden = !specific;
-    document.querySelector('#donation-form button[type="submit"]').innerHTML =
-      mode === 'recurring_only'
+    document.querySelector('#donation-form button[type="submit"]').innerHTML = membership
+      ? 'Pay membership fee with Stripe ↗'
+      : mode === 'recurring_only'
         ? 'Set up recurring donation with Stripe ↗'
         : 'Continue to Stripe test checkout ↗';
   }

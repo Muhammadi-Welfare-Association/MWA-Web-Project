@@ -1,0 +1,4 @@
+{
+  "stages": ["prospect", "contacted", "interested", "follow-up", "closed"],
+  "channels": ["email", "phone"]
+}

@@ -2339,6 +2339,8 @@ exports.resolveHijriNotificationReview = onCall(async (request) => {
 exports.sendBookingReminders = onSchedule(
   { schedule: '0 9 * * *', timeZone: 'Australia/Sydney', secrets: emailSecrets },
   async () => {
+    if ((await require('./notification-runtime-policy').read(db, 'booking.reminder')).explicit)
+      return;
     const target = notify.sydneyDateKey(new Date(), 2);
     const from = new Date(Date.now() + 86400000).toISOString();
     const to = new Date(Date.now() + 4 * 86400000).toISOString();
@@ -2373,11 +2375,26 @@ exports.sendBookingReminders = onSchedule(
 exports.sendPendingDigest = onSchedule(
   { schedule: '0 8 * * *', timeZone: 'Australia/Sydney', secrets: emailSecrets },
   async () => {
+    if (
+      (await require('./notification-runtime-policy').read(db, 'booking.pending-digest')).explicit
+    )
+      return;
     const snap = await db.collection('events').where('status', '==', 'pending').get();
     const pending = snap.docs.map((d) => d.data());
     if (!pending.length) return;
     await sendAll([notify.pendingDigestAdmin(pending)]);
   }
+);
+
+exports.sendConfiguredBookingNotices = onSchedule(
+  { schedule: 'every 15 minutes', timeZone: 'Australia/Sydney', secrets: emailSecrets },
+  () =>
+    require('./configuredBookingNotices').run(db, {
+      notify,
+      sendMail: require('./mailer').sendMail,
+      getHijriOverrides,
+      hijriInfoFor
+    })
 );
 
 // Venue edits (buffer hours, whole-site flag) change who conflicts with whom: refresh stored flags.

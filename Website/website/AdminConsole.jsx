@@ -56,16 +56,26 @@ export const adminModules = [
     description: 'Organise volunteer teams and responsibilities.'
   },
   {
-    id: 'members',
-    name: 'Member Administration',
+    id: 'membership',
+    access: [
+      'membership-admin',
+      'membership-community',
+      'membership-approval',
+      'membership-finance',
+      'membership-election',
+      'membership-drive',
+      'membership-export'
+    ],
+    name: 'Membership Management',
     icon: Users,
-    description: 'Manage membership and community records.'
+    description: 'Maintain community identities and review membership migration matches.',
+    href: '/admin-login?module=membership'
   },
   {
     id: 'tools-automation',
     name: 'Tools & Automation',
     icon: Workflow,
-    description: 'Manage the admin team and review activity across modules.',
+    description: 'Manage the admin team, module notification settings and activity.',
     href: '/tools-automation/'
   },
   {

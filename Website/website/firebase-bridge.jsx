@@ -1,4 +1,5 @@
 import './cms-media.js';
+import HeaderIdentity from './HeaderIdentity.jsx';
 import './service-pages.js';
 import './mwa-assistant-mount.jsx';
 import { normaliseTextSize, applyTextSize } from '../shared/text-size.js';
@@ -10,6 +11,7 @@ import { onAuthStateChanged } from 'firebase/auth';
 import { doc, onSnapshot } from 'firebase/firestore';
 import { auth, db, firebaseConfigured } from '@calendar/firebase/firebase.js';
 import { AuthProvider, useAuth } from '@calendar/contexts/AuthContext.jsx';
+const MyMwa = lazy(() => import('./MyMwa.jsx'));
 const AdminLogin = lazy(() => import('./AdminEntry.jsx'));
 const ExpensesEntry = lazy(() => import('./ExpensesEntry.jsx'));
 const EnquiriesPage = lazy(() => import('./EnquiriesPage.jsx'));
@@ -158,6 +160,14 @@ if (niazRoute) {
   document.querySelector('#main').after(main);
   document.querySelector('.skip')?.setAttribute('href', '#niaz-main');
 }
+const communityRoute = ['/my-mwa', '/member-login'].includes(location.pathname.replace(/\/$/, ''));
+if (communityRoute) {
+  document.querySelector('#main').hidden = true;
+  const root = document.createElement('div');
+  root.id = 'my-mwa-root';
+  document.querySelector('#main').after(root);
+  document.querySelector('.skip')?.setAttribute('href', '#my-mwa-main');
+}
 if (expensesRoute) {
   document.querySelector('#main').hidden = true;
   const main = document.createElement('main');
@@ -165,10 +175,6 @@ if (expensesRoute) {
   document.querySelector('#main').after(main);
   document.querySelector('.skip')?.setAttribute('href', '#expenses-main');
 }
-if (location.pathname.replace(/\/$/, '') === '/member-login')
-  window.MWA_BRIDGE_READY.then(() => {
-    document.querySelector('[data-action="login"]').click();
-  });
 
 function WebsiteSession() {
   const session = useAuth();
@@ -220,6 +226,7 @@ function WebsiteSession() {
   }
   return (
     <>
+      <HeaderIdentity session={session} />
       {session.isAdmin ? (
         <button
           className="btn alt small admin-header"
@@ -268,6 +275,7 @@ function WebsiteSession() {
         createPortal(<AdminLogin />, document.querySelector('#admin-root'))}
       {location.pathname.replace(/\/$/, '') === '/enquiries' &&
         createPortal(<EnquiriesPage />, document.querySelector('#enquiries-root'))}
+      {communityRoute && createPortal(<MyMwa />, document.querySelector('#my-mwa-root'))}
       {registrationsRoute &&
         createPortal(<Registrations />, document.querySelector('#registrations-main'))}
       {expensesRoute && createPortal(<ExpensesEntry />, document.querySelector('#expenses-main'))}

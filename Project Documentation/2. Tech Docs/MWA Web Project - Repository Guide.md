@@ -1,6 +1,6 @@
 > **Ownership milestone completed — 3 November 2026.** Firebase/Google Cloud and GitHub are now MWA-controlled; Sajjad retains developer access. See [MWA Project - Ownership Transfer Completion Record - 2026-11-03.md](<MWA Project - Ownership Transfer Completion Record - 2026-11-03.md>) for verified owners, roles, billing, security cleanup and remaining items. Earlier migration/pending statements below are historical and superseded by that record.
 
-> Historical repository guide. For current state and assistant handover, read [MWA Web Project - Codex and Copilot Handover.md](<MWA Web Project - Codex and Copilot Handover.md>). Contact enquiries are live, prayer times are not labelled demonstration, and the public calendar now opens through the main website.
+> Historical repository guide. For current state and assistant handover, read [MWA Web Project - Codex and Code Handover.md](<MWA Web Project - Codex and Code Handover.md>). Contact enquiries are live, prayer times are not labelled demonstration, and the public calendar now opens through the main website.
 
 # MWA Web Project
 
@@ -15,7 +15,7 @@ The Muhammadi Welfare Association website and central Events & Bookings Calendar
 
 ## Repository ownership
 
-Canonical remote: `https://github.com/MWAWEBPROJECT/MWA-Web-Project.git`. MWA account `MWAWEBPROJECT` owns the existing public repository; `SAJ0786` has write access without repository administration. Transfer preserved repository ID and history. Local commits are not automatically pushed by a transfer. See the shared handover for current release/publication state.
+Current canonical remote (13 December 2026): `https://github.com/Muhammadi-Welfare-Association/MWA-Web-Project.git`. The repository is now under the Muhammadi-Welfare-Association organisation. Earlier ownership and collaborator-role statements below describe the historical transfer; do not infer current access from them. Repository history is preserved. Local commits are not automatically pushed by an ownership transfer. See the shared handover for current release/publication state.
 
 ## Source folders
 

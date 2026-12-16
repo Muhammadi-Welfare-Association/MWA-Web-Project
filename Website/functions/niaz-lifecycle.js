@@ -402,6 +402,8 @@ async function prepareNotices(db, time = new Date()) {
   await pruneExpired(db, time.getTime());
   const config = (await db.doc('_niazPrivate/settings').get()).data() || {};
   if (config.notificationEnabled !== true) return { disabled: true };
+  const configured = await require('./niaz-configured-notifications').prepare(db, time, config);
+  if (configured !== null) return configured;
   const events = await db
     .collection('events')
     .where('startAt', '>=', time.toISOString())

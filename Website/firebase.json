@@ -11,6 +11,13 @@
       ],
       "rewrites": [
         {
+          "source": "/api/membership/exports",
+          "function": {
+            "functionId": "membershipExportApi",
+            "region": "australia-southeast1"
+          }
+        },
+        {
           "source": "/booking-response",
           "function": {
             "functionId": "bookingEmailAction",
@@ -56,6 +63,160 @@
           "source": "/api/gallery/admin/upload",
           "function": {
             "functionId": "galleryUploadApi",
+            "region": "australia-southeast1"
+          }
+        },
+        {
+          "source": "/api/my-mwa/password-login",
+          "function": {
+            "functionId": "communityPasswordApi",
+            "region": "australia-southeast1"
+          }
+        },
+        {
+          "source": "/api/my-mwa/email-code/**",
+          "function": {
+            "functionId": "communityEmailCodeApi",
+            "region": "australia-southeast1"
+          }
+        },
+        {
+          "source": "/api/my-mwa/recovery/**",
+          "function": {
+            "functionId": "communityEmailCodeApi",
+            "region": "australia-southeast1"
+          }
+        },
+        {
+          "source": "/api/membership/contact-approval/code",
+          "function": {
+            "functionId": "communityEmailCodeApi",
+            "region": "australia-southeast1"
+          }
+        },
+        {
+          "source": "/api/my-mwa/mobile-password",
+          "function": {
+            "functionId": "communityPasswordApi",
+            "region": "australia-southeast1"
+          }
+        },
+        {
+          "source": "/api/membership/import-staging/corrections-preview",
+          "function": {
+            "functionId": "membershipImportApi",
+            "region": "australia-southeast1"
+          }
+        },
+        {
+          "source": "/api/membership/import-staging/corrections-commit",
+          "function": {
+            "functionId": "membershipImportApi",
+            "region": "australia-southeast1"
+          }
+        },
+        {
+          "source": "/api/membership/import-staging/error-workbook",
+          "function": {
+            "functionId": "membershipImportApi",
+            "region": "australia-southeast1"
+          }
+        },
+        {
+          "source": "/api/membership/import-staging/upload",
+          "function": {
+            "functionId": "membershipImportApi",
+            "region": "australia-southeast1"
+          }
+        },
+        {
+          "source": "/api/membership/import-staging/row-preview",
+          "function": {
+            "functionId": "membershipImportApi",
+            "region": "australia-southeast1"
+          }
+        },
+        {
+          "source": "/api/membership/import-staging/row-commit",
+          "function": {
+            "functionId": "membershipImportApi",
+            "region": "australia-southeast1"
+          }
+        },
+        {
+          "source": "/api/membership/import-staging/batch-preview",
+          "function": {
+            "functionId": "membershipImportApi",
+            "region": "australia-southeast1"
+          }
+        },
+        {
+          "source": "/api/membership/import-staging/batch-commit",
+          "function": {
+            "functionId": "membershipImportApi",
+            "region": "australia-southeast1"
+          }
+        },
+        {
+          "source": "/api/membership/stripe-webhook",
+          "function": {
+            "functionId": "membershipStripeWebhook",
+            "region": "australia-southeast1"
+          }
+        },
+        {
+          "source": "/api/membership/payments",
+          "function": {
+            "functionId": "membershipPaymentApi",
+            "region": "australia-southeast1"
+          }
+        },
+        {
+          "source": "/api/membership/payments/**",
+          "function": {
+            "functionId": "membershipPaymentApi",
+            "region": "australia-southeast1"
+          }
+        },
+        {
+          "source": "/api/my-mwa/payment/**",
+          "function": {
+            "functionId": "membershipPaymentApi",
+            "region": "australia-southeast1"
+          }
+        },
+        {
+          "source": "/api/membership/reinstatements",
+          "function": {
+            "functionId": "membershipPaymentApi",
+            "region": "australia-southeast1"
+          }
+        },
+        {
+          "source": "/api/membership/reinstatements/**",
+          "function": {
+            "functionId": "membershipPaymentApi",
+            "region": "australia-southeast1"
+          }
+        },
+        {
+          "source": "/api/my-mwa/renewal/payment/**",
+          "function": {
+            "functionId": "membershipPaymentApi",
+            "region": "australia-southeast1"
+          }
+        },
+        {
+          "source": "/api/my-mwa/reinstatement/payment/**",
+          "function": {
+            "functionId": "membershipPaymentApi",
+            "region": "australia-southeast1"
+          }
+        },
+        {
+          "source": "/api/membership-fee/**",
+          "function": {
+            "functionId": "membershipPaymentApi",
             "region": "australia-southeast1"
           }
         },

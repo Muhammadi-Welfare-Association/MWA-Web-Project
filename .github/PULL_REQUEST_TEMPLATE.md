@@ -14,7 +14,7 @@
 - [ ] `.github/` or Documentation / Handover only
 
 ## MWA Project Verification & Governance Checklist (`AGENTS.md`)
-- [ ] **Shared Handover Updated:** Updated `Project Documentation/2. Tech Docs/MWA Web Project - Codex and Copilot Handover.md` in this PR with current state, affected files, actual verification, and Git/deployment status.
+- [ ] **Shared Handover Updated:** Updated `Project Documentation/2. Tech Docs/MWA Web Project - Codex and Code Handover.md` in this PR with current state, affected files, actual verification, and Git/deployment status.
 - [ ] **Build & Bundle Syntax:** `npm --prefix Website run build` succeeds (Website + embedded Calendar + `node --check` on emitted bundles).
 - [ ] **Automated Tests:** Unit, SSR render, and (where applicable) Firestore emulator tests pass.
 - [ ] **Admin Team Safety (if Admin/Auth/Shared UI touched):** Verified Admin Team owner + read-only SSR render checks (`admin-team-render.test.mjs` / `AdminTeam.render.test.js`).

@@ -41,6 +41,8 @@ function decideSignIn({
   provider,
   passwordLoginDisabled
 }) {
+  if (['custom', 'phone'].includes(provider))
+    return { action: 'deny', reason: 'community-session' };
   const e = normalizeEmail(email);
   if (!e) return { action: 'deny', reason: 'no-email' };
   if (provider === 'password' && passwordLoginDisabled)
@@ -82,7 +84,9 @@ function checkAddition({ target, requesterEmail }) {
 
 /** Whether an authenticated session may act as admin, given how it signed in. */
 function sessionAllowed({ provider, passwordLoginDisabled }) {
-  return !(provider === 'password' && passwordLoginDisabled);
+  return (
+    !['custom', 'phone'].includes(provider) && !(provider === 'password' && passwordLoginDisabled)
+  );
 }
 
 /** The owner's Google sign-in switches email/password admin sign-in off. Only reached after

@@ -1,6 +1,6 @@
 # MWA Web Project
 
-Start with the [shared Codex / Copilot handover](<Project Documentation/2. Tech Docs/MWA Web Project - Codex and Copilot Handover.md>). Both assistants must maintain it after every change. Older sections below are historical where they conflict with the handover.
+Start with the [shared Codex / Code handover](<Project Documentation/2. Tech Docs/MWA Web Project - Codex and Code Handover.md>). Both assistants must maintain it after every change. Older sections below are historical where they conflict with the handover.
 
 The Muhammadi Welfare Association website and central Events & Bookings Calendar share one Firebase project, one admin identity system, and one appearance library.
 

@@ -45,13 +45,20 @@ export default function TeamTab({ currentEmail, canManage, registerBack }) {
           timeStyle: 'short'
         })
       : '—';
-  async function save({ email, modules, expiryDate }) {
+  async function save({ email, modules, expiryDate, membershipOffice }) {
     if (!canEdit) return;
     setBusy('save');
     setMsg(null);
     try {
-      if (editing.isNew) await addAdminEmail(email, modules, expiryDate);
-      else await setAdminModules(editing.id, modules, expiryDate, editing.permissionsRevision || 0);
+      if (editing.isNew) await addAdminEmail(email, modules, expiryDate, membershipOffice);
+      else
+        await setAdminModules(
+          editing.id,
+          modules,
+          expiryDate,
+          editing.permissionsRevision || 0,
+          membershipOffice
+        );
       setEditing(null);
       setMsg({ text: 'Access saved for ' + email + '. Changes apply to existing sessions.' });
     } catch (e) {
@@ -106,6 +113,7 @@ export default function TeamTab({ currentEmail, canManage, registerBack }) {
         <AdminAccessEditor
           key={editing.id || 'new'}
           email={editing.email || editing.id || ''}
+          initialOffice={editing.membershipOffice || ''}
           initialModules={editing.isNew ? [] : effectiveModules(editing)}
           expiryDate={editing.accessExpiryDate || null}
           isNew={!!editing.isNew}
@@ -120,6 +128,7 @@ export default function TeamTab({ currentEmail, canManage, registerBack }) {
             <tr>
               <th>Member</th>
               <th>Module access</th>
+              <th>Membership financial office</th>
               <th>Access duration</th>
               <th>Last sign-in</th>
               {canEdit && <th>Actions</th>}
@@ -128,7 +137,7 @@ export default function TeamTab({ currentEmail, canManage, registerBack }) {
           <tbody>
             {team === null && (
               <tr>
-                <td colSpan={canEdit ? 5 : 4}>Loading team…</td>
+                <td colSpan={canEdit ? 6 : 5}>Loading team…</td>
               </tr>
             )}
             {team?.map((m) => {
@@ -161,6 +170,13 @@ export default function TeamTab({ currentEmail, canManage, registerBack }) {
                           {!ids.length && <li>No module access assigned</li>}
                         </ul>
                       </details>
+                    </td>
+                    <td>
+                      {owner
+                        ? 'Super Admin'
+                        : ['president', 'secretary', 'treasurer'].includes(m.membershipOffice)
+                          ? m.membershipOffice[0].toUpperCase() + m.membershipOffice.slice(1)
+                          : 'Not assigned'}
                     </td>
                     <td>
                       {owner || !m.accessExpiryDate ? (
@@ -210,10 +226,11 @@ export default function TeamTab({ currentEmail, canManage, registerBack }) {
                   </tr>
                   {canEdit && editing?.id === m.id && (
                     <tr className="team-inline-editor">
-                      <td colSpan={5}>
+                      <td colSpan={6}>
                         <AdminAccessEditor
                           key={editing.id}
                           email={editing.email || editing.id}
+                          initialOffice={editing.membershipOffice || ''}
                           initialModules={effectiveModules(editing)}
                           expiryDate={editing.accessExpiryDate || null}
                           busy={!!busy}
@@ -228,7 +245,7 @@ export default function TeamTab({ currentEmail, canManage, registerBack }) {
             })}
             {team?.length === 0 && (
               <tr>
-                <td colSpan={canEdit ? 5 : 4}>No team members listed.</td>
+                <td colSpan={canEdit ? 6 : 5}>No team members listed.</td>
               </tr>
             )}
           </tbody>

@@ -1,4 +1,9 @@
-const { modules, legacyModules } = require('./adminModules.json');
+const {
+  modules,
+  legacyModules,
+  membershipFinancialOffices,
+  membershipRestrictedModules
+} = require('./adminModules.json');
 const { OWNER_EMAIL, normalizeEmail, sessionAllowed } = require('./adminAccess');
 const ids = new Set(modules.map((m) => m.id));
 function validateModules(value) {
@@ -10,11 +15,34 @@ function validateModules(value) {
     throw new Error('Select valid admin modules.');
   return modules.filter((m) => value.includes(m.id)).map((m) => m.id);
 }
+function membershipOfficeEligible(entry) {
+  return membershipFinancialOffices.includes(entry?.membershipOffice);
+}
+function validateMembershipOffice(value) {
+  if (typeof value !== 'string' || !['', ...membershipFinancialOffices].includes(value))
+    throw new Error('Choose President, Secretary, Treasurer or no restricted office.');
+  return value;
+}
+function validateMembershipGrants(value, office) {
+  if (
+    value.some((id) => membershipRestrictedModules.includes(id)) &&
+    !membershipOfficeEligible({ membershipOffice: office })
+  )
+    throw new Error(
+      'Membership finance and export are restricted to the President, Secretary and Treasurer. Super Admin retains full access.'
+    );
+}
 function effectiveModules(entry) {
   // Fixed migration baseline: adding a future module never grants it to existing admins.
   if (!entry) return [];
   if (!Object.hasOwn(entry, 'modules')) return [...legacyModules];
-  return Array.isArray(entry.modules) ? entry.modules.filter((id) => ids.has(id)) : [];
+  return Array.isArray(entry.modules)
+    ? entry.modules.filter(
+        (id) =>
+          ids.has(id) &&
+          (!membershipRestrictedModules.includes(id) || membershipOfficeEligible(entry))
+      )
+    : [];
 }
 function accessActive(entry, now = Date.now()) {
   if (entry?.accessExpiresAt == null) return true;
@@ -31,7 +59,8 @@ function hasModule(email, entry, id) {
 }
 async function resolveAdmin(db, uid, token, moduleId = null) {
   const email = normalizeEmail(token?.email);
-  if (!uid || !email || token.email_verified !== true) return null;
+  if (!uid || !email || token.email_verified !== true || token.mwaPasswordLogin === true)
+    return null;
   const [user, listed, settings] = await Promise.all([
     db.doc('users/' + uid).get(),
     db.doc('adminAllowlist/' + email).get(),
@@ -65,4 +94,13 @@ async function resolveAdmin(db, uid, token, moduleId = null) {
     modules: email === OWNER_EMAIL ? modules.map((m) => m.id) : effectiveModules(entry)
   };
 }
-module.exports = { validateModules, effectiveModules, hasModule, resolveAdmin, accessActive };
+module.exports = {
+  validateModules,
+  effectiveModules,
+  hasModule,
+  resolveAdmin,
+  accessActive,
+  membershipOfficeEligible,
+  validateMembershipOffice,
+  validateMembershipGrants
+};

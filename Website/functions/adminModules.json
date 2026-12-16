@@ -95,8 +95,51 @@
       "name": "Form Insights \u2014 exports",
       "live": true
     },
-    {"id":"niaz-read","name":"Niaz Administration - oversight read","live":true},
-    {"id":"niaz-finance","name":"Niaz Administration - financial reports","live":true}
+    {
+      "id": "niaz-read",
+      "name": "Niaz Administration - oversight read",
+      "live": true
+    },
+    {
+      "id": "niaz-finance",
+      "name": "Niaz Administration - financial reports",
+      "live": true
+    },
+    {
+      "id": "membership-admin",
+      "name": "Membership Management - register and applications",
+      "live": true
+    },
+    {
+      "id": "membership-community",
+      "name": "Membership Management - community identities",
+      "live": true
+    },
+    {
+      "id": "membership-drive",
+      "name": "Membership Management - recruitment",
+      "live": true
+    },
+    {
+      "id": "membership-approval",
+      "name": "Membership Management - approval",
+      "live": true
+    },
+    {
+      "id": "membership-finance",
+      "name": "Membership Management - finance",
+      "live": false
+    },
+    {
+      "id": "membership-export",
+      "name": "Membership Management - exports",
+      "live": false
+    },
+    {
+      "id": "membership-election",
+      "name": "Membership election eligibility (read-only)",
+      "live": true
+    }
   ],
   "legacyModules": [
     "events-bookings",
@@ -112,5 +155,14 @@
     "social-media",
     "speakers-reciters",
     "website-cms"
+  ],
+  "membershipFinancialOffices": [
+    "president",
+    "secretary",
+    "treasurer"
+  ],
+  "membershipRestrictedModules": [
+    "membership-finance",
+    "membership-export"
   ]
 }

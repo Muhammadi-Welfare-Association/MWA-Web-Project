@@ -1,5 +1,6 @@
 import { useState } from 'react';
 import { OWNER_EMAIL } from '@calendar/contexts/AuthContext.jsx';
+import PasswordInput from './PasswordInput.jsx';
 const GOOGLE_ERRORS = {
   'auth/operation-not-allowed': 'Google sign-in is not enabled for this Firebase project.',
   'auth/unauthorized-domain':
@@ -128,9 +129,8 @@ export default function LoginCard({
               </p>
               <div className="field">
                 <label htmlFor="link-password">Current password</label>
-                <input
+                <PasswordInput
                   id="link-password"
-                  type="password"
                   autoComplete="current-password"
                   value={linkPassword}
                   onChange={(e) => setLinkPassword(e.target.value)}
@@ -227,9 +227,8 @@ export default function LoginCard({
                     </div>
                     <div className="field">
                       <label htmlFor="admin-password">Password</label>
-                      <input
+                      <PasswordInput
                         id="admin-password"
-                        type="password"
                         autoComplete="current-password"
                         value={password}
                         onChange={(e) => setPassword(e.target.value)}

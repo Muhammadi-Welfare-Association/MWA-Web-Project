@@ -1,0 +1,244 @@
+// Local UI fixture only; never included in production entry points. No Firebase calls.
+// Run `npm run build` first, then `node website/membership-ui-browser-fixture.mjs` from Website/.
+// Pages: /admin (Membership Management, all grants), /signin (My MWA signed out), /member (My MWA signed in).
+import { build } from 'esbuild';
+import http from 'node:http';
+import fs from 'node:fs';
+import path from 'node:path';
+import { createRequire } from 'node:module';
+const requireHere = createRequire(path.resolve('package.json'));
+
+const people = [
+  ['Synthetic', 'Applicant-A', 'synthetic.a@example.invalid', '+61400000001', 'Kemps Creek'],
+  ['Synthetic', 'Applicant-B', '', '+61400000002', 'Austral'],
+  ['Synthetic', 'Referee-One', 'referee.one@example.invalid', '', 'Liverpool']
+].map(([firstName, lastName, email, mobile, suburb], index) => ({
+  personId: index + '0000000-aaaa-4bbb-8ccc-' + String(index).repeat(12),
+  revision: index + 1,
+  profile: { firstName, lastName, email, mobile, suburb }
+}));
+const fee = (id, name, values) => ({
+  periodId: id,
+  membershipNumber: 'SYN-' + id,
+  name,
+  period: '2027-2028',
+  totalCents: 14000,
+  status: 'active',
+  hasAccount: false,
+  emailState: 'ok',
+  remindersDeclined: false,
+  lastReminder: null,
+  paymentOpen: null,
+  reviewRequired: false,
+  onPhoneList: false,
+  mobile: null,
+  callState: 'grace',
+  calls: [],
+  ...values
+});
+const followUp = {
+  canUpdate: true,
+  today: '2027-07-05',
+  returnsEnabled: true,
+  returns: [
+    {
+      requestId: 'q1',
+      name: 'Synthetic Returning',
+      membershipNumber: 'SYN-010',
+      state: 'awaiting_payment',
+      assisted: { how: 'phone', receivedOn: '2027-07-01' },
+      totalCents: 24000,
+      link: { state: 'not-sent', reason: 'no-email' },
+      mobile: '0491570158'
+    }
+  ],
+  items: [
+    fee('001', 'Synthetic Called', {
+      onPhoneList: true,
+      emailState: 'undeliverable',
+      mobile: '0491570157',
+      callState: 'done',
+      calls: [{ calledOn: '2027-07-02', result: 'will-pay' }]
+    }),
+    fee('002', 'Synthetic No-Email', {
+      onPhoneList: true,
+      emailState: 'no-email',
+      mobile: '0491570156'
+    }),
+    fee('003', 'Synthetic Account', {
+      hasAccount: true,
+      lastReminder: { on: '2027-06-23', state: 'sent' },
+      paymentOpen: 'open'
+    })
+  ],
+  receipts: [
+    {
+      receiptId: 'r1',
+      number: 'MWA-TEST-2027-000003',
+      paidOn: '2027-07-01',
+      amountCents: 14000,
+      test: true,
+      name: 'Synthetic Shared',
+      copies: [{ copy: 'member', state: 'not-sent', reason: 'shared-email' }]
+    }
+  ]
+};
+const invitee = (n, extra) => ({
+  membershipId: 'i' + n,
+  membershipNumber: 'SYN-1' + String(n).padStart(2, '0'),
+  name: 'Synthetic Member ' + n,
+  state: 'ready',
+  emailIssue: null,
+  mobileIssue: null,
+  mobile: null,
+  sameName: false,
+  uncertain: false,
+  calls: [],
+  ...extra
+});
+const invitations = {
+  enabled: true,
+  canSend: true,
+  canCall: true,
+  pilotDone: false,
+  pilotLimit: 15,
+  sendLimit: 300,
+  today: '2027-03-01',
+  items: [
+    ...Array.from({ length: 18 }, (_, n) => invitee(n + 1)),
+    invitee(19, { state: 'reminder-due', mobileIssue: 'shared-mobile' }),
+    invitee(20, {
+      state: 'cannot-email',
+      emailIssue: 'no-email',
+      phone: true,
+      mobile: '+61 400 000 001',
+      calls: [{ calledOn: '2027-02-20', result: 'no-answer' }]
+    }),
+    invitee(21, { state: 'joined' })
+  ]
+};
+const registerItems = Array.from({ length: 12 }, (_, n) => ({
+  membershipId: 'r' + n,
+  membershipNumber: '00' + (101 + n),
+  firstName: 'Synthetic',
+  lastName: 'Member ' + (n + 1),
+  category: n === 11 ? 'honorary' : 'ordinary',
+  status: n === 10 ? 'suspended' : 'active',
+  hasAccount: n % 2 === 0
+}));
+const registerDetail = {
+  ...registerItems[0],
+  name: 'Synthetic Member 1',
+  joinedOn: '2001-02-03',
+  endedOn: null,
+  contact: { email: 'synthetic.member.one@example.invalid', mobile: '+61 400 000 001' },
+  fees: [
+    { period: '2027–28', state: 'unpaid', paidCents: 0, dueCents: 14000 },
+    { period: '2026–27', state: 'paid', paidCents: 14000, dueCents: null }
+  ]
+};
+const entry = (page) =>
+  page === 'admin'
+    ? `import React from 'react';import {createRoot} from 'react-dom/client';import Admin from './website/MembershipAdmin.jsx';
+window.calls=[];window.fetch=async(url,o)=>({ok:!String(url).includes('/fee-settings'),json:async()=>(o?.body&&window.calls.push([String(url),JSON.parse(o.body)]),String(url).includes('/return-find')?{membershipId:'m1',membershipNumber:'SYN-011',name:'Synthetic Former',endedOn:'2026-10-01'}:String(url).endsWith('/memberships/search')?{items:${JSON.stringify(registerItems)}.filter(i=>(i.firstName+' '+i.lastName).includes(JSON.parse(o.body).q)),matched:JSON.parse(o.body).q?1:12,total:12,next:null}:String(url).endsWith('/memberships/detail')?${JSON.stringify(registerDetail)}:String(url).endsWith('/invitations')?${JSON.stringify(invitations)}:String(url).includes('/fee-follow-up')?${JSON.stringify(followUp)}:String(url).endsWith('/api/membership/payments')?{manualEnabled:true,items:[{applicationId:'a1',name:'Synthetic Payer',revision:1,feeSnapshot:{totalCents:14000,annualFeeCents:12000,joiningFeeCents:2000,period:{label:'2027-2028'}}}],next:null}:String(url).includes('/people')?{items:${JSON.stringify(people)},next:null}:{items:[],next:null})});
+createRoot(document.getElementById('root')).render(<Admin/>);`
+    : `import React from 'react';import {createRoot} from 'react-dom/client';import MyMwa from './website/MyMwa.jsx';
+createRoot(document.getElementById('root')).render(<MyMwa/>);`;
+async function bundle(page) {
+  const result = await build({
+    stdin: { contents: entry(page), resolveDir: process.cwd(), loader: 'jsx' },
+    bundle: true,
+    write: false,
+    format: 'iife',
+    jsx: 'automatic',
+    define: { 'import.meta.env': '{}' },
+    loader: { '.png': 'dataurl', '.css': 'empty' },
+    plugins: [
+      {
+        name: 'fixture-services',
+        setup(b) {
+          // One React copy for Website and Calendar components.
+          b.onResolve({ filter: /^(react|react-dom|lucide-react)(\/.*)?$/ }, (a) => ({
+            path: requireHere.resolve(a.path)
+          }));
+          b.onResolve({ filter: /^@calendar\/(contexts|firebase)\// }, (a) => ({
+            path: a.path,
+            namespace: 'fixture'
+          }));
+          b.onResolve({ filter: /^@calendar\// }, (a) => ({
+            path: path.resolve('../Centralised Calendar/src', a.path.replace('@calendar/', ''))
+          }));
+          b.onResolve({ filter: /community-auth\.js$/ }, () => ({
+            path: 'community-auth',
+            namespace: 'fixture'
+          }));
+          b.onResolve({ filter: /^firebase\/auth$/ }, () => ({
+            path: 'firebase-auth',
+            namespace: 'fixture'
+          }));
+          b.onLoad({ filter: /.*/, namespace: 'fixture' }, (a) => ({
+            loader: 'js',
+            contents: a.path.includes('AuthContext')
+              ? `export const useAuth=()=>({isAdmin:true,isOwner:true,loading:false,canAccess:()=>true,user:{uid:'fixture'}});`
+              : a.path.includes('firebase/')
+                ? `export const auth={currentUser:{uid:'fixture',getIdToken:async()=>'fixture-only'}};`
+                : a.path === 'firebase-auth'
+                  ? `const member=${page !== 'signin'};const user={uid:'fixture',email:'synthetic.a@example.invalid',emailVerified:true,reload:async()=>{}};
+export const onAuthStateChanged=(_a,cb)=>{setTimeout(()=>cb(member?user:null));return()=>{}};
+export const createUserWithEmailAndPassword=async()=>{};export const signInWithEmailAndPassword=async()=>{};export const sendEmailVerification=async()=>{};export const sendPasswordResetEmail=async()=>{};export const signOut=async()=>{};export const updatePassword=async()=>{};export const verifyBeforeUpdateEmail=async()=>{};export const reload=async()=>{};`
+                  : `export const communityAuth={currentUser:null};export const communityReady=Promise.resolve();
+window.calls=[];let connected=${page !== 'reclaim'};
+export const portalApi=async(path,body)=>{if(body)window.calls.push([path,body]);if(path==='/membership-reclaim'){connected=true;return{status:'linked'};}return connected?member:reclaim;};
+const reclaim={accountStatus:'active',kind:'non-member',canReadMemberDetails:false,action:'reclaim-membership',reclaim:{name:'Synthetic A.',number:'ending 001'},contacts:{email:'synthetic.a@example.invalid',mobile:'+61400000001'},profile:{firstName:'Synthetic',preferredName:'Synthetic'},benefits:[],security:{canLinkMobile:true}};
+const member=({accountStatus:'active',kind:'member',canReadMemberDetails:true,financialStatus:'unpaid',profile:{firstName:'Synthetic',preferredName:'Synthetic'},membership:{membershipNumber:'SYN-A001',status:'active'},benefits:[],security:{canLinkMobile:true},governance:{voting:{status:'eligible'},ecElectionVoting:{status:'not_yet_eligible',reason:'twelve-month-wait',tenureRemaining:{months:3,days:4}},officeHolding:{status:'review_required',reason:'review-required'}}});
+export const passwordLogin=async()=>{};export const sendMobileLinkCode=async()=>{};export const confirmMobileLink=async()=>{};export const clearMobileVerifier=()=>{};export const enableExistingMobile=async()=>{};export const existingAdminGoogle=async()=>{};export const mobileRegistrationAvailable=true;export const sendMobileSignInCode=async()=>{};export const confirmMobileSignIn=async()=>{};export const verifyMembershipCard=async()=>{};
+export const emailCodeAvailable=true;export const contactChangeAvailable=true;export const membershipClaimAvailable=true;export const googleSignIn=async()=>{};export const sendEmailCode=async()=>{};export const confirmEmailCode=async()=>{};export const recoverAccount=async()=>{};export const sessionProvider=async()=>'custom';`
+          }));
+        }
+      }
+    ]
+  });
+  return result.outputFiles[0].text;
+}
+const pages = {
+  admin: await bundle('admin'),
+  signin: await bundle('signin'),
+  member: await bundle('member'),
+  reclaim: await bundle('reclaim')
+};
+// Real site styles: the built index stylesheet and inline styles plus the module stylesheets.
+const html = fs.readFileSync('dist/index.html', 'utf8');
+const inline = [...html.matchAll(/<style[^>]*>([\s\S]*?)<\/style>/g)].map((m) => m[1]).join('\n');
+const css = [
+  ...fs
+    .readdirSync('dist/assets')
+    .filter((f) => /^index-.*\.css$/.test(f))
+    .map((f) => 'dist/assets/' + f),
+  'shared/admin-ui.css',
+  'website/firebase-website.css',
+  'website/membership.css',
+  'website/my-mwa.css',
+  'website/password-input.css',
+  '../Centralised Calendar/src/components/admin-back.css'
+]
+  .map((f) => fs.readFileSync(f, 'utf8'))
+  .join('\n');
+http
+  .createServer((req, res) => {
+    // Match against the known pages so nothing from the request reaches the response.
+    const script = req.url.endsWith('.js'),
+      wanted = req.url.replace(/^\/|\.js$/g, '') || 'admin',
+      page = Object.keys(pages).find((name) => name === wanted);
+    if (!page) return res.writeHead(404).end();
+    if (script) {
+      res.setHeader('Content-Type', 'text/javascript');
+      return res.end(pages[page]);
+    }
+    res.setHeader('Content-Type', 'text/html');
+    res.end(
+      `<!doctype html><meta name="viewport" content="width=device-width,initial-scale=1"><style>${inline}\n${css}</style><body class="garden"><div class="wrap" style="padding:20px"><div id="root"></div></div><script src="/${page}.js"></script></body>`
+    );
+  })
+  .listen(5179, '127.0.0.1', () =>
+    console.log('Membership UI fixture http://127.0.0.1:5179/admin')
+  );

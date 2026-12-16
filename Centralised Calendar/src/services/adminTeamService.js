@@ -18,8 +18,16 @@ export function watchAdminTeam(callback, onError) {
   );
 }
 
-export async function addAdminEmail(email, modules, expiryDate) {
-  const res = await httpsCallable(functions, 'addAdminEmail')({ email, modules, expiryDate });
+export async function addAdminEmail(email, modules, expiryDate, membershipOffice) {
+  const res = await httpsCallable(
+    functions,
+    'addAdminEmail'
+  )({
+    email,
+    modules,
+    expiryDate,
+    ...(membershipOffice !== undefined ? { membershipOffice } : {})
+  });
   return res.data;
 }
 
@@ -28,8 +36,17 @@ export async function removeAdminEmail(email) {
   return res.data;
 }
 
-export async function setAdminModules(email, modules, expiryDate, revision) {
+export async function setAdminModules(email, modules, expiryDate, revision, membershipOffice) {
   return (
-    await httpsCallable(functions, 'setAdminModules')({ email, modules, expiryDate, revision })
+    await httpsCallable(
+      functions,
+      'setAdminModules'
+    )({
+      email,
+      modules,
+      expiryDate,
+      revision,
+      ...(membershipOffice !== undefined ? { membershipOffice } : {})
+    })
   ).data;
 }

@@ -121,3 +121,26 @@ test('Empty Donation Form date inputs show Select date placeholder and calendar 
   assert.match(donationFieldsJs, /function syncDatePlaceholders\(\)/);
   assert.match(donationFieldsJs, /wrap\.dataset\.empty = String\(!input\.value\)/);
 });
+
+test('Membership Fee is a dropdown choice with its own fields, kept apart from donations (#220)', () => {
+  const feeJs = fs.readFileSync(path.join(dir, 'membership-fee.js'), 'utf8'),
+    donationsJs = fs.readFileSync(path.join(dir, 'donations.js'), 'utf8');
+  // Hidden until released: the option is added only when the build flag is on.
+  assert.doesNotMatch(indexHtml, /<option>Membership Fee<\/option>/);
+  assert.match(feeJs, /VITE_MWA_MEMBERSHIP_FEE_ENABLED === 'true'/);
+  assert.match(
+    indexHtml,
+    /<fieldset id="membership-fields" class="donation-fund-details" hidden disabled>/
+  );
+  // The amount is text from the membership record, never an input.
+  assert.match(indexHtml, /<strong id="membership-amount"><\/strong>/);
+  assert.doesNotMatch(indexHtml, /<input[^>]*id="membership-amount"/);
+  // Donation choices disappear, and the donation checkout is never used for a fee.
+  assert.match(donationFieldsJs, /toggle\('membership-fields', membership\)/);
+  assert.match(donationFieldsJs, /toggle\('one-off-fields', !membership &&/);
+  assert.ok(
+    donationsJs.indexOf("=== 'Membership Fee') return") <
+      donationsJs.indexOf("fetch('/api/donations/checkout'")
+  );
+  assert.doesNotMatch(feeJs, /api\/donations/);
+});

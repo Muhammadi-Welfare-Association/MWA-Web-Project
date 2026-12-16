@@ -154,6 +154,7 @@ async function mailboxAction(db, actor, input = {}) {
   throw C.fault(400, 'Choose a mailbox action.');
 }
 async function importMessage(db, gmail) {
+  if (await require('./membership-mail-bounces').record(db, gmail)) return true;
   const mail = gmail.payload || {},
     refs =
       (C.header(mail, 'In-Reply-To') + ' ' + C.header(mail, 'References')).match(
@@ -364,6 +365,22 @@ async function deliver(db, token, doc) {
       return;
     }
     thread = t.data();
+    if (
+      job.kind === 'notification' &&
+      !(
+        await require('./notification-runtime-policy').read(db, 'enquiries.team-alert', {
+          reader: tx
+        })
+      ).enabled
+    ) {
+      tx.update(jobRef, {
+        status: 'suppressed',
+        nextAttemptAt: FieldValue.delete(),
+        suppressionReason: 'notification-rule-disabled'
+      });
+      job = null;
+      return;
+    }
     tx.update(jobRef, {
       status: 'sending',
       lease,
@@ -381,6 +398,18 @@ async function deliver(db, token, doc) {
     let sent;
     if (found.messages?.length) sent = found.messages[0];
     else {
+      if (
+        job.kind === 'notification' &&
+        !(await require('./notification-runtime-policy').read(db, 'enquiries.team-alert')).enabled
+      ) {
+        await jobRef.update({
+          status: 'suppressed',
+          nextAttemptAt: FieldValue.delete(),
+          leaseUntil: 0,
+          suppressionReason: 'notification-rule-disabled'
+        });
+        return;
+      }
       const raw = C.rawEmail({
         to: job.to,
         subject: job.subject,
@@ -589,7 +618,9 @@ async function run(db) {
     });
   }
 }
-async function sendServiceNotice(db, { to, subject, body, key }) {
+async function sendServiceNotice(db, { to, subject, body, html, key, receipt, service = 'niaz' }) {
+  if (!['niaz', 'membership'].includes(service))
+    throw C.fault(400, 'Choose a supported notice service.');
   const token = await tokenFor(db),
     messageId = C.rfcId('service-' + C.hash(key));
   const found = await api(
@@ -597,12 +628,25 @@ async function sendServiceNotice(db, { to, subject, body, key }) {
     'messages?' + new URLSearchParams({ q: 'rfc822msgid:' + messageId, maxResults: '1' })
   );
   if (found.messages?.length) return { gmailId: found.messages[0].id, reconciled: true };
-  const raw = C.rawEmail({ to, subject, body, messageId });
-  const intent = db.doc('_niazServiceNotices/' + C.hash(key));
+  const raw = C.rawEmail({ to, subject, body, html, messageId });
+  const intent = db.doc(
+    (service === 'membership' ? '_membershipServiceNotices/' : '_niazServiceNotices/') + C.hash(key)
+  );
   const firstAttempt = await db.runTransaction(async (tx) => {
     const current = await tx.get(intent);
     if (current.exists) return false;
-    tx.create(intent, { state: 'attempted', createdAt: iso() });
+    tx.create(intent, {
+      state: 'attempted',
+      createdAt: iso(),
+      // Lets a returned-mail notice be matched to this message without keeping the address.
+      ...(service === 'membership'
+        ? {
+            messageId,
+            recipientHash: require('./community-identity').hash(['email', C.email(to)]),
+            ...(receipt ? { receipt } : {})
+          }
+        : {})
+    });
     return true;
   });
   if (!firstAttempt)

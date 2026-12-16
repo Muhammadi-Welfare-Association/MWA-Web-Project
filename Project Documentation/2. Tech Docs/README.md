@@ -2,7 +2,7 @@
 
 Save new MWA setup guides and technical documents in this folder.
 
-Current handover: [MWA Web Project - Codex and Copilot Handover.md](<MWA Web Project - Codex and Copilot Handover.md>). Codex and Copilot must read and update it after every project change. Updated 3 November 2026. Older guides describe earlier stages; the enquiry mailbox is connected, and newer email approval changes are recorded in the handover.
+Current handover: [MWA Web Project - Codex and Code Handover.md](<MWA Web Project - Codex and Code Handover.md>). Codex and Code must read and update it after every project change. Renamed from the earlier Codex and Copilot handover on 13 December 2026 (Issue #145); originally updated 3 November 2026. Older guides describe earlier stages; the enquiry mailbox is connected, and newer email approval changes are recorded in the handover.
 
 ## Major ownership milestone — completed 3 November 2026
 
@@ -17,6 +17,7 @@ The ownership records, repository guide and shared handover are published with t
 - [Contact & Enquiries - Detailed Setup Guide.md](<Contact & Enquiries - Detailed Setup Guide.md>)
 - [Website - Technical Guide.md](<Website - Technical Guide.md>)
 - [MWA Web Project - Repository Guide.md](<MWA Web Project - Repository Guide.md>)
+- [MWA Membership Backup and Recovery Runbook.md](<MWA Membership Backup and Recovery Runbook.md>)
 - [Calendar - Project Guide.md](<Calendar - Project Guide.md>)
 - [Calendar - Setup Guide.md](<Calendar - Setup Guide.md>)
 - [Calendar - Email Setup.md](<Calendar - Email Setup.md>)

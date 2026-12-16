@@ -6,9 +6,11 @@ service cloud.firestore {
     function userDoc()   { return get(/databases/$(database)/documents/users/$(request.auth.uid)); }
     // After the owner's first Google sign-in, sessions opened with email/password lose admin rights.
     function passwordSessionAllowed() {
-      return request.auth.token.firebase.sign_in_provider != 'password'
+      return !(request.auth.token.firebase.sign_in_provider in ['custom','phone'])
+        && request.auth.token.get('mwaPasswordLogin', false) != true
+        && (request.auth.token.firebase.sign_in_provider != 'password'
         || !exists(/databases/$(database)/documents/calendarSettings/auth)
-        || get(/databases/$(database)/documents/calendarSettings/auth).data.get('passwordLoginDisabled', false) != true;
+        || get(/databases/$(database)/documents/calendarSettings/auth).data.get('passwordLoginDisabled', false) != true);
     }
     function adminEmail(){return request.auth.token.email.lower();}
     function sameUserEmail(){return userDoc().data.get('email', '').lower() == adminEmail();}
@@ -16,7 +18,8 @@ service cloud.firestore {
     function teamEntry(){return get(/databases/$(database)/documents/adminAllowlist/$(adminEmail()));}
     function accessActive(){return teamEntry().data.get('accessExpiresAt', null) == null || request.time < teamEntry().data.accessExpiresAt;}
     function isAdmin(){return signedIn() && request.auth.token.email_verified == true && userDoc().data.role == 'admin' && sameUserEmail() && passwordSessionAllowed() && (owner() || (exists(/databases/$(database)/documents/adminAllowlist/$(adminEmail())) && teamEntry().data.get('uid', '') == request.auth.uid && accessActive()));}
-    function hasModule(moduleId){return isAdmin() && (owner() || moduleId in teamEntry().data.get('modules', ["events-bookings", "enquiries", "calendar-management", "niaz", "volunteers", "members", "tools-automation", "maintenance", "expenses", "donations", "social-media", "speakers-reciters", "website-cms"]));}
+    function membershipOfficeAllowed(){return teamEntry().data.get('membershipOffice', '') in ['president','secretary','treasurer'];}
+    function hasModule(moduleId){return isAdmin() && (owner() || ((!(moduleId in ['membership-finance','membership-export']) || membershipOfficeAllowed()) && moduleId in teamEntry().data.get('modules', ["events-bookings", "enquiries", "calendar-management", "niaz", "volunteers", "members", "tools-automation", "maintenance", "expenses", "donations", "social-media", "speakers-reciters", "website-cms"])));}
 
     // ── Users ────────────────────────────────────────────────────────────────
     // users/{uid}.role is managed only by Cloud Functions (syncAdminAccess /
@@ -124,6 +127,88 @@ service cloud.firestore {
     match /_respondentLinks/{path=**} { allow read, write: if false; }
     match /_respondentContacts/{path=**} { allow read, write: if false; }
     match /_respondentMerges/{path=**} { allow read, write: if false; }
+
+    // Membership and community PII are server-only, including for assigned admins.
+    match /communityPeople/{path=**} { allow read, write: if false; }
+    match /memberships/{path=**} { allow read, write: if false; }
+    match /membershipPeriods/{path=**} { allow read, write: if false; }
+    match /membershipApplications/{path=**} { allow read, write: if false; }
+    match /applicationReferrals/{path=**} { allow read, write: if false; }
+    match /membershipBenefits/{path=**} { allow read, write: if false; }
+    match /membershipRecruitment/{path=**} { allow read, write: if false; }
+    match /membershipImportJobs/{path=**} { allow read, write: if false; }
+    match /_communityContactIndex/{path=**} { allow read, write: if false; }
+    match /_communitySourceLinks/{path=**} { allow read, write: if false; }
+    match /_communityMergeHistory/{path=**} { allow read, write: if false; }
+    match /_bookingNotificationJobs/{path=**} { allow read, write: if false; }
+    match /_notificationRules/{path=**} { allow read, write: if false; }
+    match /_notificationRuleHistory/{path=**} { allow read, write: if false; }
+    match /_notificationRuleRequests/{path=**} { allow read, write: if false; }
+    match /_membershipNotificationOutbox/{path=**} { allow read, write: if false; }
+    match /_membershipNotificationLog/{path=**} { allow read, write: if false; }
+    match /_membershipServiceNotices/{path=**} { allow read, write: if false; }
+    match /_membershipImportBatches/{path=**} { allow read, write: if false; }
+    match /_membershipImportHistory/{path=**} { allow read, write: if false; }
+    match /_membershipImportKeys/{path=**} { allow read, write: if false; }
+    match /_membershipImportRequests/{path=**} { allow read, write: if false; }
+    match /_membershipImportCertifications/{path=**} { allow read, write: if false; }
+    match /_communityAliases/{path=**} { allow read, write: if false; }
+    match /_communityMergeRequests/{path=**} { allow read, write: if false; }
+    match /_communityMergeRecoveries/{path=**} { allow read, write: if false; }
+    match /_communityAccountLinks/{path=**} { allow read, write: if false; }
+    match /_communityRequests/{path=**} { allow read, write: if false; }
+    match /_communityState/{path=**} { allow read, write: if false; }
+
+    match /_communityPasswordLimits/{path=**} { allow read, write: if false; }
+    match /_communityContactHistory/{path=**} { allow read, write: if false; }
+    match /_communityPersonAccounts/{path=**} { allow read, write: if false; }
+    match /_communityLoginIdentifiers/{path=**} { allow read, write: if false; }
+    match /_communityClaimReviews/{path=**} { allow read, write: if false; }
+    match /_communityContactNotices/{path=**} { allow read, write: if false; }
+    match /_communityAccountLimits/{path=**} { allow read, write: if false; }
+    match /_communityPortalLimits/{path=**} { allow read, write: if false; }
+    match /_communityMembershipIndex/{path=**} { allow read, write: if false; }
+    match /_membershipApplicantIndex/{path=**} { allow read, write: if false; }
+    match /_membershipReferrerLimits/{path=**} { allow read, write: if false; }
+    match /_membershipReferrerSearch/{path=**} { allow read, write: if false; }
+    match /_membershipDecisions/{path=**} { allow read, write: if false; }
+    match /_membershipEligibilityReviews/{path=**} { allow read, write: if false; }
+    match /_membershipEligibilityHistory/{path=**} { allow read, write: if false; }
+    match /_membershipEligibilityRequests/{path=**} { allow read, write: if false; }
+    match /membershipReinstatements/{path=**} { allow read, write: if false; }
+    match /_membershipReinstatementIndex/{path=**} { allow read, write: if false; }
+    match /_membershipDuesStatements/{path=**} { allow read, write: if false; }
+    match /_membershipPaymentPeriodAllocations/{path=**} { allow read, write: if false; }
+    match /_membershipFeeReviews/{path=**} { allow read, write: if false; }
+    match /_membershipPaymentRequests/{path=**} { allow read, write: if false; }
+    match /_membershipPaymentReferences/{path=**} { allow read, write: if false; }
+    match /_membershipPaymentAllocations/{path=**} { allow read, write: if false; }
+    match /_membershipPaymentExceptions/{path=**} { allow read, write: if false; }
+    match /_membershipStripeCheckouts/{path=**} { allow read, write: if false; }
+    match /_membershipTestFixtures/{path=**} { allow read, write: if false; }
+    match /_membershipTestActivationPermits/{path=**} { allow read, write: if false; }
+    match /_membershipTestActivationHistory/{path=**} { allow read, write: if false; }
+    match /_membershipStripeEvents/{path=**} { allow read, write: if false; }
+    match /_membershipRenewalReviews/{path=**} { allow read, write: if false; }
+    match /_membershipRenewalAutomation/{path=**} { allow read, write: if false; }
+    match /_membershipFeeTokens/{path=**} { allow read, write: if false; }
+    match /_membershipReceipts/{path=**} { allow read, write: if false; }
+    match /_membershipReturnLinks/{path=**} { allow read, write: if false; }
+    match /_membershipFeeCalls/{path=**} { allow read, write: if false; }
+    match /_membershipInvitationEmails/{path=**} { allow read, write: if false; }
+    match /_membershipInvitationCalls/{path=**} { allow read, write: if false; }
+    match /_membershipInvitationBatches/{path=**} { allow read, write: if false; }
+    match /_membershipEmailProblems/{path=**} { allow read, write: if false; }
+    match /_membershipReceiptState/{path=**} { allow read, write: if false; }
+    match /_membershipFeeLimits/{path=**} { allow read, write: if false; }
+    match /_membershipPaymentState/{path=**} { allow read, write: if false; }
+    match /membershipFeeSchedules/{path=**} { allow read, write: if false; }
+    match /_membershipFeeVersions/{path=**} { allow read, write: if false; }
+    match /_membershipFeeState/{path=**} { allow read, write: if false; }
+    match /_membershipFeeRequests/{path=**} { allow read, write: if false; }
+    match /_membershipImportStaging/{path=**} { allow read, write: if false; }
+    match /_membershipImportLimits/{path=**} { allow read, write: if false; }
+    match /_membershipNumbers/{path=**} { allow read, write: if false; }
 
     // Booking verification & idempotency (server-only).
     match /_bookingEmailActions/{path=**} { allow read, write: if false; }

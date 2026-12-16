@@ -14,6 +14,12 @@ test(
   { skip: !process.env.FIRESTORE_EMULATOR_HOST },
   async () => {
     const [host, port] = process.env.FIRESTORE_EMULATOR_HOST.split(':');
+    // A new emulator takes about ten seconds to load the rules, which is as long as the client waits
+    // before reporting itself offline. Wait for the first refusal here; every check below is unchanged.
+    const first = await fetch(
+      `http://${host}:${port}/v1/projects/demo-mwa-enquiries/databases/(default)/documents/enquiries/private`
+    );
+    assert.equal(first.status, 403);
     for (const uid of [null, 'member', 'listed-admin']) {
       const app = initializeApp(
           { projectId: 'demo-mwa-enquiries', apiKey: 'fake' },

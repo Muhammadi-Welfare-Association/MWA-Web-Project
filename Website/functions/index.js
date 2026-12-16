@@ -59,6 +59,148 @@ exports.galleryUploadApi = onRequest(
     }
   }
 );
+// Sensitive XLSX generation has no CMS, mailbox or provider secrets.
+exports.membershipExportApi = onRequest(
+  {
+    region: 'australia-southeast1',
+    memory: '1GiB',
+    maxInstances: 2,
+    concurrency: 1,
+    timeoutSeconds: 120
+  },
+  async (req, res) => {
+    if (req.path.replace(/\/$/, '') !== '/api/membership/exports')
+      return res.status(404).json({ error: 'Export action not found.' });
+    return require('./membership-api').handle(req, res, {
+      db,
+      getAuth,
+      origins,
+      allowExport: true
+    });
+  }
+);
+// Workbook parsing is isolated from CMS and mailbox secrets and has bounded upload memory.
+exports.membershipImportApi = onRequest(
+  {
+    region: 'australia-southeast1',
+    memory: '1GiB',
+    maxInstances: 2,
+    concurrency: 1,
+    timeoutSeconds: 120
+  },
+  async (req, res) => {
+    if (
+      !/^\/api\/membership\/import-staging\/(upload|row-preview|row-commit|batch-preview|batch-commit|error-workbook|corrections-preview|corrections-commit)$/.test(
+        req.path
+      )
+    )
+      return res.status(404).json({ error: 'Import action not found.' });
+    return require('./membership-api').handle(req, res, {
+      db,
+      getAuth,
+      origins,
+      allowImportUpload: true
+    });
+  }
+);
+exports.membershipImportCleanup = require('firebase-functions/v2/scheduler').onSchedule(
+  {
+    schedule: 'every 5 minutes',
+    region: 'australia-southeast1',
+    timeoutSeconds: 120,
+    maxInstances: 1,
+    concurrency: 1,
+    retryCount: 3
+  },
+  async () => {
+    let total = 0,
+      result;
+    for (let page = 0; page < 10; page++) {
+      result = await require('./import-staging').cleanup(db);
+      total += result.deleted;
+      if (!result.more) break;
+    }
+    console.info('Membership staging cleanup', { deleted: total, more: result.more });
+  }
+);
+// Community password verification runs without CMS, R2 or mailbox secrets.
+exports.communityPasswordApi = onRequest(
+  {
+    region: 'australia-southeast1',
+    maxInstances: 2,
+    concurrency: 10,
+    timeoutSeconds: 30,
+    ...(process.env.MWA_COMMUNITY_AUTH_SERVICE_ACCOUNT
+      ? { serviceAccount: process.env.MWA_COMMUNITY_AUTH_SERVICE_ACCOUNT }
+      : {})
+  },
+  async (req, res) => {
+    res.set('Cache-Control', 'no-store');
+    res.set('X-Content-Type-Options', 'nosniff');
+    const origin = req.get('Origin');
+    if (origin && origins.has(origin)) {
+      res.set('Access-Control-Allow-Origin', origin);
+      res.set('Vary', 'Origin');
+      res.set('Access-Control-Allow-Headers', 'Authorization, Content-Type, X-Firebase-AppCheck');
+      res.set('Access-Control-Allow-Methods', 'POST, OPTIONS');
+    }
+    if (req.method === 'OPTIONS')
+      return res.status(origin && origins.has(origin) ? 204 : 403).end();
+    if (!['/api/my-mwa/password-login', '/api/my-mwa/mobile-password'].includes(req.path))
+      return res.status(404).json({ error: 'My MWA action not found.' });
+    if (req.method !== 'POST')
+      return res.status(405).json({ error: 'Only POST is supported for password sign-in.' });
+    if (!process.env.MWA_COMMUNITY_AUTH_SERVICE_ACCOUNT && !process.env.FIREBASE_AUTH_EMULATOR_HOST)
+      return res.status(503).json({ error: 'My MWA secure sign-in is not configured.' });
+    return require('./my-mwa-api').handle(req, res, {
+      db,
+      getAuth,
+      origins,
+      allowPasswordLogin: true
+    });
+  }
+);
+// Emailed verification codes: mailbox and code-signing secrets only, no CMS, payment or R2 access.
+const emailCodeKey = defineSecret('BOOKING_OTP_HMAC_KEY');
+exports.communityEmailCodeApi = onRequest(
+  {
+    region: 'australia-southeast1',
+    maxInstances: 2,
+    concurrency: 10,
+    timeoutSeconds: 60,
+    secrets: [...require('./enquiries-gmail').mailSecrets, emailCodeKey]
+  },
+  async (req, res) => {
+    // Officers collect a recovery code here because only this service holds the signing key.
+    if (req.path === '/api/membership/contact-approval/code')
+      return require('./membership-api').handle(req, res, {
+        db,
+        getAuth,
+        origins,
+        recoveryKey: emailCodeKey.value()
+      });
+    if (
+      ![
+        '/api/my-mwa/email-code/send',
+        '/api/my-mwa/email-code/confirm',
+        '/api/my-mwa/recovery/start',
+        '/api/my-mwa/recovery/confirm'
+      ].includes(req.path)
+    )
+      return res.status(404).json({ error: 'My MWA action not found.' });
+    return require('./my-mwa-api').handle(req, res, {
+      db,
+      getAuth,
+      origins,
+      allowEmailCode: true,
+      emailCode: {
+        key: emailCodeKey.value(),
+        deliver: (message) =>
+          require('./enquiries-gmail').sendServiceNotice(db, { ...message, service: 'membership' })
+      }
+    });
+  }
+);
 // Isolated Expenses Management API (#174 / #175): binds ONLY Expenses payee secret.
 const expensesPayeeKey = defineSecret('MWA_EXPENSES_PAYEE_KEY');
 exports.expensesApi = onRequest(
@@ -125,7 +267,7 @@ exports.websiteCmsApi = onRequest(
     if (origin && origins.has(origin)) {
       res.set('Access-Control-Allow-Origin', origin);
       res.set('Vary', 'Origin');
-      res.set('Access-Control-Allow-Headers', 'Authorization, Content-Type');
+      res.set('Access-Control-Allow-Headers', 'Authorization, Content-Type, X-Firebase-AppCheck');
       res.set('Access-Control-Allow-Methods', 'GET, PUT, POST, PATCH, OPTIONS');
     }
     if (req.method === 'OPTIONS')
@@ -142,6 +284,12 @@ exports.websiteCmsApi = onRequest(
             .json({ error: e.status ? e.message : 'Gallery is temporarily unavailable.' });
         }
       }
+      if (req.path.replace(/\/$/, '') === '/api/notification-settings')
+        return require('./notification-settings').handle(req, res, { db, getAuth, origins });
+      if (/^\/api\/my-mwa(?:\/|$)/.test(req.path))
+        return require('./my-mwa-api').handle(req, res, { db, getAuth, origins });
+      if (/^\/api\/membership(?:\/|$)/.test(req.path))
+        return require('./membership-api').handle(req, res, { db, getAuth, origins });
       if (/^\/api\/form-insights(?:\/|$)/.test(req.path))
         return require('./form-insights').handle(req, res, { db, getAuth, origins });
       if (/^\/api\/insights-detail(?:\/|$)/.test(req.path))
@@ -359,6 +507,21 @@ exports.youtubeFeedRefresh = require('firebase-functions/v2/scheduler').onSchedu
 );
 
 const firestore = require('firebase-functions/v2/firestore');
+// Warns the old or remaining contact as soon as a verified contact is replaced.
+exports.communityContactNotice = firestore.onDocumentCreated(
+  {
+    document: '_communityContactNotices/{noticeId}',
+    region: 'australia-southeast1',
+    retry: true,
+    secrets: require('./enquiries-gmail').mailSecrets
+  },
+  async (event) => {
+    // A retry never blindly resends: the mail service reconciles by this notice's own key.
+    await require('./community-contact-change').deliver(db, event.params.noticeId, (message) =>
+      require('./enquiries-gmail').sendServiceNotice(db, { ...message, service: 'membership' })
+    );
+  }
+);
 exports.onNiazEventChanged = firestore.onDocumentWritten(
   { document: 'events/{eventId}', region: 'australia-southeast1', retry: true },
   async (event) => {
@@ -410,6 +573,81 @@ exports.niazAnnualCarryoverScan = require('firebase-functions/v2/scheduler').onS
     concurrency: 1
   },
   () => require('./niaz-carryover').scanExistingEvents(db)
+);
+exports.membershipStandingPreparation = require('firebase-functions/v2/scheduler').onSchedule(
+  {
+    schedule: 'every 30 minutes',
+    timeZone: 'Australia/Sydney',
+    region: 'australia-southeast1',
+    timeoutSeconds: 240,
+    maxInstances: 1,
+    concurrency: 1
+  },
+  () => require('./membership-standing-automation').run(db)
+);
+exports.membershipRenewalRollover = require('firebase-functions/v2/scheduler').onSchedule(
+  {
+    schedule: 'every 5 minutes',
+    timeZone: 'Australia/Sydney',
+    region: 'australia-southeast1',
+    timeoutSeconds: 240,
+    maxInstances: 1,
+    concurrency: 1
+  },
+  () => require('./membership-renewal-payments').rolloverRun(db)
+);
+exports.membershipRenewalBillPreparation = require('firebase-functions/v2/scheduler').onSchedule(
+  {
+    schedule: 'every 5 minutes',
+    timeZone: 'Australia/Sydney',
+    region: 'australia-southeast1',
+    timeoutSeconds: 240,
+    maxInstances: 1,
+    concurrency: 1
+  },
+  () => require('./membership-renewal-automation').run(db)
+);
+exports.membershipNotificationPreparation = require('firebase-functions/v2/scheduler').onSchedule(
+  {
+    schedule: 'every 30 minutes',
+    timeZone: 'Australia/Sydney',
+    region: 'australia-southeast1',
+    timeoutSeconds: 240,
+    maxInstances: 1,
+    concurrency: 1
+  },
+  async () => {
+    await require('./membership-renewal-automation').run(db);
+    return require('./membership-notifications').prepare(db);
+  }
+);
+exports.membershipNotificationWorker = require('firebase-functions/v2/scheduler').onSchedule(
+  {
+    schedule: 'every 5 minutes',
+    region: 'australia-southeast1',
+    timeoutSeconds: 240,
+    maxInstances: 1,
+    concurrency: 1,
+    secrets: mailSecrets
+  },
+  async () => {
+    // Receipts and reminders have their own switches; one failing never stops the other.
+    const receipts = await require('./membership-receipts')
+      .run(db)
+      .catch(() => ({ failed: true }));
+    const returnLinks = await require('./membership-return-links')
+      .run(db)
+      .catch(() => ({ failed: true }));
+    const invitations = await require('./membership-invitations')
+      .run(db)
+      .catch(() => ({ failed: true }));
+    return {
+      receipts,
+      returnLinks,
+      invitations,
+      reminders: await require('./membership-notifications').run(db)
+    };
+  }
 );
 exports.niazNotificationWorker = require('firebase-functions/v2/scheduler').onSchedule(
   {
@@ -472,3 +710,5 @@ exports.mwaAiChat = require('firebase-functions/v2/https').onCall(
     }
   }
 );
+
+Object.assign(exports, require('./membership-payment-runtime'));

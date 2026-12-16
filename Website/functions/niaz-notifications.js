@@ -44,6 +44,12 @@ async function settings(db, input, actor) {
   await db.runTransaction(async (tx) => {
     const ref = db.doc('_niazPrivate/settings'),
       current = await tx.get(ref);
+    const central = await tx.get(db.doc('_notificationRules/niaz.sponsor-followup'));
+    if (central.exists && input.threeDayFollowup !== !!current.data()?.threeDayFollowup)
+      throw M.fault(
+        410,
+        'Use Tools & Automation Notification Settings for sponsor follow-up rules.'
+      );
     if ((current.data()?.revision || 0) !== (input.revision || 0))
       throw M.fault(409, 'Notification settings changed; refresh before saving.');
     value.enabledAt = input.notificationEnabled
@@ -100,7 +106,9 @@ async function monthlyBody(db, month) {
   return lines.join('\n\n');
 }
 // Only the three explicitly approved Niaz email workflows may reach Gmail.
-async function prepareDelivery(db, job, config) {
+async function prepareDelivery(db, job, config, { now = Date.now() } = {}) {
+  if (!(await require('./niaz-configured-notifications').allowed(db, job, config, { now })))
+    return [];
   const approval = job.kind === 'decision' && job.decision === 'approved';
   if (!approval && !['seven-day', 'three-day'].includes(job.kind)) return [];
   const event = (await db.doc('events/' + M.id(job.eventId)).get()).data();
@@ -109,10 +117,13 @@ async function prepareDelivery(db, job, config) {
     if (event.startAt !== job.eventStartAt) return [];
     const days = Math.round(
       (Date.parse(dateKey(event.startAt) + 'T00:00:00Z') -
-        Date.parse(dateKey(new Date()) + 'T00:00:00Z')) /
+        Date.parse(dateKey(new Date(now)) + 'T00:00:00Z')) /
         86400000
     );
-    if (days < 0 || days > (job.kind === 'seven-day' ? 7 : 3)) return [];
+    const configured = await require('./niaz-configured-notifications').policy(db, job.kind, {
+      config
+    });
+    if (!configured?.explicit && (days < 0 || days > (job.kind === 'seven-day' ? 7 : 3))) return [];
   }
   if (job.kind === 'seven-day') {
     const recipients = [];
@@ -120,7 +131,9 @@ async function prepareDelivery(db, job, config) {
       if (await recipientAllowed(db, email))
         recipients.push({
           to: email,
-          subject: 'MWA Niaz - Programme in seven days',
+          subject: job.notificationId
+            ? 'MWA Niaz - Programme reminder'
+            : 'MWA Niaz - Programme in seven days',
           body:
             eventText(event) +
             '\n\nFor your information: please review sponsorship and arrangements in Niaz Administration.'
@@ -145,7 +158,11 @@ async function prepareDelivery(db, job, config) {
       return [];
     assignments = [assignment];
   } else {
-    if (config.threeDayFollowup !== true) return [];
+    if (
+      config.threeDayFollowup !== true &&
+      !(await require('./niaz-configured-notifications').policy(db, job.kind, { config }))?.explicit
+    )
+      return [];
     const result = await db
       .collection('niazSponsorships')
       .where('eventId', '==', job.eventId)
@@ -168,7 +185,9 @@ async function prepareDelivery(db, job, config) {
       continue;
     const title = approval
       ? 'Your Niaz sponsorship is approved'
-      : 'Your Niaz programme is in three days';
+      : job.notificationId
+        ? 'Your Niaz programme reminder'
+        : 'Your Niaz programme is in three days';
     recipients.set(sponsor.email, {
       to: sponsor.email,
       subject: 'MWA Niaz - ' + title,
@@ -188,7 +207,10 @@ async function prepareDelivery(db, job, config) {
   }
   return [...recipients.values()];
 }
-async function deliverJob(db, ref, send, time = Date.now()) {
+async function deliverJob(db, ref, send, time) {
+  const fixedTime = time,
+    clock = () => fixedTime ?? Date.now();
+  time = clock();
   const lease = randomUUID();
   let job;
   await db.runTransaction(async (tx) => {
@@ -222,6 +244,20 @@ async function deliverJob(db, ref, send, time = Date.now()) {
       });
       return;
     }
+    if (
+      !(await require('./niaz-configured-notifications').allowed(db, value, config, {
+        reader: tx,
+        now: time
+      }))
+    ) {
+      tx.update(ref, {
+        state: 'suppressed',
+        leaseUntil: 0,
+        completedAt: iso(),
+        suppressionReason: 'notification-rule-disabled-or-stale'
+      });
+      return;
+    }
     job = value;
     tx.update(ref, {
       state: 'sending',
@@ -233,13 +269,13 @@ async function deliverJob(db, ref, send, time = Date.now()) {
   if (!job) return { ignored: true };
   try {
     const config = (await db.doc('_niazPrivate/settings').get()).data() || {},
-      recipients = await prepareDelivery(db, job, config);
+      recipients = await prepareDelivery(db, job, config, { now: clock() });
     let monthly = null;
     if (job.kind === 'monthly') monthly = await monthlyBody(db, job.month);
     let sent = 0;
     for (const notice of recipients) {
       const currentJob = (await ref.get()).data();
-      if (currentJob?.lease !== lease || currentJob.leaseUntil <= Date.now())
+      if (currentJob?.lease !== lease || currentJob.leaseUntil <= clock())
         throw M.fault(409, 'Notification delivery lease changed or expired.');
       const key = ref.id + ':' + M.hash(notice.to + ':' + notice.subject),
         log = db.doc('niazNotificationLog/' + M.hash(key));
@@ -248,9 +284,14 @@ async function deliverJob(db, ref, send, time = Date.now()) {
         continue;
       }
       const latestConfig = (await db.doc('_niazPrivate/settings').get()).data() || {};
-      if (latestConfig.notificationEnabled !== true)
+      if (
+        latestConfig.notificationEnabled !== true ||
+        !(await require('./niaz-configured-notifications').allowed(db, job, latestConfig, {
+          now: clock()
+        }))
+      )
         throw M.fault(409, 'Niaz delivery was disabled.');
-      const stillAllowed = await prepareDelivery(db, job, latestConfig);
+      const stillAllowed = await prepareDelivery(db, job, latestConfig, { now: clock() });
       if (!stillAllowed.some((value) => value.to === notice.to && value.subject === notice.subject))
         continue;
       if (job.kind === 'seven-day' || job.kind === 'three-day') {

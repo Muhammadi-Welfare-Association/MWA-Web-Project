@@ -407,8 +407,10 @@ function runFirebaseJsonCommand(firebaseBinary, args) {
   if (firebaseBinary && process.platform === 'win32' && /\.cmd$/i.test(firebaseBinary)) {
     res = spawnSync(
       process.env.ComSpec || 'cmd.exe',
-      ['/d', '/s', '/c', `"${firebaseBinary}" ${args.join(' ')} --json --non-interactive`],
-      { encoding: 'utf8' }
+      // With /s, cmd strips the outermost quote pair, so wrap the whole command
+      // line once more. Verbatim arguments stop Node escaping the quotes as \".
+      ['/d', '/s', '/c', `""${firebaseBinary}" ${args.join(' ')} --json --non-interactive"`],
+      { encoding: 'utf8', windowsVerbatimArguments: true }
     );
   } else if (firebaseBinary) {
     res = spawnSync(firebaseBinary, [...args, '--json', '--non-interactive'], {
@@ -423,7 +425,7 @@ function runFirebaseJsonCommand(firebaseBinary, args) {
         '/c',
         `npx firebase-tools@${FIREBASE_TOOLS_VERSION.slice(1)} ${args.join(' ')} --json --non-interactive`
       ],
-      { encoding: 'utf8' }
+      { encoding: 'utf8', windowsVerbatimArguments: true }
     );
   } else {
     res = spawnSync(

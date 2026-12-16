@@ -5,6 +5,7 @@ import { useAuth } from '../contexts/AuthContext.jsx';
 import TeamTab from '../components/AdminTeam.jsx';
 import HijriTab from '../components/HijriSettings.jsx';
 import AuditLog from '../components/AuditLog.jsx';
+import NotificationSettings from '../components/NotificationSettings.jsx';
 import SharedDateCalendar from '../components/SharedDateCalendar.jsx';
 
 export function ModuleGate({ name, moduleId, children }) {
@@ -87,7 +88,9 @@ export function CalendarManagement({ hijriOverrides, onReloadSettings }) {
 export function ToolsAutomation() {
   const { user, profile, isOwner, canAccess } = useAuth();
   const [tab, setTab] = useState(() =>
-      new URLSearchParams(location.search).get('tab') === 'team' ? 'team' : 'audit'
+      ['team', 'notifications'].includes(new URLSearchParams(location.search).get('tab'))
+        ? new URLSearchParams(location.search).get('tab')
+        : 'audit'
     ),
     [teamNavigation, setTeamNavigation] = useState(null);
   const registerBack = useCallback((value) => setTeamNavigation(value), []);
@@ -111,7 +114,8 @@ export function ToolsAutomation() {
         <div className="bar admin-menu" role="group" aria-label="Tools sections">
           {[
             ['audit', 'Audit log', ScrollText],
-            ['team', 'Admin team', Users]
+            ['team', 'Admin team', Users],
+            ['notifications', 'Notification Settings', ScrollText]
           ].map(([id, label, Icon]) => (
             <button
               key={id}
@@ -124,18 +128,24 @@ export function ToolsAutomation() {
             </button>
           ))}
         </div>
-        {['niaz', 'niaz-read', 'niaz-finance'].some(canAccess) && (
-          <p>
-            <a
-              className="lb lb-outline"
-              href="/admin-login?module=niaz&tools=notifications"
-              target="_top"
-            >
-              Niaz Notification Tools
-            </a>
-          </p>
-        )}
-        {tab === 'team' ? (
+        {tab === 'notifications' ? (
+          <NotificationSettings
+            key={[
+              user?.uid,
+              ...[
+                'events-bookings',
+                'calendar-management',
+                'niaz',
+                'niaz-read',
+                'membership-admin',
+                'membership-community',
+                'membership-finance',
+                'donations',
+                'enquiries'
+              ].map((id) => (canAccess(id) ? id : ''))
+            ].join(':')}
+          />
+        ) : tab === 'team' ? (
           <TeamTab
             registerBack={registerBack}
             currentEmail={(user?.email || profile?.email || '').toLowerCase()}

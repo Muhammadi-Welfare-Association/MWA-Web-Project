@@ -9,4 +9,9 @@
 :root :is(.mwa-module-menu,.niaz-tabs,.eq-tabs,.admin-menu,.bookings-menu) :is(button[aria-pressed=true],button.on,.menu-btn.active){background:var(--action-background,#176446);color:#fff;border-color:var(--action-background,#176446)}
 .giving-actions{display:flex;gap:10px;align-items:center;flex-shrink:0}.giving-actions .giving-link{background:var(--action-background,#176446);color:#fff}.giving-actions .giving-niaz{background:var(--soft);color:var(--ink);border:1px solid var(--line)}.giving-actions .giving-link:focus-visible{outline:2px solid var(--accent);outline-offset:3px}
 @media(max-width:760px){.giving-inner{flex-wrap:wrap;gap:12px}.giving-actions{flex-wrap:wrap;max-width:100%}.giving-actions .giving-link{padding:10px 12px;gap:7px}.giving-actions .giving-link strong{font-size:13px}}
-@media(max-width:600px){:is(.mwa-module-menu,.niaz-tabs,.eq-tabs,.admin-menu,.bookings-menu){padding:10px;gap:7px}:is(.mwa-module-menu,.niaz-tabs,.eq-tabs,.admin-menu,.bookings-menu) :is(button,a){max-width:100%;white-space:normal;overflow-wrap:anywhere}}
+/* Header/menu panels stay one row on every screen; extra buttons slide sideways instead of wrapping. */
+:is(.mwa-module-menu,.niaz-tabs,.eq-tabs,.admin-menu,.bookings-menu){flex-wrap:nowrap;overflow-x:auto;overflow-y:hidden;overscroll-behavior-x:contain;-webkit-overflow-scrolling:touch;scrollbar-width:thin;scroll-padding-inline:12px}
+:is(.mwa-module-menu,.niaz-tabs,.eq-tabs,.admin-menu,.bookings-menu)>*{flex:0 0 auto}
+:is(.mwa-module-menu,.niaz-tabs,.eq-tabs,.admin-menu,.bookings-menu) :is(button,a){white-space:nowrap;max-width:none}
+:is(.mwa-module-menu,.niaz-tabs,.eq-tabs,.admin-menu,.bookings-menu) svg{flex-shrink:0}
+@media(max-width:600px){:is(.mwa-module-menu,.niaz-tabs,.eq-tabs,.admin-menu,.bookings-menu){padding:10px;gap:7px}}

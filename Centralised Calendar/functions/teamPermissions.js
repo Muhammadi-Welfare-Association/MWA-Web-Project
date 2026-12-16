@@ -1,6 +1,11 @@
 const { localToUtcIso } = require('./dateUtils');
 const { OWNER_EMAIL, normalizeEmail, isValidEmail } = require('./adminAccess');
-const { validateModules, effectiveModules } = require('./moduleAccess');
+const {
+  validateModules,
+  effectiveModules,
+  validateMembershipOffice,
+  validateMembershipGrants
+} = require('./moduleAccess');
 function validateExpiry(value, now = Date.now()) {
   if (value === null) return { accessExpiryDate: null, accessExpiresAt: null };
   if (typeof value !== 'string' || !/^\d{4}-\d{2}-\d{2}$/.test(value))
@@ -54,9 +59,24 @@ function register({ db, onCall, HttpsError, requireAdmin }) {
             'failed-precondition',
             'Permissions changed since you opened this editor. Cancel and reopen it.'
           );
+        let membershipOffice;
+        try {
+          membershipOffice = validateMembershipOffice(
+            Object.hasOwn(request.data, 'membershipOffice')
+              ? request.data.membershipOffice
+              : before?.membershipOffice || ''
+          );
+          validateMembershipGrants(modules, membershipOffice);
+        } catch (e) {
+          throw new HttpsError('invalid-argument', e.message);
+        }
         const permissionsRevision = (before?.permissionsRevision || 0) + 1;
         const data = {
           modules,
+          membershipOffice,
+          ...((before?.membershipOffice || '') !== membershipOffice
+            ? { membershipOfficeAssignedAt: timestamp, membershipOfficeAssignedBy: actor.email }
+            : {}),
           ...expiry,
           permissionsRevision,
           permissionsUpdatedAt: timestamp,
@@ -82,6 +102,7 @@ function register({ db, onCall, HttpsError, requireAdmin }) {
           timestamp,
           note: 'Module access for ' + email,
           diff: {
+            membershipOffice: { before: before?.membershipOffice || '', after: membershipOffice },
             modules: { before: effectiveModules(before), after: modules },
             expiryDate: { before: before?.accessExpiryDate || null, after: expiry.accessExpiryDate }
           }

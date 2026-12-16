@@ -530,7 +530,15 @@ export default function NiazAdmin() {
           }}
         >
           <fieldset disabled={!session.isOwner || busy}>
-            <legend>Super Admin notification settings</legend>
+            <legend>Super Admin email delivery setup</legend>
+            <p>
+              Individual notification switches, timing and frequency are in{' '}
+              <a href="/tools-automation/?tab=notifications" target="_top">
+                Tools & Automation · Notification Settings
+              </a>
+              . This setup controls the module delivery prerequisite and authorised coordinator
+              recipients.
+            </p>
             <label>
               Coordinator emails (one per line; active Niaz permission required)
               <textarea
@@ -547,33 +555,27 @@ export default function NiazAdmin() {
                 }}
               />
             </label>
-            {[
-              ['notificationEnabled', 'Enable configured Niaz notification delivery'],
-              ['threeDayFollowup', 'Allow opted-in three-day sponsor follow-ups']
-            ].map(([key, label]) => (
-              <label className="registration-check" key={key}>
-                <input
-                  type="checkbox"
-                  checked={settings[key] === true}
-                  onChange={(e) => {
-                    setSettings({ ...settings, [key]: e.target.checked });
-                    setDirty(true);
-                  }}
-                />
-                {label}
-              </label>
-            ))}
+            {[['notificationEnabled', 'Enable the Niaz email delivery setup']].map(
+              ([key, label]) => (
+                <label className="registration-check" key={key}>
+                  <input
+                    type="checkbox"
+                    checked={settings[key] === true}
+                    onChange={(e) => {
+                      setSettings({ ...settings, [key]: e.target.checked });
+                      setDirty(true);
+                    }}
+                  />
+                  {label}
+                </label>
+              )
+            )}
             <div className="registration-actions">
               <button
                 type="button"
                 className="btn alt"
                 onClick={() => {
-                  setSettings({
-                    ...settings,
-                    coordinatorEmails: [],
-                    notificationEnabled: false,
-                    threeDayFollowup: false
-                  });
+                  setSettings({ ...settings, coordinatorEmails: [], notificationEnabled: false });
                   setDirty(true);
                 }}
               >

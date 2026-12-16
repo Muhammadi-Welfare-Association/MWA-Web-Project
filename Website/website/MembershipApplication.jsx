@@ -1,0 +1,381 @@
+import React, { useEffect, useRef, useState } from 'react';
+import { portalApi } from './community-auth.js';
+const DECLARATIONS = [
+  ['informationCorrect', 'The information in this form is correct to the best of my knowledge.'],
+  ['adult', 'I am 18 years of age or over.'],
+  ['nswResident', 'I have been a permanent resident of New South Wales for at least 6 months.'],
+  ['faith', 'I am a follower of Ithna Ashari Islam.'],
+  ['constitution', 'I will abide by the whole MWA Constitution and the adopted code of conduct.'],
+  ['keepInformed', 'I will tell MWA about any change to the information in this form.'],
+  [
+    'feeAfterApproval',
+    'I understand the membership fee is payable after my application is approved.'
+  ]
+];
+export function NomineePanel({ slot, value, taken, busy, onChange, search = portalApi }) {
+  const [query, setQuery] = useState(''),
+    [results, setResults] = useState(null),
+    [searching, setSearching] = useState(false),
+    [error, setError] = useState('');
+  const live = useRef(true),
+    moveFocus = useRef(false),
+    target = useRef(null);
+  useEffect(() => {
+    live.current = true;
+    return () => {
+      live.current = false;
+    };
+  }, []);
+  // Selecting or removing swaps the panel content, so keep keyboard focus inside it.
+  useEffect(() => {
+    if (moveFocus.current) target.current?.focus();
+    moveFocus.current = false;
+  }, [value]);
+  function change(row) {
+    moveFocus.current = true;
+    setQuery('');
+    setResults(null);
+    setError('');
+    onChange(row);
+  }
+  async function find(event) {
+    event.preventDefault();
+    setSearching(true);
+    setError('');
+    setResults(null);
+    try {
+      const data = await search('/referrer-search', { query });
+      if (live.current) setResults(data.items);
+    } catch (e) {
+      if (live.current) setError(e.message);
+    } finally {
+      if (live.current) setSearching(false);
+    }
+  }
+  return (
+    <fieldset>
+      <legend>Referee {slot}</legend>
+      {value ? (
+        <div className="membership-nominee">
+          <span>{value.label}</span>
+          <button type="button" ref={target} disabled={busy} onClick={() => change(null)}>
+            Remove referee {slot}
+          </button>
+        </div>
+      ) : (
+        <>
+          <form className="membership-actions" onSubmit={find}>
+            <label>
+              Find a member by name, email, mobile or membership number
+              <input
+                ref={target}
+                minLength={3}
+                maxLength={100}
+                required
+                value={query}
+                onChange={(e) => setQuery(e.target.value)}
+              />
+            </label>
+            <button disabled={busy || searching}>Find referee {slot}</button>
+          </form>
+          {error && <p role="alert">{error}</p>}
+          {results && !results.length && <p role="status">No matching member was found.</p>}
+          {results?.map((row) => (
+            <div className="membership-nominee" key={row.membershipId}>
+              <span>{row.label}</span>
+              <button
+                type="button"
+                disabled={busy || row.membershipId === taken}
+                onClick={() => change(row)}
+              >
+                {row.membershipId === taken ? 'Already selected' : `Select as referee ${slot}`}
+              </button>
+            </div>
+          ))}
+        </>
+      )}
+    </fieldset>
+  );
+}
+function YesNo({ name, legend, value, onChange }) {
+  return (
+    <fieldset>
+      <legend>{legend}</legend>
+      {[
+        [true, 'Yes'],
+        [false, 'No']
+      ].map(([option, label]) => (
+        <label className="membership-choice" key={label}>
+          <input
+            type="radio"
+            name={name}
+            required
+            checked={value === option}
+            onChange={() => onChange(option)}
+          />
+          <span>{label}</span>
+        </label>
+      ))}
+    </fieldset>
+  );
+}
+const number = (value) => (value ? Number(value) : null);
+export default function MembershipApplication({ onSubmitted }) {
+  const [pathway, setPathway] = useState('assistance_needed'),
+    [selected, setSelected] = useState([null, null]),
+    [previousMember, setPreviousMember] = useState(null),
+    [expelled, setExpelled] = useState(null),
+    [organisations, setOrganisations] = useState([]),
+    [busy, setBusy] = useState(false),
+    [error, setError] = useState('');
+  const live = useRef(true),
+    nextKey = useRef(0);
+  useEffect(() => {
+    live.current = true;
+    return () => {
+      live.current = false;
+    };
+  }, []);
+  const count = { two_known: 2, one_known: 1, assistance_needed: 0 }[pathway],
+    nominees = selected.slice(0, count).filter(Boolean);
+  async function submit(event) {
+    event.preventDefault();
+    const f = new FormData(event.currentTarget),
+      value = (name) => f.get(name) || '';
+    setBusy(true);
+    setError('');
+    try {
+      await portalApi('/application', {
+        pathway,
+        referrerMembershipIds: nominees.map((row) => row.membershipId),
+        form: {
+          address: {
+            street: value('street'),
+            suburb: value('suburb'),
+            postcode: value('postcode')
+          },
+          homePhone: value('homePhone'),
+          alternateEmail: value('alternateEmail'),
+          age: number(value('age')),
+          nswResidentSince: value('nswResidentSince'),
+          previousMember,
+          lapseReason: value('lapseReason'),
+          previousFromYear: number(value('previousFromYear')),
+          previousToYear: number(value('previousToYear')),
+          expelled,
+          expulsionReason: value('expulsionReason'),
+          organisations: organisations.map((key) => ({
+            name: value(`organisation-name-${key}`),
+            membershipNumber: value(`organisation-number-${key}`),
+            joined: value(`organisation-joined-${key}`),
+            period: value(`organisation-period-${key}`)
+          })),
+          declarations: Object.fromEntries(
+            DECLARATIONS.map(([key]) => [key, f.get(`declaration-${key}`) === 'on'])
+          ),
+          signedName: value('signedName')
+        }
+      });
+      if (live.current) onSubmitted();
+    } catch (e) {
+      if (live.current) setError(e.message);
+    } finally {
+      if (live.current) setBusy(false);
+    }
+  }
+  return (
+    <section className="membership-application-form" aria-labelledby="application-title">
+      <h2 id="application-title">Apply for MWA membership</h2>
+      <p>
+        This application is for Ordinary membership. Honorary membership is awarded following
+        Executive Committee nomination and a general-meeting resolution; it cannot be applied for.
+        Your existing community profile and account will be retained. Applying does not grant
+        membership or benefits.
+      </p>
+      <fieldset>
+        <legend>Referral pathway</legend>
+        {[
+          ['two_known', 'I know two existing MWA members'],
+          ['one_known', 'I know one member and need help with a second'],
+          ['assistance_needed', 'I need help finding two referrers']
+        ].map(([value, label]) => (
+          <label className="membership-choice" key={value}>
+            <input
+              type="radio"
+              name="referralPathway"
+              value={value}
+              checked={pathway === value}
+              disabled={busy}
+              onChange={() => {
+                setPathway(value);
+                setSelected([null, null]);
+              }}
+            />
+            <span>{label}</span>
+          </label>
+        ))}
+      </fieldset>
+      {Array.from({ length: count }, (_, index) => (
+        <NomineePanel
+          key={`${pathway}-${index}`}
+          slot={index + 1}
+          value={selected[index]}
+          taken={selected[1 - index]?.membershipId}
+          busy={busy}
+          onChange={(row) =>
+            setSelected((old) => old.map((current, i) => (i === index ? row : current)))
+          }
+        />
+      ))}
+      <p>
+        Two referees are mandatory. If you name two existing members, the Secretary will check them
+        and you do not need to attend a meeting. If you name fewer than two, or a referee is not
+        accepted, please come to MWA personally so the Secretary can meet you and help arrange your
+        referees. The Executive Committee decides every application.
+      </p>
+      <form onSubmit={submit}>
+        <fieldset>
+          <legend>Your details</legend>
+          <p>Your name, mobile and email are taken from your MWA community account.</p>
+          <div className="membership-fields">
+            <label>
+              Street address
+              <input name="street" required maxLength={160} autoComplete="street-address" />
+            </label>
+            <label>
+              Suburb
+              <input name="suburb" required maxLength={100} autoComplete="address-level2" />
+            </label>
+            <label>
+              NSW postcode
+              <input
+                name="postcode"
+                required
+                inputMode="numeric"
+                pattern="[0-9]{4}"
+                maxLength={4}
+                title="Four digits"
+                autoComplete="postal-code"
+              />
+            </label>
+            <label>
+              Home phone (optional)
+              <input name="homePhone" type="tel" maxLength={20} />
+            </label>
+            <label>
+              Alternate email (optional)
+              <input name="alternateEmail" type="email" maxLength={254} />
+            </label>
+            <label>
+              Age in years
+              <input name="age" type="number" required min={18} max={120} step={1} />
+            </label>
+            <label>
+              Living in NSW since
+              <input name="nswResidentSince" type="date" required />
+            </label>
+          </div>
+        </fieldset>
+        <YesNo
+          name="previousMember"
+          legend="Have you been a member of MWA before?"
+          value={previousMember}
+          onChange={setPreviousMember}
+        />
+        {previousMember && (
+          <div className="membership-fields">
+            <label>
+              Why did your membership lapse?
+              <textarea name="lapseReason" required maxLength={600} />
+            </label>
+            <label>
+              From year, if known
+              <input name="previousFromYear" type="number" min={1970} max={2100} step={1} />
+            </label>
+            <label>
+              To year, if known
+              <input name="previousToYear" type="number" min={1970} max={2100} step={1} />
+            </label>
+          </div>
+        )}
+        <YesNo
+          name="expelled"
+          legend="Have you been expelled from MWA or a similar organisation in the last 10 years?"
+          value={expelled}
+          onChange={setExpelled}
+        />
+        {expelled && (
+          <label>
+            Reason for expulsion
+            <textarea name="expulsionReason" required maxLength={600} />
+          </label>
+        )}
+        <fieldset>
+          <legend>Other organisations</legend>
+          <p>List any other organisation you belong to now or belonged to before, up to three.</p>
+          {organisations.map((key, index) => (
+            <div className="membership-fields" key={key}>
+              <label>
+                Organisation {index + 1} name
+                <input name={`organisation-name-${key}`} required maxLength={160} />
+              </label>
+              <label>
+                Membership number
+                <input name={`organisation-number-${key}`} maxLength={80} />
+              </label>
+              <label>
+                Date first joined
+                <input name={`organisation-joined-${key}`} maxLength={40} />
+              </label>
+              <label>
+                Period
+                <input name={`organisation-period-${key}`} maxLength={80} />
+              </label>
+              <button
+                type="button"
+                disabled={busy}
+                onClick={() => setOrganisations((old) => old.filter((k) => k !== key))}
+              >
+                Remove organisation {index + 1}
+              </button>
+            </div>
+          ))}
+          {organisations.length < 3 && (
+            <button
+              type="button"
+              disabled={busy}
+              onClick={() => {
+                const key = ++nextKey.current;
+                setOrganisations((old) => [...old, key]);
+              }}
+            >
+              Add an organisation
+            </button>
+          )}
+        </fieldset>
+        <fieldset>
+          <legend>Declaration</legend>
+          <p>I am eligible for Ordinary membership under clause 3.1 of the MWA Constitution:</p>
+          {DECLARATIONS.map(([key, label]) => (
+            <label className="membership-choice" key={key}>
+              <input type="checkbox" name={`declaration-${key}`} required />
+              <span>{label}</span>
+            </label>
+          ))}
+          <label>
+            Type your full name as your signature
+            <input name="signedName" required maxLength={200} autoComplete="name" />
+          </label>
+          <p>Today’s date is recorded when you submit.</p>
+        </fieldset>
+        {nominees.length !== count && <p>Select your referees above before submitting.</p>}
+        {error && <p role="alert">{error}</p>}
+        <div className="membership-actions">
+          <button disabled={busy || nominees.length !== count}>
+            Submit membership application
+          </button>
+        </div>
+      </form>
+    </section>
+  );
+}
