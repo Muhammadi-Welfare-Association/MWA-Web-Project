@@ -154,6 +154,7 @@ async function mailboxAction(db, actor, input = {}) {
   throw C.fault(400, 'Choose a mailbox action.');
 }
 async function importMessage(db, gmail) {
+  if (await require('./membership-mail-bounces').record(db, gmail)) return true;
   const mail = gmail.payload || {},
     refs =
       (C.header(mail, 'In-Reply-To') + ' ' + C.header(mail, 'References')).match(
@@ -617,7 +618,7 @@ async function run(db) {
     });
   }
 }
-async function sendServiceNotice(db, { to, subject, body, html, key, service = 'niaz' }) {
+async function sendServiceNotice(db, { to, subject, body, html, key, receipt, service = 'niaz' }) {
   if (!['niaz', 'membership'].includes(service))
     throw C.fault(400, 'Choose a supported notice service.');
   const token = await tokenFor(db),
@@ -634,7 +635,18 @@ async function sendServiceNotice(db, { to, subject, body, html, key, service = '
   const firstAttempt = await db.runTransaction(async (tx) => {
     const current = await tx.get(intent);
     if (current.exists) return false;
-    tx.create(intent, { state: 'attempted', createdAt: iso() });
+    tx.create(intent, {
+      state: 'attempted',
+      createdAt: iso(),
+      // Lets a returned-mail notice be matched to this message without keeping the address.
+      ...(service === 'membership'
+        ? {
+            messageId,
+            recipientHash: require('./community-identity').hash(['email', C.email(to)]),
+            ...(receipt ? { receipt } : {})
+          }
+        : {})
+    });
     return true;
   });
   if (!firstAttempt)

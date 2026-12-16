@@ -213,6 +213,7 @@ test(
         sourceTotal: '130.00',
         allocation: '100.00'
       });
+      process.env.MWA_MEMBERSHIP_RECEIPTS_ENABLED = 'true';
       const result = await Promise.all([
         P.verifyManual(db, actor, split, { enabled: true, now }),
         P.verifyManual(db, actor, split, { enabled: true, now })
@@ -221,6 +222,12 @@ test(
         result.every((r) => r.activated),
         true
       );
+      delete process.env.MWA_MEMBERSHIP_RECEIPTS_ENABLED;
+      const joining = (await db.collection('_membershipReceipts').get()).docs.map((d) => d.data());
+      assert.equal(joining.length, 1);
+      assert.equal(joining[0].kind, 'joining');
+      assert.equal(joining[0].amountCents, 14000);
+      assert.equal(joining[0].payer, null);
       assert.equal((await db.collection('membershipPeriods').get()).size, 1);
       assert.deepEqual((await db.doc('_communityAccountLinks/' + first.uid).get()).data(), before);
       const own = await Portal.session(db, first.who);
@@ -808,6 +815,7 @@ test(
         true
       );
     } finally {
+      delete process.env.MWA_MEMBERSHIP_RECEIPTS_ENABLED;
       await db.terminate();
       await deleteApp(app);
     }

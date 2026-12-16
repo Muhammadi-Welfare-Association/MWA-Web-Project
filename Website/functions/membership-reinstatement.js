@@ -584,6 +584,7 @@ function settle(db, tx, c, allocationIds, actorUid, now, details) {
       requestId: c.ref.id,
       verifiedAt: stamp(now)
     });
+  require('./membership-receipts').recordReturn(db, tx, c, { allocationIds, details, now });
   tx.update(c.ref, {
     state: 'awaiting_office_approval',
     revision: c.app.revision + 1,

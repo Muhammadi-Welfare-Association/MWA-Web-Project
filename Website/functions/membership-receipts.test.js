@@ -7,7 +7,11 @@ const receipt = {
     paidOn: '2027-05-14',
     period: { startDate: '2027-07-01', endDate: '2028-06-30' },
     amountCents: 14500,
-    lateFeeCents: 500,
+    kind: 'renewal',
+    items: [
+      { label: 'Annual membership fee', cents: 14000 },
+      { label: 'Late fee', cents: 500 }
+    ],
     fullyPaid: true,
     payer: { name: 'Zahra Khan', email: 'zahra@example.invalid' },
     cardLast4: '4242',
@@ -84,4 +88,41 @@ test('a branded email carries text, HTML and the logo; a plain one is unchanged'
   assert.ok(rich.includes(Buffer.from('Plain words').toString('base64')));
   assert.ok(rich.includes(Buffer.from('<p>Rich</p>').toString('base64')));
   assert.doesNotMatch(build({}), /multipart/);
+});
+
+test('joining and return receipts say what was paid, and a return is not shown as approved', () => {
+  const joining = text('own', {
+    ...receipt,
+    kind: 'joining',
+    payer: null,
+    items: [{ label: 'Annual membership fee', cents: 14500 }]
+  });
+  assert.match(joining, /Amount paid: \$145\.00 \(Annual membership fee\)/);
+  const back = text('own', {
+    ...receipt,
+    kind: 'return',
+    payer: null,
+    items: [
+      { label: 'Earlier membership fees', cents: 500 },
+      { label: 'Annual membership fee', cents: 14000 }
+    ]
+  });
+  assert.match(back, /Earlier membership fees: \$5\.00/);
+  assert.match(back, /will now review your return/);
+});
+test('calls fall in the agreed times and are asked for again only when needed', () => {
+  const F = require('./membership-fee-follow-up'),
+    at = (date) => Date.parse(date + 'T02:00:00Z'),
+    state = (date, ...calls) => F.callState(2027, calls, at(date)),
+    c = (calledOn, result) => ({ calledOn, result });
+  assert.equal(state('2027-06-30'), 'before-due');
+  assert.equal(state('2027-07-31'), 'grace');
+  assert.equal(state('2027-08-15'), 'none');
+  assert.equal(state('2027-09-30'), 'final');
+  assert.equal(state('2027-10-01'), 'none');
+  assert.equal(state('2027-07-10', c('2027-07-09', 'no-answer')), 'grace');
+  assert.equal(state('2027-07-10', c('2027-07-09', 'spoke')), 'done');
+  assert.equal(state('2027-09-02', c('2027-07-09', 'will-pay')), 'final');
+  assert.equal(state('2027-09-02', c('2027-07-09', 'do-not-call')), 'do-not-call');
+  assert.equal(state('2027-09-02', c('2027-07-09', 'wrong-number')), 'wrong-number');
 });

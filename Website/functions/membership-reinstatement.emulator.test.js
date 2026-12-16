@@ -213,7 +213,17 @@ test(
           }
         ]
       };
+      process.env.MWA_MEMBERSHIP_RECEIPTS_ENABLED = 'true';
       const paid = await P.verifyManual(db, officer, pay, { enabled: true, now });
+      delete process.env.MWA_MEMBERSHIP_RECEIPTS_ENABLED;
+      const receipts = (await db.collection('_membershipReceipts').get()).docs.map((d) => d.data());
+      assert.equal(receipts.length, 1);
+      assert.equal(receipts[0].kind, 'return');
+      assert.equal(receipts[0].amountCents, 24000);
+      assert.equal(
+        receipts[0].items.reduce((n, item) => n + item.cents, 0),
+        24000
+      );
       assert.equal(paid.paymentVerified, true);
       assert.equal(paid.activated, false);
       assert.equal((await Portal.session(db, person.who)).canReadMemberDetails, false);
@@ -459,6 +469,7 @@ test(
         assert.equal((await db.collection(collection).get()).size, 0);
     } finally {
       delete process.env.MWA_MEMBERSHIP_REINSTATEMENT_ENABLED;
+      delete process.env.MWA_MEMBERSHIP_RECEIPTS_ENABLED;
       await db.terminate();
       await deleteApp(app);
     }

@@ -165,6 +165,7 @@ async function fulfill(
         verifiedBy: 'stripe-server-verification',
         verifiedAt: new Date(now).toISOString()
       });
+      c.receiptPayment = { mode, cardLast4: proof.cardLast4 || null };
       const result = R.settle(db, tx, c, [allocationId], 'stripe-server-verification', now, [
         { allocationId, amountCents: proof.totalCents, receivedDate }
       ]);

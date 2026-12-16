@@ -17,10 +17,63 @@ const people = [
   revision: index + 1,
   profile: { firstName, lastName, email, mobile, suburb }
 }));
+const fee = (id, name, values) => ({
+  periodId: id,
+  membershipNumber: 'SYN-' + id,
+  name,
+  period: '2027-2028',
+  totalCents: 14000,
+  status: 'active',
+  hasAccount: false,
+  emailState: 'ok',
+  remindersDeclined: false,
+  lastReminder: null,
+  paymentOpen: null,
+  reviewRequired: false,
+  onPhoneList: false,
+  mobile: null,
+  callState: 'grace',
+  calls: [],
+  ...values
+});
+const followUp = {
+  canUpdate: true,
+  today: '2027-07-05',
+  items: [
+    fee('001', 'Synthetic Called', {
+      onPhoneList: true,
+      emailState: 'undeliverable',
+      mobile: '0491570157',
+      callState: 'done',
+      calls: [{ calledOn: '2027-07-02', result: 'will-pay' }]
+    }),
+    fee('002', 'Synthetic No-Email', {
+      onPhoneList: true,
+      emailState: 'no-email',
+      mobile: '0491570156'
+    }),
+    fee('003', 'Synthetic Account', {
+      hasAccount: true,
+      lastReminder: { on: '2027-06-23', state: 'sent' },
+      paymentOpen: 'open'
+    })
+  ],
+  receipts: [
+    {
+      receiptId: 'r1',
+      number: 'MWA-TEST-2027-000003',
+      paidOn: '2027-07-01',
+      amountCents: 14000,
+      test: true,
+      name: 'Synthetic Shared',
+      copies: [{ copy: 'member', state: 'not-sent', reason: 'shared-email' }]
+    }
+  ]
+};
 const entry = (page) =>
   page === 'admin'
     ? `import React from 'react';import {createRoot} from 'react-dom/client';import Admin from './website/MembershipAdmin.jsx';
-window.fetch=async(url)=>({ok:true,json:async()=>(String(url).includes('/people')?{items:${JSON.stringify(people)},next:null}:{items:[],next:null})});
+window.calls=[];window.fetch=async(url,o)=>({ok:!String(url).includes('/fee-settings'),json:async()=>(o?.body&&window.calls.push([String(url),JSON.parse(o.body)]),String(url).includes('/fee-follow-up')?${JSON.stringify(followUp)}:String(url).includes('/people')?{items:${JSON.stringify(people)},next:null}:{items:[],next:null})});
 createRoot(document.getElementById('root')).render(<Admin/>);`
     : `import React from 'react';import {createRoot} from 'react-dom/client';import MyMwa from './website/MyMwa.jsx';
 createRoot(document.getElementById('root')).render(<MyMwa/>);`;
@@ -59,7 +112,7 @@ async function bundle(page) {
           b.onLoad({ filter: /.*/, namespace: 'fixture' }, (a) => ({
             loader: 'js',
             contents: a.path.includes('AuthContext')
-              ? `export const useAuth=()=>({isAdmin:true,loading:false,canAccess:()=>true,user:{uid:'fixture'}});`
+              ? `export const useAuth=()=>({isAdmin:true,isOwner:true,loading:false,canAccess:()=>true,user:{uid:'fixture'}});`
               : a.path.includes('firebase/')
                 ? `export const auth={currentUser:{uid:'fixture',getIdToken:async()=>'fixture-only'}};`
                 : a.path === 'firebase-auth'
