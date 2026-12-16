@@ -1,6 +1,10 @@
 > **MANDATORY MAINTENANCE INSTRUCTION — CODEX AND CODE**
 > Read this handover before changing the MWA project. After every code, configuration, database-rule, deployment, integration or documentation change, update this same file before handing work back to the user. Record what changed, why, affected files, checks and results, deployment/Git status, outstanding work and the next action. Update it even when work is incomplete or blocked, so another assistant can resume without this chat. Never mark planned work as implemented or an attempted deployment as successful. Keep credentials, donor/customer records and private email contents out of this file. Commit the handover with the associated changes when committing is authorised. Both assistants must preserve these instructions and maintain a single authoritative handover rather than separate competing copies.
 
+## Calendar Management visual quick guide (Issue #239)
+
+Added the three-page A4 Calendar Management PDF in its module folder. It covers time savings, reference-date lookup, monthly overrides and recovery for updates and held notifications. Checked the user interface and server behaviour at main eede11f. Verified all three bookmarks, two internal links, text bounds, matching delivery hashes and rendered layout on every page. Documentation branch docs/calendar-guide-239 is for reader review. No live settings, messages or deployments changed.
+
 ## Branch deployment runbook, Stage 0: blocker found and main reconciled (Issue #123 / PR #127) — 14 December 2026 (Claude Code on `SZ-Surface-Pro`)
 
 **Current state for the next session. Nothing has been deployed from the Membership branch.** Run from `C:\Users\sajja\MWA-membership-deploy`. Target is `project-7a4fb531-414f-4ade-88e`, matching the approval.
