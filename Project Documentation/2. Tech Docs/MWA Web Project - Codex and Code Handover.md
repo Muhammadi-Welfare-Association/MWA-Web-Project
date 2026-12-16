@@ -504,6 +504,11 @@
   - **Gates:** `MWA_MEMBERSHIP_INVITATIONS_ENABLED` (new) and `MWA_COMMUNITY_MEMBERSHIP_CLAIM_ENABLED`, both default off. New private collections `_membershipInvitationEmails`, `_membershipInvitationCalls`, `_membershipInvitationBatches`, with deny rules added to the shared `firestore.rules` (not deployed).
   - **Checks:** root `npm test` 0 fail (scripts 21, Website 158, Calendar 100, Website functions 412, Calendar functions 208 passed); Website emulator suite 97 passed; lint 0 errors; syntax, format and build pass; browser check at 375px with made-up members. My MWA account suite: first run 65 passed and 1 failed (`configured-booking-notices.emulator.test.js` stopped within 1.5 s, cause not captured); that file then passed 3 of 3 alone and the full rerun passed 66 of 66. Not tested: real email delivery or the hosted site.
   - **Next:** review and merge, then PR #127 into `main`. Real member import, switching on sending, and emailing members each need separate approval.
+- **16 Dec — PR #228 merged into `feature/123-membership-completion` (`b20be31`) with the user's approval. PR #127 prepared for final review: description rewritten, branch level with `main`. Not merged into `main`, not deployed.**
+  - **Reviewed for PR #127:** GitHub workflows only run checks, so merging deploys nothing. A later deployment from `main` for any module could also ship Membership code, shared rules and new scheduled functions; agree it with the Expenses developer first. No Expenses files are changed.
+  - **Shared effects listed in the PR:** admin sessions refuse phone and My MWA sign-ins; booking emails are checked against Notification Settings; new `sendConfiguredBookingNotices` job; this handover file is renamed compared with `main`.
+  - **Dependency audit:** two high advisories remain, `exceljs` and its `unzipper` dependency. No fix applied.
+  - **Next:** the user's final review of PR #127. Then a coordinated pre-launch deployment and hosted tests with made-up members, each separately approved.
 
 ### Audit publication and main-history reconciliation — 14 December 2026
 
