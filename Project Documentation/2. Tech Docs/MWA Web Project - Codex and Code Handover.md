@@ -516,6 +516,12 @@
   - **Also fixed:** Membership tables made the page slide sideways on phones, including Community Database.
   - **Verified:** emulator suites 98/0 and 67/0; root tests 0 failures; build, format and syntax pass; lint 0 errors, 149 warnings. Browser check with made-up members at 375px and 1280px. The 5,000 limit has no test, and nothing was tested on the hosted site.
   - **Next:** review the PR. Merging it into `feature/123-membership-completion` adds it to PR #127 and reruns those checks.
+- **16 Dec — PR #235 (register search, Issue #234) merged into `feature/123-membership-completion` with the user's approval. The user also approved merging PR #127 into `main`, only if every check passes. Not deployed.**
+  - **Expenses:** the developer reports everything is pushed to `main`. Read-only check: `refreshed.muhammadiwelfare.org.au` was published 16 Dec 12:15 pm AEDT and includes the newest Expenses screens. `expensesApi`, `expensesDocumentsApi` and `expensesWorker` are active; their exact version is not confirmed.
+  - **Not on the live website:** PR #223 (security) merged after that publish; its backend state is unknown.
+  - **Live leftover:** `sendConfiguredBookingNotices` is live but exists only in the Membership branch until PR #127 merges.
+  - **Recommended, not yet agreed:** launch the core module first; move drafts and withdrawal, two-person payment exceptions, and yearly reports to after launch.
+  - **Next:** after PR #127 merges, agree the test-site deployment with the user and the Expenses developer.
 
 ### Audit publication and main-history reconciliation — 14 December 2026
 
