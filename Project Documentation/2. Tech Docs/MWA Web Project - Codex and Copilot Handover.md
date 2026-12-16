@@ -3,6 +3,12 @@
 
 # MWA Web Project — Codex / Copilot handover
 
+## Events & Bookings features and benefits page (Issue #229, PR #230)
+
+Added a visual opening page to the quick guide. A four-Friday example shows how recurring bookings avoid repeat entry. Five feature comparisons cover calendar lookup, request capture, conflict checks, bulk decisions and printable calendars. The visitor and administrator guides now occupy pages 2 and 3.
+
+Verified three A4 pages, three bookmarks, the two navigation links and text bounds on all pages. Rendered all pages and inspected the new page visually. Repository and delivery PDF hashes match. Documentation revision on the existing issue branch for review. No deployment or operational changes.
+
 ## Two-page Events & Bookings quick guide (Issue #229, PR #230)
 
 Revised the module PDF at the user's request. Page one illustrates finding an event, submitting a venue request and recognising the decision. Page two shows the administrator approval and conflict decision tree plus eight shortcuts for other workflows. The previous 13-page edition is recorded below and available in Git history.
