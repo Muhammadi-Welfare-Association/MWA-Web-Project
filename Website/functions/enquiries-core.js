@@ -185,7 +185,7 @@ function escapeHtml(value) {
     (c) => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;', "'": '&#39;' })[c]
   );
 }
-function rawEmail({ to, subject, body, messageId, inReplyTo, references, buttonUrl, from }) {
+function rawEmail({ to, subject, body, messageId, inReplyTo, references, buttonUrl, from, html }) {
   const safe = (s) => String(s || '').replace(/[\r\n]/g, '');
   const senderAddress = from ? email(from) : mailboxAddress();
   const lines = [
@@ -210,6 +210,20 @@ function rawEmail({ to, subject, body, messageId, inReplyTo, references, buttonU
     lines.push(`Content-Type: multipart/alternative; boundary="${boundary}"`);
     const html = `<html><body style="font-family:Arial,sans-serif;color:#173b30;padding:24px"><h2>Muhammadi Welfare Association</h2><div style="white-space:pre-wrap">${escapeHtml(body)}</div><p><a style="background:#173b30;color:white;padding:14px 22px;display:inline-block;border-radius:8px;text-decoration:none" href="${escapeHtml(buttonUrl)}">Open enquiry &amp; respond</a></p><p>Approved Admin Team sign-in required.</p></body></html>`;
     content = `--${boundary}\r\nContent-Type: text/plain; charset=UTF-8\r\nContent-Transfer-Encoding: base64\r\n\r\n${encode(body)}\r\n--${boundary}\r\nContent-Type: text/html; charset=UTF-8\r\nContent-Transfer-Encoding: base64\r\n\r\n${encode(html)}\r\n--${boundary}--`;
+  } else if (html) {
+    // Branded message: a plain-text version, the HTML version and the MWA logo it shows.
+    const id = hash(messageId).slice(0, 24),
+      part = (type, value, extra = '') =>
+        `Content-Type: ${type}\r\nContent-Transfer-Encoding: base64\r\n${extra}\r\n${encode(value)}\r\n`,
+      logo = require('node:fs').readFileSync(
+        require('node:path').join(__dirname, 'assets/mwa-logo.png')
+      );
+    lines.push(`Content-Type: multipart/related; boundary="rel_${id}"`);
+    content =
+      `--rel_${id}\r\nContent-Type: multipart/alternative; boundary="alt_${id}"\r\n\r\n` +
+      `--alt_${id}\r\n${part('text/plain; charset=UTF-8', body)}` +
+      `--alt_${id}\r\n${part('text/html; charset=UTF-8', html)}--alt_${id}--\r\n` +
+      `--rel_${id}\r\n${part('image/png', logo, 'Content-ID: <mwa-logo>\r\nContent-Disposition: inline; filename="mwa-logo.png"\r\n')}--rel_${id}--`;
   } else {
     lines.push('Content-Type: text/plain; charset=UTF-8', 'Content-Transfer-Encoding: base64');
     content = encode(body);
@@ -265,6 +279,7 @@ module.exports = {
   inboundDecision,
   rfcId,
   rawEmail,
+  escapeHtml,
   audit,
   notifyJob
 };

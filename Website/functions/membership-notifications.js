@@ -8,7 +8,9 @@ const { randomUUID } = require('node:crypto'),
   Runtime = require('./notification-runtime-policy'),
   Schedule = require('./notification-schedule'),
   Plan = require('./membership-notification-plan'),
+  Guest = require('./membership-guest-payments'),
   E = require('./membership-payment-evidence');
+const SITE = 'https://refreshed.muhammadiwelfare.org.au';
 const definitions = Catalog.rules.filter((r) => r.adapter === 'membership-renewal'),
   id = (v) => (M.validId(v) ? v : M.fail(409, 'Renewal notification source needs review.'));
 async function context(db, tx, periodId, now) {
@@ -67,25 +69,39 @@ async function context(db, tx, periodId, now) {
     account = M.validId(owner?.uid)
       ? (await tx.get(db.doc('_communityAccountLinks/' + owner.uid))).data()
       : null;
-  if (
-    !person ||
-    person.mergedInto ||
-    !account ||
-    account.personId !== member.personId ||
-    account.status !== 'active' ||
-    account.identityAssistancePending === true ||
-    person.preferences?.membershipReminders === false ||
-    !M.email(account.verifiedContacts?.email)
-  )
-    return { reason: 'verified-account-required' };
+  if (!person || person.mergedInto) return { reason: 'identity-review-required' };
+  if (person.preferences?.membershipReminders === false) return { reason: 'reminders-declined' };
+  let email = null;
+  if (owner) {
+    if (
+      !account ||
+      account.personId !== member.personId ||
+      account.status !== 'active' ||
+      account.identityAssistancePending === true
+    )
+      return { reason: 'verified-account-required' };
+    email = M.email(account.verifiedContacts?.email);
+    if (!email) return { reason: 'no-email' };
+  } else {
+    // No My MWA account: the reminder is useful only with a link that can be paid without one.
+    if (!Guest.flag()) return { reason: 'verified-account-required' };
+    const contact = await require('./membership-receipts').memberEmail(
+      db,
+      (doc) => tx.get(doc),
+      member.personId,
+      person
+    );
+    if (!contact.email) return { reason: contact.reason };
+    email = contact.email;
+  }
   const item = candidate.items[0],
     rule = rules.find((r) => r.definition.id === item.notificationId).rule;
   return {
     item,
     member,
     period,
-    uid: owner.uid,
-    email: M.email(account.verifiedContacts.email),
+    uid: owner?.uid || null,
+    email,
     enabledAt: rule.enabledAt,
     reason: 'due'
   };
@@ -208,19 +224,24 @@ async function deliver(
       (c.enabledAt && Date.parse(job.createdAt) < Date.parse(c.enabledAt))
     )
       return suppress('rule-or-occurrence-changed');
-    let user;
-    try {
-      user = await lookupUser(c.uid);
-    } catch (e) {
-      if (e.code === 'auth/user-not-found') return suppress('native-contact-review-required');
-      throw e;
-    }
-    if (!matches(user, c)) return suppress('native-contact-review-required');
+    let user = null;
+    const account = c.uid,
+      address = c.email;
+    if (account)
+      try {
+        user = await lookupUser(account);
+      } catch (e) {
+        if (e.code === 'auth/user-not-found') return suppress('native-contact-review-required');
+        throw e;
+      }
+    if (account && !matches(user, c)) return suppress('native-contact-review-required');
     // Payment, identity, source and rule are reread immediately before handing mail to the sender.
     c = await db.runTransaction((tx) => context(db, tx, job.periodId, clock()));
     if (!c.item) return suppress(c.reason);
     if (
-      !matches(user, c) ||
+      c.uid !== account ||
+      c.email !== address ||
+      (account && !matches(user, c)) ||
       c.item.policyRevision !== job.policyRevision ||
       c.item.notificationId !== job.notificationId ||
       c.item.occurrenceOn !== job.occurrenceOn
@@ -228,6 +249,15 @@ async function deliver(
       return suppress('source-changed');
     const current = (await ref.get()).data();
     if (current?.lease !== lease || current.leaseUntil <= clock()) return { ignored: true };
+    let link = null;
+    if (Guest.flag())
+      try {
+        link =
+          SITE + '/#membership-fee=' + (await Guest.createLink(db, job.periodId, { now: clock() }));
+      } catch (error) {
+        if (error.status !== 409) throw error;
+      }
+    if (!account && !link) return suppress('not-payable-online');
     const outstanding = c.period.expectedCents - c.period.verifiedPaidCents,
       year = c.period.feeSnapshot.period,
       grace = job.notificationId === 'membership.grace-7',
@@ -245,7 +275,17 @@ async function deliver(
           (grace
             ? 'The grace period ends on 31 July ' + year.startYear + '.'
             : 'The renewal payment deadline is 30 June ' + year.startYear + '.') +
-          '\n\nPlease check My MWA or contact the Membership Secretary about renewal and payment instructions. If payment is awaiting reconciliation, please provide your existing receipt reference.\n\nhttps://refreshed.muhammadiwelfare.org.au/my-mwa\n\nMuhammadi Welfare Association',
+          (link
+            ? '\n\nPay online, with no sign-in needed:\n' +
+              link +
+              '\n\nThis private link opens only this fee and stops working once it is paid. You can share it with someone who is paying for you.'
+            : '') +
+          (account
+            ? '\n\nPlease check My MWA or contact the Membership Secretary about renewal and payment instructions. If payment is awaiting reconciliation, please provide your existing receipt reference.\n\n' +
+              SITE +
+              '/my-mwa'
+            : '\n\nYou can also pay by bank transfer, cash or EFTPOS. Please contact the Membership Secretary for help, or if you have already paid.') +
+          '\n\nMuhammadi Welfare Association',
         key: 'membership-renewal:' + jobId,
         service: 'membership'
       };

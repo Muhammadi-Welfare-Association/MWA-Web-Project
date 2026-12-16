@@ -453,6 +453,14 @@
   - **Checks:** root `npm test` 0 fail (scripts 21, Website 152, Calendar 100, Website functions 402, Calendar functions 207 passed; emulator-only skipped there); Website emulator suite 92 and account suite 61 passed, 0 fail; lint 0 errors; syntax, format and build pass. Browser check with a stubbed payment service at desktop and 375px. Not tested: real Stripe test checkout, App Check or the hosted site.
   - **Limits:** on prelaunch, a test payment settles only for an approved synthetic member who has an account, so a no-account member is proven in the emulator only.
   - **Next (#220):** receipts in the approved design; reminders with links, including for members without an account; links for approved returns after cessation; Secretary's phone list; officer view. Then #204.
+- **16 Dec — #220 part 2 built on `feature/220-receipts-reminders`: membership receipts and reminder payment links. Not merged, not deployed, switched off.** PR #221 (part 1) was merged into `feature/123-membership-completion` as `fbbc56e` with the user's approval.
+  - **Receipts:** new `membership-receipts.js`. `membership-daily-renewals.js` `settle` writes one receipt in the payment transaction; `membershipNotificationWorker` numbers and emails it. Approved two-copy privacy design; test payments use a separate `MWA-TEST-` series and banner. Gate `MWA_MEMBERSHIP_RECEIPTS_ENABLED`, default off.
+  - **Shared mail sender:** `enquiries-core.js` `rawEmail` and `enquiries-gmail.js` `sendServiceNotice` accept optional `html` (with logo). Emails sent without it, including Expenses and Niaz, are built as before.
+  - **Reminders:** with `MWA_MEMBERSHIP_GUEST_PAYMENTS_ENABLED` on, each renewal reminder carries a private payment link, and members without an account are included when their recorded email is not shared with another person.
+  - **Rules:** `_membershipReceipts` and `_membershipReceiptState` deny all client access.
+  - **Checks:** root `npm test` 0 fail (scripts 21, Website 152, Calendar 100, Website functions 405, Calendar functions 207 passed; emulator-only skipped there); Website emulator suite 92 and account suite 61 passed. The hand-recorded (cash) receipt test was added after those full suites and passed in a separate run with the guest payment test. Lint 0 errors; syntax, format and build pass. Rendered emails compared with the approved mock-up. Not tested: real email delivery, real Stripe, hosted site.
+  - **Limits:** joining-fee and return-after-cessation payments create no receipt yet; payments made while the gate is off get none later; held (`not-sent`) copies are stored but no screen shows them yet.
+  - **Next (#220):** links for approved returns, Secretary's phone list, officer view including unsent receipts, and the two missing receipt types. Then #204.
 
 ### Audit publication and main-history reconciliation — 14 December 2026
 

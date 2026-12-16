@@ -179,12 +179,14 @@ function showResult(token) {
     '<div class="donation-result-mark" aria-hidden="true"></div><p class="eyebrow">MWA · Membership fee</p><h2 id="membership-fee-result-title"></h2><p role="status" aria-live="polite"></p><div class="donation-result-actions"><button type="button" class="btn alt">Check again</button><button type="button" class="btn">Continue browsing</button></div>';
   const [retry, close] = dialog.querySelectorAll('button');
   let timer,
+    receipt = false,
     attempts = 0;
   const show = (state) => {
     const [mark, title, text] = OUTCOMES[state] || OUTCOMES.unknown;
     dialog.querySelector('.donation-result-mark').textContent = mark;
     dialog.querySelector('h2').textContent = title;
-    dialog.querySelector('[role="status"]').textContent = text;
+    dialog.querySelector('[role="status"]').textContent =
+      text + (state === 'paid' && receipt ? ' We will email your receipt shortly.' : '');
     dialog.dataset.state = state === 'paid' ? 'success' : mark === '!' ? 'error' : 'pending';
     retry.hidden = !['processing', 'unknown'].includes(state);
   };
@@ -193,7 +195,9 @@ function showResult(token) {
     retry.disabled = true;
     let state = 'unknown';
     try {
-      state = (await api('status', { token })).status;
+      const result = await api('status', { token });
+      state = result.status;
+      receipt = result.receipt === true;
     } catch {
       /* The outcome stays unknown; the payer is told not to pay again. */
     }

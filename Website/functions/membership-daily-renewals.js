@@ -144,6 +144,7 @@ function settle(db, tx, c, allocationIds, actorUid, now = Date.now()) {
       : { partialPaymentDecisionId: decisionId }),
     paymentRevision: revision
   });
+  require('./membership-receipts').record(db, tx, c, { decisionId, allocationIds, now });
   const due = Fee.sydneyDate(now) >= c.period.startDate;
   if (q.fullyPaid && due) R().activate(db, tx, c, decisionId, actorUid, now);
   else if (!q.fullyPaid && q.principalDueCents === 0 && c.suspension) {
