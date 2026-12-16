@@ -3,6 +3,24 @@
 
 # MWA Web Project — Codex / Copilot handover
 
+## Events & Bookings features and benefits page (Issue #229, PR #230)
+
+Added a visual opening page to the quick guide. A four-Friday example shows how recurring bookings avoid repeat entry. Five feature comparisons cover calendar lookup, request capture, conflict checks, bulk decisions and printable calendars. The visitor and administrator guides now occupy pages 2 and 3.
+
+Verified three A4 pages, three bookmarks, the two navigation links and text bounds on all pages. Rendered all pages and inspected the new page visually. Repository and delivery PDF hashes match. Documentation revision on the existing issue branch for review. No deployment or operational changes.
+
+## Two-page Events & Bookings quick guide (Issue #229, PR #230)
+
+Revised the module PDF at the user's request. Page one illustrates finding an event, submitting a venue request and recognising the decision. Page two shows the administrator approval and conflict decision tree plus eight shortcuts for other workflows. The previous 13-page edition is recorded below and available in Git history.
+
+Verified two A4 pages and two bookmarks, rendered both pages, checked all text bounds and reviewed both layouts visually. The reviewed source and delivered PDF copies are identical. Documentation-only revision for the existing issue branch and draft PR. MWA reader review is outstanding.
+
+## Events & Bookings visual user guide (Issue #229) - 16 December 2026
+
+Added `Project Documentation/3. Modules/Events and Bookings/MWA Events and Bookings - User Guide.pdf`. The guide covers the public calendar and requests, administrator scheduling and approvals, recurring events, cancellations and deletion, programme records and merges, Excel imports, exports, and venue/type settings. A decision chart illustrates overlap and buffer handling. Screen labels and operating rules were checked against main at `273063f`. This was a source review without a live booking or administrator transaction.
+
+The PDF has 13 A4 pages, 13 bookmarks and 25 internal links. All pages rendered, extracted text remained within page bounds, and the page overview was visually reviewed. Documentation branch `docs/events-bookings-guide-229` is for review under #229. No application or deployment changes. Next step is an MWA reader review against their own calendar.
+
 ## Niaz Contact/OTP Hardening, `syncAdminAccess` Audit Throttling, `POST /booking-response` Origin & Client URL/Modal Sinks (Issue #59 / `SEC-11/12` / Epic #63) — 16 December 2026 (15:58 AEDT)
 
 User-approved after a 5-decision `/grill-me` session on branch `fix/59-sec11-12-niaz-audit-origin-sinks` (from synced `main` `00d43ee`, Milestone `#6` — `5 · Future Roadmap (P2/P3) — Platform RBAC, OIDC CD, SDK Upgrades & Design System`). Also audited all remaining items in Epic `#63` against `main` and ticked off already-closed `#58`. Decisions: reserve **all** normalized contact keys (`M.contactKeys(person)`) in `_niazContacts/` during `submitEOI` (rejecting cross-sponsor conflicts with `409`, and looking up across contact keys in `/consent` & `/preferences`) while atomically consuming `_bookingVerificationChallenges/{challengeId}` with `niazEoiConsumedRequestId` / `niazEoiConsumedAt` (allowing idempotent retries of the same `requestId` and session-scoped `/mine`, `/consent`, `/preferences`, `/eoi-edit`, `/withdraw`, while rejecting cross-`requestId` EOI replays with `401`); transactionally throttle `admin.signin_denied` audit writes in `syncAdminAccess` per `(identity, reason)` via `_adminAuditThrottle/{sha256}` with a 15-minute cooldown and `suppressedSinceLastLog` reporting; unconditionally require an allowlisted `Origin` header on `POST /booking-response`; replace `openModal(html)` (`body.innerHTML`) and gallery `outerHTML` injection in `Website/website/index.html` with pure DOM construction (`body.replaceChildren` + `createElement`/`textContent` + `cloneNode(true)`), and enforce strict `https:` / `mwaSafePhotoUrl` / `mailto:` validation in `SocialModeration.jsx`, `service-pages.js`, and `EnquiriesPage.jsx`; open PR (`Closes #59`, `Part of #63`, matching labels & Milestone `#6`), squash-merge into `main` once all 5 CI/CodeQL checks pass, delete the merged branch, tick off `#59` on Epic `#63`, and **hold all live Firebase deployments** until explicitly approved.
