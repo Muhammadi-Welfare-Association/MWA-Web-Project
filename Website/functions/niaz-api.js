@@ -527,7 +527,9 @@ async function identity(req, db, getAuth) {
     email: c.method === 'email' ? c.contact : '',
     phone: c.method === 'mobile' ? c.contact : '',
     ownerKey: 'contact:' + M.hash(c.method + ':' + c.contact),
-    verified: true
+    verified: true,
+    verificationChallengeId: proof.challengeId,
+    verificationSessionHash: M.hash(proof.sessionId)
   };
 }
 async function submitEOI(db, input, person) {
@@ -549,12 +551,51 @@ async function submitEOI(db, input, person) {
         throw M.fault(409, 'Submission details changed. Use a new request reference.');
       return previous;
     }
-    const contact = await tx.get(db.doc('_niazContacts/' + M.sponsorKey(person))),
-      sponsorId = M.id(contact.data()?.sponsorId || M.sponsorKey(person));
+    const challengeRef = person.verificationChallengeId
+      ? db.doc('_bookingVerificationChallenges/' + M.id(person.verificationChallengeId))
+      : null;
+    if (challengeRef) {
+      const challengeSnap = await tx.get(challengeRef),
+        c = challengeSnap.data(),
+        expiresMs =
+          typeof c?.expiresAt?.toMillis === 'function'
+            ? c.expiresAt.toMillis()
+            : typeof c?.expiresAt === 'number'
+              ? c.expiresAt
+              : Date.parse(c?.expiresAt || '');
+      if (
+        !c ||
+        c.status !== 'verified' ||
+        !(expiresMs > Date.now()) ||
+        (person.verificationSessionHash && c.sessionIdHash !== person.verificationSessionHash)
+      )
+        throw M.fault(401, 'Contact verification expired. Verify again.');
+      if (c.niazEoiConsumedRequestId && c.niazEoiConsumedRequestId !== requestId)
+        throw M.fault(
+          401,
+          'This verification code has already been used for an Expression of Interest. Verify your contact again to submit another request.'
+        );
+    }
+    const contactKeys = M.contactKeys(person);
+    const contactDocs = [];
+    for (const contactKey of contactKeys) {
+      const contactRef = db.doc('_niazContacts/' + contactKey);
+      contactDocs.push({ contactKey, contactRef, snap: await tx.get(contactRef) });
+    }
+    const matchedSponsorIds = [
+      ...new Set(contactDocs.map(({ snap }) => snap.data()?.sponsorId).filter(Boolean))
+    ];
+    if (matchedSponsorIds.length > 1)
+      throw M.fault(
+        409,
+        'Contact matches multiple sponsor records. Contact the coordinator before submitting.'
+      );
+    const matchedSponsorId = matchedSponsorIds[0] || null,
+      sponsorId = M.id(matchedSponsorId || M.sponsorKey(person));
     const sponsorRef = db.doc('niazSponsors/' + sponsorId),
       sponsor = snapData(await tx.get(sponsorRef)),
       events = [];
-    if (contact.exists && !sponsor)
+    if (matchedSponsorId && !sponsor)
       throw M.fault(
         409,
         'Contact is linked to a reviewed sponsor record that is unavailable. Contact the coordinator.'
@@ -641,7 +682,12 @@ async function submitEOI(db, input, person) {
       });
     if (sponsor && name !== sponsor.name) sponsorPatch.nameReviewRequired = true;
     tx.set(sponsorRef, sponsorPatch, { merge: true });
-    tx.set(db.doc('_niazContacts/' + M.sponsorKey(person)), { sponsorId });
+    for (const { contactRef } of contactDocs) tx.set(contactRef, { sponsorId });
+    if (challengeRef)
+      tx.update(challengeRef, {
+        niazEoiConsumedRequestId: requestId,
+        niazEoiConsumedAt: now()
+      });
     tx.set(limitRef, { count: (limit?.count || 0) + 1, expiresAt: Date.now() + 7200000 });
     tx.create(ref, record);
     audit(db, tx, person, 'niaz.eoi_submitted', key);
@@ -1385,8 +1431,12 @@ async function handle(req, res, { db, getAuth, origins, appCheck }) {
       return res.json(await editOwnEOI(db, input, person));
     if (path === '/consent' && req.method === 'POST') {
       if (typeof input.publicConsent !== 'boolean') throw M.fault(400, 'Choose consent.');
-      const contact = (await db.doc('_niazContacts/' + M.sponsorKey(person)).get()).data(),
-        sponsorId = M.id(contact?.sponsorId || M.sponsorKey(person));
+      const contacts = await Promise.all(
+          M.contactKeys(person).map((k) => db.doc('_niazContacts/' + k).get())
+        ),
+        sponsorId = M.id(
+          contacts.map((d) => d.data()?.sponsorId).find(Boolean) || M.sponsorKey(person)
+        );
       await db.runTransaction(async (tx) => {
         const ref = db.doc('niazSponsors/' + sponsorId),
           s = snapData(await tx.get(ref));
@@ -1404,8 +1454,12 @@ async function handle(req, res, { db, getAuth, origins, appCheck }) {
     if (path === '/preferences' && req.method === 'POST') {
       if (typeof input.optionalReminders !== 'boolean')
         throw M.fault(400, 'Choose optional reminder preferences.');
-      const contact = (await db.doc('_niazContacts/' + M.sponsorKey(person)).get()).data(),
-        sponsorId = M.id(contact?.sponsorId || M.sponsorKey(person));
+      const contacts = await Promise.all(
+          M.contactKeys(person).map((k) => db.doc('_niazContacts/' + k).get())
+        ),
+        sponsorId = M.id(
+          contacts.map((d) => d.data()?.sponsorId).find(Boolean) || M.sponsorKey(person)
+        );
       await db.runTransaction(async (tx) => {
         const ref = db.doc('niazSponsors/' + sponsorId),
           s = snapData(await tx.get(ref));

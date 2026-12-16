@@ -155,6 +155,17 @@ test('HTTP GET is read-only; POST requires explicit confirmation and accepted or
     await handler({ method: 'POST', body, get: () => 'https://untrusted.example' }, res);
     assert.equal(code, 400);
   }
+  for (const missingOrNullOrigin of [undefined, '', 'null']) {
+    await handler(
+      {
+        method: 'POST',
+        body: { t: token, decision: 'approve', confirm: 'yes' },
+        get: () => missingOrNullOrigin
+      },
+      res
+    );
+    assert.equal(code, 400);
+  }
   assert.equal(f.sent.length, 0);
   await handler(
     {
