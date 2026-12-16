@@ -440,7 +440,8 @@
   - **#204 decision (user):** list check, pilot of about 10, then the rest with a Secretary/President-confirmed count, up to two reminders at 2 and 4 weeks to people who have not reclaimed, and a phone list. Real import and emails still need separate approval.
   - **#220 requirements (user):** fee reminders with a payment link; Donate page → Membership Fee; find yourself or another member by mobile or email; amount comes from the record and is not editable; only office-bearers change dues; code only after the process is approved.
   - **Facts checked:** `membership-notifications.js` sends renewal reminders only to members with an active, verified My MWA account and links to My MWA. `membership-renewal-payments.js` `owned()` requires the member's own sign-in. The Donate form has no membership option and posts to the separate sandbox donation ledger; `#220` payments must use the membership bill instead.
-  - **Next:** settle the open #220 decisions one at a time, starting with what the public member search asks for and reveals.
+  - **#220 decision (user):** the public search needs the full mobile or email plus surname, shows only a partly hidden name and the amount due, gives one "contact MWA" answer for no match or several, and limits repeated attempts.
+  - **Next:** settle the remaining #220 decisions one at a time; next is which members can pay online.
 
 ### Audit publication and main-history reconciliation — 14 December 2026
 
