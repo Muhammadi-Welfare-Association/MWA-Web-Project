@@ -167,10 +167,62 @@ const applications = [
     ]
   }
 ];
+const holds = {
+  canPropose: true,
+  canDecide: true,
+  items: [
+    {
+      holdId: 'h1',
+      name: 'Synthetic Member',
+      membershipNumber: 'SYN-001',
+      target: 'renewal',
+      amountCents: 14000,
+      test: true,
+      reason: 'refunded-or-disputed',
+      detail: null,
+      counted: true,
+      since: '2026-12-15T02:00:00.000Z',
+      latestNote: { text: 'Waiting for the bank.', name: 'T. Example', at: '2026-12-16T02:00:00Z' },
+      proposal: {
+        proposalId: 'x',
+        outcome: 'returned',
+        reason: 'Refund shown in Stripe.',
+        name: 'T. Example',
+        at: '2026-12-17T02:00:00Z'
+      }
+    },
+    {
+      holdId: 'h2',
+      name: 'Synthetic Applicant',
+      membershipNumber: '',
+      target: 'first',
+      amountCents: 14000,
+      test: false,
+      reason: 'activation-evidence-needs-review',
+      detail: 'Two verified referees are required.',
+      counted: false,
+      since: '2026-12-16T02:00:00.000Z',
+      latestNote: null,
+      proposal: null
+    }
+  ],
+  returned: [
+    {
+      holdId: 'h3',
+      name: 'Synthetic Returned',
+      membershipNumber: 'SYN-003',
+      target: 'renewal',
+      mobile: '+61 400 000 003',
+      decidedAt: '2026-12-10T02:00:00.000Z',
+      phonedAt: null,
+      canEnd: true
+    }
+  ]
+};
 const entry = (page) =>
   page === 'admin'
     ? `import React from 'react';import {createRoot} from 'react-dom/client';import Admin from './website/MembershipAdmin.jsx';
-window.calls=[];window.fetch=async(url,o)=>({ok:!String(url).includes('/fee-settings'),json:async()=>(o?.body&&window.calls.push([String(url),JSON.parse(o.body)]),String(url).includes('/return-find')?{membershipId:'m1',membershipNumber:'SYN-011',name:'Synthetic Former',endedOn:'2026-10-01'}:String(url).endsWith('/memberships/search')?{items:${JSON.stringify(registerItems)}.filter(i=>(i.firstName+' '+i.lastName).includes(JSON.parse(o.body).q)),matched:JSON.parse(o.body).q?1:12,total:12,next:null}:String(url).endsWith('/memberships/detail')?${JSON.stringify(registerDetail)}:String(url).endsWith('/invitations')?${JSON.stringify(invitations)}:String(url).includes('/fee-follow-up')?${JSON.stringify(followUp)}:String(url).endsWith('/api/membership/payments')?{manualEnabled:true,items:[{applicationId:'a1',name:'Synthetic Payer',revision:1,feeSnapshot:{totalCents:14000,annualFeeCents:12000,joiningFeeCents:2000,period:{label:'2027-2028'}}}],next:null}:String(url).endsWith('/applications')?{items:${JSON.stringify(applications)},next:null,secretaryActionsAllowed:true}:String(url).includes('/people')?{items:${JSON.stringify(people)},next:null}:{items:[],next:null})});
+window.calls=[];window.fetch=async(url,o)=>({ok:!String(url).includes('/fee-settings'),json:async()=>(o?.body&&window.calls.push([String(url),JSON.parse(o.body)]),String(url).includes('/return-find')?{membershipId:'m1',membershipNumber:'SYN-011',name:'Synthetic Former',endedOn:'2026-10-01'}:String(url).endsWith('/memberships/search')?{items:${JSON.stringify(registerItems)}.filter(i=>(i.firstName+' '+i.lastName).includes(JSON.parse(o.body).q)),matched:JSON.parse(o.body).q?1:12,total:12,next:null}:String(url).endsWith('/memberships/detail')?${JSON.stringify(registerDetail)}:String(url).endsWith('/invitations')?${JSON.stringify(invitations)}:String(url).includes('/payments/hold')?${JSON.stringify(holds)}:String(url).includes('/fee-follow-up')?${JSON.stringify(followUp)}:String(url).endsWith('/api/membership/payments')?{manualEnabled:true,items:[{applicationId:'a1',name:'Synthetic Payer',revision:1,feeSnapshot:{totalCents:14000,annualFeeCents:12000,joiningFeeCents:2000,period:{label:'2027-2028'}}}],next:null}:String(url).endsWith('/applications')?{items:${JSON.stringify(applications)},next:null,secretaryActionsAllowed:true}:String(url).includes('/people')?{items:${JSON.stringify(people)},next:null}:{items:[],next:null})});
 createRoot(document.getElementById('root')).render(<Admin/>);`
     : `import React from 'react';import {createRoot} from 'react-dom/client';import MyMwa from './website/MyMwa.jsx';
 createRoot(document.getElementById('root')).render(<MyMwa/>);`;

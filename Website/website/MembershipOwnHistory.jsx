@@ -57,6 +57,7 @@ export default function MembershipOwnHistory({
     labels = {
       'source-confirmed': 'Source confirmed',
       'sandbox-record': 'Sandbox test payment',
+      returned: 'Returned to the payer',
       'requires-review': 'Source review required'
     };
   return (

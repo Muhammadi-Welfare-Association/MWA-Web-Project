@@ -206,7 +206,9 @@ async function readBase(
       suspension.category !== 'ordinary' ||
       suspension.overduePeriodId !== periodId ||
       suspension.previousAdmissionDecisionId !== billing.admissionDecisionId ||
-      suspension.effectiveDate !== year + '-08-01' ||
+      (suspension.returnedPayment === true
+        ? suspension.effectiveDate < year + '-08-01'
+        : suspension.effectiveDate !== year + '-08-01') ||
       suspension.effectiveDate > today
     )
       M.fail(409, 'Disciplinary or unverified suspension requires separate review.');
@@ -216,6 +218,7 @@ async function readBase(
     (!paid &&
       ((period.expectedCents > 0 &&
         !deferPrincipalDate &&
+        !require('./membership-payment-holds').extended(period) &&
         (principalPaidOn || period.principalPaidOn || today) > year + '-09-30') ||
         today > period.endDate)) ||
     (activation && (today < period.startDate || today > period.endDate))

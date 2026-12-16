@@ -3,7 +3,7 @@ const M = require('./community-identity'),
   E = require('./membership-payment-evidence'),
   R = require('./membership-renewal-payments');
 const provider = () => require('./membership-stripe');
-async function hold(db, value, checkout, proof, reason) {
+async function hold(db, value, checkout, proof, reason, detail = null) {
   const exceptionId = E.hash(['stripe', proof.mode, proof.reference || proof.sessionId]);
   await db.runTransaction(async (tx) => {
     const ref = db.doc('_membershipStripeCheckouts/' + value),
@@ -23,13 +23,22 @@ async function hold(db, value, checkout, proof, reason) {
         ...(proof.paidAt ? { paymentReceivedAt: proof.paidAt } : {}),
         currency: 'AUD',
         reason,
+        detail,
         status: 'needs-review',
         updatedAt: new Date().toISOString()
       },
       { merge: true }
     );
-    if (current?.attemptId === checkout.attemptId) {
-      tx.update(ref, { status: 'payment-review-required', financialReviewRequired: true });
+    // A message about an earlier attempt never marks the payment now in progress.
+    if (
+      current?.attemptId === checkout.attemptId &&
+      (!current.sessionId || current.sessionId === proof.sessionId)
+    ) {
+      tx.update(ref, {
+        // A counted payment keeps its status, so clearing the hold knows to undo it.
+        status: current.status === 'settled' ? 'settled' : 'payment-review-required',
+        financialReviewRequired: true
+      });
       if (period?.exists) tx.update(period.ref, { financialReviewRequired: true });
     }
   });
@@ -199,6 +208,12 @@ async function fulfill(
         payer: checkout.payer || null,
         cardLast4: proof.cardLast4 || null
       };
+      require('./membership-payment-holds').recordBaseline(db, tx, {
+        allocationId,
+        applicationId: value,
+        periods: { [c.period.periodId]: c.period },
+        now
+      });
       const result = R.settle(db, tx, c, [allocationId], 'stripe-server-verification', now);
       require('./membership-test-activation').mark(db, tx, testEvidence, c.member.id);
       tx.update(ref, {
@@ -212,7 +227,7 @@ async function fulfill(
     });
   } catch (error) {
     if (error.status === 409)
-      return hold(db, value, checkout, proof, 'renewal-evidence-needs-review');
+      return hold(db, value, checkout, proof, 'renewal-evidence-needs-review', error.message);
     throw error;
   }
 }

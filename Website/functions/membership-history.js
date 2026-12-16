@@ -37,10 +37,11 @@ function project(rows, record) {
         s.personId === record.personId &&
         s.reason === 'annual-fee-nonpayment' &&
         s.overduePeriodId === d.overduePeriodId &&
-        s.previousAdmissionDecisionId === d.previousAdmissionDecisionId
+        s.previousAdmissionDecisionId === d.previousAdmissionDecisionId &&
+        // An earlier suspension that was already lifted does not compete with this one.
+        !closures.has(s.id)
     );
-    if (matching.length === 1 && !closures.has(matching[0].id))
-      closures.set(matching[0].id, { date: d.effectiveDate, id: d.id });
+    if (matching.length === 1) closures.set(matching[0].id, { date: d.effectiveDate, id: d.id });
     else if (matching.length > 1) reviewRequired = true;
   }
   for (const d of rows) {
