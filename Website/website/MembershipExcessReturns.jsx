@@ -120,9 +120,9 @@ function ReturnForm({ item, request, enabled, onDenied }) {
     <details>
       <summary>Review a completed excess return</summary>
       <p>
-        Record a cash/EFTPOS return only after independently verifying the actual payment back to
-        the original payer and MWA payment authority. Check existing MWA accounts for any other
-        commitments. This screen does not transfer money.
+        Record a return of a cash, EFTPOS or bank transfer payment only after independently
+        verifying the actual payment back to the original payer and MWA payment authority. Check
+        existing MWA accounts for any other commitments. This screen does not transfer money.
       </p>
       <form onSubmit={preview}>
         <fieldset disabled={busy}>

@@ -680,7 +680,7 @@ async function closeUnpaid(db, actor, stripe, applicationId, options = {}) {
     session.status !== 'expired' ||
     session.payment_status !== 'unpaid'
   )
-    M.fail(409, 'The Stripe payment is processing. Reconcile it before entering cash/EFTPOS.');
+    M.fail(409, 'The Stripe payment is processing. Reconcile it before entering another payment.');
   await db.runTransaction(async (tx) => {
     await Store.requireAccess(db, actor, ['membership-finance'], tx);
     const current = await tx.get(ref);

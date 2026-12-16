@@ -484,6 +484,12 @@
   - **Checks:** root `npm test` 0 fail (scripts 21, Website 157, Calendar 100, Website functions 409, Calendar functions 208 passed; emulator-only skipped there); Website emulator suite 93 and account suite 62 passed, then one email sentence changed and the return test was rerun and passed; lint 0 errors; syntax, format and build pass. Browser check with made-up data at desktop and 375px, including starting a return. Not tested: real emails, the hosted site. The hosted pre-launch test permits need an account, so this payment cannot be tested there yet.
   - **Gap found, not fixed:** officers can record only cash or EFTPOS, but the fee reminder email (PR #222) also offers bank transfer. Add bank transfer recording, or change the reminder, before reminders are switched on.
   - **Next:** review and merge, close the bank transfer gap, then #204.
+- **16 Dec — #220 part 5 built on `feature/220-bank-transfer`: officers can record bank transfers. Not merged, not deployed.** PR #225 (part 4) was merged into `feature/123-membership-completion` as `666058c` with the user's approval.
+  - **Change:** `bank-transfer` joins cash and EFTPOS. The server list is in `membership-payment-methods.js` and the screens use `MembershipPaymentMethods.jsx`; a test keeps them the same. Used by manual payments, historical late fees, duplicate receipts, excess returns, receipts and the member's payment history. Existing cash and EFTPOS reference IDs are unchanged.
+  - **How it is used:** the officer checks the MWA bank statement first and enters the reference shown there. A reference used for two transfers needs the date added to it.
+  - **Closes** the gap noted in part 4: the reminder email's bank transfer wording is now true. The CBA statement import (D22) is still not built.
+  - **Checks:** root `npm test` 0 fail (scripts 21, Website 157, Calendar 100, Website functions 411, Calendar functions 208 passed; emulator-only skipped there); Website emulator suite and account suite 0 fail; lint 0 errors; syntax, format and build pass. Not tested: the changed forms in a browser, the hosted site.
+  - **Next:** #204 part 1, reclaiming an existing membership, then part 2, invitations.
 
 ### Audit publication and main-history reconciliation — 14 December 2026
 

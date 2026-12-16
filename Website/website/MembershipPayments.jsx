@@ -4,6 +4,7 @@ import MembershipDailyDues from './MembershipDailyDues.jsx';
 import MembershipFeeReview from './MembershipFeeReview.jsx';
 import MembershipRenewals from './MembershipRenewals.jsx';
 import MembershipRenewalReceipts from './MembershipRenewalReceipts.jsx';
+import { PaymentMethodOptions, BankTransferHelp } from './MembershipPaymentMethods.jsx';
 const money = (c) =>
   new Intl.NumberFormat('en-AU', { style: 'currency', currency: 'AUD' }).format(c / 100);
 const receipt = (amount) => ({
@@ -116,7 +117,7 @@ export function ManualPayment({
         <>
           <p>
             Stripe status: {item.stripeStatus}. Reconcile and close an unpaid checkout before
-            recording cash/EFTPOS.
+            recording another payment.
           </p>
           <button disabled={busy} onClick={close} type="button">
             Reconcile Stripe before manual payment
@@ -145,7 +146,7 @@ export function ManualPayment({
             busy || !enabled || !!blocked || item.feeReviewRequired || item.paymentReviewRequired
           }
         >
-          <legend>Verify existing cash/EFTPOS receipts</legend>
+          <legend>Verify existing cash, EFTPOS or bank transfer receipts</legend>
           <p>
             Use existing accounts or receipt references. Do not enter card details.{' '}
             {item.dailyWorkflowEnabled
@@ -153,6 +154,7 @@ export function ManualPayment({
               : 'Allocations must equal the full approved fee.'}{' '}
             No extra amount becomes a donation.
           </p>
+          <BankTransferHelp />
           {rows.map((r, i) => (
             <fieldset key={i}>
               <legend>Receipt {i + 1}</legend>
@@ -160,8 +162,7 @@ export function ManualPayment({
                 <label>
                   Method
                   <select value={r.method} onChange={(e) => change(i, 'method', e.target.value)}>
-                    <option value="cash">Cash</option>
-                    <option value="eftpos">EFTPOS</option>
+                    <PaymentMethodOptions />
                   </select>
                 </label>
                 <label>

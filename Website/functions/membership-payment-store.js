@@ -270,13 +270,13 @@ function manualInput(input, { now = Date.now() } = {}) {
     !Array.isArray(input.receipts) ||
     input.receipts.length > 10
   )
-    M.fail(400, 'Confirm verified payment and provide up to ten cash/EFTPOS receipt allocations.');
+    M.fail(400, 'Confirm verified payment and provide up to ten receipt allocations.');
   const receipts = input.receipts.map((r) => {
     if (
-      !['cash', 'eftpos'].includes(r.method) ||
+      !require('./membership-payment-methods').manual(r.method) ||
       !require('./membership-meeting').validDate(r.receivedDate, now)
     )
-      M.fail(400, 'Choose cash or EFTPOS and a valid receipt date.');
+      M.fail(400, 'Choose cash, EFTPOS or bank transfer and a valid receipt date.');
     const raw = reference(r.reference),
       sourceTotalCents = Fees.amount(r.sourceTotal),
       allocationCents = Fees.amount(r.allocation);
@@ -308,7 +308,7 @@ async function prepareManual(db, tx, actor, value, input, now) {
   if (checkout.exists && !['closed-unpaid', 'expired-unpaid'].includes(checkout.data().status))
     M.fail(
       409,
-      'Close or reconcile the existing Stripe checkout before recording cash/EFTPOS, to avoid duplicate payment.'
+      'Close or reconcile the existing Stripe checkout before recording another payment, to avoid duplicate payment.'
     );
   const total = value.receipts.reduce((n, r) => n + r.allocationCents, 0),
     partial = require('./membership-daily-settlement').enabled() && c.target === 'renewal';

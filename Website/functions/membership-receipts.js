@@ -166,9 +166,7 @@ function details(receipt, person, member, methods, copy) {
     method =
       receipt.payer || methods.includes('stripe')
         ? 'Card' + (toPayer || own ? (receipt.cardLast4 ? ' ending ' + receipt.cardLast4 : '') : '')
-        : [...new Set(methods)]
-            .map((m) => ({ cash: 'Cash', eftpos: 'EFTPOS' })[m] || 'Other')
-            .join(', '),
+        : [...new Set(methods)].map(require('./membership-payment-methods').label).join(', '),
     ending = numberEnding(member.membershipNumber);
   return {
     number: receipt.number,

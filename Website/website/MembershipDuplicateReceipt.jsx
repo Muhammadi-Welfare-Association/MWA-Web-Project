@@ -1,4 +1,5 @@
 import React, { useEffect, useRef, useState } from 'react';
+import { PaymentMethodOptions } from './MembershipPaymentMethods.jsx';
 const money = (n) =>
   new Intl.NumberFormat('en-AU', { style: 'currency', currency: 'AUD' }).format(n / 100);
 export default function MembershipDuplicateReceipt({ request, enabled, onCertified, onDenied }) {
@@ -99,9 +100,9 @@ export default function MembershipDuplicateReceipt({ request, enabled, onCertifi
     <details>
       <summary>Verify a separately received duplicate receipt</summary>
       <p>
-        Use this only when a second cash/EFTPOS receipt was actually received and the original
-        membership payment and actual dues are independently verified. This records received funds;
-        it does not transfer money or allocate another fee.
+        Use this only when a second cash, EFTPOS or bank transfer receipt was actually received and
+        the original membership payment and actual dues are independently verified. This records
+        received funds; it does not transfer money or allocate another fee.
       </p>
       {!enabled && <p>Duplicate receipt certification is not enabled.</p>}
       {result ? (
@@ -133,8 +134,7 @@ export default function MembershipDuplicateReceipt({ request, enabled, onCertifi
                     onChange={(e) => change(key, e.target.value)}
                   >
                     <option value="">Choose the actual method</option>
-                    <option value="cash">Cash</option>
-                    <option value="eftpos">EFTPOS</option>
+                    <PaymentMethodOptions />
                   </select>
                 </label>
               ))}
