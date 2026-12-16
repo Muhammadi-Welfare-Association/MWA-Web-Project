@@ -618,7 +618,10 @@ async function run(db) {
     });
   }
 }
-async function sendServiceNotice(db, { to, subject, body, html, key, receipt, service = 'niaz' }) {
+async function sendServiceNotice(
+  db,
+  { to, subject, body, html, key, receipt, applicantEmail, service = 'niaz' }
+) {
   if (!['niaz', 'membership'].includes(service))
     throw C.fault(400, 'Choose a supported notice service.');
   const token = await tokenFor(db),
@@ -643,7 +646,8 @@ async function sendServiceNotice(db, { to, subject, body, html, key, receipt, se
         ? {
             messageId,
             recipientHash: require('./community-identity').hash(['email', C.email(to)]),
-            ...(receipt ? { receipt } : {})
+            ...(receipt ? { receipt } : {}),
+            ...(applicantEmail ? { applicantEmail } : {})
           }
         : {})
     });

@@ -25,6 +25,8 @@ async function legacy(db, def, tx) {
 function state(def, extra) {
   if (def.adapter === 'membership-renewal')
     return 'Requires issued renewal bills and verified payment/contact checks; delivery release is disabled by default.';
+  if (def.adapter === 'membership-applicant')
+    return 'Sent to the applicant’s verified email at that step; delivery release is disabled by default.';
   if (def.adapter === 'calendar-scheduled')
     return def.kind === 'recurring'
       ? 'Starts on the chosen future date; pending source records are rechecked before each digest.'

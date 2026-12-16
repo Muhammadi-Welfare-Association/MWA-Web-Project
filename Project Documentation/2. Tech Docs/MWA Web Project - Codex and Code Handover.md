@@ -528,6 +528,15 @@
   - **Recommended before launch, not yet agreed:** applicant emails; clearing held payments with two approvers (D21); privacy acknowledgement on the application (D18); referee help queue (D20); live backups and alerts (D31, D32); Google 2-Step Verification for officers (D12).
   - **Changed advice:** clearing held payments moves from after launch to before real payments, because a payment held by mistake cannot be cleared today.
   - **Next:** the user confirms the launch scope; then one issue and branch per item.
+- **17 Dec — Applicant emails built (Issue #236, branch `feature/236-applicant-emails`, PR to `main`).**
+  - **Before this:** PR #127 merged into `main` on 16 December (`eede11f`) with all five required checks passing. Nothing was deployed.
+  - **Launch scope agreed by the user (17 Dec):** applicant emails; clearing held payments with two approvers (D21); privacy acknowledgement on the application (D18); referee help queue (D20); live backups and alerts (D31, D32); Google 2-Step Verification for officers (D12). Everything else in brief V2.1 can follow launch.
+  - **Built:** four emails with user-approved wording: received, referee could not be confirmed, approved and ready to pay, not approved. New `Website/functions/membership-applicant-emails.js`; queued by `membership-application.js` and `membership-review.js`, sent by the existing `membershipNotificationWorker`. Returned mail is matched in `membership-mail-bounces.js`. Officers see email status on each application. Four new notification rules, in **both** copies of `notification-catalog.json`. New private collection `_membershipApplicantEmails` in the rules. Details: `Website/MEMBERSHIP.md`, "Applicant emails".
+  - **Wording variations beyond the approved text:** an applicant who named one referee is told the Secretary will help find a second; the meeting is left out when it has already been held; when Membership card payments are off, the approved email asks them to contact the Secretary.
+  - **Tests:** emulator suites 99 pass/0 fail and 68/0; project tests 21/160/100/415/208 pass, 0 fail; build, format and syntax pass; lint 0 errors, 149 existing warnings. The officer view was checked with made-up data at 375px and 1024px. No real email was sent and nothing was tested on the hosted site.
+  - **Deployment:** none. Needs the Firestore rules, the changed functions and Hosting. Emails stay off until `MWA_MEMBERSHIP_NOTIFICATIONS_ENABLED` is approved; that switch also starts renewal reminders.
+  - **Open decision:** whether and when someone who was not approved may apply again. The website blocks it today.
+  - **Next:** review and merge, then clearing held payments (D21).
 
 ### Audit publication and main-history reconciliation — 14 December 2026
 
