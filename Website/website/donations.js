@@ -8,6 +8,8 @@ let requestId = null,
   lastPayload = null;
 form.onsubmit = async (event) => {
   event.preventDefault();
+  // A membership fee is never a donation; membership-fee.js pays it against the member's bill.
+  if (document.getElementById('fund').value === 'Membership Fee') return;
   const first = document.getElementById('recurring-first-date');
   first.min = new Intl.DateTimeFormat('en-CA', {
     timeZone: 'Australia/Sydney',

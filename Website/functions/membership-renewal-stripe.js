@@ -155,7 +155,8 @@ async function fulfill(
         incomingReceipt: { allocationId, amountCents: proof.totalCents, receivedDate }
       });
       if (
-        c.app.applicantUid !== checkout.uid ||
+        // A guest payment is bound to the bill and fee, not to the member's My MWA account.
+        (!checkout.payer && c.app.applicantUid !== checkout.uid) ||
         c.period.periodId !== checkout.periodId ||
         E.hash(c.snapshot) !== checkout.feeHash ||
         c.snapshot.totalCents !== proof.totalCents

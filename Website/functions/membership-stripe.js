@@ -365,11 +365,14 @@ function parameters(checkout) {
     feeHash: checkout.feeHash
   };
   const line_items = [];
-  for (const [name, amount] of [
-    ['Annual Ordinary membership fee', checkout.annualFeeCents],
-    ['Joining fee', checkout.joiningFeeCents],
-    ['Accrued membership late fee', checkout.lateFeeCents || 0]
-  ])
+  // Someone paying for another person sees the total only, not how it is made up.
+  for (const [name, amount] of checkout.payer
+    ? [['membership fee', checkout.totalCents]]
+    : [
+        ['Annual Ordinary membership fee', checkout.annualFeeCents],
+        ['Joining fee', checkout.joiningFeeCents],
+        ['Accrued membership late fee', checkout.lateFeeCents || 0]
+      ])
     if (amount > 0)
       line_items.push({
         price_data: {
@@ -392,6 +395,7 @@ function parameters(checkout) {
     mode: 'payment',
     allowed_payment_method_types: ['card'],
     client_reference_id: checkout.applicationId,
+    ...(checkout.payer ? { customer_email: checkout.payer.email } : {}),
     metadata,
     payment_intent_data: { metadata },
     line_items,
@@ -399,6 +403,19 @@ function parameters(checkout) {
     cancel_url: checkout.cancelUrl,
     expires_at: checkout.expiresUnix
   };
+}
+const payerKey = (payer) => (payer ? Evidence.hash(['guest', payer.name, payer.email]) : 'member');
+// Only one checkout per bill may be open. When someone else starts paying, close the earlier page
+// first; if it was completed meanwhile, its payment is verified instead of a second one starting.
+async function closeOther(stripe, session) {
+  try {
+    await stripe.checkout.sessions.expire(session.id);
+  } catch {
+    // Already completed or expired; the retrieved state below decides.
+  }
+  return stripe.checkout.sessions.retrieve(session.id, {
+    expand: ['payment_intent.latest_charge']
+  });
 }
 // Stripe rejected the request itself (validation, idempotency, auth or permission), so no
 // session can exist for this attempt. Network errors and 5xx stay uncertain and are rethrown
@@ -489,19 +506,30 @@ async function checkout(
     allowTestActivation = false,
     prelaunchTestActivation = null,
     now = Date.now(),
-    renewal = false
+    renewal = false,
+    guest = null
   } = {}
 ) {
   if (!enabled) M.fail(503, 'Membership Stripe checkout is not enabled.');
-  const own = renewal
-      ? await require('./membership-renewal-payments').owned(db, who, { now })
-      : await ownerApplication(db, who),
+  const own = guest
+      ? { applicationId: guest.applicationId, app: { state: 'awaiting_payment' } }
+      : renewal
+        ? await require('./membership-renewal-payments').owned(db, who, { now })
+        : await ownerApplication(db, who),
+    payer = guest?.payer || null,
+    ready = (url, attempt) => ({
+      status: 'checkout-ready',
+      url: checkoutUrl(url),
+      ...(guest ? { attemptId: attempt.attemptId, statusToken: attempt.statusToken } : {})
+    }),
     ref = db.doc('_membershipStripeCheckouts/' + own.applicationId);
   if (['approved_pending_payment', 'awaiting_payment'].includes(own.app.state))
     await db.runTransaction((tx) => Payments.context(db, tx, own.applicationId, { now }));
   let previous = (await ref.get()).data();
   if (previous && !['closed-unpaid', 'expired-unpaid'].includes(previous.status)) {
-    const session = await ensureSession(db, stripe, previous);
+    let session = await ensureSession(db, stripe, previous);
+    if (session.status === 'open' && payerKey(previous.payer) !== payerKey(payer))
+      session = await closeOther(stripe, session);
     const result = await fulfill(db, own.applicationId, session, previous, {
       mode,
       allowTestActivation,
@@ -514,28 +542,40 @@ async function checkout(
       ['payment-review-required', 'payment-verification-refresh-required'].includes(result.status)
     )
       return result;
-    if (session.status === 'open')
-      return { status: 'checkout-ready', url: checkoutUrl(session.url) };
+    if (session.status === 'open') {
+      if (payerKey(previous.payer) !== payerKey(payer))
+        M.fail(409, 'Another payment for this fee is open. Try again in a few minutes.');
+      return ready(session.url, previous);
+    }
     if (!['expired-unpaid', 'awaiting-payment'].includes(result.status)) return result;
     previous = { ...previous, status: 'expired-unpaid' };
   }
   const attempt = await db.runTransaction(async (tx) => {
     const c = await Payments.context(db, tx, own.applicationId, { now });
-    if (c.app.applicantUid !== who.uid) M.fail(403, 'Use your own application.');
+    if (guest ? c.target !== 'renewal' : c.app.applicantUid !== who.uid)
+      M.fail(403, 'Use your own application.');
     const old = await tx.get(ref);
-    if (old.exists && !['closed-unpaid', 'expired-unpaid'].includes(old.data().status))
+    if (old.exists && !['closed-unpaid', 'expired-unpaid'].includes(old.data().status)) {
+      if (payerKey(old.data().payer) !== payerKey(payer))
+        M.fail(409, 'Another payment for this fee is open. Try again in a few minutes.');
       return old.data();
-    const limitRef = db.doc('_membershipPaymentState/checkout-limit-' + who.uid),
+    }
+    const limitRef = db.doc(
+        '_membershipPaymentState/checkout-limit-' +
+          (guest ? Evidence.hash(['guest', own.applicationId]) : who.uid)
+      ),
       limit = await tx.get(limitRef),
       p =
         limit.exists && now - limit.data().windowStart < 86400000
           ? limit.data()
           : { windowStart: now, count: 0 };
-    if (p.count >= 5) M.fail(429, 'Please contact MWA before starting more checkout sessions.');
+    if (p.count >= (guest ? 10 : 5))
+      M.fail(429, 'Please contact MWA before starting more checkout sessions.');
     const v = {
       ...(c.target === 'renewal' ? { target: 'renewal', periodId: c.period.periodId } : {}),
       applicationId: own.applicationId,
-      uid: who.uid,
+      uid: guest ? c.app.applicantUid : who.uid,
+      ...(guest ? { payer, payerKind: 'guest', statusToken: guest.statusToken } : {}),
       attemptId: randomUUID(),
       feeHash: Evidence.hash(c.snapshot),
       totalCents: c.snapshot.totalCents,
@@ -553,8 +593,8 @@ async function checkout(
             now
           )
         : Math.floor(now / 1000) + 3600,
-      successUrl: site + '/my-mwa?membershipPayment=return',
-      cancelUrl: site + '/my-mwa?membershipPayment=cancel',
+      successUrl: guest?.successUrl || site + '/my-mwa?membershipPayment=return',
+      cancelUrl: guest?.cancelUrl || site + '/my-mwa?membershipPayment=cancel',
       sessionId: null,
       status: 'creating'
     };
@@ -577,7 +617,7 @@ async function checkout(
     )
       return result;
   }
-  return { status: 'checkout-ready', url: checkoutUrl(session.url) };
+  return ready(session.url, attempt);
 }
 async function reconcileOwner(db, who, stripe, options = {}) {
   const own = options.renewal

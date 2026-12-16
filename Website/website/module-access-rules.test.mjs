@@ -133,6 +133,8 @@ test(
           '_membershipTestActivationHistory/private',
           '_membershipStripeEvents/private',
           '_membershipPaymentState/private',
+          '_membershipFeeTokens/private',
+          '_membershipFeeLimits/private',
           'membershipFeeSchedules/private',
           '_membershipFeeVersions/private',
           '_membershipFeeState/private',
