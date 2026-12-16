@@ -42,13 +42,31 @@ if (page) {
       el.textContent = value(el.dataset.service);
       el.dataset.cms = prefix + el.dataset.service;
     }
-    const photo = value('photo'),
-      loaded = window.mwaContentLoadFinished === true;
-    main.querySelector('figure').hidden = loaded && !photo;
-    main.querySelector('.service-hero').classList.toggle('without-photo', loaded && !photo);
-    if (loaded && photo) {
+    const safePhoto = (() => {
+      const raw = value('photo');
+      if (!raw) return '';
+      const candidate =
+        typeof window.mwaSafePhotoUrl === 'function' ? window.mwaSafePhotoUrl(raw) : raw;
+      if (!candidate) return '';
+      try {
+        const parsed = new URL(candidate, location.origin);
+        if (
+          parsed.protocol === 'https:' ||
+          (parsed.origin === location.origin &&
+            /^\/(?:images\/|assets\/|api\/site-images\/)/.test(parsed.pathname))
+        )
+          return parsed.href;
+      } catch {
+        return '';
+      }
+      return '';
+    })();
+    const loaded = window.mwaContentLoadFinished === true;
+    main.querySelector('figure').hidden = loaded && !safePhoto;
+    main.querySelector('.service-hero').classList.toggle('without-photo', loaded && !safePhoto);
+    if (loaded && safePhoto) {
       image.alt = value('photo_alt');
-      if (image.getAttribute('src') !== photo) image.src = photo;
+      if (image.getAttribute('src') !== safePhoto) image.src = safePhoto;
       if (image.complete) showPage();
       else if (!ready) {
         image.addEventListener('load', showPage, { once: true });
@@ -58,9 +76,14 @@ if (page) {
     } else if (loaded) showPage();
     const email = main.querySelector('.service-email'),
       phone = main.querySelector('.service-phone');
-    email.hidden = !value('email');
-    email.textContent = value('email');
-    email.href = 'mailto:' + value('email');
+    const rawEmail = String(value('email') || '').trim();
+    const validEmail = /^[^\s<>@"'\\?#]+@[^\s<>@"'\\?#]+\.[^\s<>@"'\\?#]+$/.test(rawEmail)
+      ? rawEmail
+      : '';
+    email.hidden = !validEmail;
+    email.textContent = validEmail;
+    if (validEmail) email.href = 'mailto:' + validEmail;
+    else email.removeAttribute('href');
     phone.hidden = !value('phone');
     phone.textContent = value('phone');
     phone.href = 'tel:' + value('phone').replace(/[^+0-9]/g, '');

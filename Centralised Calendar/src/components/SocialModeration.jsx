@@ -1,6 +1,19 @@
 import { useEffect, useState } from 'react';
 import { Eye, EyeOff, RefreshCw, ExternalLink } from 'lucide-react';
 import { auth } from '../firebase/firebase.js';
+
+export function safeHttpsUrl(value) {
+  if (typeof value !== 'string') return '';
+  const trimmed = value.trim();
+  if (!trimmed) return '';
+  try {
+    const parsed = new URL(trimmed);
+    return parsed.protocol === 'https:' ? parsed.href : '';
+  } catch {
+    return '';
+  }
+}
+
 export default function SocialModeration() {
   const [data, setData] = useState(null),
     [error, setError] = useState(''),
@@ -62,17 +75,20 @@ export default function SocialModeration() {
       {data && (
         <>
           <div className="social-connections">
-            {data.sources.map((source) => (
-              <div key={source.name}>
-                <strong>{source.name}</strong>
-                <small>{source.status}</small>
-                {source.url && (
-                  <a href={source.url} target="_blank" rel="noopener noreferrer">
-                    View account <ExternalLink size={13} />
-                  </a>
-                )}
-              </div>
-            ))}
+            {data.sources.map((source) => {
+              const sourceHref = safeHttpsUrl(source.url);
+              return (
+                <div key={source.name}>
+                  <strong>{source.name}</strong>
+                  <small>{source.status}</small>
+                  {sourceHref && (
+                    <a href={sourceHref} target="_blank" rel="noopener noreferrer">
+                      View account <ExternalLink size={13} />
+                    </a>
+                  )}
+                </div>
+              );
+            })}
           </div>
           <h3>Website posts</h3>
           <p className="social-help">
@@ -80,27 +96,32 @@ export default function SocialModeration() {
             appear here once their account connections are completed.
           </p>
           <div className="social-moderation-list">
-            {data.posts.map((post) => (
-              <article key={post.id}>
-                <div>
-                  <small>
-                    {post.source} · {post.hidden ? 'Hidden from website' : 'Visible on website'}
-                  </small>
-                  <h4>{post.title}</h4>
-                  <a href={post.url} target="_blank" rel="noopener noreferrer">
-                    View original post ↗
-                  </a>
-                </div>
-                <button className="lb lb-outline" disabled={!!busy} onClick={() => toggle(post)}>
-                  {post.hidden ? <Eye size={16} /> : <EyeOff size={16} />}{' '}
-                  {busy === post.id
-                    ? 'Saving…'
-                    : post.hidden
-                      ? 'Show on website'
-                      : 'Hide from website'}
-                </button>
-              </article>
-            ))}
+            {data.posts.map((post) => {
+              const postHref = safeHttpsUrl(post.url);
+              return (
+                <article key={post.id}>
+                  <div>
+                    <small>
+                      {post.source} · {post.hidden ? 'Hidden from website' : 'Visible on website'}
+                    </small>
+                    <h4>{post.title}</h4>
+                    {postHref && (
+                      <a href={postHref} target="_blank" rel="noopener noreferrer">
+                        View original post ↗
+                      </a>
+                    )}
+                  </div>
+                  <button className="lb lb-outline" disabled={!!busy} onClick={() => toggle(post)}>
+                    {post.hidden ? <Eye size={16} /> : <EyeOff size={16} />}{' '}
+                    {busy === post.id
+                      ? 'Saving…'
+                      : post.hidden
+                        ? 'Show on website'
+                        : 'Hide from website'}
+                  </button>
+                </article>
+              );
+            })}
             {!data.posts.length && <p>No posts are available yet.</p>}
           </div>
         </>

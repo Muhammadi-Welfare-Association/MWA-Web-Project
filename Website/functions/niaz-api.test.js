@@ -2029,3 +2029,106 @@ test('Direct coordinator assignment and reviewed import are immediately approved
   assert.equal((await db.collection('niazEOIs').get()).size, 0);
   assert.equal((await db.collection('_niazOutbox').get()).size, 0);
 });
+
+test('SEC-11: submitEOI reserves both email and phone hashes in _niazContacts and rejects conflicting sponsors', async () => {
+  const dualPerson = {
+    uid: 'uid-dual',
+    email: 'dual@example.org',
+    phone: '+61412345678',
+    ownerKey: 'contact:' + M.hash('email:dual@example.org'),
+    verified: true
+  };
+  const db = database({ 'events/event1': event });
+  const saved = await A.submitEOI(
+    db,
+    {
+      name: 'Dual Contact Sponsor',
+      eventIds: ['event1'],
+      requestId: 'dual-req-1',
+      type: 'one_time',
+      role: 'joint',
+      publicConsent: true
+    },
+    dualPerson
+  );
+  const emailKey = M.sponsorKey({ email: dualPerson.email });
+  const phoneKey = M.sponsorKey({ phone: dualPerson.phone });
+  assert.notEqual(emailKey, phoneKey);
+  assert.equal(db.store.get('_niazContacts/' + emailKey)?.sponsorId, saved.sponsorId);
+  assert.equal(db.store.get('_niazContacts/' + phoneKey)?.sponsorId, saved.sponsorId);
+
+  // Conflict: email and phone already mapped to two different sponsors.
+  const conflictDb = database({
+    'events/event1': event,
+    ['_niazContacts/' + emailKey]: { sponsorId: 'sponsorA' },
+    ['_niazContacts/' + phoneKey]: { sponsorId: 'sponsorB' },
+    'niazSponsors/sponsorA': { active: true, ownerKey: dualPerson.ownerKey },
+    'niazSponsors/sponsorB': { active: true, ownerKey: dualPerson.ownerKey }
+  });
+  await assert.rejects(
+    A.submitEOI(
+      conflictDb,
+      {
+        name: 'Dual Contact Sponsor',
+        eventIds: ['event1'],
+        requestId: 'dual-req-2',
+        type: 'one_time',
+        role: 'joint',
+        publicConsent: true
+      },
+      dualPerson
+    ),
+    (err) => err.status === 409 && /multiple sponsor records/i.test(err.message)
+  );
+});
+
+test('SEC-11: submitEOI consumes OTP verification challenge single-use per requestId while allowing idempotent retry', async () => {
+  const challengeId = 'c'.repeat(44);
+  const sessionId = 's'.repeat(24);
+  const sessionHash = M.hash(sessionId);
+  const otpPerson = {
+    uid: null,
+    email: 'otp@example.org',
+    phone: '',
+    ownerKey: 'contact:' + M.hash('email:otp@example.org'),
+    verified: true,
+    verificationChallengeId: challengeId,
+    verificationSessionHash: sessionHash
+  };
+  const db = database({
+    'events/event1': event,
+    ['_bookingVerificationChallenges/' + challengeId]: {
+      purpose: 'public-booking',
+      scope: 'contact',
+      method: 'email',
+      contact: 'otp@example.org',
+      status: 'verified',
+      sessionIdHash: sessionHash,
+      expiresAt: new Date(Date.now() + 600_000).toISOString()
+    }
+  });
+  const payload = {
+    name: 'OTP Sponsor',
+    eventIds: ['event1'],
+    requestId: 'otp-req-1',
+    type: 'one_time',
+    role: 'joint',
+    publicConsent: true
+  };
+  const first = await A.submitEOI(db, payload, otpPerson);
+  assert.equal(first.status, 'pending');
+  assert.equal(
+    db.store.get('_bookingVerificationChallenges/' + challengeId).niazEoiConsumedRequestId,
+    'otp-req-1'
+  );
+
+  // Idempotent retry with the same requestId succeeds.
+  const retry = await A.submitEOI(db, payload, otpPerson);
+  assert.equal(retry.id, first.id);
+
+  // Replay with a different requestId is rejected with 401.
+  await assert.rejects(
+    A.submitEOI(db, { ...payload, requestId: 'otp-req-2' }, otpPerson),
+    (err) => err.status === 401 && /already been used/i.test(err.message)
+  );
+});

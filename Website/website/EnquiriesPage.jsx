@@ -15,6 +15,14 @@ import AdminBackButton from '@calendar/components/AdminBackButton.jsx';
 import { auth } from '@calendar/firebase/firebase.js';
 import { useAuth } from '@calendar/contexts/AuthContext.jsx';
 import './enquiries.css';
+
+export function safeMailtoHref(value) {
+  if (typeof value !== 'string') return '';
+  const cleaned = value.trim();
+  if (!/^[^\s<>@"'\\?#]+@[^\s<>@"'\\?#]+\.[^\s<>@"'\\?#]+$/.test(cleaned)) return '';
+  return 'mailto:' + cleaned;
+}
+
 const labels = {
   new: 'New',
   in_progress: 'In progress',
@@ -421,7 +429,12 @@ export default function EnquiriesPage() {
                   </div>
                   <h2>{thread.topic}</h2>
                   <p>
-                    {thread.name} · <a href={'mailto:' + thread.email}>{thread.email}</a>
+                    {thread.name} ·{' '}
+                    {safeMailtoHref(thread.email) ? (
+                      <a href={safeMailtoHref(thread.email)}>{thread.email}</a>
+                    ) : (
+                      <span>{thread.email}</span>
+                    )}
                   </p>
                   <div className="eq-actions">
                     <label>
