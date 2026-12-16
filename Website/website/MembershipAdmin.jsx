@@ -17,6 +17,7 @@ import {
   Gift,
   History,
   LifeBuoy,
+  Mail,
   Megaphone,
   PencilLine,
   Phone,
@@ -48,6 +49,7 @@ import MembershipSourceReview from './MembershipSourceReview.jsx';
 import MembershipSourceInventory from './MembershipSourceInventory.jsx';
 import MembershipRespondentBridge from './MembershipRespondentBridge.jsx';
 import MembershipFeeFollowUp from './MembershipFeeFollowUp.jsx';
+import MembershipInvitations from './MembershipInvitations.jsx';
 import MembershipPayments from './MembershipPayments.jsx';
 import MembershipReinstatements from './MembershipReinstatements.jsx';
 import MembershipElection from './MembershipElection.jsx';
@@ -298,7 +300,8 @@ export default function MembershipAdmin() {
         [register, 'register', 'Membership Register', BookUser],
         [community && sourceKinds.length > 0, 'sources', 'Sources', Search],
         [community && register, 'duplicates', 'Duplicates', Copy],
-        [community, 'claims', 'Identity help', LifeBuoy]
+        [community, 'claims', 'Identity help', LifeBuoy],
+        [followUp, 'invitations', 'Invitations', Mail]
       ]
     },
     {
@@ -459,6 +462,9 @@ export default function MembershipAdmin() {
               request={api}
               canApprove={approval}
             />
+          )}
+          {tab === 'invitations' && followUp && (
+            <MembershipInvitations key={session.user?.uid} request={api} />
           )}
           {tab === 'follow-up' && followUp && (
             <MembershipFeeFollowUp key={session.user?.uid} request={api} />

@@ -497,6 +497,13 @@
   - **Gates:** the existing `MWA_COMMUNITY_MEMBERSHIP_CLAIM_ENABLED` and `VITE_MWA_MEMBERSHIP_CLAIM_ENABLED`, default off.
   - **Checks:** root `npm test` 0 fail (scripts 21, Website 158, Calendar 100, Website functions 411, Calendar functions 208 passed; emulator-only skipped there); Website emulator suite 95 and account suite 64 passed; lint 0 errors; syntax, format and build pass. Browser check at 375px with made-up data: reclaim, decline, and the bank transfer option from PR #226. Not tested: real sign-up on the hosted site.
   - **Next:** #204 part 2, invitations: list check, pilot of about 10, confirmed sends, reminders at 2 and 4 weeks, phone list. No real member import or email without separate approval.
+- **16 Dec — PRs #226 (`6ae6f5d`) and #227 (`e82aece`) merged into `feature/123-membership-completion` with the user's approval. #204 part 2, invitations, built on `feature/204-invitations`. Not merged, not deployed, sending switched off.**
+  - **Server:** `membership-invitations.js`, routes `/api/membership/invitations`, `/send`, `/call`; delivery runs in the existing `membershipNotificationWorker`.
+  - **Screen:** `MembershipInvitations.jsx`, People > Invitations, for people with Membership Admin and an office, or the owner. Shares the call form with Fee follow-up.
+  - **Rules built:** list check; one pilot (at most 15), then up to 300 per send; only the Secretary or President confirms, for exactly the people shown; two reminders, each due two weeks after the previous email and each confirmed; phone list for members who cannot be emailed or have not connected two weeks after the second reminder; only the Secretary records calls.
+  - **Gates:** `MWA_MEMBERSHIP_INVITATIONS_ENABLED` (new) and `MWA_COMMUNITY_MEMBERSHIP_CLAIM_ENABLED`, both default off. New private collections `_membershipInvitationEmails`, `_membershipInvitationCalls`, `_membershipInvitationBatches`, with deny rules added to the shared `firestore.rules` (not deployed).
+  - **Checks:** root `npm test` 0 fail (scripts 21, Website 158, Calendar 100, Website functions 412, Calendar functions 208 passed); Website emulator suite 97 passed; lint 0 errors; syntax, format and build pass; browser check at 375px with made-up members. My MWA account suite: first run 65 passed and 1 failed (`configured-booking-notices.emulator.test.js` stopped within 1.5 s, cause not captured); that file then passed 3 of 3 alone and the full rerun passed 66 of 66. Not tested: real email delivery or the hosted site.
+  - **Next:** review and merge, then PR #127 into `main`. Real member import, switching on sending, and emailing members each need separate approval.
 
 ### Audit publication and main-history reconciliation — 14 December 2026
 
