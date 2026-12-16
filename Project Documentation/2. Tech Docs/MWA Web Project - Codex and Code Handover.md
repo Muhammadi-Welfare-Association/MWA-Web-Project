@@ -475,6 +475,15 @@
   - **One conflict, `Website/website/index.html`:** kept `main`'s safer form building (no `innerHTML`) and the membership branch's two links to `/my-mwa`.
   - **Checks on the merged tree:** root `npm test` 0 fail (scripts 21, Website 157, Calendar 100, Website functions 409, Calendar functions 208 passed; emulator-only skipped there); lint 0 errors; syntax, format and build pass. Emulator suites were not rerun locally on the merge; GitHub runs them on PR #127.
   - **Next:** returns started by the Secretary for members without an account (#220), on `feature/220-assisted-returns`.
+- **16 Dec — #220 part 4 built on `feature/220-assisted-returns`: returns for members without a My MWA account. Not merged, not deployed, switched off.**
+  - **Process:** `submitAssisted` and `findForReturn` in `membership-reinstatement.js`, reached only through the Fee follow-up routes `/return-find` and `/return-start`. Only the Secretary office can use them. Dues, payment and approval reuse the existing return engine.
+  - **Payment link:** `membership-return-links.js`, queued when dues are confirmed and sent by the existing scheduled job. Guest payment tokens now hold a payment key instead of a bill ID, and a return token is tied to one confirmed statement. `membership-stripe.js` guest checkout accepts returns; the payer sees one total.
+  - **Screens:** "Returning members" in `MembershipFeeFollowUp.jsx`; `MembershipReinstatements.jsx` shows how the explanation was given.
+  - **Chosen while building:** members with an account must ask for their own return; no link is emailed to a missing or shared email, and the Secretary sees the mobile number instead; a returned link email shows the same way.
+  - **Rules:** `_membershipReturnLinks` denies all client access.
+  - **Checks:** root `npm test` 0 fail (scripts 21, Website 157, Calendar 100, Website functions 409, Calendar functions 208 passed; emulator-only skipped there); Website emulator suite 93 and account suite 62 passed, then one email sentence changed and the return test was rerun and passed; lint 0 errors; syntax, format and build pass. Browser check with made-up data at desktop and 375px, including starting a return. Not tested: real emails, the hosted site. The hosted pre-launch test permits need an account, so this payment cannot be tested there yet.
+  - **Gap found, not fixed:** officers can record only cash or EFTPOS, but the fee reminder email (PR #222) also offers bank transfer. Add bank transfer recording, or change the reminder, before reminders are switched on.
+  - **Next:** review and merge, close the bank transfer gap, then #204.
 
 ### Audit publication and main-history reconciliation — 14 December 2026
 

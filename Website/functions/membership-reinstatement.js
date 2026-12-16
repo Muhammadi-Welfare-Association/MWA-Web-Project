@@ -20,7 +20,11 @@ function audit(db, tx, uid, action, details, now) {
     timestamp: stamp(now)
   });
 }
-async function memberContext(db, tx, memberId, { now = Date.now(), uid } = {}) {
+/**
+ * `assisted` is for a return the Secretary recorded (#220): the member may have no My MWA account.
+ * If an account exists, it must still be the active account of this same person.
+ */
+async function memberContext(db, tx, memberId, { now = Date.now(), uid, assisted = false } = {}) {
   const memberRef = db.doc('memberships/' + id(memberId)),
     member = (await tx.get(memberRef)).data();
   if (!member || !M.validId(member.personId) || !M.validId(member.admissionDecisionId))
@@ -41,15 +45,18 @@ async function memberContext(db, tx, memberId, { now = Date.now(), uid } = {}) {
     tx.get(db.doc('_communityState/identity'))
   ]);
   const ownerUid = owner.data()?.uid;
-  if (!M.validId(ownerUid) || (uid && ownerUid !== uid))
+  if (!(assisted && !owner.exists) && (!M.validId(ownerUid) || (uid && ownerUid !== uid)))
     M.fail(403, 'Use your existing membership account.');
-  const account = (await tx.get(db.doc('_communityAccountLinks/' + ownerUid))).data();
+  const account = ownerUid
+    ? (await tx.get(db.doc('_communityAccountLinks/' + ownerUid))).data()
+    : null;
   if (
     !person.exists ||
     person.data().mergedInto ||
-    account?.status !== 'active' ||
-    account.personId !== member.personId ||
-    account.identityAssistancePending === true ||
+    (ownerUid &&
+      (account?.status !== 'active' ||
+        account.personId !== member.personId ||
+        account.identityAssistancePending === true)) ||
     index.data()?.membershipId !== memberId ||
     number.data()?.membershipId !== memberId
   )
@@ -61,7 +68,7 @@ async function memberContext(db, tx, memberId, { now = Date.now(), uid } = {}) {
     ceased,
     approvalRef,
     approval,
-    uid: ownerUid,
+    uid: ownerUid || null,
     person: person.data(),
     state
   };
@@ -123,11 +130,161 @@ async function submit(
     return { requestId, state: 'awaiting_dues_assessment', replayed: false };
   });
 }
+const HOW = ['in-person', 'phone', 'writing'];
+async function secretary(db, actor, tx) {
+  if ((await require('./membership-secretary').authority(db, actor, tx)) !== 'secretary')
+    M.fail(403, 'Only the Membership Secretary can start a return for a member.');
+}
+const released = () => {
+  if (process.env.MWA_MEMBERSHIP_REINSTATEMENT_ENABLED !== 'true')
+    M.fail(503, 'Membership reinstatement is not enabled.');
+};
+async function withoutAccount(db, tx, memberId, now) {
+  const c = await memberContext(db, tx, memberId, { now, assisted: true });
+  if (c.uid)
+    M.fail(409, 'This member has a My MWA account. Ask them to sign in and request their return.');
+  return c;
+}
+/** Find the ended membership by its full number, so the Secretary can check it is the right person. */
+async function findForReturn(db, actor, input, { now = Date.now() } = {}) {
+  released();
+  await secretary(db, actor);
+  const number = M.text(input?.membershipNumber, 'membership number', 60),
+    index = (await db.doc('_membershipNumbers/' + E.hash(number)).get()).data();
+  if (!M.validId(index?.membershipId)) M.fail(404, 'No membership has this number.');
+  return db.runTransaction(async (tx) => {
+    const c = await withoutAccount(db, tx, index.membershipId, now),
+      old = (await tx.get(db.doc('_membershipReinstatementIndex/' + c.memberRef.id))).data();
+    if (old?.cessationDecisionId === c.cessationRef.id)
+      M.fail(409, 'A return has already been started for this member.');
+    audit(
+      db,
+      tx,
+      actor.uid,
+      'membership.return_member_viewed',
+      { membershipId: c.memberRef.id },
+      now
+    );
+    const p = c.person.profile || {};
+    return {
+      membershipId: c.memberRef.id,
+      membershipNumber: c.member.membershipNumber,
+      name: [p.firstName, p.lastName].filter(Boolean).join(' '),
+      endedOn: c.ceased.effectiveDate
+    };
+  });
+}
+/** The Secretary records the explanation of a member who has no My MWA account. */
+async function submitAssisted(db, actor, input, { now = Date.now() } = {}) {
+  released();
+  const text = Model.explanation(input?.explanation),
+    memberId = id(input.membershipId);
+  if (!HOW.includes(input.how)) M.fail(400, 'Choose how the explanation was given.');
+  if (!require('./membership-meeting').validDate(input.receivedOn, now))
+    M.fail(400, 'Enter the date it was given. It cannot be in the future.');
+  if (input.identityConfirmed !== true)
+    M.fail(400, 'Confirm who the person is before starting their return.');
+  return db.runTransaction(async (tx) => {
+    await secretary(db, actor, tx);
+    const c = await withoutAccount(db, tx, memberId, now),
+      indexRef = db.doc('_membershipReinstatementIndex/' + memberId),
+      old = (await tx.get(indexRef)).data();
+    if (input.receivedOn < c.ceased.effectiveDate)
+      M.fail(400, 'The explanation must be given after the membership ended.');
+    if (old?.cessationDecisionId === c.cessationRef.id)
+      return { requestId: old.requestId, state: old.state, replayed: true };
+    const requestId = randomUUID();
+    tx.create(db.doc('membershipReinstatements/' + requestId), {
+      requestId,
+      membershipId: memberId,
+      applicantPersonId: c.member.personId,
+      applicantUid: null,
+      assisted: {
+        how: input.how,
+        receivedOn: input.receivedOn,
+        identityConfirmed: true,
+        recordedBy: actor.uid
+      },
+      cessationDecisionId: c.cessationRef.id,
+      originalAdmissionDecisionId: c.approvalRef.id,
+      explanation: text,
+      state: 'awaiting_dues_assessment',
+      revision: 1,
+      createdAt: stamp(now)
+    });
+    tx.set(indexRef, {
+      requestId,
+      state: 'awaiting_dues_assessment',
+      cessationDecisionId: c.cessationRef.id
+    });
+    audit(
+      db,
+      tx,
+      actor.uid,
+      'membership.reinstatement_recorded_for_member',
+      { requestId, membershipId: memberId, how: input.how },
+      now
+    );
+    return { requestId, state: 'awaiting_dues_assessment', replayed: false };
+  });
+}
+/** Returns in progress, for the follow-up page. */
+async function inProgress(db) {
+  const rows = await db
+    .collection('membershipReinstatements')
+    .where('state', 'in', [
+      'awaiting_dues_assessment',
+      'awaiting_payment',
+      'awaiting_office_approval'
+    ])
+    .limit(201)
+    .get();
+  if (rows.size > 200)
+    M.fail(422, 'There are too many returns to list at once. No partial list was shown.');
+  return Promise.all(
+    rows.docs.map(async (doc) => {
+      const a = doc.data(),
+        read = async (path) => (await db.doc(path).get()).data(),
+        [person, member, statement, link] = await Promise.all([
+          read('communityPeople/' + a.applicantPersonId),
+          read('memberships/' + a.membershipId),
+          M.validId(a.statementId) ? read('_membershipDuesStatements/' + a.statementId) : null,
+          M.validId(a.statementId) ? read('_membershipReturnLinks/' + a.statementId) : null
+        ]),
+        waiting = !!a.assisted && a.state === 'awaiting_payment',
+        bounced =
+          waiting && link?.state === 'sent' && M.validId(link.emailKey)
+            ? await read('_membershipEmailProblems/' + link.emailKey)
+            : null,
+        linkState = !waiting
+          ? null
+          : bounced && bounced.at >= link.sentAt
+            ? 'undeliverable'
+            : link?.state || 'not-sent',
+        call = ['not-sent', 'attention', 'undeliverable'].includes(linkState);
+      return {
+        requestId: doc.id,
+        name: [person?.profile?.firstName, person?.profile?.lastName].filter(Boolean).join(' '),
+        membershipNumber: member?.membershipNumber || '',
+        state: a.state,
+        assisted: a.assisted ? { how: a.assisted.how, receivedOn: a.assisted.receivedOn } : null,
+        totalCents: statement?.totalCents ?? null,
+        link: linkState ? { state: linkState, reason: link?.reason || null } : null,
+        // The number is shown only where a call is needed.
+        mobile: call ? person?.profile?.mobile || '' : null
+      };
+    })
+  );
+}
 async function requestContext(db, tx, requestId, { now = Date.now() } = {}) {
   const ref = db.doc('membershipReinstatements/' + id(requestId)),
     app = (await tx.get(ref)).data();
   if (!app) M.fail(404, 'Reinstatement request not found.');
-  const c = await memberContext(db, tx, app.membershipId, { now, uid: app.applicantUid });
+  const c = await memberContext(db, tx, app.membershipId, {
+    now,
+    uid: app.applicantUid,
+    assisted: !!app.assisted && !app.applicantUid
+  });
   if (
     c.cessationRef.id !== app.cessationDecisionId ||
     c.approvalRef.id !== app.originalAdmissionDecisionId ||
@@ -467,6 +624,14 @@ async function issue(
       notes: value.notes.trim()
     });
     tx.update(c.ref, { statementId, state: 'awaiting_payment', revision: c.app.revision + 1 });
+    // A member with an account pays in My MWA; only a return the Secretary started needs a link.
+    if (c.app.assisted)
+      require('./membership-return-links').queue(db, tx, {
+        statementId,
+        requestId: c.ref.id,
+        totalCents: statement.totalCents,
+        now
+      });
     tx.update(db.doc('_membershipReinstatementIndex/' + c.memberRef.id), {
       state: 'awaiting_payment'
     });
@@ -791,6 +956,7 @@ async function list(db, actor, after = '') {
       state: a.state,
       revision: a.revision,
       explanation: a.explanation,
+      assisted: a.assisted ? { how: a.assisted.how, receivedOn: a.assisted.receivedOn } : null,
       statement: statement
         ? {
             lines: statement.lines.map((p) => ({
@@ -837,7 +1003,11 @@ async function status(db, who, record) {
     };
     if (index?.cessationDecisionId === c.cessationRef.id && M.validId(index.requestId)) {
       const app = (await db.doc('membershipReinstatements/' + index.requestId).get()).data();
-      if (app?.applicantUid !== who.uid || app.applicantPersonId !== c.member.personId)
+      if (
+        !app ||
+        (app.applicantUid ? app.applicantUid !== who.uid : !app.assisted) ||
+        app.applicantPersonId !== c.member.personId
+      )
         M.fail(403, 'The reinstatement request needs assistance.');
       const statement = M.validId(app.statementId)
         ? (await db.doc('_membershipDuesStatements/' + app.statementId).get()).data()
@@ -889,6 +1059,9 @@ async function owned(db, who) {
 module.exports = {
   target,
   submit,
+  findForReturn,
+  submitAssisted,
+  inProgress,
   memberContext,
   requestContext,
   preview,

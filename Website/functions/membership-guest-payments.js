@@ -54,19 +54,23 @@ function maskedName(profile) {
 }
 const refused = (error) => [403, 404, 409, 422].includes(error?.status);
 /** The bill as it can be paid right now, or null for every reason it cannot be. */
-async function payable(db, periodId, now) {
+async function payable(db, key, now, statementId = null) {
   let c;
   try {
-    c = await db.runTransaction((tx) => R.paymentContext(db, tx, R.key(periodId), { now }));
+    c = await db.runTransaction((tx) =>
+      require('./membership-payment-store').context(db, tx, key, { now })
+    );
   } catch (error) {
     if (refused(error) || error.code === 'daily-fees-disabled') return null;
     throw error;
   }
   if (!(c.snapshot.totalCents > 0)) return null;
+  // A link for a return pays only the amount that was confirmed when it was sent.
+  if (statementId && c.snapshot.statementId !== statementId) return null;
   const person = (await db.doc('communityPeople/' + c.member.personId).get()).data();
   return {
-    periodId,
-    membershipId: c.member.id,
+    key,
+    membershipId: c.memberRef.id,
     view: {
       member: maskedName(person?.profile),
       period: c.snapshot.period.label,
@@ -118,12 +122,12 @@ async function lookup(db, input, { now = Date.now(), network } = {}) {
       record?.personId === personId && record?.category === 'ordinary'
         ? await R.selectBill(db, index.membershipId, record, now)
         : null,
-    result = bill ? await payable(db, bill.periodId, now) : null;
+    result = bill ? await payable(db, R.key(bill.periodId), now) : null;
   if (!result) return { found: false, message: NEUTRAL };
   const token = newToken();
   await tokenRef(db, token).create({
     kind: 'search',
-    periodId: result.periodId,
+    key: result.key,
     createdAt: new Date(now).toISOString(),
     expiresAt: now + QUOTE
   });
@@ -132,19 +136,28 @@ async function lookup(db, input, { now = Date.now(), network } = {}) {
 /** For a reminder: the plain token is returned once and only its hash is kept. */
 async function createLink(db, periodId, { now = Date.now(), source = 'reminder' } = {}) {
   on();
-  const bill = await payable(db, periodId, now);
+  return (await issueLink(db, R.key(periodId), { now, source })).token;
+}
+/** For a return after membership ended: only for the amount in this confirmed statement. */
+async function createReturnLink(db, requestId, statementId, { now = Date.now() } = {}) {
+  on();
+  return issueLink(db, 'ri_' + requestId, { now, source: 'return', statementId });
+}
+async function issueLink(db, key, { now, source, statementId = null }) {
+  const bill = await payable(db, key, now, statementId);
   if (!bill) M.fail(409, 'This bill cannot be paid online.');
   const token = newToken();
   await tokenRef(db, token).create({
     kind: 'link',
-    periodId,
+    key,
+    ...(statementId ? { statementId } : {}),
     membershipId: bill.membershipId,
     source,
     createdAt: new Date(now).toISOString(),
     // The bill itself decides when the link stops working; this only bounds storage.
     expiresAt: now + 400 * DAY
   });
-  return token;
+  return { token, view: bill.view };
 }
 async function resolve(db, token, now) {
   const saved = (await tokenRef(db, token).get()).data();
@@ -152,7 +165,7 @@ async function resolve(db, token, now) {
     return {
       message: saved?.kind === 'search' ? 'Find the member again before paying.' : LINK_CLOSED
     };
-  const bill = await payable(db, saved.periodId, now);
+  const bill = await payable(db, saved.key, now, saved.statementId);
   return bill || { message: saved.kind === 'link' ? LINK_CLOSED : NEUTRAL };
 }
 async function open(db, input, { now = Date.now(), network } = {}) {
@@ -192,7 +205,7 @@ async function checkout(db, input, stripe, options = {}) {
       ...options,
       now,
       guest: {
-        applicationId: R.key(bill.periodId),
+        applicationId: bill.key,
         payer: { name, email },
         statusToken,
         successUrl: `${site}/?membershipFee=${statusToken}#donate`,
@@ -206,7 +219,7 @@ async function checkout(db, input, stripe, options = {}) {
   }
   await tokenRef(db, result.statusToken || statusToken).set({
     kind: 'result',
-    applicationId: R.key(bill.periodId),
+    applicationId: bill.key,
     attemptId: result.attemptId,
     createdAt: new Date(now).toISOString(),
     expiresAt: now + 2 * DAY
@@ -317,6 +330,7 @@ module.exports = {
   maskedName,
   lookup,
   createLink,
+  createReturnLink,
   open,
   checkout,
   status,

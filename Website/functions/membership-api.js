@@ -323,6 +323,8 @@ async function handle(
     const followUp = {
       'GET /fee-follow-up': (F) => F.list(db, actor),
       'POST /fee-follow-up/call': (F) => F.recordCall(db, actor, req.body || {}),
+      'POST /fee-follow-up/return-find': (F) => F.findReturn(db, actor, req.body || {}),
+      'POST /fee-follow-up/return-start': (F) => F.startReturn(db, actor, req.body || {}),
       'POST /fee-follow-up/receipt': (F) => F.receipt(db, actor, req.body || {}),
       'POST /fee-follow-up/receipt-handled': (F) => F.receiptHandled(db, actor, req.body || {})
     }[req.method + ' ' + path];

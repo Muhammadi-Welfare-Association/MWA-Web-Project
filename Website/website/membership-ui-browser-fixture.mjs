@@ -39,6 +39,19 @@ const fee = (id, name, values) => ({
 const followUp = {
   canUpdate: true,
   today: '2027-07-05',
+  returnsEnabled: true,
+  returns: [
+    {
+      requestId: 'q1',
+      name: 'Synthetic Returning',
+      membershipNumber: 'SYN-010',
+      state: 'awaiting_payment',
+      assisted: { how: 'phone', receivedOn: '2027-07-01' },
+      totalCents: 24000,
+      link: { state: 'not-sent', reason: 'no-email' },
+      mobile: '0491570158'
+    }
+  ],
   items: [
     fee('001', 'Synthetic Called', {
       onPhoneList: true,
@@ -73,7 +86,7 @@ const followUp = {
 const entry = (page) =>
   page === 'admin'
     ? `import React from 'react';import {createRoot} from 'react-dom/client';import Admin from './website/MembershipAdmin.jsx';
-window.calls=[];window.fetch=async(url,o)=>({ok:!String(url).includes('/fee-settings'),json:async()=>(o?.body&&window.calls.push([String(url),JSON.parse(o.body)]),String(url).includes('/fee-follow-up')?${JSON.stringify(followUp)}:String(url).includes('/people')?{items:${JSON.stringify(people)},next:null}:{items:[],next:null})});
+window.calls=[];window.fetch=async(url,o)=>({ok:!String(url).includes('/fee-settings'),json:async()=>(o?.body&&window.calls.push([String(url),JSON.parse(o.body)]),String(url).includes('/return-find')?{membershipId:'m1',membershipNumber:'SYN-011',name:'Synthetic Former',endedOn:'2026-10-01'}:String(url).includes('/fee-follow-up')?${JSON.stringify(followUp)}:String(url).includes('/people')?{items:${JSON.stringify(people)},next:null}:{items:[],next:null})});
 createRoot(document.getElementById('root')).render(<Admin/>);`
     : `import React from 'react';import {createRoot} from 'react-dom/client';import MyMwa from './website/MyMwa.jsx';
 createRoot(document.getElementById('root')).render(<MyMwa/>);`;

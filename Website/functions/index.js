@@ -635,7 +635,14 @@ exports.membershipNotificationWorker = require('firebase-functions/v2/scheduler'
     const receipts = await require('./membership-receipts')
       .run(db)
       .catch(() => ({ failed: true }));
-    return { receipts, reminders: await require('./membership-notifications').run(db) };
+    const returnLinks = await require('./membership-return-links')
+      .run(db)
+      .catch(() => ({ failed: true }));
+    return {
+      receipts,
+      returnLinks,
+      reminders: await require('./membership-notifications').run(db)
+    };
   }
 );
 exports.niazNotificationWorker = require('firebase-functions/v2/scheduler').onSchedule(

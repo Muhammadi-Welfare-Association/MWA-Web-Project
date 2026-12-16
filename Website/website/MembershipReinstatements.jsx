@@ -72,6 +72,17 @@ function Review({ item, request, onSaved, enabled, canApprove, manualEnabled }) 
       <h3>{item.name || item.requestId}</h3>
       <p>Status: {item.state.replaceAll('_', ' ')}</p>
       <p>Member's explanation: {item.explanation}</p>
+      {item.assisted && (
+        <p>
+          Recorded by the Membership Secretary. Given{' '}
+          {
+            { 'in-person': 'in person', phone: 'by phone', writing: 'in writing' }[
+              item.assisted.how
+            ]
+          }{' '}
+          on {item.assisted.receivedOn.split('-').reverse().join('/')}.
+        </p>
+      )}
       {error && <p role="alert">{error}</p>}
       {statement && (
         <>

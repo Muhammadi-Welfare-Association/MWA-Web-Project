@@ -9,11 +9,21 @@ const R = require('./membership-reinstatement'),
   RS = require('./membership-reinstatement-stripe'),
   Portal = require('./my-mwa-store'),
   E = require('./membership-payment-evidence'),
-  Fee = require('./membership-fees-model');
+  Fee = require('./membership-fees-model'),
+  M = require('./community-identity'),
+  Guest = require('./membership-guest-payments'),
+  Links = require('./membership-return-links'),
+  Follow = require('./membership-fee-follow-up');
+const ASSISTED_FLAGS = [
+  'MWA_MEMBERSHIP_GUEST_PAYMENTS_ENABLED',
+  'MWA_MEMBERSHIP_RENEWAL_PAYMENTS_ENABLED',
+  'MWA_MEMBERSHIP_FEE_FOLLOW_UP_ENABLED',
+  'MWA_MEMBERSHIP_NOTIFICATIONS_ENABLED'
+];
 test(
   'reinstatement pays recorded dues plus current year, preserves identity, and waits for officer approval',
   { skip: !process.env.FIRESTORE_EMULATOR_HOST },
-  async () => {
+  async (t) => {
     const app = initializeApp({ projectId: 'demo-mwa-reinstatement' }, 'ri-' + randomUUID()),
       db = getFirestore(app),
       now = Date.now(),
@@ -392,6 +402,268 @@ test(
         ),
         { status: 409 }
       );
+      await t.test('a member without an account returns through the Secretary', async () => {
+        ASSISTED_FLAGS.forEach((k) => (process.env[k] = 'true'));
+        process.env.MWA_MEMBERSHIP_RECEIPTS_ENABLED = 'true';
+        const secretary = {
+            uid: 'secretary',
+            token: {
+              uid: 'secretary',
+              email: 'secretary@example.invalid',
+              email_verified: true,
+              firebase: { sign_in_provider: 'google.com' }
+            }
+          },
+          withoutAccount = async (name, email) => {
+            const p = await seed(name);
+            await db.doc('_communityAccountLinks/' + p.who.uid).delete();
+            await db.doc('_communityPersonAccounts/' + p.personId).delete();
+            await db
+              .doc('communityPeople/' + p.personId)
+              .update({ 'profile.email': email, 'profile.mobile': '0491570156' });
+            return p;
+          },
+          input = (p) => ({
+            membershipId: p.memberId,
+            explanation: 'I was overseas caring for family and would like to return.',
+            how: 'phone',
+            receivedOn: today,
+            identityConfirmed: true
+          }),
+          confirm = async (requestId, revision = 1) => {
+            const preview = await R.preview(db, officer, { requestId, revision }, { now });
+            await R.issue(
+              db,
+              officer,
+              {
+                requestId,
+                revision,
+                proposalHash: preview.proposalHash,
+                reviewed: true,
+                notes: 'Verified recorded dues.',
+                operationId: randomUUID()
+              },
+              { enabled: true, now }
+            );
+            return (await db.doc('membershipReinstatements/' + requestId).get()).data().statementId;
+          };
+        await db.doc('users/secretary').set({ role: 'admin', email: secretary.token.email });
+        await db.doc('adminAllowlist/' + secretary.token.email).set({
+          uid: 'secretary',
+          membershipOffice: 'secretary',
+          modules: ['membership-admin']
+        });
+        await db.doc('adminAllowlist/' + officer.token.email).update({
+          modules: ['membership-admin', 'membership-finance', 'membership-approval']
+        });
+        const person = await withoutAccount('noaccount', 'noaccount@example.invalid');
+        // Only the Secretary may look the member up or start the return.
+        for (const call of [
+          () => Follow.findReturn(db, officer, { membershipNumber: '000-noaccount' }, { now }),
+          () => Follow.startReturn(db, officer, input(person), { now })
+        ])
+          await assert.rejects(call(), { status: 403 });
+        const found = await Follow.findReturn(
+          db,
+          secretary,
+          { membershipNumber: '000-noaccount' },
+          { now }
+        );
+        assert.deepEqual(Object.keys(found).sort(), [
+          'endedOn',
+          'membershipId',
+          'membershipNumber',
+          'name'
+        ]);
+        assert.equal(found.membershipId, person.memberId);
+        for (const change of [
+          { identityConfirmed: false },
+          { how: 'email' },
+          { explanation: ' ' },
+          { receivedOn: year + 2 + '-01-01' },
+          { receivedOn: oldYear + '-08-01' }
+        ])
+          await assert.rejects(
+            Follow.startReturn(db, secretary, { ...input(person), ...change }, { now }),
+            { status: 400 }
+          );
+        // A member with an account asks for themselves; other reasons for ending never qualify.
+        const signedIn = await seed('hasaccount'),
+          removed = await seed('removed', 'disciplinary');
+        await db.doc('_communityPersonAccounts/' + removed.personId).delete();
+        for (const other of [signedIn, removed])
+          await assert.rejects(Follow.startReturn(db, secretary, input(other), { now }), {
+            status: 409
+          });
+        const both = await Promise.all([
+            Follow.startReturn(db, secretary, input(person), { now }),
+            Follow.startReturn(db, secretary, input(person), { now })
+          ]),
+          requestId = both[0].requestId;
+        assert.equal(both[1].requestId, requestId);
+        assert.equal(both.filter((x) => x.replayed).length, 1);
+        await assert.rejects(Guest.createReturnLink(db, requestId, 'none', { now }), {
+          status: 409
+        });
+        const oldStatement = await confirm(requestId),
+          sent = [],
+          send = async (_, mail) => {
+            sent.push(mail);
+            return { gmailId: 'g' + sent.length };
+          };
+        await Links.run(db, { now, send });
+        assert.equal(sent.length, 1);
+        assert.equal(sent[0].to, 'noaccount@example.invalid');
+        assert.match(sent[0].body, /\$240\.00/);
+        assert.doesNotMatch(sent[0].body, /overseas|000-noaccount/);
+        const tokenIn = (mail) => /#membership-fee=([\w-]{43})/.exec(mail.body)[1],
+          oldToken = tokenIn(sent[0]);
+        assert.equal((await Guest.open(db, { token: oldToken }, { now })).totalCents, 24000);
+        // Confirming the amount again closes the earlier link.
+        const statementId = await confirm(requestId, 2);
+        assert.notEqual(statementId, oldStatement);
+        assert.equal((await Guest.open(db, { token: oldToken }, { now })).found, false);
+        await Links.run(db, { now, send });
+        assert.equal(sent.length, 2);
+        const token = tokenIn(sent[1]),
+          row = async () =>
+            (await Follow.list(db, secretary, { now })).returns.find(
+              (r) => r.requestId === requestId
+            );
+        assert.equal((await row()).link.state, 'sent');
+        assert.equal((await row()).mobile, null);
+        const problem = Follow.problemRef(db, 'noaccount@example.invalid');
+        await problem.set({ at: new Date(now + 1000).toISOString() });
+        assert.equal((await row()).link.state, 'undeliverable');
+        assert.equal((await row()).mobile, '0491570156');
+        await problem.delete();
+        let page;
+        const stripe = {
+            checkout: {
+              sessions: {
+                create: async (p) => {
+                  // The payer sees one total, never the unpaid years behind it.
+                  assert.deepEqual(
+                    p.line_items.map((l) => [
+                      l.price_data.product_data.name,
+                      l.price_data.unit_amount
+                    ]),
+                    [['MWA membership fee', 24000]]
+                  );
+                  assert.equal(p.customer_email, 'payer@example.invalid');
+                  page = {
+                    id: 'cs_assisted',
+                    url: 'https://checkout.stripe.com/c/pay/assisted',
+                    livemode: false,
+                    mode: 'payment',
+                    metadata: p.metadata,
+                    client_reference_id: p.client_reference_id,
+                    currency: 'aud',
+                    amount_total: 24000,
+                    amount_subtotal: 24000,
+                    status: 'open',
+                    payment_status: 'unpaid'
+                  };
+                  return page;
+                },
+                retrieve: async () => page
+              }
+            }
+          },
+          options = {
+            now,
+            site: 'https://refreshed.muhammadiwelfare.org.au',
+            enabled: true,
+            mode: 'test',
+            allowTestActivation: true
+          },
+          payer = { token, totalCents: 24000, name: 'Sara Payer', email: 'payer@example.invalid' };
+        assert.equal(
+          (await Guest.checkout(db, { ...payer, totalCents: 1 }, stripe, options)).status,
+          'amount-changed'
+        );
+        assert.equal((await Guest.checkout(db, payer, stripe, options)).status, 'checkout-ready');
+        const key = R.target(requestId);
+        page = {
+          ...page,
+          status: 'complete',
+          payment_status: 'paid',
+          payment_intent: {
+            id: 'pi_assisted',
+            livemode: false,
+            status: 'succeeded',
+            currency: 'aud',
+            amount: 24000,
+            amount_received: 24000,
+            metadata: page.metadata,
+            latest_charge: {
+              id: 'ch_assisted',
+              livemode: false,
+              paid: true,
+              captured: true,
+              currency: 'aud',
+              amount: 24000,
+              payment_intent: 'pi_assisted'
+            }
+          }
+        };
+        const saved = async () => (await db.doc('_membershipStripeCheckouts/' + key).get()).data();
+        assert.equal(
+          (await S.fulfill(db, key, page, await saved(), options)).paymentVerified,
+          true
+        );
+        assert.equal((await S.fulfill(db, key, page, await saved(), options)).replayed, true);
+        // Paying never restores the membership by itself, and the link is finished.
+        const member = async () => (await db.doc('memberships/' + person.memberId).get()).data();
+        assert.equal((await member()).status, 'ceased');
+        assert.equal((await Guest.open(db, { token }, { now })).found, false);
+        const receipt = (
+          await db.collection('_membershipReceipts').where('personId', '==', person.personId).get()
+        ).docs.map((d) => d.data());
+        assert.equal(receipt.length, 1);
+        assert.deepEqual(receipt[0].payer, { name: 'Sara Payer', email: 'payer@example.invalid' });
+        assert.equal((await row()).state, 'awaiting_office_approval');
+        await R.approve(
+          db,
+          officer,
+          { requestId, revision: 4, approved: true, notes: 'Reviewed and paid.' },
+          { enabled: true, now }
+        );
+        assert.equal((await member()).status, 'active');
+        assert.equal((await member()).membershipNumber, '000-noaccount');
+        assert.equal(await row(), undefined);
+        // An email shared with another person is never used; the Secretary is told to phone.
+        const shared = await withoutAccount('sharedemail', 'family@example.invalid');
+        await db
+          .doc('_communityContactIndex/' + M.hash(['email', 'family@example.invalid']))
+          .set({ personIds: [shared.personId, 'someone-else'] });
+        const second = await Follow.startReturn(db, secretary, input(shared), { now });
+        await confirm(second.requestId);
+        await Links.run(db, { now, send });
+        assert.equal(sent.length, 2);
+        const held = (await Follow.list(db, secretary, { now })).returns.find(
+          (r) => r.requestId === second.requestId
+        );
+        assert.deepEqual(held.link, { state: 'not-sent', reason: 'shared-email' });
+        assert.equal(held.mobile, '0491570156');
+        // If the member opens an account meanwhile, they see the same return in My MWA.
+        await db.doc('_communityPersonAccounts/' + shared.personId).set({
+          uid: shared.who.uid,
+          personId: shared.personId
+        });
+        await db.doc('_communityAccountLinks/' + shared.who.uid).set({
+          uid: shared.who.uid,
+          personId: shared.personId,
+          status: 'active',
+          verifiedContacts: { email: shared.who.email }
+        });
+        assert.equal(
+          (await R.status(db, shared.who, { id: shared.memberId })).state,
+          'awaiting_payment'
+        );
+        assert.equal((await R.owned(db, shared.who)).applicationId, R.target(second.requestId));
+        delete process.env.MWA_MEMBERSHIP_RECEIPTS_ENABLED;
+      });
       const disciplinary = await seed('disciplinary', 'disciplinary');
       await assert.rejects(request(disciplinary), { status: 409 });
       const held = await seed('held');
@@ -468,6 +740,7 @@ test(
       for (const collection of ['donations', 'payments', '_stripeSandboxDonations'])
         assert.equal((await db.collection(collection).get()).size, 0);
     } finally {
+      ASSISTED_FLAGS.forEach((k) => delete process.env[k]);
       delete process.env.MWA_MEMBERSHIP_REINSTATEMENT_ENABLED;
       delete process.env.MWA_MEMBERSHIP_RECEIPTS_ENABLED;
       await db.terminate();
