@@ -34,9 +34,9 @@ export default function MembershipRenewalReceipts({ request, ManualPayment }) {
     <section aria-label="Renewal receipt verification">
       <h3>Renewal receipts and reconciliation</h3>
       <p>
-        Verify existing cash/EFTPOS receipts against the issued annual renewal. Early payment
-        preserves the current period and takes effect on 1 July. Reconcile any existing Stripe
-        checkout before entering another payment.
+        Verify existing cash, EFTPOS or bank transfer receipts against the issued annual renewal.
+        Early payment preserves the current period and takes effect on 1 July. Reconcile any
+        existing Stripe checkout before entering another payment.
       </p>
       {error && <p role="alert">{error}</p>}
       {!data && !error && <p>Loading renewal payments…</p>}

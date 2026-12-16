@@ -124,7 +124,7 @@ async function context(db, tx, referenceId, now, { allowStandalone = true } = {}
     snap = await tx.get(ref),
     v = snap.data();
   if (!v) M.fail(404, 'Original receipt not found.');
-  if (!['cash', 'eftpos'].includes(v.method))
+  if (!require('./membership-payment-methods').manual(v.method))
     M.fail(
       409,
       'Stripe returns require independent provider verification; manual recording cannot certify them.'

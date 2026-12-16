@@ -1,4 +1,5 @@
 import React, { useEffect, useRef, useState } from 'react';
+import { PaymentMethodOptions } from './MembershipPaymentMethods.jsx';
 const money = (n) =>
   new Intl.NumberFormat('en-AU', { style: 'currency', currency: 'AUD' }).format(n / 100);
 export default function MembershipHistoricalLateSettlement({
@@ -159,8 +160,7 @@ export default function MembershipHistoricalLateSettlement({
                       value={fields.method}
                       onChange={(e) => change('method', e.target.value)}
                     >
-                      <option value="cash">Cash</option>
-                      <option value="eftpos">EFTPOS</option>
+                      <PaymentMethodOptions />
                     </select>
                   </label>
                   {[

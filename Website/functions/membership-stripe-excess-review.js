@@ -125,7 +125,7 @@ async function context(db, tx, actor, applicationId, mode, now) {
       a.membershipId !== app.membershipId ||
       a.personId !== app.applicantPersonId ||
       !/^[a-f0-9]{64}$/.test(a.referenceId || '') ||
-      !['cash', 'eftpos'].includes(a.method) ||
+      !require('./membership-payment-methods').manual(a.method) ||
       !Number.isSafeInteger(a.amountCents) ||
       a.amountCents <= 0
     )

@@ -1,5 +1,6 @@
 import React, { useEffect, useRef, useState } from 'react';
 import { communityAuth, portalApi } from './community-auth.js';
+import { METHODS } from './MembershipPaymentMethods.jsx';
 export default function MembershipOwnHistory({
   uid,
   enabled = import.meta.env?.VITE_MWA_OWN_HISTORY_ENABLED === 'true',
@@ -97,13 +98,7 @@ export default function MembershipOwnHistory({
                       <td>{row.id}</td>
                       <td>{money(row.amountCents)}</td>
                       <td>
-                        {row.method === 'eftpos'
-                          ? 'EFTPOS'
-                          : row.method === 'stripe'
-                            ? 'Stripe'
-                            : row.method === 'cash'
-                              ? 'Cash'
-                              : 'Recorded'}
+                        {row.method === 'stripe' ? 'Stripe' : METHODS[row.method] || 'Recorded'}
                       </td>
                       <td>
                         {row.receivedDate ||

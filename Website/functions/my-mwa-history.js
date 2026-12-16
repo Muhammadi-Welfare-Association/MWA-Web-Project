@@ -65,10 +65,11 @@ async function list(
         : null;
       let status = 'requires-review',
         receivedDate = null,
-        method = ['cash', 'eftpos', 'stripe'].includes(a.method) ? a.method : 'recorded',
+        known = a.method === 'stripe' || require('./membership-payment-methods').manual(a.method),
+        method = known ? a.method : 'recorded',
         mode = a.method === 'stripe' && ['test', 'live'].includes(a.mode) ? a.mode : null;
       if (
-        ['cash', 'eftpos', 'stripe'].includes(a.method) &&
+        known &&
         (a.method !== 'stripe' || mode) &&
         member?.personId === c.personId &&
         a.currency === 'AUD' &&

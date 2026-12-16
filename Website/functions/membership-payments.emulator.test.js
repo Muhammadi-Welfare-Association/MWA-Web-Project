@@ -203,11 +203,18 @@ test(
         P.verifyManual(db, actor, input('manual-one'), { enabled: false, now }),
         { status: 503 }
       );
+      for (const method of ['cheque', 'stripe', 'toString', undefined]) {
+        const refused = input('manual-one');
+        refused.receipts[0].method = method;
+        await assert.rejects(P.verifyManual(db, actor, refused, { enabled: true, now }), {
+          status: 400
+        });
+      }
       const split = input('manual-one');
       split.receipts[0].sourceTotal = '40.00';
       split.receipts[0].allocation = '40.00';
       split.receipts.push({
-        method: 'eftpos',
+        method: 'bank-transfer',
         reference: 'terminal-0001',
         receivedDate: date,
         sourceTotal: '130.00',
@@ -274,7 +281,7 @@ test(
           actor,
           {
             ...returnValue,
-            referenceId: Evidence.hash(['manual', 'eftpos', 'TERMINAL-0001']),
+            referenceId: Evidence.hash(['manual', 'bank-transfer', 'TERMINAL-0001']),
             returnReference: ' RETURN-FAMILY ',
             amount: '30.00'
           },

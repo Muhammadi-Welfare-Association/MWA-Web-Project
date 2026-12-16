@@ -19,12 +19,12 @@ const id = (method, reference) =>
   E.hash(['manual', method, reference.normalize('NFKC').toUpperCase().replace(/\s+/g, ' ')]);
 function input(v, { now = Date.now() } = {}) {
   if (
-    !['cash', 'eftpos'].includes(v?.method) ||
-    !['cash', 'eftpos'].includes(v?.primaryMethod) ||
+    !require('./membership-payment-methods').manual(v?.method) ||
+    !require('./membership-payment-methods').manual(v?.primaryMethod) ||
     !Dates.validDate(v.receivedDate) ||
     v.receivedDate > Fees.sydneyDate(now)
   )
-    M.fail(400, 'Choose actual cash/EFTPOS methods and a valid receipt date.');
+    M.fail(400, 'Choose the actual payment methods and a valid receipt date.');
   const reference = text(v.reference, 'the separately received duplicate receipt reference', 160),
     primaryReference = text(v.primaryReference, 'the original paid receipt reference', 160),
     totalCents = Fees.amount(v.sourceTotal),

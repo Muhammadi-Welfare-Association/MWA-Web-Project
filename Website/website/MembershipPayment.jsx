@@ -79,7 +79,7 @@ export default function MembershipPayment({
       )}
       {methods?.manual && (
         <p>
-          Alternatively, arrange cash or EFTPOS payment with MWA.{' '}
+          Alternatively, arrange payment by bank transfer, cash or EFTPOS with MWA.{' '}
           {renewal
             ? 'The President, Secretary or Treasurer must verify the receipt. The renewed period starts from its recorded 1 July date.'
             : 'The President, Secretary or Treasurer must verify the receipt and activate your membership.'}
