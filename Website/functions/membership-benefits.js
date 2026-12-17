@@ -327,4 +327,4 @@ async function own(db, record, { who, now = Date.now(), enabled = flag() } = {})
     }));
   });
 }
-module.exports = { clean, list, save, own, eligible, principal };
+module.exports = { clean, list, save, own, eligible, principal, sealed };

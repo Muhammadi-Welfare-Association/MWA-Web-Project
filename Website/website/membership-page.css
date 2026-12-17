@@ -1,0 +1,9 @@
+.membership-page-benefits{margin-top:48px}
+.membership-page-benefits h2{font-size:32px;line-height:1.2;margin:0 0 22px}
+.membership-page-benefit-list{list-style:none;margin:0;padding:0;display:grid;grid-template-columns:repeat(auto-fill,minmax(260px,1fr));gap:16px}
+.membership-page-benefit-list li{border:1px solid var(--line);border-radius:16px;background:var(--surface);padding:22px;min-width:0}
+.membership-page-benefit-list h3{font-size:19px;line-height:1.3;margin:0 0 10px;overflow-wrap:anywhere}
+.membership-page-benefit-list p{margin:0;white-space:pre-line;line-height:1.7;overflow-wrap:anywhere}
+.membership-page-rules{margin:0 0 18px;padding-left:22px;line-height:1.85}
+.membership-page-fees p{margin:0 0 6px}
+@media(max-width:700px){.membership-page-benefits{margin-top:32px}.membership-page-benefits h2{font-size:28px}}

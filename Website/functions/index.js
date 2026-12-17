@@ -290,6 +290,8 @@ exports.websiteCmsApi = onRequest(
         return require('./notification-settings').handle(req, res, { db, getAuth, origins });
       if (/^\/api\/my-mwa(?:\/|$)/.test(req.path))
         return require('./my-mwa-api').handle(req, res, { db, getAuth, origins });
+      if (req.path.replace(/\/$/, '') === '/api/membership-info')
+        return require('./membership-public').serve(db, req, res);
       if (/^\/api\/membership(?:\/|$)/.test(req.path))
         return require('./membership-api').handle(req, res, { db, getAuth, origins });
       if (/^\/api\/form-insights(?:\/|$)/.test(req.path))
