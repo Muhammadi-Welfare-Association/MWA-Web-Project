@@ -1,6 +1,39 @@
 > **MANDATORY MAINTENANCE INSTRUCTION — CODEX AND CODE**
 > Read this handover before changing the MWA project. After every code, configuration, database-rule, deployment, integration or documentation change, update this same file before handing work back to the user. Record what changed, why, affected files, checks and results, deployment/Git status, outstanding work and the next action. Update it even when work is incomplete or blocked, so another assistant can resume without this chat. Never mark planned work as implemented or an attempted deployment as successful. Keep credentials, donor/customer records and private email contents out of this file. Commit the handover with the associated changes when committing is authorised. Both assistants must preserve these instructions and maintain a single authoritative handover rather than separate competing copies.
 
+## MWA Tutoring page and Form Builder enrolment template (Issue #249, branch `feature/249-mwa-tutoring-page`) — 17 December 2026 (Claude Code cloud session)
+
+**State: implemented and locally verified on the feature branch. A PR was opened for review. Not merged and not deployed.** This work is independent of the Membership deployment runbook below.
+
+- **New public page `/tutoring/`** (`Website/website/tutoring-page.js`, `tutoring-page.css`, imported from `firebase-bridge.jsx`). It reuses the service-page layout and styles: a round top-left back button to `/#school`, a Home / Learning breadcrumb, a hero with When/Where/Who facts, Primary and High School subject cards, enrolment steps, a contact aside and Explore links. All content is set with `textContent`.
+  - The route is registered in `index.html`'s `mwa-route-bootstrap` names, and the critical CSS hides `#main` for it.
+- **CMS:** 18 new fields in group `Learning · MWA Tutoring page` (`tutoring_page_*` plus optional `tutoring_enquiry_form`), added to `shared/` and `functions/content-model.json`, `shared/published-content.json` and the inline `CMS_MODEL` in `index.html`.
+  - Defaults live in `shared/tutoring-page.json`.
+  - All keys start with `tutoring_`, so `validateContent` and `normaliseConfig` fill defaults for the already-published document. No live content migration is needed.
+  - The content is placeholder "standard" text: Sundays at the MWA centre, NSW Primary and High School subjects. The owner will supply final details.
+- **Home panel:** the MWA Tutoring title links to `/tutoring/`, and the panel has *Explore tutoring* and *Enquire about tutoring* buttons.
+- **Enquiry links:** every `a[data-tutoring-enquire]` is set by `tutoringEnquiryHref()` (`tutoring-links.mjs`). Only a Form Builder UUID is taken from the CMS value, giving `/registrations/?form=<id>&from=tutoring`. A blank or invalid value falls back to `/?topic=Tutoring#contact`.
+  - `contact-form.js` now preselects a listed `?topic=`, and the contact topic select gained `Tutoring`, which the backend already allowed.
+- **Registrations:** `from=tutoring` makes the form's back and cancel actions return to `/tutoring/` (allowlisted in `registrationReturn`).
+- **Form Builder:** new template **MWA Tutoring enrolment** (`functions/registration-model.mjs`) mirroring the owner's Google Form *MWA Tutoring - Enrolment Form*. It has 10 required questions:
+  - Grade is Year 2–9.
+  - Subject is Math / English / Both.
+  - Fixed: `templateFields()` previously wiped template choice options and descriptions.
+  - New `applyTemplate()` fills a blank title, introduction or default purpose; `FormBuilder.jsx` remounts the introduction editor when it changes.
+  - The Google Form's closing "see you in Term 4" message is not reproduced, because Form Builder shows its own thank-you and reference number.
+- **MWA Khadim catalogue:** the `tutoring` destination now opens `/tutoring/`.
+- **Tests:** `website/tutoring-page.test.mjs` and the template tests in `functions/registration-model.test.mjs`. Results:
+  - `npm --prefix Website test`: 170 pass, 2 skipped.
+  - `npm --prefix Website/functions test`: 416 pass, 99 skipped (emulator).
+  - Prettier check is clean, and ESLint reports 0 errors.
+  - Test-env production build passed.
+  - Playwright review of the built site: desktop, dark and mobile `/tutoring/`, home panel, the contact topic preselect, and both back buttons.
+- **Next actions (after review, merge and an approved deploy of hosting plus `functions:mwa-website`):**
+  1. An admin opens Form Builder, starts a new form, chooses **MWA Tutoring enrolment**, sets a far-future expiry and publishes it.
+  2. Paste its link into CMS **Learning · MWA Tutoring page › Enquiry form**, then publish.
+  3. Replace the placeholder tutoring text when the owner provides final details.
+  - Open Form Builder forms also appear in the public registrations list.
+
 ## Branch deployment runbook, Stage 0: blocker found and main reconciled (Issue #123 / PR #127) — 14 December 2026 (Claude Code on `SZ-Surface-Pro`)
 
 **Current state for the next session. Nothing has been deployed from the Membership branch.** Run from `C:\Users\sajja\MWA-membership-deploy`. Target is `project-7a4fb531-414f-4ade-88e`, matching the approval.

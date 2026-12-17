@@ -170,8 +170,8 @@
   {
     "id": "tutoring",
     "title": "MWA Tutoring",
-    "href": "/#tutoring",
-    "description": "Open the MWA Tutoring panel directly for tutoring information and enquiries. Separate from Saturday School.",
+    "href": "/tutoring/",
+    "description": "Open the MWA Tutoring page for Sunday tutoring information and the enrolment enquiry. Separate from Saturday School.",
     "public": true
   },
   {

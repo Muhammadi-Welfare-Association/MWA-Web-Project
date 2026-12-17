@@ -28,12 +28,83 @@ export const FORM_TEMPLATES = [
       { id: 'feedback', type: 'textarea', label: 'Your feedback', required: true },
       { id: 'email', type: 'email', label: 'Email (if you would like a reply)', required: false }
     ]
+  },
+  {
+    // Mirrors the original "MWA Tutoring - Enrolment Form" Google Form (Issue #249).
+    name: 'MWA Tutoring enrolment',
+    details: {
+      title: 'MWA Tutoring - Enrolment Form',
+      description:
+        'This is the official enrolment form for MWA Tutoring. Please fill one form per child.',
+      purpose:
+        'All information is collected and shared only with necessary personnel, to arrange MWA Tutoring for your child.'
+    },
+    fields: [
+      { id: 'parent_name', type: 'text', label: 'Parent Full Name', required: true },
+      { id: 'parent_mobile', type: 'phone', label: 'Parent Mobile Number', required: true },
+      { id: 'parent_email', type: 'email', label: 'Parent Email Address', required: true },
+      { id: 'student_name', type: 'text', label: "Student's Full Name", required: true },
+      { id: 'student_email', type: 'email', label: 'Student Email Address', required: true },
+      {
+        id: 'student_age',
+        type: 'number',
+        label: 'What is the age of the student?',
+        required: true
+      },
+      {
+        id: 'student_grade',
+        type: 'radio',
+        label: 'What grade is the student in?',
+        required: true,
+        options: ['Year 2', 'Year 3', 'Year 4', 'Year 5', 'Year 6', 'Year 7', 'Year 8', 'Year 9']
+      },
+      {
+        id: 'student_school',
+        type: 'text',
+        label: 'What school does the student attend?',
+        required: true
+      },
+      {
+        id: 'tutoring_subject',
+        type: 'radio',
+        label: 'What subject does the student need tutoring for?',
+        required: true,
+        options: ['Math', 'English', 'Both']
+      },
+      {
+        id: 'learning_needs',
+        type: 'textarea',
+        label:
+          'Please provide information on the current level and barriers for the student, as well as the desired outcomes from tutoring',
+        required: true
+      }
+    ]
   }
 ];
 export function templateFields(template) {
   return (template.fields || standard.filter((field) => template.ids.includes(field.id))).map(
-    (field) => ({ ...field, description: '', options: [], terms: '' })
+    (field) => ({
+      ...field,
+      description: field.description || '',
+      options: Array.isArray(field.options) ? [...field.options] : [],
+      terms: field.terms || ''
+    })
   );
+}
+// Applies a template's questions, and fills its title, introduction and purpose only where the
+// draft has none of its own yet.
+export function applyTemplate(draft, template, defaultPurpose = '') {
+  const next = { ...draft, fields: templateFields(template) };
+  const details = template.details;
+  if (!details) return next;
+  if (!String(draft.title || '').trim()) next.title = details.title;
+  if (!String(draft.description || '').trim()) {
+    next.description = details.description;
+    next.descriptionRuns = [{ text: details.description, bold: false }];
+  }
+  if (!String(draft.purpose || '').trim() || draft.purpose === defaultPurpose)
+    next.purpose = details.purpose;
+  return next;
 }
 export function makeField(type, id) {
   return {

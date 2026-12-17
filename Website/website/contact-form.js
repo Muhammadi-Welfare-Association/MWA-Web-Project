@@ -1,6 +1,15 @@
 import { appCheckHeaders } from './app-check-headers.js';
 const form = document.querySelector('#contact-form');
 if (form) {
+  // Links such as /?topic=Tutoring#contact preselect a listed enquiry topic.
+  const requestedTopic = new URLSearchParams(location.search).get('topic');
+  const topicSelect = form.querySelector('#topic');
+  if (
+    requestedTopic &&
+    topicSelect &&
+    [...topicSelect.options].some((o) => o.value === requestedTopic)
+  )
+    topicSelect.value = requestedTopic;
   let requestId = '',
     signature = '';
   form.onsubmit = async (event) => {
