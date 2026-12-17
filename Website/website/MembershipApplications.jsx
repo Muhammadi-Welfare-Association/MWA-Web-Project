@@ -291,6 +291,7 @@ export function RefereeReview({ app, referral: r, busy, request, onSave, canVeri
 const EMAILS = {
     received: 'Application received',
     referee: 'Referee could not be confirmed',
+    contact: 'Missed call about referees',
     approved: 'Approved and ready to pay',
     rejected: 'Not approved'
   },
@@ -306,12 +307,58 @@ const EMAILS = {
   },
   // These mean nothing is wrong, so the applicant does not need a call.
   NO_ACTION = ['application-moved-on', 'switched-off'];
+const day = (at) =>
+  new Intl.DateTimeFormat('en-AU', { dateStyle: 'medium', timeZone: 'Australia/Sydney' }).format(
+    new Date(at)
+  );
+export function RefereesNeeded({ app, busy, canVerify, emailsOn, onSave }) {
+  const [asking, setAsking] = useState(false);
+  if (!app.refereesNeeded) return null;
+  const emailed = (app.emails || []).some(
+    (e) => e.kind === 'contact' && day(e.at) === day(Date.now())
+  );
+  return (
+    <section aria-label="Referees needed">
+      <p>
+        <strong>{app.refereesNeeded > 1 ? 'Needs 2 referees' : 'Needs 1 more referee'}</strong>
+        {app.submittedAt && ` · Applied ${day(app.submittedAt)}`}
+      </p>
+      {canVerify &&
+        (emailed ? (
+          <p>An email about a missed call was requested today.</p>
+        ) : !emailsOn ? (
+          <p>Emails are switched off, so please keep trying by phone.</p>
+        ) : asking ? (
+          <>
+            <p>
+              This emails {app.name || 'the applicant'} to say MWA tried to call, and asks them to
+              reply with a good time or come to the centre.
+            </p>
+            <div className="membership-actions">
+              <button
+                type="button"
+                disabled={busy}
+                onClick={() =>
+                  onSave('/application/contact-email', { applicationId: app.applicationId })
+                }
+              >
+                Send email
+              </button>
+              <button type="button" disabled={busy} onClick={() => setAsking(false)}>
+                Cancel
+              </button>
+            </div>
+          </>
+        ) : (
+          <button type="button" disabled={busy} onClick={() => setAsking(true)}>
+            No answer? Send an email
+          </button>
+        ))}
+    </section>
+  );
+}
 export function ApplicantEmails({ emails }) {
   if (!emails?.length) return null;
-  const day = (at) =>
-    new Intl.DateTimeFormat('en-AU', { dateStyle: 'medium', timeZone: 'Australia/Sydney' }).format(
-      new Date(at)
-    );
   return (
     <section>
       <h4>Emails to the applicant</h4>
@@ -416,6 +463,8 @@ export default function MembershipApplications({ request, session }) {
     [error, setError] = useState(''),
     [busy, setBusy] = useState(false),
     [reload, setReload] = useState(0),
+    [show, setShow] = useState(''),
+    [emailsOn, setEmailsOn] = useState(false),
     [secretaryAllowed, setSecretaryAllowed] = useState(false);
   const active = useRef(true),
     epoch = useRef(0),
@@ -428,10 +477,11 @@ export default function MembershipApplications({ request, session }) {
     setItems([]);
     setSecretaryAllowed(false);
     setError('');
-    request('/applications')
+    request('/applications' + (show ? '?show=' + show : ''))
       .then((data) => {
         if (active.current && stamp === epoch.current) {
           setItems(data.items);
+          setEmailsOn(data.emailsOn === true);
           setSecretaryAllowed(data.secretaryActionsAllowed === true);
           setNext(data.next);
         }
@@ -446,7 +496,7 @@ export default function MembershipApplications({ request, session }) {
       active.current = false;
       epoch.current++;
     };
-  }, [session.user?.uid, canAdmin, reload]);
+  }, [session.user?.uid, canAdmin, reload, show]);
   async function save(path, body) {
     const stamp = epoch.current;
     setBusy(true);
@@ -491,12 +541,21 @@ export default function MembershipApplications({ request, session }) {
         Only the Secretary, President, Treasurer or Super Admin can record meetings, verify referees
         and record the Executive Committee decision. Officers also need Membership Admin access.
       </p>
+      <label>
+        Show
+        <select value={show} disabled={busy} onChange={(e) => setShow(e.target.value)}>
+          <option value="">All applications</option>
+          <option value="needs-referees">Needs referees, longest waiting first</option>
+        </select>
+      </label>
       <button type="button" disabled={busy} onClick={() => setReload((n) => n + 1)}>
         Refresh applications
       </button>
       {error && <p role="alert">{error}</p>}
       {busy && <p role="status">Working…</p>}
-      {!busy && !items.length && <p>No applications yet.</p>}
+      {!busy && !error && !items.length && (
+        <p>{show ? 'Nobody needs referees at the moment.' : 'No applications yet.'}</p>
+      )}
       {items.map((app) => (
         <article key={app.applicationId + ':' + app.revision} className="membership-application">
           <h3>{app.name}</h3>
@@ -505,9 +564,17 @@ export default function MembershipApplications({ request, session }) {
           </p>
           {canAdmin && (
             <p>
-              {app.email} {app.mobile}
+              {app.email}{' '}
+              {app.mobile && <a href={'tel:' + app.mobile.replace(/[^+\d]/g, '')}>{app.mobile}</a>}
             </p>
           )}
+          <RefereesNeeded
+            app={app}
+            busy={busy}
+            canVerify={canVerify}
+            emailsOn={emailsOn}
+            onSave={save}
+          />
           {canAdmin && <ApplicantForm form={app.applicationForm} privacy={app.privacy} />}
           <ApplicantEmails emails={app.emails} />
           <SecretaryMeeting app={app} busy={busy} onSave={save} canVerify={canVerify} />

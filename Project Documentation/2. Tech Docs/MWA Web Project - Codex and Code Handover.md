@@ -554,6 +554,15 @@
   - **Deployment:** none. Needs the Firestore rules, and the changed functions and Hosting together, because the server now refuses an application without the tick box.
   - **Before launch:** the Secretary should read the starting wording. It does not state how long forms are kept (D29 is still with the committee).
   - **Next:** review and merge, then the referee help queue (D20).
+- **17 Dec — "Needs referees" view and missed-call email built (Issue #248, branch `feature/248-needs-referees`, PR to `main`).**
+  - **Before this:** PR #246 (privacy notice) merged into `main` as `a5efb3b` with all five required checks passing; Issue #244 closed. Nothing was deployed.
+  - **Decided by the user (17 Dec), replacing D20:** no referee help queue, assigned officer, due dates or reminders. The Secretary reviews applications, sees who is missing referees and phones them; people then come to the centre. If someone cannot be reached by phone, an officer can send a ready-made email. The existing application emails stay as they are.
+  - **Built:** Applications page choice "Needs referees" (open applications only, longest waiting first), "Needs 2 referees / 1 more referee", date applied, phone number that can be tapped, and "No answer? Send an email". Server: `membership-review.js` list filter, `membership-applicant-emails.js` `requestContact`, `membership-meeting.js` `refereesNeeded`, new rule `membership.application-contact` in both notification catalogs. Details: `Website/MEMBERSHIP.md`, "Applicant emails".
+  - **Limits:** the email goes at most once a day per application, only when the Secretary, President, Treasurer or Super Admin presses the button, and only while `MWA_MEMBERSHIP_NOTIFICATIONS_ENABLED` is on (default off).
+  - **Tests:** project tests 21/166/100/416/208 passed, 0 failed; build, format and syntax passed; lint 0 errors, 150 warnings. Focused applicant-email and notification-settings server tests passed. The two full server suites had not finished locally at commit time (computer overloaded; no failures up to then); the PR checks run both in full. Page checked with made-up data at 375px and 1024px. Not tested on the hosted site.
+  - **Deployment:** none. Functions and Hosting only; no new rules or indexes.
+  - **Live check, read-only, 17 Dec:** the Expenses pages (up to #182) and its three functions are already live; Hosting was last released on 16 December 2026 at 01:15 UTC, not by this session. No Membership or My MWA functions are live. The user accepts Membership work going out with a shared deploy from `main` while the site is in testing, with its switches off. The Expenses developer is sending a fix by PR only; any deploy is to be agreed first.
+  - **Next:** review and merge, then live backups and failure alerts (D31, D32).
 
 ### Audit publication and main-history reconciliation — 14 December 2026
 

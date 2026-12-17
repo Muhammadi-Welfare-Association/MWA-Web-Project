@@ -1,6 +1,7 @@
 const test = require('node:test'),
   assert = require('node:assert/strict'),
-  { compose, outdated } = require('./membership-applicant-emails');
+  { compose, outdated } = require('./membership-applicant-emails'),
+  { refereesNeeded } = require('./membership-meeting');
 const fee = {
     currency: 'AUD',
     totalCents: 14000,
@@ -38,6 +39,32 @@ test('applicant emails use the approved wording and never reveal referees, notes
   assert.doesNotMatch(body('approved', {}, { online: false }), /my-mwa/);
   assert.match(body('rejected'), /has not approved it at this time/);
   assert.match(body('referee'), /arrange a short meeting in person/);
+});
+test('a missed-call email says how many referees are needed, and stops once none are', () => {
+  const ref = (verificationStatus, category = 'ordinary') => ({
+      referrerMembershipId: 'm',
+      referrerNameSnapshot: 'PRIVATE-REFEREE',
+      referrerCategorySnapshot: category,
+      verificationStatus
+    }),
+    open = (...referrals) => ({ state: 'pending_referral_verification', referrals });
+  for (const [needed, application] of [
+    [2, open()],
+    [2, open({ verificationStatus: 'assistance_requested' }, ref('not_verified'))],
+    [1, open(ref('verified'), ref('not_verified'))],
+    [1, open(ref('pending', 'honorary'), ref('pending', 'honorary'))],
+    [0, open(ref('pending'), ref('verified', 'honorary'))]
+  ]) {
+    assert.equal(refereesNeeded(application), needed);
+    assert.equal(outdated('contact', application, now), needed ? null : 'application-moved-on');
+    if (!needed) continue;
+    const { body } = compose('contact', application, { firstName: 'Zara' });
+    assert.match(body, needed > 1 ? /needs two referees/ : /needs one more referee/);
+    assert.match(body, /reply to this email/);
+    assert.match(body, /81–89 Clifton Avenue, Kemps Creek NSW 2178/);
+    assert.doesNotMatch(body, /PRIVATE/);
+  }
+  assert.equal(outdated('contact', { ...open(), state: 'rejected' }, now), 'application-moved-on');
 });
 test('names cannot add links or lines to an email', () => {
   const body = compose('rejected', app, { firstName: 'A\r\nhttps://bad.example' }).body;

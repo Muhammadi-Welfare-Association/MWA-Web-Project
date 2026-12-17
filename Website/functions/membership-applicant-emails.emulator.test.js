@@ -231,6 +231,47 @@ test(
       await run({ now: Date.now() + 9000000 });
       assert.equal(mail.length, 0);
 
+      // The Secretary's list: open applications short of referees, longest waiting first.
+      const waiting = async () =>
+        (await R.list(db, actor, '', 'needs-referees')).items.map((i) => [
+          i.applicationId,
+          i.refereesNeeded
+        ]);
+      assert.deepEqual(await waiting(), [
+        [d, 2],
+        [e, 1]
+      ]);
+      const contact = (applicationId, by = actor) =>
+          Emails.requestContact(db, by, { applicationId }),
+        helper = {
+          uid: 'helper',
+          token: { ...actor.token, uid: 'helper', email: 'h@example.invalid' }
+        };
+      await db.doc('users/helper').set({ role: 'admin', email: helper.token.email });
+      await db
+        .doc('adminAllowlist/' + helper.token.email)
+        .set({ uid: 'helper', modules: ['membership-admin'] });
+      await assert.rejects(contact(d, helper), { status: 403 });
+      await assert.rejects(contact('missing'), { status: 409 });
+      for (const done of [a, c, f]) await assert.rejects(contact(done), { status: 409 });
+      delete process.env[FLAG];
+      await assert.rejects(contact(d), { status: 409, message: /switched off/ });
+      process.env[FLAG] = 'true';
+      // A double click makes one email.
+      const clicks = await Promise.allSettled([contact(d), contact(d)]);
+      assert.deepEqual(clicks.map((r) => r.status).sort(), ['fulfilled', 'rejected']);
+      await run();
+      assert.equal(mail.length, 1);
+      assert.equal(mail[0].to, 'dawud@example.invalid');
+      assert.match(mail[0].body, /needs two referees/);
+      assert.deepEqual(await state(d, 'contact'), [['sent', null]]);
+      // A referee found before the email leaves stops it.
+      await contact(e);
+      await decide(e, 'reject');
+      await run();
+      assert.deepEqual(await state(e, 'contact'), [['not-sent', 'application-moved-on']]);
+      assert.deepEqual(await waiting(), [[d, 2]]);
+
       // Through the real sender: a returned email is matched to its application.
       const g = await apply('ghazi'),
         realFetch = global.fetch;
