@@ -18,6 +18,8 @@
 .membership-table{position:relative;max-width:100%;overflow:auto;margin-block:1em}
 .membership-table table{width:100%;min-width:44em;border-collapse:collapse;color:var(--ink);background:var(--surface)}
 .membership-table th{white-space:nowrap}
+/* Reports (#265): many short columns; keep each value on one line and let the table scroll. */
+.membership-report :is(th,td){white-space:nowrap;overflow-wrap:normal}
 .membership-table caption{text-align:start;color:var(--muted);padding-block:.75em}
 .membership-table :is(th,td){text-align:start;vertical-align:top;padding:.75em;border-bottom:1px solid var(--line);overflow-wrap:anywhere}
 .membership-admin [role="alert"]{border-inline-start:3px solid var(--primary);padding:1em;background:var(--soft)}

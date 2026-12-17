@@ -168,6 +168,20 @@ Opening a member in the register (`membership-register.js` `detail`, sections fr
 
 Register search covers the whole register. Officers with membership-community access can also find someone by exact email or mobile (normalised); results never include contact details. Filters add a joining year; sort is by name (default), membership number, joined newest or oldest first, or standing.
 
+## Reports (decided 17 December 2026, #265, B2)
+
+The Reports tab (`MembershipReportLists.jsx`; `POST /reports/view`, `POST /reports/download`; `membership-report-lists.js`, `membership-reports-model.js`, `membership-report-files.js`) has five reports. Test receipts and synthetic members are always left out.
+
+- **Renewal arrears** (as of today): Ordinary members, Active or Suspended, with a due annual fee or late fee still owed. Honorary, ceased and lapsed members are not included. Shows fee and late fee owed, days overdue, due since, last fee call, last reminder emailed, and "Amounts need checking" where a bill's figures are not reliable (no amounts are guessed). Longest overdue first; Active, Suspended or both.
+- **Application progress:** every open application, plus finished ones (approved, not approved, withdrawn) closed within the dates; counts by stage and days waiting. "Approved, awaiting joining fee" counts as open.
+- **New members:** joining date within the dates, with a count per month.
+- **Receipt register:** issued receipts paid within the dates; cancelled ones are listed but kept out of the totals.
+- **EC summary:** one membership year (1 July to 30 June), defaulting to the last completed year; the current year is marked "year not finished" and counts to today. Members at the start and end (suspended members count; ended members count again only after a return), joined, returned, suspended, ended, fees collected, receipts issued, applications received, approved, not approved and withdrawn.
+- **Dates:** start on the current membership year; any From and To up to 5 years apart.
+- **Access:** viewing needs Membership Admin. The receipt register and every amount need Membership Finance (with an office); email and mobile in arrears need Membership Community. Columns the officer may not see are removed on the server. Access is checked again after reading.
+- **Downloads:** Excel and CSV for all, PDF also for the EC summary and the receipt register. Needs Membership Export, a reason of up to 300 characters and a tick, and the exports switch `MWA_MEMBERSHIP_EXPORT_ENABLED`. Made in memory, never stored; CSV text that starts like a formula is prefixed with an apostrophe. Every view (`membership.report_viewed`) and download (`membership.report_downloaded`, with reason and format) is logged.
+- **Limits:** up to 5,000 records per collection read; beyond that the report refuses rather than showing part of it. Not included: bank reconciliation, donation totals and charts.
+
 ## Applicant emails (#236)
 
 `membership-applicant-emails.js` sends five plain service emails to the applicant's verified email, from info@muhammadiwelfare.org.au. The wording of the four status emails was approved on 17 December 2026; keep `compose()` and the approved text in step.
