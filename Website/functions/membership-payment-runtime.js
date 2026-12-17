@@ -108,13 +108,14 @@ exports.membershipPaymentWorker = onSchedule(
     concurrency: 1,
     secrets: [key]
   },
-  async () => {
-    if (process.env.MWA_MEMBERSHIP_STRIPE_ENABLED !== 'true') return { disabled: true };
-    const options = configuration();
-    if (require('./membership-guest-payments').flag())
-      await require('./membership-guest-payments')
-        .cleanup(getFirestore())
-        .catch(() => {});
-    return require('./membership-payment-events').run(getFirestore(), client(options), options);
-  }
+  () =>
+    require('./membership-alerts').track(getFirestore(), 'card-payments', async () => {
+      if (process.env.MWA_MEMBERSHIP_STRIPE_ENABLED !== 'true') return { disabled: true };
+      const options = configuration();
+      if (require('./membership-guest-payments').flag())
+        await require('./membership-guest-payments')
+          .cleanup(getFirestore())
+          .catch(() => {});
+      return require('./membership-payment-events').run(getFirestore(), client(options), options);
+    })
 );
