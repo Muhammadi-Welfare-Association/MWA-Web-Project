@@ -37,6 +37,12 @@ const {
   previewTransferStatementQueue,
   generateTransferStatementPdf
 } = require('./expensesTransferStatements');
+const {
+  listPaymentsWorkspace,
+  recordManualPayment,
+  markPaymentPaid,
+  reversePayment
+} = require('./expensesPayments');
 
 const ALLOWED_AUDIT_ENTITY_TYPES = new Set([
   'all',
@@ -515,6 +521,112 @@ async function handle(req, res, { db, getAuth, origins, payeeKey = null, env = p
       res.set('X-Payable-Count', String(generated.totals.payableClaimCount));
       res.set('X-Excluded-Count', String(generated.totals.excludedClaimCount));
       return res.status(200).send(generated.pdfBuffer);
+    }
+
+    if (subPath === '/payments') {
+      if (req.method === 'GET') {
+        const portfolioId =
+          typeof req.query?.portfolioId === 'string' ? req.query.portfolioId.trim() : null;
+        const settlementMode =
+          typeof req.query?.settlementMode === 'string' ? req.query.settlementMode.trim() : null;
+        const paymentStatus =
+          typeof req.query?.paymentStatus === 'string' ? req.query.paymentStatus.trim() : null;
+        const limit = Number.parseInt(String(req.query?.limit ?? '100'), 10);
+        const workspace = await listPaymentsWorkspace(db, principal, {
+          portfolioId: portfolioId || null,
+          settlementMode: settlementMode || null,
+          paymentStatus: paymentStatus || null,
+          limit: Number.isFinite(limit) ? limit : 100,
+          env
+        });
+        return res.json({
+          ...workspace,
+          environment
+        });
+      }
+
+      if (req.method === 'POST') {
+        if (!origin || !origins.has(origin)) {
+          return res.status(403).json({ error: 'Request origin is not allowed.' });
+        }
+        if (!req.is('application/json')) {
+          return res.status(415).json({ error: 'Use a JSON request body.' });
+        }
+        const body = req.body && typeof req.body === 'object' ? req.body : {};
+        const result = await recordManualPayment(db, {
+          actor: principal,
+          mode: body.mode || 'paid',
+          paymentDate: body.paymentDate,
+          paymentReference: body.paymentReference,
+          totalAmountCents: body.totalAmountCents ?? null,
+          totalAmount: body.totalAmount ?? null,
+          allocations: Array.isArray(body.allocations) ? body.allocations : [],
+          note: body.note || '',
+          idempotencyKey: body.idempotencyKey || null,
+          env
+        });
+        return res.json({
+          ok: true,
+          ...result,
+          environment
+        });
+      }
+
+      return res.status(405).json({ error: 'Method not allowed.' });
+    }
+
+    const paymentActionMatch = /^\/payments\/([a-zA-Z0-9._:-]+)\/(mark-paid|reverse)$/.exec(
+      subPath
+    );
+    if (paymentActionMatch) {
+      if (req.method !== 'POST') return res.status(405).json({ error: 'Method not allowed.' });
+      if (!origin || !origins.has(origin)) {
+        return res.status(403).json({ error: 'Request origin is not allowed.' });
+      }
+      if (!req.is('application/json')) {
+        return res.status(415).json({ error: 'Use a JSON request body.' });
+      }
+      const [, paymentId, action] = paymentActionMatch;
+      const body = req.body && typeof req.body === 'object' ? req.body : {};
+      const expectedVersion =
+        body.expectedVersion === null || body.expectedVersion === undefined
+          ? null
+          : Number(body.expectedVersion);
+      if (expectedVersion !== null && (!Number.isInteger(expectedVersion) || expectedVersion < 1)) {
+        return res
+          .status(400)
+          .json({ error: 'expectedVersion must be a positive integer or null.' });
+      }
+
+      if (action === 'mark-paid') {
+        const result = await markPaymentPaid(db, {
+          actor: principal,
+          paymentId,
+          expectedVersion,
+          note: body.note || '',
+          idempotencyKey: body.idempotencyKey || null,
+          env
+        });
+        return res.json({
+          ok: true,
+          ...result,
+          environment
+        });
+      }
+
+      const result = await reversePayment(db, {
+        actor: principal,
+        paymentId,
+        reversalReason: body.reversalReason,
+        expectedVersion,
+        idempotencyKey: body.idempotencyKey || null,
+        env
+      });
+      return res.json({
+        ok: true,
+        ...result,
+        environment
+      });
     }
 
     if (subPath === '/access') {

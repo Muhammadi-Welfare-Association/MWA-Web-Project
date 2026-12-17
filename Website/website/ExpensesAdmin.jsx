@@ -171,7 +171,7 @@ export default function ExpensesAdmin() {
             remains <code>live: false</code> until Brief §10 sign-off.
           </div>
         </div>
-        <span className="expenses-badge is-uat">UAT Preview · VS-9</span>
+        <span className="expenses-badge is-uat">UAT Preview · VS-10</span>
       </div>
 
       <div className="expenses-header">
@@ -315,6 +315,7 @@ export default function ExpensesAdmin() {
                   ? () => selectTab('pending-approvals')
                   : null
               }
+              onPaymentsChanged={() => setClaimsRefresh((n) => n + 1)}
             />
           ) : currentTab?.id === 'settings' ? (
             <>

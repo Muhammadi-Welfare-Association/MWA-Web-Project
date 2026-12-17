@@ -113,7 +113,7 @@ export const WORKSPACE_TABS = Object.freeze([
   {
     id: 'payments',
     label: 'Payments',
-    liveInSlice: 'VS-9',
+    liveInSlice: 'VS-10',
     live: true,
     summary:
       'Restricted vector Bank Transfer Statement PDFs, payee verification gates, manual payment initiation, and multi-claim allocations.',
@@ -202,6 +202,26 @@ export function canGenerateUnmaskedTransferStatement(principal) {
     roles.some((r) => OFFICE_BEARER_ROLES.includes(r)) &&
     caps.includes('transfer_statements.generate_unmasked')
   );
+}
+
+export function canInitiatePayments(principal) {
+  if (!principal) return false;
+  const roles = Array.isArray(principal.roles) ? principal.roles : [];
+  const caps = Array.isArray(principal.capabilities) ? principal.capabilities : [];
+  return roles.includes('treasurer') && caps.includes('payments.initiate');
+}
+
+export function todaySydneyIsoDate(now = new Date()) {
+  try {
+    return new Intl.DateTimeFormat('en-CA', {
+      timeZone: 'Australia/Sydney',
+      year: 'numeric',
+      month: '2-digit',
+      day: '2-digit'
+    }).format(now);
+  } catch {
+    return now.toISOString().slice(0, 10);
+  }
 }
 
 export function filterVisibleTabs(principal) {
@@ -517,7 +537,10 @@ export const ACTIVITY_ACTION_LABELS = Object.freeze({
   'claim.promoted_to_payable': 'Promoted to Payable (Gate satisfied)',
   'claim.payable_gated': 'Returned to Awaiting Payability Gate',
   'claim.payee_status_synced': 'Payee verification synced',
+  'claim.payment_initiated': 'Payment initiated',
+  'claim.partially_paid': 'Partial payment recorded',
   'claim.paid': 'Claim paid',
+  'claim.payment_reversed': 'Payment reversed',
   'claim.no_receipt_certificate_generated': 'Certificate of Expense PDF generated',
   'claim.constitutional_evidence_uploaded': 'Constitutional evidence document attached',
   'attachment.uploaded': 'Receipt / document uploaded',
@@ -530,8 +553,31 @@ export const ACTIVITY_ACTION_LABELS = Object.freeze({
   'payee.rejected': 'Payee bank details rejected',
   'access.updated': 'Expenses role updated',
   'approvalPolicy.updated': 'Approval policy updated',
-  'transferStatement.generated': 'Restricted Bank Transfer Statement PDF generated'
+  'transferStatement.generated': 'Restricted Bank Transfer Statement PDF generated',
+  'payment.initiated': 'Manual payment initiated',
+  'payment.allocated': 'Manual payment recorded (paid)',
+  'payment.marked_paid': 'Payment marked as disbursed',
+  'payment.reversed': 'Manual payment reversed'
 });
+
+export const PAYMENT_STATUS_META = Object.freeze({
+  initiated: { label: 'Payment Initiated', shortLabel: 'Initiated', tone: 'uat' },
+  allocated: { label: 'Paid / Disbursed', shortLabel: 'Paid', tone: 'active' },
+  reconciled: { label: 'Bank Reconciled', shortLabel: 'Reconciled', tone: 'active' },
+  reversed: { label: 'Reversed', shortLabel: 'Reversed', tone: 'suspended' },
+  voided: { label: 'Voided', shortLabel: 'Voided', tone: 'inactive' }
+});
+
+export const PAYMENT_SUBVIEWS = Object.freeze([
+  {
+    id: 'ready_to_pay',
+    label: 'Ready to Pay & Statements'
+  },
+  {
+    id: 'payment_history',
+    label: 'Payment History & Audit'
+  }
+]);
 
 export function formatActivityActionLabel(action) {
   if (!action) return 'Activity';

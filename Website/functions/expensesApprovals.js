@@ -1531,6 +1531,7 @@ module.exports = {
   MAX_BULK_ITEMS,
   serializeApprovalSummary,
   serializeApprovalAction,
+  hasDistinctInitialApproverForActor,
   computeActorClaimPermissions,
   listApprovalQueue,
   reviewClaim,

@@ -181,6 +181,21 @@ export default function ExpensesOverview({ api, principal, portfolios = [], onNa
                     <strong>{summary.payableCount}</strong>
                   </div>
                 )}
+                {(summary.paymentInitiatedCount ?? 0) > 0 && (
+                  <div className="expenses-stat">
+                    <span>Payment initiated</span>
+                    <strong>{summary.paymentInitiatedCount}</strong>
+                  </div>
+                )}
+                {(summary.paidCount ?? 0) > 0 && (
+                  <div className="expenses-stat">
+                    <span>Paid / disbursed</span>
+                    <strong>{summary.paidCount}</strong>
+                    <span style={{ marginTop: '4px', marginBottom: 0 }}>
+                      {formatAudCents(summary.totalPaidCents ?? 0)}
+                    </span>
+                  </div>
+                )}
                 <div className="expenses-stat">
                   <span>Total active claimed</span>
                   <strong>{formatAudCents(summary.totalClaimedCents)}</strong>

@@ -9,17 +9,22 @@ import React from 'react';
 import { renderToStaticMarkup } from 'react-dom/server';
 import {
   DEFAULT_DECLARATION_TEMPLATES,
+  PAYMENT_STATUS_META,
+  PAYMENT_SUBVIEWS,
   WORKSPACE_TABS,
   canGenerateUnmaskedTransferStatement,
+  canInitiatePayments,
   computeGst10Cents,
   filterVisibleTabs,
+  formatActivityActionLabel,
   formatAudCents,
   formatFileBytes,
   inferClientMimeType,
   isCertificateStale,
   parseAudDollarsToCents,
   resolveDefaultTab,
-  summarizeAuditChange
+  summarizeAuditChange,
+  todaySydneyIsoDate
 } from './expenses-model.mjs';
 import { adminReturnTarget } from './admin-entry-route.mjs';
 
@@ -186,7 +191,7 @@ test('ExpensesAdmin renders UAT banner when authorised and access alert when not
   };
   const okHtml = renderToStaticMarkup(React.createElement(ExpensesAdmin));
   assert.match(okHtml, /MWA · UAT TEST ENVIRONMENT/);
-  assert.match(okHtml, /UAT Preview · VS-9/);
+  assert.match(okHtml, /UAT Preview · VS-10/);
   assert.match(okHtml, /Expenses Administration/);
 });
 
@@ -576,7 +581,7 @@ test('VS-8 ExpensesPendingApprovals SSR renders Office Bearer, Portfolio Manager
   assert.match(expensesCss, /\.expenses-bulk-bar/);
 });
 
-test('VS-9 ExpensesPayments, ExpensesTransferStatementModal, ephemeral PDF viewer, and RBAC tab/statement guards render cleanly in SSR', () => {
+test('VS-9 & VS-10 ExpensesPayments, ExpensesTransferStatementModal, ephemeral PDF viewer, and RBAC payment/statement guards render cleanly in SSR', () => {
   const noopApi = async () => ({
     totals: {
       evaluatedClaimCount: 0,
@@ -588,7 +593,10 @@ test('VS-9 ExpensesPayments, ExpensesTransferStatementModal, ephemeral PDF viewe
     },
     payeeGroups: [],
     payableItems: [],
+    acquittalItems: [],
+    gatedExcludedItems: [],
     excludedItems: [],
+    payments: [],
     items: []
   });
 
@@ -600,6 +608,16 @@ test('VS-9 ExpensesPayments, ExpensesTransferStatementModal, ephemeral PDF viewe
       'claims.approve',
       'transfer_statements.generate_unmasked',
       'payments.initiate',
+      'audit.read'
+    ]
+  };
+  const prPrincipal = {
+    email: 'president@mwa.test',
+    roles: ['president'],
+    capabilities: [
+      'claims.read_all',
+      'claims.approve',
+      'transfer_statements.generate_unmasked',
       'audit.read'
     ]
   };
@@ -615,13 +633,26 @@ test('VS-9 ExpensesPayments, ExpensesTransferStatementModal, ephemeral PDF viewe
   };
 
   assert.equal(canGenerateUnmaskedTransferStatement(trPrincipal), true);
+  assert.equal(canGenerateUnmaskedTransferStatement(prPrincipal), true);
   assert.equal(canGenerateUnmaskedTransferStatement(audPrincipal), false);
   assert.equal(canGenerateUnmaskedTransferStatement(superOnlyPrincipal), false);
+
+  assert.equal(canInitiatePayments(trPrincipal), true);
+  assert.equal(canInitiatePayments(prPrincipal), false);
+  assert.equal(canInitiatePayments(audPrincipal), false);
+  assert.equal(canInitiatePayments(superOnlyPrincipal), false);
+
+  assert.equal(PAYMENT_SUBVIEWS.length, 2);
+  assert.equal(PAYMENT_STATUS_META.allocated.label, 'Paid / Disbursed');
+  assert.equal(PAYMENT_STATUS_META.reversed.label, 'Reversed');
+  assert.match(todaySydneyIsoDate(new Date('2026-12-18T00:00:00Z')), /^\d{4}-\d{2}-\d{2}$/);
+  assert.equal(formatActivityActionLabel('payment.allocated'), 'Manual payment recorded (paid)');
+  assert.equal(formatActivityActionLabel('payment.reversed'), 'Manual payment reversed');
 
   const paymentsTab = WORKSPACE_TABS.find((t) => t.id === 'payments');
   assert.ok(paymentsTab);
   assert.equal(paymentsTab.live, true);
-  assert.equal(paymentsTab.liveInSlice, 'VS-9');
+  assert.equal(paymentsTab.liveInSlice, 'VS-10');
 
   const trPaymentsHtml = renderToStaticMarkup(
     React.createElement(ExpensesPayments, {
@@ -631,10 +662,24 @@ test('VS-9 ExpensesPayments, ExpensesTransferStatementModal, ephemeral PDF viewe
     })
   );
   assert.match(trPaymentsHtml, /Payments &amp; Restricted Bank Transfer Statements/);
-  assert.match(trPaymentsHtml, /Office-Bearer Statement Access/);
+  assert.match(trPaymentsHtml, /Treasurer Payment &amp; Statement Access/);
+  assert.match(trPaymentsHtml, /Ready to Pay &amp; Statements/);
+  assert.match(trPaymentsHtml, /Payment History &amp; Audit/);
   assert.match(trPaymentsHtml, /Download Bank Transfer Statement PDF/);
-  assert.match(trPaymentsHtml, /Scheduled for VS-10 \(#183\)/);
+  assert.doesNotMatch(trPaymentsHtml, /Scheduled for VS-10 \(#183\)/);
   assert.doesNotMatch(trPaymentsHtml, /Read-only masked oversight/);
+
+  const prPaymentsHtml = renderToStaticMarkup(
+    React.createElement(ExpensesPayments, {
+      api: noopApi,
+      principal: prPrincipal,
+      portfolios: [{ id: 'dept-events', name: 'Events & Programs' }]
+    })
+  );
+  assert.match(prPaymentsHtml, /Office-Bearer Statement Access/);
+  assert.match(prPaymentsHtml, /Office-Bearer Statement &amp; Oversight Access/);
+  assert.match(prPaymentsHtml, /Download Bank Transfer Statement PDF/);
+  assert.doesNotMatch(prPaymentsHtml, /Record Manual Payment/);
 
   const audPaymentsHtml = renderToStaticMarkup(
     React.createElement(ExpensesPayments, {
@@ -646,6 +691,7 @@ test('VS-9 ExpensesPayments, ExpensesTransferStatementModal, ephemeral PDF viewe
   assert.match(audPaymentsHtml, /Read-only masked oversight/);
   assert.match(audPaymentsHtml, /Masked Audit View Only/);
   assert.doesNotMatch(audPaymentsHtml, /Download Bank Transfer Statement PDF/);
+  assert.doesNotMatch(audPaymentsHtml, /Record Manual Payment/);
 
   const modalHtml = renderToStaticMarkup(
     React.createElement(ExpensesTransferStatementModal, {

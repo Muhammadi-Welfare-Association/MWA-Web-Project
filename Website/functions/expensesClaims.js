@@ -121,6 +121,7 @@ function serializeClaim(docData = {}) {
     approvedByEmail: docData.approvedByEmail || null,
     approvedAt: serializeTimestamp(docData.approvedAt),
     payableAt: serializeTimestamp(docData.payableAt),
+    paidAt: serializeTimestamp(docData.paidAt),
     approvalSummary: serializeApprovalSummary(docData.approvalSummary),
     version: Number(docData.version ?? 1),
     submittedAt: serializeTimestamp(docData.submittedAt),
@@ -363,15 +364,12 @@ async function saveClaim(
 
     const fy = computeAustralianFinancialYear(incurredDate);
     let claimNumber = before?.claimNumber || null;
+    let pendingCounterWrite = null;
     if (!claimNumber) {
       const counterRef = db.doc(`${settingsCol}/claimCounter_${fy.label}`);
       const counterSnap = await tx.get(counterRef);
       const nextSeq = Number(counterSnap.exists ? (counterSnap.data()?.nextSeq ?? 0) : 0) + 1;
-      tx.set(counterRef, {
-        financialYear: fy.label,
-        nextSeq,
-        updatedAt: FieldValue.serverTimestamp()
-      });
+      pendingCounterWrite = { counterRef, nextSeq };
       claimNumber = formatClaimNumber(fy.label, nextSeq);
     }
 
@@ -532,6 +530,13 @@ async function saveClaim(
       updatedAt: serverNow
     };
 
+    if (pendingCounterWrite) {
+      tx.set(pendingCounterWrite.counterRef, {
+        financialYear: fy.label,
+        nextSeq: pendingCounterWrite.nextSeq,
+        updatedAt: serverNow
+      });
+    }
     tx.set(expenseRef, record);
 
     // Replace line items cleanly; remove any trailing slots if draft shrunk.
@@ -764,6 +769,7 @@ async function getClaimDetail(db, principal, claimId, { env = process.env } = {}
   const outboxCol = expensesCollection('outbox', env);
   const payeeCol = expensesCollection('payeeVault', env);
   const actionsCol = expensesCollection('approvalActions', env);
+  const allocationsCol = expensesCollection('paymentAllocations', env);
 
   const payeeLookupId =
     expense.payeeVaultId ||
@@ -771,40 +777,49 @@ async function getClaimDetail(db, principal, claimId, { env = process.env } = {}
       ? volunteerPayeeId(expense.claimantEmail)
       : null);
 
-  const [linesSnap, attachmentsSnap, auditSnap, outboxSnap, activePolicy, payeeSnap, actionsSnap] =
-    await Promise.all([
-      db
-        .collection(lineItemsCol)
-        .where('expenseId', '==', cleanId)
-        .orderBy('lineIndex', 'asc')
-        .get(),
-      db
-        .collection(attachmentsCol)
-        .where('expenseId', '==', cleanId)
-        .orderBy('createdAt', 'asc')
-        .get(),
-      db
-        .collection(auditCol)
-        .where('entityType', '==', 'expenses')
-        .where('entityId', '==', cleanId)
-        .orderBy('timestamp', 'desc')
-        .limit(30)
-        .get(),
-      db.collection(outboxCol).where('entityId', '==', cleanId).get(),
-      loadActiveApprovalPolicy(db, { env, autoSeed: false }).catch(() => null),
-      payeeLookupId
-        ? db
-            .doc(`${payeeCol}/${payeeLookupId}`)
-            .get()
-            .catch(() => null)
-        : null,
-      db
-        .collection(actionsCol)
-        .where('expenseId', '==', cleanId)
-        .orderBy('createdAt', 'asc')
-        .get()
-        .catch(() => null)
-    ]);
+  const [
+    linesSnap,
+    attachmentsSnap,
+    auditSnap,
+    outboxSnap,
+    activePolicy,
+    payeeSnap,
+    actionsSnap,
+    allocationsSnap
+  ] = await Promise.all([
+    db.collection(lineItemsCol).where('expenseId', '==', cleanId).orderBy('lineIndex', 'asc').get(),
+    db
+      .collection(attachmentsCol)
+      .where('expenseId', '==', cleanId)
+      .orderBy('createdAt', 'asc')
+      .get(),
+    db
+      .collection(auditCol)
+      .where('entityType', '==', 'expenses')
+      .where('entityId', '==', cleanId)
+      .orderBy('timestamp', 'desc')
+      .limit(30)
+      .get(),
+    db.collection(outboxCol).where('entityId', '==', cleanId).get(),
+    loadActiveApprovalPolicy(db, { env, autoSeed: false }).catch(() => null),
+    payeeLookupId
+      ? db
+          .doc(`${payeeCol}/${payeeLookupId}`)
+          .get()
+          .catch(() => null)
+      : null,
+    db
+      .collection(actionsCol)
+      .where('expenseId', '==', cleanId)
+      .orderBy('createdAt', 'asc')
+      .get()
+      .catch(() => null),
+    db
+      .collection(allocationsCol)
+      .where('expenseId', '==', cleanId)
+      .get()
+      .catch(() => null)
+  ]);
 
   const lineItems = [];
   linesSnap.forEach((docSnap) => lineItems.push({ id: docSnap.id, ...docSnap.data() }));
@@ -880,6 +895,30 @@ async function getClaimDetail(db, principal, claimId, { env = process.env } = {}
     });
   }
 
+  const paymentAllocations = [];
+  if (allocationsSnap && typeof allocationsSnap.forEach === 'function') {
+    allocationsSnap.forEach((docSnap) => {
+      const a = docSnap.data() || {};
+      paymentAllocations.push({
+        id: docSnap.id,
+        paymentId: a.paymentId || '',
+        paymentNumber: a.paymentNumber || '',
+        paymentReference: a.paymentReference || '',
+        paymentDate: a.paymentDate || '',
+        status: a.status || 'active',
+        amountCents: Number(a.amountCents ?? 0),
+        reversalReason: a.reversalReason || null,
+        createdAt: serializeTimestamp(a.createdAt),
+        reversedAt: serializeTimestamp(a.reversedAt)
+      });
+    });
+    paymentAllocations.sort((a, b) =>
+      String(b.createdAt || b.paymentDate || '').localeCompare(
+        String(a.createdAt || a.paymentDate || '')
+      )
+    );
+  }
+
   return {
     claim: serializedClaim,
     lineItems,
@@ -887,6 +926,7 @@ async function getClaimDetail(db, principal, claimId, { env = process.env } = {}
     timeline,
     notifications,
     approvalActions,
+    paymentAllocations,
     policyGate,
     actorPermissions: computeActorClaimPermissions(principal, serializedClaim, policyGate)
   };
@@ -902,9 +942,13 @@ async function getOverviewSummary(db, principal, { env = process.env } = {}) {
     approvedCount: 0,
     awaitingGateCount: 0,
     payableCount: 0,
+    paymentInitiatedCount: 0,
+    partiallyPaidCount: 0,
+    paidCount: 0,
     rejectedCount: 0,
     withdrawnCount: 0,
     totalClaimedCents: 0,
+    totalPaidCents: 0,
     submittedAmountCents: 0,
     bySettlementMode: {
       personal_reimbursement: 0,
@@ -947,13 +991,17 @@ async function getOverviewSummary(db, principal, { env = process.env } = {}) {
     ) {
       summary.approvedCount += 1;
       if (c.status === 'approved') summary.awaitingGateCount += 1;
-      if (c.status === 'payable') summary.payableCount += 1;
+      if (c.status === 'payable' || c.status === 'partially_paid') summary.payableCount += 1;
+      if (c.status === 'payment_initiated') summary.paymentInitiatedCount += 1;
+      if (c.status === 'partially_paid') summary.partiallyPaidCount += 1;
+      if (c.status === 'paid' || c.status === 'reconciled') summary.paidCount += 1;
     } else if (c.status === 'withdrawn') {
       summary.withdrawnCount += 1;
     }
 
     if (c.status !== 'withdrawn' && c.status !== 'voided' && c.status !== 'rejected') {
       summary.totalClaimedCents += c.totalAmountCents;
+      summary.totalPaidCents += Number(c.paidAmountCents ?? 0);
     }
     if (Object.hasOwn(summary.bySettlementMode, c.settlementMode)) {
       summary.bySettlementMode[c.settlementMode] += 1;
