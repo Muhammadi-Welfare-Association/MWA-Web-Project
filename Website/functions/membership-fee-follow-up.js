@@ -227,6 +227,23 @@ async function receipt(db, actor, input, { now = Date.now() } = {}) {
   });
   return { html };
 }
+/** The same copy as a PDF, for officers to save or send. */
+async function receiptPdf(db, actor, input, { now = Date.now() } = {}) {
+  await secretary(db, actor);
+  const id = receiptId(input),
+    copy = ['member', 'payer'].includes(input.copy) ? input.copy : M.fail(400, 'Choose a copy.'),
+    result = await Receipts.pdf(db, id, copy);
+  await secretary(db, actor);
+  await db.collection('auditLog').add({
+    module: 'membership',
+    action: 'membership.receipt_pdf_downloaded',
+    userId: actor.uid,
+    receiptId: id,
+    copy,
+    timestamp: iso(now)
+  });
+  return result;
+}
 async function receiptHandled(db, actor, input, { now = Date.now() } = {}) {
   const id = receiptId(input);
   if (!HANDLED.includes(input.how)) M.fail(400, 'Choose how the receipt was given.');
@@ -258,6 +275,7 @@ const returns = () => {
 const findReturn = async (...args) => returns().findForReturn(...args),
   startReturn = async (...args) => returns().submitAssisted(...args);
 module.exports = {
+  receiptPdf,
   findReturn,
   startReturn,
   enabled,

@@ -1,4 +1,5 @@
 import React, { useEffect, useRef, useState } from 'react';
+import { savePdf } from './save-pdf.js';
 const money = (c) =>
     new Intl.NumberFormat('en-AU', { style: 'currency', currency: 'AUD' }).format(c / 100),
   day = (value) =>
@@ -222,7 +223,7 @@ function ReturnForm({ request, today, onSaved, onCancel }) {
     </article>
   );
 }
-function Receipt({ item, canUpdate, busy, onPrint, onHandled }) {
+function Receipt({ item, canUpdate, busy, onPrint, onPdf, onHandled }) {
   const [how, setHow] = useState('');
   return (
     <article>
@@ -243,6 +244,11 @@ function Receipt({ item, canUpdate, busy, onPrint, onHandled }) {
             {canUpdate && (
               <button type="button" disabled={busy} onClick={() => onPrint(item, c.copy)}>
                 Print this copy
+              </button>
+            )}{' '}
+            {canUpdate && (
+              <button type="button" disabled={busy} onClick={() => onPdf(item, c.copy)}>
+                Download PDF
               </button>
             )}
           </li>
@@ -449,6 +455,13 @@ export default function MembershipFeeFollowUp({ request }) {
                   print(
                     (await request('/fee-follow-up/receipt', { receiptId: item.receiptId, copy }))
                       .html
+                  )
+                )
+              }
+              onPdf={(item, copy) =>
+                act(async () =>
+                  savePdf(
+                    await request('/fee-follow-up/receipt-pdf', { receiptId: item.receiptId, copy })
                   )
                 )
               }

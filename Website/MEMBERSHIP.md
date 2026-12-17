@@ -180,6 +180,13 @@ Exports require protected export authority plus independent source scopes. Compl
 - **Deletion:** `membershipApplicationCleanup` (every 30 minutes) deletes withdrawn applications two years after withdrawal, with their emails, and logs `membership.withdrawn_application_deleted`. Refusals made before this change have no `decidedOn`; those applicants are asked to contact the Secretary.
 - **Before deploying:** the TTL policy in `firestore.indexes.json` must be deployed with the indexes.
 
+## PDF receipts and receipts in My MWA (decided 17 December 2026, #258, D23)
+
+- **My MWA:** the Payments tab lists the member's own membership fee receipts (`GET /api/my-mwa/receipts`), newest first, with "Download PDF" (`POST /receipt-pdf`). Same switch as payment history (`MWA_MEMBERSHIP_OWN_HISTORY_ENABLED` / `VITE_MWA_OWN_HISTORY_ENABLED`). Receipts paid for someone else are not listed; test receipts appear only for synthetic test members; returned (voided) receipts show as no longer valid, without a download. Each view and download is audited.
+- **Officers:** "Download PDF" beside "Print this copy" in Fee follow-up (`POST /fee-follow-up/receipt-pdf`, same permission as printing).
+- **The PDF** (`membership-receipt-pdf.js`, `pdf-lib`): A4, logo, the approved wording and privacy rules of the emailed copy, made fresh on each download and not stored. The standard PDF font prints Western European letters only; other characters are left out of the PDF (a name left empty reads "Member"). The emailed copy is unchanged.
+- **Email:** the member's copy now says the receipt can be downloaded as a PDF from My MWA.
+
 ## Daily alert email (decided 17 December 2026, #254)
 
 `membership-alerts.js`, run by `membershipAlertCheck`, emails officers when something needs attention. No email means nothing does.

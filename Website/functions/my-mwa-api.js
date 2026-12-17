@@ -193,6 +193,10 @@ async function handle(
       return res.json(await require('./my-mwa-activity').list(db, who, req.query || {}));
     if (path === '/history' && req.method === 'GET')
       return res.json(await require('./my-mwa-history').list(db, who, req.query || {}));
+    if (path === '/receipts' && req.method === 'GET')
+      return res.json(await require('./membership-receipts').own(db, who));
+    if (path === '/receipt-pdf' && req.method === 'POST')
+      return res.json(await require('./membership-receipts').ownPdf(db, who, req.body || {}));
     if (path === '/session' && req.method === 'GET') return res.json(await Store.session(db, who));
     if (path === '/activate' && req.method === 'POST')
       return res.json(await Store.activate(db, who, req.body || {}));

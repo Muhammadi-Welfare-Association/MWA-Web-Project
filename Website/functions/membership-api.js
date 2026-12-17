@@ -349,6 +349,7 @@ async function handle(
       'POST /fee-follow-up/return-find': (F) => F.findReturn(db, actor, req.body || {}),
       'POST /fee-follow-up/return-start': (F) => F.startReturn(db, actor, req.body || {}),
       'POST /fee-follow-up/receipt': (F) => F.receipt(db, actor, req.body || {}),
+      'POST /fee-follow-up/receipt-pdf': (F) => F.receiptPdf(db, actor, req.body || {}),
       'POST /fee-follow-up/receipt-handled': (F) => F.receiptHandled(db, actor, req.body || {})
     }[req.method + ' ' + path];
     if (followUp) return res.json(await followUp(require('./membership-fee-follow-up')));
