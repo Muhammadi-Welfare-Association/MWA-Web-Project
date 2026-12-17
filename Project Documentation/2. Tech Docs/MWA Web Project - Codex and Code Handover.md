@@ -1,6 +1,20 @@
 > **MANDATORY MAINTENANCE INSTRUCTION — CODEX AND CODE**
 > Read this handover before changing the MWA project. After every code, configuration, database-rule, deployment, integration or documentation change, update this same file before handing work back to the user. Record what changed, why, affected files, checks and results, deployment/Git status, outstanding work and the next action. Update it even when work is incomplete or blocked, so another assistant can resume without this chat. Never mark planned work as implemented or an attempted deployment as successful. Keep credentials, donor/customer records and private email contents out of this file. Commit the handover with the associated changes when committing is authorised. Both assistants must preserve these instructions and maintain a single authoritative handover rather than separate competing copies.
 
+## Workspace Rule Update (`/learn` GitHub Issue Assignee & Checklist Tick-Off, Issue #267) — 18 December 2026 (Antigravity)
+
+User-approved `/learn` proposal updating the MWA workspace governance rules (documentation/rules only; zero application code or Firebase deployment changes).
+
+- **GitHub Issue:** `#267` (*[Governance] Require default creator assignment and parent checklist tick-off in GitHub issue workflow rules*, assigned to creator, labels `documentation`, `area:ci-cd`, `task`, `priority:p1-short-term`, Milestone `#5`).
+- **What changed:**
+  - `AGENTS.md` & `.github/copilot-instructions.md`: Added two mandatory GitHub issue hygiene rules under the GitHub Issue and Pull Request workflow:
+    1. Always assign newly created GitHub issues to the ticket creator by default (e.g. `--assignee @me`; never leave unassigned unless another assignee is explicitly requested).
+    2. Whenever an issue is completed/closed, always tick it off (`- [ ]` → `- [x]`) wherever it is listed as a checkbox item (such as in a parent Epic or tracking issue).
+  - `Project Documentation/2. Tech Docs/MWA Web Project - Codex and Code Handover.md`: Recorded this rule update.
+- **Verification:** `npm run format:check` (passed) and `git diff --check` (passed) on `chore/267-rule-issue-assignee-checklist`.
+- **Git / Deployment status:** Branch `chore/267-rule-issue-assignee-checklist` cut from `origin/main` (`9cbe777`); PR opened against `main` referencing `#267`. Not merged; zero Firebase deployments.
+- **Next action:** Wait for CI/CodeQL checks and user review/approval before merging PR into `main`.
+
 ## Global SVG inline-icon alignment & standard gap fix (Issue #245 / PR #247) — 17 December 2026 (Antigravity)
 
 - **Root cause:** `Website/website/index.html` line 21 had `img,svg{max-width:100%;display:block}`, forcing every `<svg>` outside a `flex`/`grid` container onto its own line above adjacent text (visibly affecting inline icons across Expenses and any future inline icon+text markup). `Centralised Calendar` did not have that reset.
