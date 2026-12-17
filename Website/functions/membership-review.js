@@ -352,14 +352,12 @@ async function decide(db, actor, input) {
   const applicationId = id(input.applicationId),
     decision = input.decision,
     reason = notes(input.reason),
-    number = typeof input.membershipNumber === 'string' ? input.membershipNumber.trim() : '',
     ecReference =
       typeof input.ecResolutionReference === 'string' ? input.ecResolutionReference.trim() : '';
-  if (
-    !['approve', 'reject'].includes(decision) ||
-    (decision === 'approve' && (!number || number.length > 80 || M.hasControl(number)))
-  )
-    M.fail(400, 'Choose a decision and preserve the membership number as text.');
+  if (!['approve', 'reject'].includes(decision)) M.fail(400, 'Choose a decision.');
+  // The next permanent member number is given on approval (#260); none is typed.
+  let number = '',
+    allocated = null;
   if (
     !Meeting.validDate(input.ecResolutionDate) ||
     !ecReference ||
@@ -379,8 +377,8 @@ async function decide(db, actor, input) {
     if (!app) M.fail(404, 'Application not found.');
     if (['approved', 'approved_pending_payment'].includes(app.state) && decision === 'approve') {
       const existing = await tx.get(db.doc('memberships/' + app.membershipId));
-      if (existing.data()?.membershipNumber !== number)
-        M.fail(409, 'The approved membership number differs.');
+      if (!existing.data()?.membershipNumber)
+        M.fail(409, 'The approved membership record is missing.');
       return { applicationId, membershipId: app.membershipId, state: app.state, replayed: true };
     }
     if (!active(app.state) || app.revision !== input.revision)
@@ -471,6 +469,8 @@ async function decide(db, actor, input) {
           409,
           'At least one verified referee must be a current Ordinary Member under clause 5.1.'
         );
+      allocated = await require('./import-people').next(db, tx);
+      number = allocated.number;
       index = db.doc('_communityMembershipIndex/' + app.applicantPersonId);
       numberIndex = db.doc('_membershipNumbers/' + M.hash(number));
       [oldIndex, oldNumber, existing, state] = await Promise.all([
@@ -484,8 +484,13 @@ async function decide(db, actor, input) {
       const numberMatches = await tx.get(
         db.collection('memberships').where('membershipNumber', '==', number).limit(1)
       );
-      if (oldIndex.exists || oldNumber.exists || existing.size || numberMatches.size)
-        M.fail(409, 'Resolve the existing membership or number before approving.');
+      if (oldIndex.exists || existing.size)
+        M.fail(409, 'Resolve the existing membership before approving.');
+      if (oldNumber.exists || numberMatches.size)
+        M.fail(
+          409,
+          'The next member number is already in use. Ask for the number counter to be checked.'
+        );
       feeSnapshot = await require('./membership-fees').approvalQuote(db, tx);
       memberId = randomUUID();
       decisionId = randomUUID();
@@ -493,6 +498,7 @@ async function decide(db, actor, input) {
     const stamp = new Date().toISOString(),
       newState = decision === 'approve' ? 'approved_pending_payment' : 'rejected';
     if (memberId) {
+      allocated.write();
       const record = {
         category: 'ordinary',
         personId: app.applicantPersonId,

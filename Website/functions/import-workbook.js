@@ -3,7 +3,8 @@ const { createHash } = require('node:crypto'),
   yauzl = require('yauzl');
 const M = require('./community-identity'),
   Schema = require('./membership-import-schema.json'),
-  Corrections = require('./membership-correction-schema.json');
+  Corrections = require('./membership-correction-schema.json'),
+  People = require('./import-people-model');
 const MAX_FILE = 2 * 1024 * 1024,
   MAX_EXPANDED = 16 * 1024 * 1024;
 const HEADERS = [
@@ -123,8 +124,7 @@ function inspectZip(bytes) {
 async function parse(bytes, { purpose = 'membership' } = {}) {
   if (!['membership', 'profile-corrections'].includes(purpose))
     M.fail(400, 'Choose a supported workbook purpose.');
-  const correcting = purpose === 'profile-corrections',
-    sheetName = correcting ? Corrections.sheetName : 'Membership Import';
+  const correcting = purpose === 'profile-corrections';
   await inspectZip(bytes);
   const ExcelJS = require('exceljs'),
     book = new ExcelJS.Workbook();
@@ -133,20 +133,22 @@ async function parse(bytes, { purpose = 'membership' } = {}) {
   } catch {
     M.fail(400, 'The XLSX workbook could not be read. Use the preview template.');
   }
+  const instructions = book.getWorksheet('Instructions'),
+    templateVersion = instructions?.getCell('B1').value;
+  if (!correcting && templateVersion === People.VERSION) return people(book, bytes);
+  const sheetName = correcting ? Corrections.sheetName : 'Membership Import';
   if (book.worksheets.some((sheet) => !['Instructions', sheetName].includes(sheet.name)))
     M.fail(400, 'Use only the Instructions and selected template worksheets.');
-  const instructions = book.getWorksheet('Instructions'),
-    sheet = book.getWorksheet(sheetName);
-  const templateVersion = instructions?.getCell('B1').value,
-    headers = correcting
-      ? templateVersion === Corrections.version
-        ? Corrections.headers
-        : null
-      : templateVersion === Schema.version
-        ? Schema.headers
-        : templateVersion === 'membership-preview-v1'
-          ? HEADERS
-          : null;
+  const sheet = book.getWorksheet(sheetName);
+  const headers = correcting
+    ? templateVersion === Corrections.version
+      ? Corrections.headers
+      : null
+    : templateVersion === Schema.version
+      ? Schema.headers
+      : templateVersion === 'membership-preview-v1'
+        ? HEADERS
+        : null;
   if (!sheet || !headers)
     M.fail(400, 'Use the versioned template matching the selected import/correction mode.');
   if (
@@ -177,5 +179,52 @@ async function parse(bytes, { purpose = 'membership' } = {}) {
   }
   if (!rows.length) M.fail(400, 'Add at least one data row to the template.');
   return { rows, templateVersion, fileHash: digest(bytes) };
+}
+/** A cell from the old-records template (#260): text, a whole number, or a date in a date column. */
+function cell(value, column, row) {
+  if (value == null || value === '') return '';
+  if (typeof value === 'object' && !(value instanceof Date)) {
+    if (Array.isArray(value.richText)) value = value.richText.map((t) => t.text).join('');
+    else if ('result' in value || 'formula' in value)
+      M.fail(400, `Worksheet row ${row}: ${column} has a formula. Paste values only.`);
+    else if (typeof value.text === 'string') value = value.text;
+  }
+  const dated = column === 'Joining date' || column === 'Last fee paid date';
+  if (value instanceof Date) {
+    if (!dated) M.fail(400, `Worksheet row ${row}: ${column} should not be a date.`);
+    return value.toISOString().slice(0, 10);
+  }
+  if (typeof value === 'number') {
+    if (dated || !Number.isSafeInteger(value) || value < 0)
+      M.fail(400, `Worksheet row ${row}: ${column} must be text or a date as DD/MM/YYYY.`);
+    return String(value);
+  }
+  if (typeof value !== 'string') M.fail(400, `Worksheet row ${row}: ${column} could not be read.`);
+  const text = value.trim(),
+    au = dated && /^(\d{1,2})\/(\d{1,2})\/(\d{4})$/.exec(text);
+  return au ? `${au[3]}-${au[2].padStart(2, '0')}-${au[1].padStart(2, '0')}` : text;
+}
+function people(book, bytes) {
+  if (book.worksheets.some((sheet) => !['Instructions', People.SHEET].includes(sheet.name)))
+    M.fail(400, 'Use only the Instructions and Members worksheets of the template.');
+  const sheet = book.getWorksheet(People.SHEET),
+    columns = People.COLUMNS;
+  if (
+    !sheet ||
+    sheet.rowCount > 501 ||
+    columns.some(([, label], i) => sheet.getRow(1).getCell(i + 1).value !== label) ||
+    sheet.getRow(1).getCell(columns.length + 1).value != null
+  )
+    M.fail(400, 'Use the template columns unchanged, with at most 500 rows.');
+  const rows = [];
+  for (let i = 2; i <= sheet.rowCount; i++) {
+    const row = {};
+    columns.forEach(([key, label], j) => {
+      row[key] = cell(sheet.getRow(i).getCell(j + 1).value, label, i);
+    });
+    if (Object.values(row).some(Boolean)) rows.push({ ...row, worksheetRow: i });
+  }
+  if (!rows.length) M.fail(400, 'Add at least one data row to the template.');
+  return { rows, templateVersion: People.VERSION, fileHash: digest(bytes) };
 }
 module.exports = { decode, parse, inspectZip, digest, HEADERS, MAX_FILE, MAX_EXPANDED };

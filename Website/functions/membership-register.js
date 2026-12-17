@@ -38,9 +38,17 @@ function clean(input) {
     M.fail(400, 'Choose a listed filter.');
   return v;
 }
-/** Every word must appear in the name or the membership number. */
+/** Every word must appear in the name, the membership number or an old member ID. */
 function matches(item, v) {
-  const text = fold([item.membershipNumber, item.firstName, item.lastName, item.known].join(' '));
+  const text = fold(
+    [
+      item.membershipNumber,
+      item.firstName,
+      item.lastName,
+      item.known,
+      ...(item.legacyIds || [])
+    ].join(' ')
+  );
   return (
     fold(v.q)
       .split(/\s+/)
@@ -50,6 +58,8 @@ function matches(item, v) {
     (!v.account || item.hasAccount === (v.account === 'yes'))
   );
 }
+const legacy = (m) =>
+  Array.isArray(m.legacyIds) ? m.legacyIds.filter((v) => typeof v === 'string').slice(0, 20) : [];
 async function docs(db, paths) {
   const found = [];
   for (let i = 0; i < paths.length; i += 300)
@@ -96,6 +106,7 @@ async function search(db, actor, input) {
         firstName: p.firstName || '',
         lastName: p.lastName || '',
         known: p.preferredName || '',
+        legacyIds: legacy(m),
         category: category(m),
         status: standing(m),
         hasAccount: accounts.has(m.personId)
@@ -177,6 +188,7 @@ async function detail(db, actor, input, { now = Date.now() } = {}) {
   return {
     membershipId: id,
     membershipNumber: member.membershipNumber || '',
+    legacyIds: legacy(member),
     name: [profile.firstName, profile.lastName].filter(Boolean).join(' '),
     category: category(member),
     status: standing(member),

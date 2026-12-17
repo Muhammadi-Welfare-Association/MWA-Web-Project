@@ -356,6 +356,7 @@ async function commit(
         membershipNumber: c.row.membershipNumber,
         category: c.row.category || null,
         status: 'review-required',
+        ...(c.row.legacyIds ? { legacyIds: c.row.legacyIds } : {}),
         historicalImportId: c.historyId,
         createdAt
       });

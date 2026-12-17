@@ -4,6 +4,8 @@ import MembershipHistoricalBatch from './MembershipHistoricalBatch.jsx';
 import MembershipImportReviewDownload from './MembershipImportReviewDownload.jsx';
 import MembershipBulkProfileCorrections from './MembershipBulkProfileCorrections.jsx';
 import correctionSchema from '../functions/membership-correction-schema.json';
+import MembershipImportPeople from './MembershipImportPeople.jsx';
+const PEOPLE = 'membership-historical-v3';
 const display = (value) =>
   new Date(value).toLocaleString('en-AU', { timeZone: 'Australia/Sydney' });
 export default function MembershipImportStaging({ request, onTemplate, canExport = false }) {
@@ -264,7 +266,15 @@ export default function MembershipImportStaging({ request, onTemplate, canExport
             canExport={canExport}
             request={request}
           />
-          {job.templateVersion !== correctionSchema.version && (
+          {job.templateVersion === PEOPLE && (
+            <MembershipImportPeople
+              key={job.jobId + '-people'}
+              job={job}
+              request={request}
+              onChanged={() => open(job.jobId, { keepJob: true })}
+            />
+          )}
+          {job.templateVersion !== correctionSchema.version && job.templateVersion !== PEOPLE && (
             <div className="membership-table">
               <table className="membership-staging-preview">
                 <caption>Identity reconciliation preview</caption>
@@ -308,6 +318,22 @@ export default function MembershipImportStaging({ request, onTemplate, canExport
               request={request}
               onApplied={() => open(job.jobId, { keepJob: true })}
             />
+          )}
+          {job.templateVersion === PEOPLE && job.preview.finalised && job.preview.identity && (
+            <>
+              <MembershipHistoricalBatch
+                key={job.jobId + '-batch'}
+                jobId={job.jobId}
+                request={request}
+                onImported={() => open(job.jobId)}
+              />
+              <MembershipHistoricalRows
+                key={job.jobId}
+                job={{ ...job, preview: job.preview.identity }}
+                request={request}
+                onImported={() => open(job.jobId)}
+              />
+            </>
           )}
           {job.templateVersion === 'membership-historical-v2' && (
             <>

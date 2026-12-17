@@ -6,7 +6,8 @@ const M = require('./community-identity'),
   Historical = require('./import-historical-model'),
   Schema = require('./membership-import-schema.json'),
   Correction = require('./profile-correction-model'),
-  CorrectionSchema = require('./membership-correction-schema.json');
+  CorrectionSchema = require('./membership-correction-schema.json'),
+  People = require('./import-people-model');
 const RETENTION_MS = 7 * 86400000,
   CHUNK = 128 * 1024,
   grants = ['membership-community', 'membership-admin'];
@@ -26,7 +27,26 @@ function assertJob(job, actor, now) {
       'This staging job expired or was discarded. Upload the workbook again with a new request.'
     );
 }
-function preview(rows, snapshot, mode, templateVersion, job = {}) {
+/** Old records grouped into people with the officer's decisions so far (#260). */
+function people(rows, job, now) {
+  const result = People.plan(rows, {
+    decisions: Object.fromEntries(
+      Object.entries(job.peopleDecisions || {}).map(([k, v]) => [k, v.decision])
+    ),
+    corrections: job.peopleCorrections || {},
+    keepers: Object.fromEntries(
+      Object.entries(job.peopleKeepers || {}).map(([k, v]) => [k, v.oldId])
+    ),
+    today: require('./membership-fees-model').sydneyDate(now)
+  });
+  for (const c of result.conflicts) {
+    const d = job.peopleDecisions?.[c.id];
+    if (d) c.decidedBy = { name: d.byName, at: d.at };
+  }
+  return { ...result, finalised: job.peopleFinalised || null };
+}
+function preview(rows, snapshot, mode, templateVersion, job = {}, now = Date.now()) {
+  if (templateVersion === People.VERSION) return people(rows, job, now);
   if (templateVersion === CorrectionSchema.version) {
     if (mode !== 'correct') M.fail(409, 'Use correction mode for the correction template.');
     return Correction.preview(rows, snapshot, job);
@@ -85,7 +105,7 @@ function metadata(id, j, now) {
   return {
     jobId: id,
     mode: j.mode,
-    templateVersion: j.templateVersion,
+    templateVersion: j.peopleTemplateVersion || j.templateVersion,
     createdAt: j.createdAt.toDate().toISOString(),
     expiresAt: j.expiresAt.toDate().toISOString(),
     status: j.status === 'staged' && j.expiresAt.toMillis() <= now ? 'expired' : j.status,
@@ -123,10 +143,15 @@ async function stage(
   const parsed = await Workbook.parse(bytes, {
       purpose: input.mode === 'correct' ? 'profile-corrections' : 'membership'
     }),
-    requiresFinance = input.mode === 'correct' ? false : Historical.financial(parsed.rows);
+    requiresFinance =
+      input.mode === 'correct' || parsed.templateVersion === People.VERSION
+        ? false
+        : Historical.financial(parsed.rows);
+  if (parsed.templateVersion === People.VERSION && input.mode === 'correct')
+    M.fail(400, 'Choose create, update or upsert for the old member records template.');
   if (requiresFinance) await Store.requireAccess(db, actor, ['membership-finance']);
   const snapshot = await Store.inventory(db),
-    result = preview(parsed.rows, snapshot, input.mode, parsed.templateVersion);
+    result = preview(parsed.rows, snapshot, input.mode, parsed.templateVersion, {}, now);
   const rowBytes = Buffer.from(JSON.stringify(parsed.rows)),
     fileParts = parts(bytes),
     rowParts = parts(rowBytes),
@@ -236,7 +261,15 @@ async function get(db, actor, jobId, { now = Date.now() } = {}) {
     M.fail(409, 'Staged rows failed their integrity check. Upload the workbook again.');
   const rows = JSON.parse(bytes.toString('utf8')),
     snapshot = await Store.inventory(db),
-    result = preview(rows, snapshot, job.mode, job.templateVersion, job);
+    result = preview(rows, snapshot, job.mode, job.templateVersion, job, now);
+  if (job.templateVersion === People.VERSION) {
+    result.scope = { people: snapshot.people.length, memberships: snapshot.memberships.length };
+    // Once numbered, each person is checked against existing records like any other import.
+    if (job.peopleFinalised) {
+      const derived = await readRows(db, actor, jobId, { now });
+      result.identity = preview(derived.rows, snapshot, job.mode, Schema.version);
+    }
+  }
   await Store.requireAccess(db, actor, [
     ...grants,
     ...(job.requiresFinance ? ['membership-finance'] : [])
@@ -303,7 +336,31 @@ async function discard(db, actor, input) {
     return { status: 'discarded' };
   });
 }
-async function readRows(db, actor, jobId, { tx, now = Date.now() } = {}) {
+/**
+ * The rows an import confirms. For the old-records template these are the people made when the
+ * officer confirmed the preview (one row per person, already numbered), read as historical-v2 rows.
+ */
+async function readRows(db, actor, jobId, options = {}) {
+  const staged = await readRaw(db, actor, jobId, options);
+  if (staged.job.templateVersion !== People.VERSION) return staged;
+  const f = staged.job.peopleFinalised;
+  if (!f) M.fail(409, 'Decide every conflict and confirm the member numbers first.');
+  const read = (ref) => (options.tx ? options.tx.get(ref) : ref.get()),
+    chunks = await Promise.all(
+      Array.from({ length: f.chunks }, (_, i) =>
+        read(db.doc('_membershipImportStaging/' + jobId + '-people-' + i))
+      )
+    );
+  if (chunks.some((c, i) => !c.exists || c.data().jobId !== jobId || c.data().index !== i))
+    M.fail(410, 'The confirmed people expired or were discarded. Upload again.');
+  const bytes = Buffer.concat(chunks.map((c) => c.data().data));
+  if (Workbook.digest(bytes) !== f.rowHash) M.fail(409, 'Confirmed people changed. Upload again.');
+  return {
+    job: { ...staged.job, templateVersion: Schema.version, peopleTemplateVersion: People.VERSION },
+    rows: JSON.parse(bytes.toString('utf8'))
+  };
+}
+async function readRaw(db, actor, jobId, { tx, now = Date.now() } = {}) {
   valid(jobId);
   const read = (ref) => (tx ? tx.get(ref) : ref.get()),
     job = (await read(db.doc('membershipImportJobs/' + jobId))).data();
@@ -350,4 +407,17 @@ async function cleanup(db, { now = Date.now(), limit = 400 } = {}) {
   if (snap.size) await batch.commit();
   return { deleted: snap.size, more: snap.size === Math.min(limit, 400) };
 }
-module.exports = { stage, get, list, discard, cleanup, preview, readRows, RETENTION_MS, CHUNK };
+module.exports = {
+  stage,
+  get,
+  list,
+  discard,
+  cleanup,
+  preview,
+  readRows,
+  readRaw,
+  assertJob,
+  parts,
+  RETENTION_MS,
+  CHUNK
+};
