@@ -58,7 +58,7 @@ test('builder preserves Community Connect field types, validates choices and kee
   }
   for (const input of [
     [],
-    new Array(31).fill(choice),
+    Array.from({ length: 51 }, (_, i) => ({ ...choice, id: 'q' + i })),
     [{ ...choice, id: '__proto__' }],
     [{ ...choice, id: 123 }],
     [choice, choice],
@@ -107,4 +107,85 @@ test('answers enforce required fields, actual value types, choice allowlists and
     );
   }
   assert.ok(validateAnswers(fields, []).form);
+});
+test('MWA Tutoring enrolment template mirrors the enrolment questions and keeps choice options', async () => {
+  const { applyTemplate } = await import('./registration-model.mjs');
+  const template = FORM_TEMPLATES.find((item) => item.name === 'MWA Tutoring enrolment');
+  assert(template);
+  const fields = cleanFields(templateFields(template));
+  assert.deepEqual(
+    fields.map((field) => [field.label, field.type, field.required]),
+    [
+      ['Parent Full Name', 'text', true],
+      ['Parent Mobile Number', 'phone', true],
+      ['Parent Email Address', 'email', true],
+      ["Student's Full Name", 'text', true],
+      ['Student Email Address', 'email', true],
+      ['What is the age of the student?', 'number', true],
+      ['What grade is the student in?', 'radio', true],
+      ['What school does the student attend?', 'text', true],
+      ['What subject does the student need tutoring for?', 'radio', true],
+      [
+        'Please provide information on the current level and barriers for the student, as well as the desired outcomes from tutoring',
+        'textarea',
+        true
+      ]
+    ]
+  );
+  assert.deepEqual(fields[6].options, [
+    'Year 2',
+    'Year 3',
+    'Year 4',
+    'Year 5',
+    'Year 6',
+    'Year 7',
+    'Year 8',
+    'Year 9'
+  ]);
+  assert.deepEqual(fields[8].options, ['Math', 'English', 'Both']);
+  // Applying the template twice never shares option arrays with the template itself.
+  templateFields(template)[6].options.push('Year 10');
+  assert.equal(templateFields(template)[6].options.length, 8);
+  const blank = applyTemplate(
+    { title: '', description: '', descriptionRuns: [], purpose: 'default', fields: [] },
+    template,
+    'default'
+  );
+  assert.equal(blank.title, 'MWA Tutoring - Enrolment Form');
+  assert.equal(blank.descriptionRuns[0].text, blank.description);
+  assert.match(blank.purpose, /necessary personnel/);
+  const own = applyTemplate(
+    { title: 'Term 1', description: 'Mine', descriptionRuns: [], purpose: 'Custom', fields: [] },
+    template,
+    'default'
+  );
+  assert.deepEqual([own.title, own.description, own.purpose], ['Term 1', 'Mine', 'Custom']);
+  assert.equal(own.fields.length, 10);
+});
+test('Form Builder accepts up to 50 questions and the Saturday School template validates', async () => {
+  const { MAX_FORM_QUESTIONS } = await import('./registration-model.mjs');
+  assert.equal(MAX_FORM_QUESTIONS, 50);
+  const text = (i) => ({ id: 'q' + i, type: 'text', label: 'Q' + i, required: false });
+  assert.equal(cleanFields(Array.from({ length: 50 }, (_, i) => text(i))).length, 50);
+  assert.throws(() => cleanFields(Array.from({ length: 51 }, (_, i) => text(i))), /1 and 50/);
+  const template = FORM_TEMPLATES.find((item) => item.name === 'MWA Saturday School registration');
+  assert(template);
+  const fields = cleanFields(templateFields(template));
+  assert.equal(fields.length, 43);
+  const byId = Object.fromEntries(fields.map((field) => [field.id, field]));
+  assert.deepEqual(byId.father_title.options, ['Mr', 'Dr']);
+  assert.deepEqual(byId.mother_title.options, ['Mrs', 'Miss', 'Ms', 'Dr']);
+  assert.deepEqual(byId.child_admission.options, ['New admission', 'Returning student']);
+  assert.equal(byId.family_fees.options.length, 5);
+  assert.equal(byId.volunteer_areas.type, 'checkboxes');
+  assert.equal(byId.volunteer_areas.options.length, 8);
+  assert.deepEqual(byId.declaration.options, ['Agree', 'Disagree']);
+  assert.equal(fields.filter((field) => field.id.startsWith('policy_')).length, 10);
+  assert(byId.policy_cleanliness.description.includes('Islamic toilet manners'));
+  assert.equal(byId.child_dob.type, 'date');
+  assert.equal(byId.signature_date.type, 'date');
+  // Required answers are enforced exactly as configured.
+  const errors = validateAnswers(fields, {});
+  assert.equal(errors.father_family_name, 'This answer is required.');
+  assert.equal(errors.father_given_name, undefined);
 });

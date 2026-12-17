@@ -58,8 +58,8 @@
   {
     "id": "school",
     "title": "MWA Saturday School",
-    "href": "/#school",
-    "description": "Find Saturday School information and enquiries. For MWA Tutoring use the tutoring destination.",
+    "href": "/saturday-school/",
+    "description": "Open the MWA Saturday School page for Quran, Islamic Studies and Urdu classes, fees and registration. For MWA Tutoring use the tutoring destination.",
     "public": true
   },
   {
@@ -170,8 +170,8 @@
   {
     "id": "tutoring",
     "title": "MWA Tutoring",
-    "href": "/#tutoring",
-    "description": "Open the MWA Tutoring panel directly for tutoring information and enquiries. Separate from Saturday School.",
+    "href": "/tutoring/",
+    "description": "Open the MWA Tutoring page for Sunday tutoring information and the enrolment enquiry. Separate from Saturday School.",
     "public": true
   },
   {

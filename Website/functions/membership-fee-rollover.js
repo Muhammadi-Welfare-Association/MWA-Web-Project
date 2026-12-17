@@ -33,12 +33,10 @@ async function prepare(db, tx, actor, value, now) {
       'Reconcile and close the old Stripe checkout unpaid before reviewing the new-year fee.'
     );
   const exceptions = await tx.get(
-    db
-      .collection('_membershipPaymentExceptions')
-      .where('applicationId', '==', value.applicationId)
-      .limit(1)
+    db.collection('_membershipPaymentExceptions').where('applicationId', '==', value.applicationId)
   );
-  if (exceptions.size) M.fail(409, 'Resolve existing payment evidence before issuing another fee.');
+  if (exceptions.docs.some((d) => d.data().status !== 'resolved'))
+    M.fail(409, 'Resolve existing payment evidence before issuing another fee.');
   const snapshot = await Fees.approvalQuote(db, tx, { now });
   return { c, snapshot, proposalHash: quoteHash(snapshot) };
 }

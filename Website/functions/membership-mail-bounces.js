@@ -31,10 +31,15 @@ async function record(db, gmail, now = Date.now()) {
   await db.runTransaction(async (tx) => {
     const n = (await tx.get(notice.ref)).data(),
       receipt = n.receipt ? db.doc('_membershipReceipts/' + n.receipt.id) : null,
-      r = receipt ? (await tx.get(receipt)).data() : null;
+      r = receipt ? (await tx.get(receipt)).data() : null,
+      applicant = n.applicantEmail
+        ? db.doc('_membershipApplicantEmails/' + n.applicantEmail)
+        : null,
+      a = applicant ? (await tx.get(applicant)).data() : null;
     if (n.undeliverableAt) return;
     tx.update(notice.ref, { undeliverableAt: at });
     tx.set(FollowUp.problemRef(db, found.email), { at });
+    if (a) tx.update(applicant, { state: 'not-sent', reason: 'undeliverable' });
     if (r)
       tx.update(receipt, {
         ['copies.' + n.receipt.copy]: { state: 'not-sent', reason: 'undeliverable' },

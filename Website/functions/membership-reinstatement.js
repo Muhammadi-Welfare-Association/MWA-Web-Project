@@ -1,5 +1,6 @@
 'use strict';
 const { randomUUID } = require('node:crypto'),
+  { FieldValue } = require('firebase-admin/firestore'),
   M = require('./community-identity'),
   E = require('./membership-payment-evidence'),
   Model = require('./membership-reinstatement-model'),
@@ -25,8 +26,26 @@ function audit(db, tx, uid, action, details, now) {
  * If an account exists, it must still be the active account of this same person.
  */
 async function memberContext(db, tx, memberId, { now = Date.now(), uid, assisted = false } = {}) {
-  const memberRef = db.doc('memberships/' + id(memberId)),
-    member = (await tx.get(memberRef)).data();
+  const memberRef = db.doc('memberships/' + id(memberId));
+  let member = (await tx.get(memberRef)).data(),
+    returned = null;
+  // Reinstated, then the money went back (#242): suspended, and the same return is paid again.
+  if (member?.status === 'suspended' && M.validId(member.returnedPaymentRequestId)) {
+    const read = async (key) =>
+        M.validId(key) ? (await tx.get(db.doc('_membershipDecisions/' + key))).data() : null,
+      proof = await read(member.admissionDecisionId),
+      suspension = await read(member.suspensionDecisionId);
+    if (
+      proof?.admissionType !== 'ordinary-reinstatement' ||
+      proof.reinstatementRequestId !== member.returnedPaymentRequestId ||
+      suspension?.state !== 'suspended' ||
+      suspension.reason !== 'returned-payment' ||
+      suspension.membershipId !== memberId
+    )
+      M.fail(409, 'The membership history needs assistance.');
+    returned = { suspensionDecisionId: member.suspensionDecisionId };
+    member = { ...member, status: 'ceased', admissionDecisionId: proof.cessationDecisionId };
+  }
   if (!member || !M.validId(member.personId) || !M.validId(member.admissionDecisionId))
     M.fail(409, 'The membership history needs assistance.');
   const cessationRef = db.doc('_membershipDecisions/' + member.admissionDecisionId),
@@ -70,7 +89,8 @@ async function memberContext(db, tx, memberId, { now = Date.now(), uid, assisted
     approval,
     uid: ownerUid || null,
     person: person.data(),
-    state
+    state,
+    returned
   };
 }
 async function owner(db, who) {
@@ -550,12 +570,10 @@ async function prepare(db, tx, actor, value, now) {
     )
       M.fail(409, 'Reconcile the old checkout unpaid before reassessing dues.');
     const exceptions = await tx.get(
-      db
-        .collection('_membershipPaymentExceptions')
-        .where('applicationId', '==', target(c.ref.id))
-        .limit(1)
+      db.collection('_membershipPaymentExceptions').where('applicationId', '==', target(c.ref.id))
     );
-    if (exceptions.size) M.fail(409, 'Resolve the payment exception before reassessing dues.');
+    if (exceptions.docs.some((d) => d.data().status !== 'resolved'))
+      M.fail(409, 'Resolve the payment exception before reassessing dues.');
   }
   const statement = await dues(db, tx, c, now);
   return { c, statement, proposalHash: E.hash(statement) };
@@ -666,10 +684,15 @@ async function paymentContext(db, tx, key, { now = Date.now() } = {}) {
   const live = await dues(db, tx, c, now);
   if (E.hash(live) !== E.hash(Object.fromEntries(Object.keys(live).map((k) => [k, statement[k]]))))
     M.fail(409, 'Recorded dues changed. Do not pay an outdated statement.');
+  const periodsBefore = {};
+  for (const line of statement.lines)
+    periodsBefore[line.periodId] =
+      (await tx.get(db.doc('membershipPeriods/' + line.periodId))).data() || null;
   return {
     ...c,
     target: 'reinstatement',
     statement,
+    periodsBefore,
     snapshot: {
       currency: 'AUD',
       annualFeeCents: statement.membershipFeeCents,
@@ -750,16 +773,48 @@ function settle(db, tx, c, allocationIds, actorUid, now, details) {
       verifiedAt: stamp(now)
     });
   require('./membership-receipts').recordReturn(db, tx, c, { allocationIds, details, now });
+  // An office-bearer already approved this return; paying again lifts the suspension.
+  const resumed = !!c.returned,
+    nextState = resumed ? 'reinstated' : 'awaiting_office_approval';
+  if (resumed) {
+    const decisionId = randomUUID();
+    tx.create(db.doc('_membershipDecisions/' + decisionId), {
+      state: 'approved',
+      category: 'ordinary',
+      admissionType: 'ordinary-reinstatement',
+      membershipId: c.memberRef.id,
+      personId: c.member.personId,
+      previousAdmissionDecisionId: c.approvalRef.id,
+      cessationDecisionId: c.cessationRef.id,
+      reinstatementRequestId: c.ref.id,
+      statementId: c.app.statementId,
+      paymentVerified: true,
+      periodId: c.statement.currentPeriodId,
+      liftedSuspensionDecisionId: c.returned.suspensionDecisionId,
+      actorUid,
+      notes: 'Dues paid again after an earlier payment was returned.',
+      createdAt: stamp(now)
+    });
+    tx.update(c.memberRef, {
+      status: 'active',
+      paymentState: 'verified',
+      admissionDecisionId: decisionId,
+      currentPeriodId: c.statement.currentPeriodId,
+      suspensionDecisionId: FieldValue.delete(),
+      returnedPaymentRequestId: FieldValue.delete()
+    });
+    tx.set(db.doc('_communityState/identity'), {
+      generation: (c.state.data()?.generation || 0) + 1
+    });
+  }
   tx.update(c.ref, {
-    state: 'awaiting_office_approval',
+    state: nextState,
     revision: c.app.revision + 1,
     paymentVerified: true,
     paymentVerifiedAt: stamp(now),
     paymentAllocationIds: allocationIds
   });
-  tx.update(db.doc('_membershipReinstatementIndex/' + c.memberRef.id), {
-    state: 'awaiting_office_approval'
-  });
+  tx.update(db.doc('_membershipReinstatementIndex/' + c.memberRef.id), { state: nextState });
   audit(
     db,
     tx,
@@ -771,8 +826,8 @@ function settle(db, tx, c, allocationIds, actorUid, now, details) {
   return {
     requestId: c.ref.id,
     paymentVerified: true,
-    activated: false,
-    status: 'awaiting-office-approval'
+    activated: resumed,
+    status: resumed ? 'active' : 'awaiting-office-approval'
   };
 }
 async function approve(

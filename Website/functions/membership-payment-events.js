@@ -77,7 +77,17 @@ async function processEvent(db, stripe, ref, options = {}) {
     const checkout = (await db.doc('_membershipStripeCheckouts/' + applicationId).get()).data();
     if (!checkout) throw Error('Membership checkout is not available');
     // Retain old-attempt evidence for review; never apply it to a later checkout.
-    await Service.fulfill(db, applicationId, session, checkout, options);
+    // A dispute two officers have not cleared puts the payment on hold again.
+    const known =
+      !event.type.startsWith('charge.dispute.') ||
+      checkout.clearedDisputes?.includes(event.objectId);
+    await Service.fulfill(
+      db,
+      applicationId,
+      session,
+      known ? checkout : { ...checkout, clearedDisputes: [] },
+      options
+    );
   }
   await ref.update({ status: 'complete', completedAt: new Date().toISOString() });
 }

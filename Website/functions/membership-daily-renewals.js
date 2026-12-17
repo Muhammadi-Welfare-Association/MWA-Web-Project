@@ -35,6 +35,7 @@ async function context(db, tx, periodId, options = {}) {
   });
   if (
     !c.paid &&
+    !require('./membership-payment-holds').extended(c.period) &&
     c.period.expectedCents > 0 &&
     Fee.sydneyDate(now) > c.snapshot.period.startYear + '-09-30' &&
     (!ledger.proposed.principalPaidOn ||
@@ -80,7 +81,9 @@ async function paidEvidence(db, tx, c) {
   if (
     !Dates.validDate(received) ||
     received < Fee.sydneyDate(Date.parse(c.billing.createdAt)) ||
-    (c.period.expectedCents > 0 && received > c.billSnapshot.period.startYear + '-09-30') ||
+    (c.period.expectedCents > 0 &&
+      !require('./membership-payment-holds').extended(c.period) &&
+      received > c.billSnapshot.period.startYear + '-09-30') ||
     Date.parse(d.createdAt) > (c.now ?? Date.now()) + 60000
   )
     M.fail(409, 'Review the recorded principal receipt date.');

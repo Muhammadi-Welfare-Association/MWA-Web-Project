@@ -5,6 +5,7 @@ import { validateAnswers } from '../functions/registration-model.mjs';
 import RegistrationFields from './RegistrationFields.jsx';
 import { RegistrationIntroduction } from './RegistrationIntroduction.jsx';
 import RegistrationPoster from './RegistrationPoster.jsx';
+import { registrationReturn } from './learning-links.mjs';
 import './registrations.css';
 
 export function RegistrationList({ panel = false }) {
@@ -90,7 +91,8 @@ export function RegistrationList({ panel = false }) {
 export default function Registrations() {
   const params = new URLSearchParams(location.search),
     id = params.get('form'),
-    shared = !!id && params.get('shared') === '1';
+    shared = !!id && params.get('shared') === '1',
+    returnTo = id ? registrationReturn(params.get('from')) : null;
   const [form, setForm] = useState(null),
     [answers, setAnswers] = useState({}),
     [errors, setErrors] = useState({}),
@@ -164,8 +166,10 @@ export default function Registrations() {
     <section className="registrations-page wrap">
       {!shared && (
         <AdminBackButton
-          label={id ? 'All registrations' : 'Back to Home'}
-          onBack={() => location.assign(id ? '/registrations/' : '/#today-panels')}
+          label={returnTo ? returnTo.label : id ? 'All registrations' : 'Back to Home'}
+          onBack={() =>
+            location.assign(returnTo ? returnTo.href : id ? '/registrations/' : '/#today-panels')
+          }
         />
       )}
       {(!shared || !reference) && (
@@ -277,7 +281,7 @@ export default function Registrations() {
                         disabled={busy}
                         onClick={() => {
                           if (confirm('Cancel this response? Unsaved answers will be lost.'))
-                            location.assign('/registrations/');
+                            location.assign(returnTo ? returnTo.href : '/registrations/');
                         }}
                       >
                         Cancel

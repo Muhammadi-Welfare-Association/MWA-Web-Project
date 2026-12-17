@@ -115,11 +115,13 @@ exports.membershipImportCleanup = require('firebase-functions/v2/scheduler').onS
   async () => {
     let total = 0,
       result;
-    for (let page = 0; page < 10; page++) {
-      result = await require('./import-staging').cleanup(db);
-      total += result.deleted;
-      if (!result.more) break;
-    }
+    await require('./membership-alerts').track(db, 'import-cleanup', async () => {
+      for (let page = 0; page < 10; page++) {
+        result = await require('./import-staging').cleanup(db);
+        total += result.deleted;
+        if (!result.more) break;
+      }
+    });
     console.info('Membership staging cleanup', { deleted: total, more: result.more });
   }
 );
@@ -583,7 +585,10 @@ exports.membershipStandingPreparation = require('firebase-functions/v2/scheduler
     maxInstances: 1,
     concurrency: 1
   },
-  () => require('./membership-standing-automation').run(db)
+  () =>
+    require('./membership-alerts').track(db, 'standing', () =>
+      require('./membership-standing-automation').run(db)
+    )
 );
 exports.membershipRenewalRollover = require('firebase-functions/v2/scheduler').onSchedule(
   {
@@ -594,7 +599,10 @@ exports.membershipRenewalRollover = require('firebase-functions/v2/scheduler').o
     maxInstances: 1,
     concurrency: 1
   },
-  () => require('./membership-renewal-payments').rolloverRun(db)
+  () =>
+    require('./membership-alerts').track(db, 'renewal-payments', () =>
+      require('./membership-renewal-payments').rolloverRun(db)
+    )
 );
 exports.membershipRenewalBillPreparation = require('firebase-functions/v2/scheduler').onSchedule(
   {
@@ -605,7 +613,10 @@ exports.membershipRenewalBillPreparation = require('firebase-functions/v2/schedu
     maxInstances: 1,
     concurrency: 1
   },
-  () => require('./membership-renewal-automation').run(db)
+  () =>
+    require('./membership-alerts').track(db, 'renewal-bills', () =>
+      require('./membership-renewal-automation').run(db)
+    )
 );
 exports.membershipNotificationPreparation = require('firebase-functions/v2/scheduler').onSchedule(
   {
@@ -616,10 +627,11 @@ exports.membershipNotificationPreparation = require('firebase-functions/v2/sched
     maxInstances: 1,
     concurrency: 1
   },
-  async () => {
-    await require('./membership-renewal-automation').run(db);
-    return require('./membership-notifications').prepare(db);
-  }
+  () =>
+    require('./membership-alerts').track(db, 'reminder-preparation', async () => {
+      await require('./membership-renewal-automation').run(db);
+      return require('./membership-notifications').prepare(db);
+    })
 );
 exports.membershipNotificationWorker = require('firebase-functions/v2/scheduler').onSchedule(
   {
@@ -632,22 +644,39 @@ exports.membershipNotificationWorker = require('firebase-functions/v2/scheduler'
   },
   async () => {
     // Receipts and reminders have their own switches; one failing never stops the other.
-    const receipts = await require('./membership-receipts')
-      .run(db)
-      .catch(() => ({ failed: true }));
-    const returnLinks = await require('./membership-return-links')
-      .run(db)
-      .catch(() => ({ failed: true }));
-    const invitations = await require('./membership-invitations')
-      .run(db)
-      .catch(() => ({ failed: true }));
+    const { track } = require('./membership-alerts'),
+      attempt = (name, job) => track(db, name, job).catch(() => ({ failed: true }));
+    const receipts = await attempt('receipts', () => require('./membership-receipts').run(db));
+    const returnLinks = await attempt('return-links', () =>
+      require('./membership-return-links').run(db)
+    );
+    const invitations = await attempt('invitations', () =>
+      require('./membership-invitations').run(db)
+    );
+    const applicants = await attempt('applicant-emails', () =>
+      require('./membership-applicant-emails').run(db)
+    );
     return {
       receipts,
       returnLinks,
       invitations,
-      reminders: await require('./membership-notifications').run(db)
+      applicants,
+      reminders: await track(db, 'reminders', () => require('./membership-notifications').run(db))
     };
   }
+);
+// Hourly, so a stopped check is noticed the same morning; it emails at most once a day.
+exports.membershipAlertCheck = require('firebase-functions/v2/scheduler').onSchedule(
+  {
+    schedule: 'every 60 minutes',
+    timeZone: 'Australia/Sydney',
+    region: 'australia-southeast1',
+    timeoutSeconds: 120,
+    maxInstances: 1,
+    concurrency: 1,
+    secrets: mailSecrets
+  },
+  () => require('./membership-alerts').run(db)
 );
 exports.niazNotificationWorker = require('firebase-functions/v2/scheduler').onSchedule(
   {

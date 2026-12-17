@@ -57,6 +57,12 @@ async function handle(
       return res.json(await require('./community-profile').preview(db, actor, req.body || {}));
     if (path === '/profiles/commit' && req.method === 'POST')
       return res.json(await require('./community-profile').commit(db, actor, req.body || {}));
+    if (path === '/privacy-notice' && req.method === 'GET')
+      return res.json(await require('./membership-privacy-notice').list(db, actor));
+    if (path === '/privacy-notice' && req.method === 'POST')
+      return res.json(
+        await require('./membership-privacy-notice').publish(db, actor, req.body || {})
+      );
     if (path === '/benefits' && req.method === 'GET')
       return res.json(await require('./membership-benefits').list(db, actor));
     if (path === '/benefits' && req.method === 'POST')
@@ -216,6 +222,17 @@ async function handle(
         )
       );
     }
+    const holds = {
+      'GET /payments/holds': (H) => H.list(db, actor),
+      'POST /payments/hold-propose': (H) =>
+        H.propose(db, actor, stripe, req.body || {}, paymentOptions),
+      'POST /payments/hold-decide': (H) =>
+        H.decide(db, actor, stripe, req.body || {}, paymentOptions),
+      'POST /payments/hold-note': (H) => H.addNote(db, actor, req.body || {}),
+      'POST /payments/hold-phoned': (H) => H.phoned(db, actor, req.body || {}),
+      'POST /payments/hold-end': (H) => H.allowEnd(db, actor, req.body || {})
+    }[req.method + ' ' + path];
+    if (holds) return res.json(await holds(require('./membership-payment-holds')));
     if (path === '/payments' && req.method === 'GET')
       return res.json(
         await require('./membership-payment-store').pending(db, actor, req.query?.after)
@@ -301,7 +318,13 @@ async function handle(
     if (path === '/claim-reviews' && req.method === 'GET')
       return res.json(await require('./membership-review').claims(db, actor, req.query?.after));
     if (path === '/applications' && req.method === 'GET')
-      return res.json(await require('./membership-review').list(db, actor, req.query?.after));
+      return res.json(
+        await require('./membership-review').list(db, actor, req.query?.after, req.query?.show)
+      );
+    if (path === '/application/contact-email' && req.method === 'POST')
+      return res.json(
+        await require('./membership-applicant-emails').requestContact(db, actor, req.body || {})
+      );
     if (path === '/application/referrer-search' && req.method === 'POST')
       return res.json(await require('./membership-review').findReferees(db, actor, req.body || {}));
     if (path === '/application/meeting' && req.method === 'POST')

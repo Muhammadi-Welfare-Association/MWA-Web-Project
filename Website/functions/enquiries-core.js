@@ -10,7 +10,14 @@ function mailboxAddress() {
   return /^[^\s<>@]+@[^\s<>@]+\.[^\s<>@]+$/.test(configured) ? configured : DEFAULT_MAILBOX;
 }
 const STATES = ['new', 'in_progress', 'awaiting_visitor', 'resolved', 'spam'];
-const TOPICS = ['General enquiry', 'Community feedback', 'Volunteering', 'Membership', 'Tutoring'];
+const TOPICS = [
+  'General enquiry',
+  'Community feedback',
+  'Volunteering',
+  'Membership',
+  'Tutoring',
+  'Saturday School'
+];
 const hash = (s) => crypto.createHash('sha256').update(String(s)).digest('hex');
 function fault(status, message) {
   return Object.assign(new Error(message), { status });

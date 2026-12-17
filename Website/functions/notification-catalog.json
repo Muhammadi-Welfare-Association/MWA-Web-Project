@@ -109,6 +109,86 @@
       "defaultEnabled": true
     },
     {
+      "id": "membership.application-received",
+      "module": "membership",
+      "moduleName": "Membership Management",
+      "name": "Application \u00b7 application received",
+      "viewScopes": [
+        "membership-admin"
+      ],
+      "manageScopes": [
+        "membership-admin"
+      ],
+      "kind": "event",
+      "adapter": "membership-applicant",
+      "editable": true,
+      "defaultEnabled": true
+    },
+    {
+      "id": "membership.application-referee",
+      "module": "membership",
+      "moduleName": "Membership Management",
+      "name": "Application \u00b7 referee could not be confirmed",
+      "viewScopes": [
+        "membership-admin"
+      ],
+      "manageScopes": [
+        "membership-admin"
+      ],
+      "kind": "event",
+      "adapter": "membership-applicant",
+      "editable": true,
+      "defaultEnabled": true
+    },
+    {
+      "id": "membership.application-contact",
+      "module": "membership",
+      "moduleName": "Membership Management",
+      "name": "Application \u00b7 referees needed, sent by an officer",
+      "viewScopes": [
+        "membership-admin"
+      ],
+      "manageScopes": [
+        "membership-admin"
+      ],
+      "kind": "event",
+      "adapter": "membership-applicant",
+      "editable": true,
+      "defaultEnabled": true
+    },
+    {
+      "id": "membership.application-approved",
+      "module": "membership",
+      "moduleName": "Membership Management",
+      "name": "Application \u00b7 approved and ready to pay",
+      "viewScopes": [
+        "membership-admin"
+      ],
+      "manageScopes": [
+        "membership-admin"
+      ],
+      "kind": "event",
+      "adapter": "membership-applicant",
+      "editable": true,
+      "defaultEnabled": true
+    },
+    {
+      "id": "membership.application-not-approved",
+      "module": "membership",
+      "moduleName": "Membership Management",
+      "name": "Application \u00b7 not approved",
+      "viewScopes": [
+        "membership-admin"
+      ],
+      "manageScopes": [
+        "membership-admin"
+      ],
+      "kind": "event",
+      "adapter": "membership-applicant",
+      "editable": true,
+      "defaultEnabled": true
+    },
+    {
       "id": "niaz.approval",
       "module": "niaz",
       "moduleName": "Niaz Administration",

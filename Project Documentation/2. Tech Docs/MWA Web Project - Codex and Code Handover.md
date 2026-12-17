@@ -1,7 +1,7 @@
 > **MANDATORY MAINTENANCE INSTRUCTION — CODEX AND CODE**
 > Read this handover before changing the MWA project. After every code, configuration, database-rule, deployment, integration or documentation change, update this same file before handing work back to the user. Record what changed, why, affected files, checks and results, deployment/Git status, outstanding work and the next action. Update it even when work is incomplete or blocked, so another assistant can resume without this chat. Never mark planned work as implemented or an attempted deployment as successful. Keep credentials, donor/customer records and private email contents out of this file. Commit the handover with the associated changes when committing is authorised. Both assistants must preserve these instructions and maintain a single authoritative handover rather than separate competing copies.
 
-## Global SVG inline-icon alignment & standard gap fix (Issue #245) — 17 December 2026 (Antigravity)
+## Global SVG inline-icon alignment & standard gap fix (Issue #245 / PR #247) — 17 December 2026 (Antigravity)
 
 - **Root cause:** `Website/website/index.html` line 21 had `img,svg{max-width:100%;display:block}`, forcing every `<svg>` outside a `flex`/`grid` container onto its own line above adjacent text (visibly affecting inline icons across Expenses and any future inline icon+text markup). `Centralised Calendar` did not have that reset.
 - **What changed:**
@@ -16,10 +16,69 @@
   - `npm --prefix "Centralised Calendar" test`: 100 passed, 0 failed.
   - `npm run format:check`: passed.
   - `npm run lint`: 0 errors (149 pre-existing warnings).
-  - `VITE_MWA_AI_ENABLED=false npm --prefix Website run build` (after `npm --prefix Website ci` to sync `qrcode`): built cleanly (website + embedded calendar-app).
-  - `npm --prefix "Centralised Calendar" run build`: built cleanly.
-- **Git / Deployment status:** Committed on branch `fix/245-inline-svg-icon-alignment`, pushed to `origin`, PR opened against `main` referencing `#245`. Not merged and not deployed to Firebase Hosting.
-- **Next action:** Wait for CI/CodeQL checks and user review/approval before merging PR and (if approved) deploying.
+  - `VITE_MWA_AI_ENABLED=false npm --prefix Website run build` & `npm --prefix "Centralised Calendar" run build`: both built cleanly.
+  - PR #247 CI & CodeQL: all 5 checks green (Hygiene & Production Build, Frontend Unit & SSR Render Tests, Cloud Functions & Firestore Emulator Tests, CodeQL, CodeQL JavaScript).
+- **Git / Deployment status:** Reconciled with `origin/main` (`d973c0c`) and approved for squash merge into `main` (PR #247, closes #245). Not deployed to Firebase Hosting.
+- **Next action:** Deploy to Firebase Hosting only when separately authorised.
+
+## MWA Saturday School page and Form Builder registration template (Issue #252, branch `feature/252-saturday-school-page`) — 17 December 2026 (Claude Code cloud session)
+
+**State: implemented and locally verified; a PR is open for review. Not merged and not deployed.** The owner decided that Tutoring (#249, merged to main as `c0dc091`) and Saturday School go live **together with the Membership deployment**, not separately. Neither is deployed yet.
+
+- **New public page `/saturday-school/`.**
+  - It has the same layout as `/tutoring/`: back button to `/#school`, When/Where/Who facts, Quran, Islamic Studies and Urdu cards, registration steps ($50 per child, paid at the beginning of Term 1), a contact aside (school@…), and a **From the Principal** section.
+  - The Principal's letter is the official page's welcome (Sukaina Rizvi) with the 2022 references removed (owner decision). The owner confirmed Sukaina Rizvi is still the principal; the letter ends with just her name and "Principal".
+  - The Explore links include the existing parent portal.
+- **Shared renderer.** `tutoring-page.*` became `learning-pages.js` and `learning-pages.css`, `tutoring-links.mjs` became `learning-links.mjs`, and `shared/tutoring-page.json` became `shared/learning-pages.json`. One config-driven renderer now serves both pages. Its skeleton is static markup, and CMS values are set only with `textContent`. Panel enquiry links use `data-learning-enquire="tutoring|saturday-school"`.
+- **CMS.** 25 new `saturday_school_*` fields (group *Learning · MWA Saturday School page*), including the optional `saturday_school_enquiry_form`. `functions/validateContent.js` now also falls back to defaults for the `saturday_school_` prefix, so the already-published document stays valid.
+- **Home panel.** The Saturday School title and *Explore Saturday School* open the page. *Registration enquiry* now follows the CMS form link, and falls back to `/?topic=Saturday+School#contact`. It no longer opens the old `data-action="school"` demo modal; that handler is left in place, unused by the panel.
+- **Enquiries.** The topic **Saturday School** was added to `functions/enquiries-core.js` `TOPICS` and to the home contact select. This needs the functions deploy before the hosting deploy.
+- **Form Builder.**
+  - `MAX_FORM_QUESTIONS = 50` (it was 30) in `registration-model.mjs`, `FormBuilder.jsx` and `functions/insights-mapping.js`.
+  - The new **MWA Saturday School registration** template has 43 questions, one form per child (owner decision). It mirrors the official Google Form: both parents or guardians, address, emergency contact, the child's details, fees, the 10 policy agreements (long wording in help text), volunteer areas, declaration, signature and date.
+  - `from=saturday-school` returns forms to the page.
+- **MWA Khadim.** The `school` destination now opens `/saturday-school/`.
+- **Session environment.** A personal cloud environment `mwa-web-project` was created that allows `muhammadiwelfare.org.au` and `docs.google.com`, so the official pages and forms could be read.
+- **Verification:**
+  - `npm --prefix Website test`: 171 pass, 2 skipped.
+  - Functions tests: 418 pass, 99 skipped (emulator).
+  - Prettier check is clean, and ESLint reports 0 errors.
+  - Test-env build passes.
+  - Playwright review of `/saturday-school/` (desktop, dark, mobile), `/tutoring/`, both panels, the `?topic=Saturday+School` preselect, and the registration back label "Back to MWA Saturday School".
+- **Deploy (with Membership, after approval):** deploy the `functions:mwa-website` targets that include `websiteCmsApi` (content, enquiries and registrations) and `mwaAiChat` **before** hosting. Then, in Form Builder, create forms from both templates and paste their links into the CMS.
+
+## MWA Tutoring page and Form Builder enrolment template (Issue #249, branch `feature/249-mwa-tutoring-page`) — 17 December 2026 (Claude Code cloud session)
+
+**State: implemented and locally verified on the feature branch. A PR was opened for review. Not merged and not deployed.** This work is independent of the Membership deployment runbook below.
+
+- **New public page `/tutoring/`** (`Website/website/tutoring-page.js`, `tutoring-page.css`, imported from `firebase-bridge.jsx`). It reuses the service-page layout and styles: a round top-left back button to `/#school`, a Home / Learning breadcrumb, a hero with When/Where/Who facts, Primary and High School subject cards, enrolment steps, a contact aside and Explore links. All content is set with `textContent`.
+  - The route is registered in `index.html`'s `mwa-route-bootstrap` names, and the critical CSS hides `#main` for it.
+- **CMS:** 18 new fields in group `Learning · MWA Tutoring page` (`tutoring_page_*` plus optional `tutoring_enquiry_form`), added to `shared/` and `functions/content-model.json`, `shared/published-content.json` and the inline `CMS_MODEL` in `index.html`.
+  - Defaults live in `shared/tutoring-page.json`.
+  - All keys start with `tutoring_`, so `validateContent` and `normaliseConfig` fill defaults for the already-published document. No live content migration is needed.
+  - The content is placeholder "standard" text: Sundays at the MWA centre, NSW Primary and High School subjects. The owner will supply final details.
+- **Home panel:** the MWA Tutoring title links to `/tutoring/`, and the panel has *Explore tutoring* and *Enquire about tutoring* buttons.
+- **Enquiry links:** every `a[data-tutoring-enquire]` is set by `tutoringEnquiryHref()` (`tutoring-links.mjs`). Only a Form Builder UUID is taken from the CMS value, giving `/registrations/?form=<id>&from=tutoring`. A blank or invalid value falls back to `/?topic=Tutoring#contact`.
+  - `contact-form.js` now preselects a listed `?topic=`, and the contact topic select gained `Tutoring`, which the backend already allowed.
+- **Registrations:** `from=tutoring` makes the form's back and cancel actions return to `/tutoring/` (allowlisted in `registrationReturn`).
+- **Form Builder:** new template **MWA Tutoring enrolment** (`functions/registration-model.mjs`) mirroring the owner's Google Form *MWA Tutoring - Enrolment Form*. It has 10 required questions:
+  - Grade is Year 2–9.
+  - Subject is Math / English / Both.
+  - Fixed: `templateFields()` previously wiped template choice options and descriptions.
+  - New `applyTemplate()` fills a blank title, introduction or default purpose; `FormBuilder.jsx` remounts the introduction editor when it changes.
+  - The Google Form's closing "see you in Term 4" message is not reproduced, because Form Builder shows its own thank-you and reference number.
+- **MWA Khadim catalogue:** the `tutoring` destination now opens `/tutoring/`.
+- **Tests:** `website/tutoring-page.test.mjs` and the template tests in `functions/registration-model.test.mjs`. Results:
+  - `npm --prefix Website test`: 170 pass, 2 skipped.
+  - `npm --prefix Website/functions test`: 416 pass, 99 skipped (emulator).
+  - Prettier check is clean, and ESLint reports 0 errors.
+  - Test-env production build passed.
+  - Playwright review of the built site: desktop, dark and mobile `/tutoring/`, home panel, the contact topic preselect, and both back buttons.
+- **Next actions (after review, merge and an approved deploy of hosting plus `functions:mwa-website`):**
+  1. An admin opens Form Builder, starts a new form, chooses **MWA Tutoring enrolment**, sets a far-future expiry and publishes it.
+  2. Paste its link into CMS **Learning · MWA Tutoring page › Enquiry form**, then publish.
+  3. Replace the placeholder tutoring text when the owner provides final details.
+  - Open Form Builder forms also appear in the public registrations list.
 
 ## Branch deployment runbook, Stage 0: blocker found and main reconciled (Issue #123 / PR #127) — 14 December 2026 (Claude Code on `SZ-Surface-Pro`)
 
@@ -542,6 +601,58 @@
   - **Live leftover:** `sendConfiguredBookingNotices` is live but exists only in the Membership branch until PR #127 merges.
   - **Recommended, not yet agreed:** launch the core module first; move drafts and withdrawal, two-person payment exceptions, and yearly reports to after launch.
   - **Next:** after PR #127 merges, agree the test-site deployment with the user and the Expenses developer.
+- **16 Dec — Membership brief updated to Version 2.1 (documentation only; Issue #123).**
+  - **File:** `Project Documentation/3. Modules/Membership Administration/MWA Membership Management - Master Brief v2.1.md`. Kept locally and Git-ignored like the earlier briefs, because this repository is public. Version 2.0 is unchanged.
+  - **Content:** status of every section checked against the code, changed requirements marked, section 15 replaced by the recorded decisions, and one list of remaining work.
+  - **Recommended before launch, not yet agreed:** applicant emails; clearing held payments with two approvers (D21); privacy acknowledgement on the application (D18); referee help queue (D20); live backups and alerts (D31, D32); Google 2-Step Verification for officers (D12).
+  - **Changed advice:** clearing held payments moves from after launch to before real payments, because a payment held by mistake cannot be cleared today.
+  - **Next:** the user confirms the launch scope; then one issue and branch per item.
+- **17 Dec — Applicant emails built (Issue #236, branch `feature/236-applicant-emails`, PR to `main`).**
+  - **Before this:** PR #127 merged into `main` on 16 December (`eede11f`) with all five required checks passing. Nothing was deployed.
+  - **Launch scope agreed by the user (17 Dec):** applicant emails; clearing held payments with two approvers (D21); privacy acknowledgement on the application (D18); referee help queue (D20); live backups and alerts (D31, D32); Google 2-Step Verification for officers (D12). Everything else in brief V2.1 can follow launch.
+  - **Built:** four emails with user-approved wording: received, referee could not be confirmed, approved and ready to pay, not approved. New `Website/functions/membership-applicant-emails.js`; queued by `membership-application.js` and `membership-review.js`, sent by the existing `membershipNotificationWorker`. Returned mail is matched in `membership-mail-bounces.js`. Officers see email status on each application. Four new notification rules, in **both** copies of `notification-catalog.json`. New private collection `_membershipApplicantEmails` in the rules. Details: `Website/MEMBERSHIP.md`, "Applicant emails".
+  - **Wording variations beyond the approved text:** an applicant who named one referee is told the Secretary will help find a second; the meeting is left out when it has already been held; when Membership card payments are off, the approved email asks them to contact the Secretary.
+  - **Tests:** emulator suites 99 pass/0 fail and 68/0; project tests 21/160/100/415/208 pass, 0 fail; build, format and syntax pass; lint 0 errors, 149 existing warnings. The officer view was checked with made-up data at 375px and 1024px. No real email was sent and nothing was tested on the hosted site.
+  - **Deployment:** none. Needs the Firestore rules, the changed functions and Hosting. Emails stay off until `MWA_MEMBERSHIP_NOTIFICATIONS_ENABLED` is approved; that switch also starts renewal reminders.
+  - **Open decision:** whether and when someone who was not approved may apply again. The website blocks it today.
+  - **Next:** review and merge, then clearing held payments (D21).
+- **17 Dec — Payments on hold built (Issue #242, D21, branch `feature/242-payment-holds`, PR to `main`).**
+  - **Before this:** PR #238 (applicant emails) merged into `main` as `7f8f84c` with all five required checks passing. Nothing was deployed.
+  - **Rules agreed by the user (17 Dec):** Treasurer proposes; President or Secretary approves or refuses; Super Admin views only; nobody can force a payment through; three outcomes (accept, the money went back, keep on hold with a note); a membership never ends automatically after a returned payment.
+  - **Built:** `Website/functions/membership-payment-holds.js`, routes `/api/membership/payments/holds` and `/hold-*`, Finance screen `MembershipPaymentHolds.jsx`. Every counted card payment now saves the fee records as they were, so a returned payment can be undone exactly. New private collections `_membershipPaymentHolds` and `_membershipPaymentBaselines`. Details: `Website/MEMBERSHIP.md`, "Payments on hold".
+  - **Changed around it:** holds keep the status of a payment already counted; a Stripe message about an earlier attempt no longer marks a newer payment; disputes MWA won can be cleared; resolved holds no longer block a new-year fee or a return's dues; the daily standing check, receipts, reports, My MWA and payment history recognise returned payments; return receipts get their own number when a return is paid twice.
+  - **Known limits (kept on hold for technical help):** undoing a counted payment once a later year's bill exists (next year's bills are normally issued from April) or after the paid year has finished; payments counted before this change; holds with no Stripe page recorded.
+  - **Tests:** emulator suites 102 pass/0 fail and 71/0; project tests 21/162/100/415/208 pass, 0 fail; build, format and syntax pass; lint 0 errors, 150 warnings (one new, the same pattern as existing screens). Stripe was simulated throughout. The screen was checked with made-up data at 375px and 1024px. Nothing was tested on the hosted site or against real Stripe.
+  - **Deployment:** none. Needs the Firestore rules, the changed functions and Hosting. Gate `MWA_MEMBERSHIP_PAYMENT_HOLDS_ENABLED`, default off. Do not switch on Membership card payments without it.
+  - **Next:** review and merge, then the privacy acknowledgement on the application (D18).
+- **17 Dec — Privacy notice on applications built (Issue #244, D18, branch `feature/244-privacy-notice`, PR to `main`).**
+  - **Before this:** PR #243 (payments on hold) merged into `main` as `fde5951` with all five required checks passing; Issue #242 closed. Nothing was deployed.
+  - **Decided by the user (17 Dec):** the notice must be editable in Membership Management so the EC can change it at any time; the President, Secretary or Treasurer can publish a change.
+  - **Built:** a required privacy tick box on the application form; Admissions, "Privacy notice" to read, edit, preview and publish versions with the EC reference. New `Website/functions/membership-privacy-notice.js`, `MembershipPrivacyNotice.jsx`, `MembershipPrivacyText.jsx`; private collection `_membershipPrivacyNotices`. Each application keeps the version accepted and when. Details: `Website/MEMBERSHIP.md`, "Privacy notice on applications".
+  - **Tests:** server suites 103 and 72 passed, 0 failed; project tests 21/165/100/415/208 passed, 0 failed; build, format and syntax passed; lint 0 errors, 150 warnings (unchanged). Form and admin page checked with made-up data at 375px, and the admin page also at 1024px; no sideways overflow. Paragraph spacing was added after that look and was not viewed again. Not tested on the hosted site.
+  - **Deployment:** none. Needs the Firestore rules, and the changed functions and Hosting together, because the server now refuses an application without the tick box.
+  - **Before launch:** the Secretary should read the starting wording. It does not state how long forms are kept (D29 is still with the committee).
+  - **Next:** review and merge, then the referee help queue (D20).
+- **17 Dec — "Needs referees" view and missed-call email built (Issue #248, branch `feature/248-needs-referees`, PR to `main`).**
+  - **Before this:** PR #246 (privacy notice) merged into `main` as `a5efb3b` with all five required checks passing; Issue #244 closed. Nothing was deployed.
+  - **Decided by the user (17 Dec), replacing D20:** no referee help queue, assigned officer, due dates or reminders. The Secretary reviews applications, sees who is missing referees and phones them; people then come to the centre. If someone cannot be reached by phone, an officer can send a ready-made email. The existing application emails stay as they are.
+  - **Built:** Applications page choice "Needs referees" (open applications only, longest waiting first), "Needs 2 referees / 1 more referee", date applied, phone number that can be tapped, and "No answer? Send an email". Server: `membership-review.js` list filter, `membership-applicant-emails.js` `requestContact`, `membership-meeting.js` `refereesNeeded`, new rule `membership.application-contact` in both notification catalogs. Details: `Website/MEMBERSHIP.md`, "Applicant emails".
+  - **Limits:** the email goes at most once a day per application, only when the Secretary, President, Treasurer or Super Admin presses the button, and only while `MWA_MEMBERSHIP_NOTIFICATIONS_ENABLED` is on (default off).
+  - **Tests:** project tests 21/166/100/416/208 passed, 0 failed; build, format and syntax passed; lint 0 errors, 150 warnings. Focused applicant-email and notification-settings server tests passed. The two full server suites had not finished locally at commit time (computer overloaded; no failures up to then); the PR checks run both in full. Page checked with made-up data at 375px and 1024px. Not tested on the hosted site.
+  - **Deployment:** none. Functions and Hosting only; no new rules or indexes.
+  - **Live check, read-only, 17 Dec:** the Expenses pages (up to #182) and its three functions are already live; Hosting was last released on 16 December 2026 at 01:15 UTC, not by this session. No Membership or My MWA functions are live. The user accepts Membership work going out with a shared deploy from `main` while the site is in testing, with its switches off. The Expenses developer is sending a fix by PR only; any deploy is to be agreed first.
+  - **Next:** review and merge, then live backups and failure alerts (D31, D32).
+- **17 Dec — Backups checked and decided; failure alerts being planned (D31, D32). Documentation only, not yet committed.**
+  - PR #250 ("Needs referees" and missed-call email) merged into `main` as `05f3131` with all five required checks passing; Issue #248 closed. The user approved the email wording. Nothing was deployed.
+  - **Live backups, read-only check:** Firestore has a daily and a Sunday schedule, created 5 November 2026 (UTC), each kept 98 days. 47 backups, all READY, covering every day from 6 November to 16 December (UTC). Point-in-time recovery is on (7 days). Database delete protection is off. Auth accounts and stored files are outside these backups. No restore from a live backup is recorded.
+  - **Decided by the user:** launch with the 98-day daily backups; the monthly copies kept 12 months (part of D31) wait until later.
+  - **Next:** agree how failure alerts work (recipients already set by D32), then the practice restore and delete protection, one decision at a time. No live setting was changed.
+- **17 Dec — Daily alert email built (Issue #254, D32, branch `feature/254-failure-alerts`, PR to `main`).** This also commits the backups note above.
+  - **Decided by the user (17 Dec):** one email a day, only when something needs attention, plus Google's own alert as a safety net. Recipients follow D32 (Super Admin everything; Treasurer payment items only).
+  - **Built:** `Website/functions/membership-alerts.js`; hourly `membershipAlertCheck` that checks and sends once a day from 7 am Sydney time; every scheduled Membership job wrapped with `track()` (in `index.js` and `membership-payment-runtime.js`); private collection `_membershipAlerts` (rules and rules test). Email shows counts and an admin link only. Switch `MWA_MEMBERSHIP_ALERTS_ENABLED`, default off. Details and the Google alert steps: `Website/MEMBERSHIP.md`, "Daily alert email".
+  - **Tests:** new unit (4) and emulator tests passed; project tests 21/166/100/420/208 passed, 0 failed; build and syntax passed; lint 0 errors, 150 warnings. The two full server suites were left to the PR checks because this computer was overloaded.
+  - **Before switching on:** deploy the functions and rules; give the functions' service account permission to list Firestore backups; then, with approval, set up the Google alert. Nothing deployed and no Google setting changed.
+  - **Next:** review and merge; then the practice restore and database delete protection, one decision at a time.
 
 ### Audit publication and main-history reconciliation — 14 December 2026
 

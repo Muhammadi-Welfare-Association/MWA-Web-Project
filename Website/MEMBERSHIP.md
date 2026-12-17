@@ -1,6 +1,6 @@
 # Membership Management
 
-Implementation is on Issue [#123](https://github.com/Muhammadi-Welfare-Association/MWA-Web-Project/issues/123), branch `feature/123-membership-completion`, draft PR [#127](https://github.com/Muhammadi-Welfare-Association/MWA-Web-Project/pull/127). It is not deployed or release-complete. Do not merge without review/approval or enable live providers, imports, notices, financial changes or production deployment without the required approval.
+Implementation is on Issue [#123](https://github.com/Muhammadi-Welfare-Association/MWA-Web-Project/issues/123), merged into `main` on 16 December 2026 through PR [#127](https://github.com/Muhammadi-Welfare-Association/MWA-Web-Project/pull/127). Later work uses one issue and branch per item. No Membership or My MWA function is live, and it is not release-complete. Do not merge without review/approval or enable live providers, imports, notices, financial changes or production deployment without the required approval.
 
 The Version 2.0 master brief, original prompt, Word companion and reference XLSX are in the original canonical checkout's `Project Documentation/3. Modules/Membership Administration/`. Approved chat decisions override earlier proposals in those documents. The single authoritative change history, actual test results and remaining work are in [the shared handover](<../Project Documentation/2. Tech Docs/MWA Web Project - Codex and Code Handover.md>). This guide describes current behavior; earlier checkpoint descriptions remain in Git history and the handover.
 
@@ -112,6 +112,26 @@ Own history uses default-off `MWA_MEMBERSHIP_OWN_HISTORY_ENABLED` and `VITE_MWA_
 - **No usable email:** nothing is sent when there is no email or it is also on another person's record. The page then shows the mobile number so the Secretary can phone; payment is recorded manually. A returned link email shows the same way.
 - **Return gates:** `MWA_MEMBERSHIP_REINSTATEMENT_ENABLED` and the fee follow-up gate to start a return; the guest payment, renewal payment and notification gates as well for the link. Private collection `_membershipReturnLinks`. The hosted pre-launch test permits need an account, so this payment cannot be tested on the hosted site with them yet.
 
+### Privacy notice on applications (decided 17 December 2026, Issue #244)
+
+- **On the form:** the notice has its own required tick box. `membership-application.js` refuses an application without it, or with an older version of the notice. The applicant then sees the new wording, must tick again and keeps their other answers. Each application saves `privacy: { version, acceptedAt }`; applications sent before this show "Not recorded".
+- **Changing it:** Admissions, "Privacy notice" (`MembershipPrivacyNotice.jsx`, `membership-privacy-notice.js` at `/api/membership/privacy-notice`). The President, Secretary or Treasurer can publish new wording with the EC meeting date or reference; one person is enough. Others with Admissions access, and the Super Admin account, can only read it.
+- **Versions:** each change adds `_membershipPrivacyNotices/v<number>` (private) and never alters an earlier one. Version 1 is the starting wording in the code. Plain text only.
+- **Gate:** none of its own. It comes into use with the application form, so deploy the functions and Hosting together.
+- **Not stated in the notice:** how long forms are kept, until the committee confirms the retention periods (D29).
+
+### Payments on hold (decided 17 December 2026, Issue #242)
+
+- **What it is:** a card payment Stripe could not confirm, that was refunded or disputed, or that no longer matches the member's record is held and not counted. Finance, "Payments on hold" (`MembershipPaymentHolds.jsx`, `membership-payment-holds.js` at `/api/membership/payments/holds` and `/hold-*`) is where officers clear it.
+- **Two people:** the Treasurer proposes; the President or Secretary approves or refuses. Nobody can approve their own proposal. The Super Admin account can only view, even if an office is recorded for it. The President and Secretary need Membership Admin or Membership Finance access.
+- **Accept the payment:** Stripe, the member's record and both officers' access are read again at approval. It counts only if everything matches; if not, it goes back on hold and the page says what needs fixing. A dispute MWA won can be accepted; a new dispute or any refund holds it again.
+- **The money went back:** only when Stripe shows a full refund, a lost dispute, or that the money was never taken. Part refunds and open disputes stay on hold.
+- **If it was already counted,** it is undone exactly: `_membershipPaymentBaselines/{allocationId}`, saved when each card payment is counted, holds the fee records as they were. First payment: back to approved and waiting for payment, keeping the Executive Committee approval and number. Annual fee: unpaid again; suspended if it is 1 August or later. Return: waiting for payment again, and suspended if it had been approved; paying again restores it without a second approval.
+- **Never ends by itself:** after a returned annual fee the 1 October ending and the 30 September payment cut-off are paused for that bill. From 1 October the Secretary or President can choose "Let the membership end"; the daily standing check then records it.
+- **When undoing is refused:** if a later year's bill exists, the paid year has finished, or anything else was recorded on top of the payment, it stays on hold for technical help. Payments counted before this feature have no saved copy and are refused too.
+- **Records:** nothing is deleted from the payment record: the payment is marked returned, its receipt can no longer be emailed or printed, and every proposal, approval, refusal and note keeps the name, date and reason under `_membershipPaymentHolds/{id}/history`. No email is sent; the page lists who to phone.
+- **Gate:** `MWA_MEMBERSHIP_PAYMENT_HOLDS_ENABLED`, default off. Holding payments and saving the copies do not depend on it.
+
 ## Eligibility, benefits and digital card
 
 The dashboard separates admission, current financial status, voting and holding office. Reviewed constitutional rules require twelve months' Ordinary membership and all money due paid for voting, including EC elections; office eligibility requires two consecutive years in good standing. Member tags/countdowns are calendar-based projections, never authority inferred from login or paid tags. Election officers can inspect immutable standing history through read-only scope. Post-cessation voting tenure and how temporary suspension affects consecutive good standing retain explicit manual source/constitutional review holds; no automatic reset or continuity credit is invented.
@@ -131,6 +151,46 @@ Protected officers can download a current uploader-owned review workbook through
 Gates include `MWA_MEMBERSHIP_IMPORT_STAGING_ENABLED`, `MWA_MEMBERSHIP_IMPORT_COMMIT_ENABLED`, `MWA_MEMBERSHIP_HISTORICAL_ADMISSION_ENABLED`, `MWA_COMMUNITY_PROFILE_CORRECTIONS_ENABLED` and `MWA_COMMUNITY_MERGE_ENABLED`. The default-off `MWA_COMMUNITY_SOURCE_REVIEW_ENABLED` workflow exposes reviewed Form Insights bridging plus fixed-schema Niaz sponsor/EOI, sandbox donation-payer and event/booking-contact adapters in community rows. Community plus each native module scope is mandatory; donation linkage additionally needs protected membership-finance. Independent evidence/reference/confirmation, source/person/index-bound previews and immutable private operations protect linking/rereview. Source/native person or account conflicts, shared contacts and Niaz name discrepancies require assistance. Revoking an association preserves original sources and review history, including when a native record disappears; foreign-person reassignment is held. Form Insights source/mapping/generation checks retain original responses/respondents/reviewed links. No account, membership, finance or consent authority is inferred. Other source adapters, automatic ingestion and safe account-bound duplicate cases remain incomplete.
 
 Exports require protected export authority plus independent source scopes. Complete `mwa-membership-export-v1` workbook has no status filter and includes person/member/period/application/referral/source/payment/standing/recruitment/receipt/audit metadata with whitelisted fields; directory/register/outreach are separate scopes. Donation data is labelled sandbox. Sensitive downloads require confirmation/purpose, audit and no-store authenticated in-memory delivery; no public URL/server export file is retained. All strings remain native XLSX text, including formula-looking prefixes and `+61`/leading-zero identifiers. Synchronous limits are 5,000 per collection / 15,000 overall, outreach 2,000; excess fails explicitly, never silently truncates. Larger asynchronous export jobs, further historical/financial corrections and complete recovery acceptance remain unfinished. Gate `MWA_MEMBERSHIP_EXPORT_ENABLED` remains subject to release approval.
+
+## Applicant emails (#236)
+
+`membership-applicant-emails.js` sends five plain service emails to the applicant's verified email, from info@muhammadiwelfare.org.au. The wording of the four status emails was approved on 17 December 2026; keep `compose()` and the approved text in step.
+
+| Email | Queued when | Notification rule |
+| --- | --- | --- |
+| Application received (three versions: two, one or no referees named) | the application is submitted | `membership.application-received` |
+| Referee could not be confirmed | a referee is marked not verified, unless one is already waiting to be replaced | `membership.application-referee` |
+| Approved and ready to pay | the EC approval is recorded | `membership.application-approved` |
+| Missed call about referees (#248) | the Secretary, President, Treasurer or Super Admin presses the button after a missed call; at most once a day, and only while referees are needed | `membership.application-contact` |
+| Not approved | the EC refusal is recorded | `membership.application-not-approved` |
+
+- **Needs referees (decided 17 December 2026, #248):** the Applications page can show only open applications short of referees, longest waiting first. The Secretary phones them. There is no queue, assigned officer, due date or reminder; this replaces D20.
+- **Switch:** `MWA_MEMBERSHIP_NOTIFICATIONS_ENABLED`, the same one as renewal reminders. While off, nothing is queued, so applicants who pass a step during that time are not emailed about it later.
+- **Delivery:** queued in the same transaction as the step, in the private collection `_membershipApplicantEmails`, and sent by `membershipNotificationWorker`. The application, rule, account link and sign-in email are read again before sending; an email that is out of date is cancelled. Clear failures are retried up to five times. An uncertain send is never repeated.
+- **Approved email:** offers My MWA payment only when Membership card payments are on; otherwise it asks the applicant to contact the Secretary. It is not sent once the fee year has ended, because the fee then needs review.
+- **Privacy:** no referee name, officer note or Committee reason appears in any email.
+- **Officer view:** each application lists its emails and says when to phone the applicant instead. Returned mail is matched to its application.
+- **Known gap:** the website does not let someone apply again after a refusal, so the refusal email does not invite it.
+
+## Daily alert email (decided 17 December 2026, #254)
+
+`membership-alerts.js`, run by `membershipAlertCheck`, emails officers when something needs attention. No email means nothing does.
+
+- **When:** once a day from 7 am Sydney time, repeating each morning until fixed. The function runs hourly, so a missed morning is caught up and a stopped check is noticed quickly.
+- **Who:** the Super Admin gets everything. Each Treasurer with `membership-finance` gets a separate email with payment items only.
+- **What:** payments on hold; card payment updates that failed three or more times; emails that may not have been sent in the last 7 days; Membership background jobs whose latest run failed, or that have not finished for 2 hours; and no good database backup in 36 hours. A check that cannot finish is listed too.
+- **Privacy:** counts and a link only. No names, amounts, contact details or error text.
+- **Job records:** `track()` wraps each job and notes its last good run in the private collection `_membershipAlerts`. Jobs whose own switch is off still check in, so they are not reported. Wrap any new scheduled Membership job and add it to `JOBS`.
+- **Switch:** `MWA_MEMBERSHIP_ALERTS_ENABLED`, default off. While off, nothing is recorded or sent.
+- **Permission needed:** the functions' service account must be able to list Firestore backups (`datastore.backups.list`, for example through the Cloud Datastore Backups Viewer role). Without it, each email says the backups could not be checked.
+
+**Google's safety-net alert (not set up yet; needs approval).** After the function is deployed and switched on, in Google Cloud console for the project:
+
+1. Monitoring, Alerting, Edit notification channels: add the Super Admin's email address.
+2. Create a policy on the metric *Cloud Run Revision, Request Count*, filtered to service `membershipalertcheck` and response code class other than `2xx`. Alert when the count is above 0 in an hour.
+3. Add a second condition on the same metric and service with no response filter: alert when the metric is absent for 3 hours. Trigger when **any** condition is met.
+4. Name it "MWA Membership alert check", choose the email channel, and save.
+5. Confirm it works by checking that an hourly run appears on the chart.
 
 ## Recruitment, reports and notifications
 

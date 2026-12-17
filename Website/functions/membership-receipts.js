@@ -134,8 +134,13 @@ function recordReturn(db, tx, c, { allocationIds, details, now }) {
     db,
     tx,
     {
-      kind: 'return',
-      decisionId: c.app.statementId,
+      // After a returned payment the return is already approved, so this reads as a fee payment.
+      kind: c.returned ? 'renewal' : 'return',
+      // A return can be paid twice if the first payment was sent back, so each gets its own.
+      decisionId: require('./membership-payment-evidence').hash([
+        c.app.statementId,
+        ...allocationIds
+      ]),
       allocationIds,
       periodId: s.currentPeriodId,
       membershipId: c.memberRef.id,
@@ -369,6 +374,8 @@ async function deliver(
 async function printable(db, id, copy) {
   const r = (await ref(db, id).get()).data();
   if (!r?.number || !r.copies?.[copy]) M.fail(404, 'This receipt copy is not available.');
+  if (r.voidedAt)
+    M.fail(409, 'This receipt is no longer valid because the money was returned to the payer.');
   const [person, member, ...allocations] = await Promise.all(
     [
       'communityPeople/' + r.personId,

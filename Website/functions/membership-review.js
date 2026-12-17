@@ -4,7 +4,9 @@ const M = require('./community-identity'),
   Store = require('./community-store'),
   Meeting = require('./membership-meeting'),
   Model = require('./my-mwa-model'),
-  Secretary = require('./membership-secretary');
+  Secretary = require('./membership-secretary'),
+  ApplicantEmails = require('./membership-applicant-emails');
+const OPEN_LIMIT = 500;
 function id(value) {
   if (!M.validId(value)) M.fail(400, 'Choose a valid application or membership ID.');
   return value;
@@ -33,7 +35,7 @@ function audit(db, tx, actor, action, details) {
     ...details
   });
 }
-async function list(db, actor, after = '') {
+async function list(db, actor, after = '', show = '') {
   let current;
   try {
     current = await Store.requireAccess(db, actor, ['membership-admin']);
@@ -41,10 +43,31 @@ async function list(db, actor, after = '') {
     if (e.status !== 403) throw e;
     current = await Store.requireAccess(db, actor, ['membership-approval']);
   }
-  let query = db.collection('membershipApplications').orderBy('__name__');
-  if (after) query = query.startAfter(id(after));
-  const snap = await query.limit(51).get(),
-    privateAllowed = current.modules.includes('membership-admin');
+  const collection = db.collection('membershipApplications'),
+    needsReferees = show === 'needs-referees';
+  let docs,
+    next = null;
+  if (needsReferees) {
+    // Read every open application, so nobody waiting is hidden on a later page.
+    const open = await collection
+      .where('state', 'in', ApplicantEmails.UNDECIDED)
+      .limit(OPEN_LIMIT + 1)
+      .get();
+    if (open.size > OPEN_LIMIT)
+      M.fail(422, 'There are too many open applications to list safely. Show all applications.');
+    docs = open.docs
+      .filter((doc) => Meeting.refereesNeeded(doc.data()) > 0)
+      .sort((a, b) =>
+        String(a.data().submittedAt || '').localeCompare(String(b.data().submittedAt || ''))
+      );
+  } else {
+    let query = collection.orderBy('__name__');
+    if (after) query = query.startAfter(id(after));
+    docs = (await query.limit(51).get()).docs;
+    if (docs.length > 50) next = docs[49].id;
+    docs = docs.slice(0, 50);
+  }
+  const privateAllowed = current.modules.includes('membership-admin');
   await Store.requireAccess(db, actor, [
     privateAllowed ? 'membership-admin' : 'membership-approval'
   ]);
@@ -52,11 +75,15 @@ async function list(db, actor, after = '') {
     module: 'membership',
     action: 'membership.applications_viewed',
     userId: actor.uid,
-    count: Math.min(snap.size, 50),
+    count: docs.length,
     timestamp: new Date().toISOString()
   });
+  const emails = await ApplicantEmails.statuses(
+    db,
+    docs.map((doc) => doc.id)
+  );
   return {
-    items: snap.docs.slice(0, 50).map((doc) => {
+    items: docs.map((doc) => {
       const a = doc.data(),
         p = a.profileSnapshot || {};
       return {
@@ -68,6 +95,7 @@ async function list(db, actor, after = '') {
             ? nextState(a.referrals || [], a.secretaryMeeting, Meeting.required(a))
             : a.state,
         meetingRequired: Meeting.required(a),
+        refereesNeeded: active(a.state) ? Meeting.refereesNeeded(a) : 0,
         category: a.category || null,
         submittedAt: a.submittedAt,
         name: [p.firstName, p.lastName].filter(Boolean).join(' '),
@@ -75,7 +103,8 @@ async function list(db, actor, after = '') {
           ? {
               email: p.email || '',
               mobile: p.mobile || '',
-              applicationForm: a.applicationForm || null
+              applicationForm: a.applicationForm || null,
+              privacy: a.privacy || null
             }
           : {}),
         inPersonReviewComplete:
@@ -85,10 +114,12 @@ async function list(db, actor, after = '') {
           ? { ...a.secretaryMeeting, ...(!privateAllowed ? { notes: undefined } : {}) }
           : null,
         referrals: a.referrals || [],
-        membershipId: a.membershipId || null
+        membershipId: a.membershipId || null,
+        emails: emails[doc.id] || []
       };
     }),
-    next: snap.size > 50 ? snap.docs[49].id : null,
+    next,
+    emailsOn: ApplicantEmails.enabled(),
     secretaryActionsAllowed: await Secretary.allowed(db, actor)
   };
 }
@@ -307,6 +338,9 @@ async function referral(db, actor, input) {
       createdAt: stamp,
       revision
     });
+    // One email covers every referee refused before the first of them is replaced.
+    if (status === 'not_verified' && !ApplicantEmails.refused(app.referrals))
+      ApplicantEmails.queue(db, tx, { applicationId, kind: 'referee', step: revision });
     audit(db, tx, actor, 'membership.referral_reviewed', { applicationId, slot, status, revision });
     return { applicationId, state, revision };
   });
@@ -538,6 +572,11 @@ async function decide(db, actor, input) {
           }
         : {}),
       updatedAt: stamp
+    });
+    ApplicantEmails.queue(db, tx, {
+      applicationId,
+      kind: decision === 'approve' ? 'approved' : 'rejected',
+      step: app.revision + 1
     });
     audit(db, tx, actor, 'membership.application_' + newState, {
       applicationId,

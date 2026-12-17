@@ -142,6 +142,7 @@ test(
       const refs = [await seedMember('one'), await seedMember('two'), await seedMember('three')];
       await assert.rejects(
         A.submit(db, who('new'), {
+          privacy: { version: 1, accepted: true },
           category: 'honorary',
           pathway: 'assistance_needed',
           referrerMembershipIds: [],
@@ -151,6 +152,7 @@ test(
       );
       await assert.rejects(
         A.submit(db, who('new'), {
+          privacy: { version: 1, accepted: true },
           pathway: 'assistance_needed',
           referrerMembershipIds: [],
           form: { ...form, age: 17 }
@@ -163,6 +165,7 @@ test(
         await unverifiedLink.update({ ['verifiedContacts.' + missing]: '' });
         await assert.rejects(
           A.submit(db, who('new'), {
+            privacy: { version: 1, accepted: true },
             pathway: 'assistance_needed',
             referrerMembershipIds: [],
             form
@@ -173,12 +176,14 @@ test(
       }
       assert.equal((await db.collection('membershipApplications').get()).size, 0);
       const zero = await A.submit(db, who('new'), {
+        privacy: { version: 1, accepted: true },
         pathway: 'assistance_needed',
         referrerMembershipIds: [],
         form
       });
       assert.equal(zero.state, 'referral_assistance_required');
       const again = await A.submit(db, who('new'), {
+        privacy: { version: 1, accepted: true },
         pathway: 'assistance_needed',
         referrerMembershipIds: [],
         form
@@ -386,6 +391,7 @@ test(
       assert.equal(
         (
           await A.submit(db, who('one-path'), {
+            privacy: { version: 1, accepted: true },
             pathway: 'one_known',
             referrerMembershipIds: [refs[0]],
             form
@@ -396,6 +402,7 @@ test(
       assert.equal(
         (
           await A.submit(db, who('two-path'), {
+            privacy: { version: 1, accepted: true },
             pathway: 'two_known',
             referrerMembershipIds: refs.slice(0, 2),
             form
@@ -461,6 +468,7 @@ test(
       await activate('refused-path');
       const refused = (
         await A.submit(db, who('refused-path'), {
+          privacy: { version: 1, accepted: true },
           pathway: 'two_known',
           referrerMembershipIds: refs.slice(0, 2),
           form
@@ -498,6 +506,7 @@ test(
       await activate('race-path');
       const race = (
         await A.submit(db, who('race-path'), {
+          privacy: { version: 1, accepted: true },
           pathway: 'two_known',
           referrerMembershipIds: refs.slice(0, 2),
           form
@@ -520,6 +529,7 @@ test(
       await activate('bad');
       await assert.rejects(
         A.submit(db, who('bad'), {
+          privacy: { version: 1, accepted: true },
           pathway: 'two_known',
           referrerMembershipIds: [refs[0], refs[0]],
           form
