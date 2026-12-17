@@ -15,3 +15,7 @@
 :is(.mwa-module-menu,.niaz-tabs,.eq-tabs,.admin-menu,.bookings-menu) :is(button,a){white-space:nowrap;max-width:none}
 :is(.mwa-module-menu,.niaz-tabs,.eq-tabs,.admin-menu,.bookings-menu) svg{flex-shrink:0}
 @media(max-width:600px){:is(.mwa-module-menu,.niaz-tabs,.eq-tabs,.admin-menu,.bookings-menu){padding:10px;gap:7px}}
+/* Inline SVG icons stay on the same line as adjacent text with a standard gap. */
+:root{--mwa-icon-gap:.375em}
+svg.lucide{display:inline-block;vertical-align:-.125em;flex-shrink:0}
+:where(p,span,strong,small,em,b,h1,h2,h3,h4,h5,h6,legend,dt,dd,li,td,th,figcaption):not([class*="badge"]):not([class*="icon"]):not([class*="shield"]):not([class*="pill"])>svg.lucide{margin-inline-end:var(--mwa-icon-gap,.375em)}

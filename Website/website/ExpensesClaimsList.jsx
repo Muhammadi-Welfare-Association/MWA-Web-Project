@@ -434,11 +434,7 @@ export default function ExpensesClaimsList({
                   <div className="expenses-activity-card">
                     <div className="expenses-activity-head">
                       <strong style={{ fontSize: '13px' }}>
-                        <Scale
-                          size={14}
-                          aria-hidden="true"
-                          style={{ verticalAlign: '-2px', marginRight: '5px' }}
-                        />
+                        <Scale size={14} aria-hidden="true" />
                         Two-Step Constitutional Gate (Policy v{detail.policyGate.policyVersion})
                       </strong>
                       <span
@@ -536,8 +532,7 @@ export default function ExpensesClaimsList({
                     }}
                   >
                     <h3 style={{ margin: 0, fontSize: '1rem' }}>
-                      <Paperclip size={15} aria-hidden="true" style={{ verticalAlign: '-2px' }} />{' '}
-                      Receipts &amp; Supporting Evidence
+                      <Paperclip size={15} aria-hidden="true" /> Receipts &amp; Supporting Evidence
                     </h3>
                     {!EDITABLE_STATUSES.has(detail.claim.status) &&
                       (detail.attachments || []).length > 0 && (
@@ -566,11 +561,7 @@ export default function ExpensesClaimsList({
                             <div className="expenses-attachment-top">
                               <div>
                                 <strong style={{ fontSize: '13px', overflowWrap: 'anywhere' }}>
-                                  <FileText
-                                    size={14}
-                                    aria-hidden="true"
-                                    style={{ verticalAlign: '-2px', marginRight: '5px' }}
-                                  />
+                                  <FileText size={14} aria-hidden="true" />
                                   {att.originalFileName}
                                 </strong>
                                 <div className="expenses-pill-row" style={{ marginTop: '6px' }}>
@@ -655,8 +646,7 @@ export default function ExpensesClaimsList({
 
                 <div>
                   <h3 style={{ margin: '0 0 8px', fontSize: '1rem' }}>
-                    <Mail size={15} aria-hidden="true" style={{ verticalAlign: '-2px' }} /> Email
-                    Notification Delivery
+                    <Mail size={15} aria-hidden="true" /> Email Notification Delivery
                   </h3>
                   {(detail.notifications || []).length === 0 ? (
                     <p style={{ color: 'var(--muted)', fontSize: '13px', margin: 0 }}>
@@ -712,8 +702,7 @@ export default function ExpensesClaimsList({
 
                 <div>
                   <h3 style={{ margin: '0 0 8px', fontSize: '1rem' }}>
-                    <Clock size={15} aria-hidden="true" style={{ verticalAlign: '-2px' }} /> Claim
-                    Activity Timeline
+                    <Clock size={15} aria-hidden="true" /> Claim Activity Timeline
                   </h3>
                   {(detail.timeline || []).length === 0 ? (
                     <p style={{ color: 'var(--muted)', fontSize: '13px', margin: 0 }}>

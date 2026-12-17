@@ -680,3 +680,26 @@ test('VS-9 ExpensesPayments, ExpensesTransferStatementModal, ephemeral PDF viewe
   assert.match(ephemeralViewerHtml, /Restricted Bank Transfer Statement/);
   assert.match(ephemeralViewerHtml, /Download Statement PDF/);
 });
+
+test('global SVG reset keeps inline icons on the same line with a standard gap (#245)', () => {
+  const indexHtml = readFileSync(path.join(root, 'website/index.html'), 'utf8');
+  assert.doesNotMatch(indexHtml, /img,svg\{[^}]*display:block/);
+  assert.match(indexHtml, /img\{max-width:100%;display:block\}/);
+  assert.match(
+    indexHtml,
+    /svg\{max-width:100%;display:inline-block;vertical-align:-.125em;flex-shrink:0\}/
+  );
+  assert.match(indexHtml, /\.hero-art svg\{display:block;/);
+  assert.match(indexHtml, /\.path-art svg\{display:block;/);
+  assert.match(indexHtml, /\.gallery-item svg,\.gallery-item img\{display:block;/);
+  assert.match(indexHtml, /\.modal-art svg,\.modal-art img\{display:block;/);
+  assert.match(indexHtml, /\.sun-journey svg\{display:block;/);
+
+  const sharedCss = readFileSync(path.join(root, 'shared/admin-ui.css'), 'utf8');
+  assert.match(sharedCss, /--mwa-icon-gap:/);
+  assert.match(
+    sharedCss,
+    /svg\.lucide\{display:inline-block;vertical-align:-.125em;flex-shrink:0\}/
+  );
+  assert.match(sharedCss, />svg\.lucide\{margin-inline-end:var\(--mwa-icon-gap/);
+});

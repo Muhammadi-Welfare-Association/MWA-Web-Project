@@ -676,11 +676,7 @@ export default function ExpensesPendingApprovals({
         <div className="expenses-bulk-bar" role="region" aria-label="Bulk review actions">
           <div>
             <strong>
-              <CheckSquare
-                size={15}
-                aria-hidden="true"
-                style={{ verticalAlign: '-2px', marginRight: '6px' }}
-              />
+              <CheckSquare size={15} aria-hidden="true" />
               {selectedEntries.length} {selectedEntries.length === 1 ? 'claim' : 'claims'} selected
             </strong>{' '}
             <span style={{ fontSize: '13px', color: 'var(--muted)' }}>
@@ -1175,15 +1171,11 @@ export default function ExpensesPendingApprovals({
                         Officer Review &amp; Initial Approval
                       </strong>
                       {detail.actorPermissions?.isSelfClaim ? (
-                        <div style={{ fontSize: '13px', color: 'var(--muted)' }}>
-                          <ShieldAlert
-                            size={14}
-                            aria-hidden="true"
-                            style={{ verticalAlign: '-2px', marginRight: '5px' }}
-                          />
+                        <p style={{ margin: 0, fontSize: '13px', color: 'var(--muted)' }}>
+                          <ShieldAlert size={14} aria-hidden="true" />
                           <strong>Anti-self-approval safeguard active:</strong> another authorised
                           Office Bearer or Portfolio Manager must review your claim.
-                        </div>
+                        </p>
                       ) : detail.actorPermissions?.alreadyApprovedByActor ? (
                         <div style={{ fontSize: '13px', color: 'var(--muted)' }}>
                           You have already recorded your Office Bearer approval on this claim.
@@ -1280,11 +1272,7 @@ export default function ExpensesPendingApprovals({
                   <div className="expenses-gate-card">
                     <div className="expenses-activity-head">
                       <strong style={{ fontSize: '14px' }}>
-                        <Scale
-                          size={15}
-                          aria-hidden="true"
-                          style={{ verticalAlign: '-2px', marginRight: '5px' }}
-                        />
+                        <Scale size={15} aria-hidden="true" />
                         Two-Step Constitutional Payability Gate (Policy v
                         {detail.policyGate.policyVersion})
                       </strong>
@@ -1362,8 +1350,9 @@ export default function ExpensesPendingApprovals({
                         <>
                           {detail.actorPermissions?.coAuthoriseBlockedReason ===
                             'distinct-office-bearer-required' && (
-                            <div
+                            <p
                               style={{
+                                margin: 0,
                                 fontSize: '12px',
                                 color: 'var(--muted)',
                                 padding: '8px 10px',
@@ -1372,15 +1361,11 @@ export default function ExpensesPendingApprovals({
                                 border: '1px solid var(--line)'
                               }}
                             >
-                              <AlertTriangle
-                                size={13}
-                                aria-hidden="true"
-                                style={{ verticalAlign: '-2px', marginRight: '5px' }}
-                              />
+                              <AlertTriangle size={13} aria-hidden="true" />
                               <strong>Dual-control rule:</strong> You recorded the 1st Office Bearer
                               approval. A second, distinct Office Bearer must sign in to record 2nd
                               Office Bearer / Dual-Payment co-authorisation.
-                            </div>
+                            </p>
                           )}
 
                           {(detail.actorPermissions?.canCoAuthorise ||
@@ -1395,11 +1380,7 @@ export default function ExpensesPendingApprovals({
                               }}
                             >
                               <strong style={{ fontSize: '13px' }}>
-                                <FileCheck2
-                                  size={14}
-                                  aria-hidden="true"
-                                  style={{ verticalAlign: '-2px', marginRight: '5px' }}
-                                />
+                                <FileCheck2 size={14} aria-hidden="true" />
                                 Record Constitutional Authorisation &amp; EC Evidence
                               </strong>
 
@@ -1577,8 +1558,8 @@ export default function ExpensesPendingApprovals({
                     }}
                   >
                     <h3 style={{ margin: 0, fontSize: '1rem' }}>
-                      <Paperclip size={15} aria-hidden="true" style={{ verticalAlign: '-2px' }} />{' '}
-                      Receipts, Certificates &amp; Constitutional Evidence
+                      <Paperclip size={15} aria-hidden="true" /> Receipts, Certificates &amp;
+                      Constitutional Evidence
                     </h3>
                     {(detail.attachments || []).length > 0 && (
                       <span className="expenses-badge is-inactive">
@@ -1603,11 +1584,7 @@ export default function ExpensesPendingApprovals({
                             <div className="expenses-attachment-top">
                               <div>
                                 <strong style={{ fontSize: '13px', overflowWrap: 'anywhere' }}>
-                                  <FileText
-                                    size={14}
-                                    aria-hidden="true"
-                                    style={{ verticalAlign: '-2px', marginRight: '5px' }}
-                                  />
+                                  <FileText size={14} aria-hidden="true" />
                                   {att.originalFileName}
                                 </strong>
                                 <div className="expenses-pill-row" style={{ marginTop: '6px' }}>
@@ -1665,8 +1642,8 @@ export default function ExpensesPendingApprovals({
                 {(detail.approvalActions || []).length > 0 && (
                   <div>
                     <h3 style={{ margin: '0 0 8px', fontSize: '1rem' }}>
-                      <ShieldCheck size={15} aria-hidden="true" style={{ verticalAlign: '-2px' }} />{' '}
-                      Officer Review &amp; Constitutional Provenance
+                      <ShieldCheck size={15} aria-hidden="true" /> Officer Review &amp;
+                      Constitutional Provenance
                     </h3>
                     <div className="expenses-activity-list">
                       {detail.approvalActions.map((act) => (
@@ -1697,8 +1674,7 @@ export default function ExpensesPendingApprovals({
 
                 <div>
                   <h3 style={{ margin: '0 0 8px', fontSize: '1rem' }}>
-                    <Mail size={15} aria-hidden="true" style={{ verticalAlign: '-2px' }} /> Email
-                    Notification Delivery
+                    <Mail size={15} aria-hidden="true" /> Email Notification Delivery
                   </h3>
                   {(detail.notifications || []).length === 0 ? (
                     <p style={{ color: 'var(--muted)', fontSize: '13px', margin: 0 }}>
@@ -1741,8 +1717,7 @@ export default function ExpensesPendingApprovals({
 
                 <div>
                   <h3 style={{ margin: '0 0 8px', fontSize: '1rem' }}>
-                    <Clock size={15} aria-hidden="true" style={{ verticalAlign: '-2px' }} /> Claim
-                    Activity Timeline
+                    <Clock size={15} aria-hidden="true" /> Claim Activity Timeline
                   </h3>
                   {(detail.timeline || []).length === 0 ? (
                     <p style={{ color: 'var(--muted)', fontSize: '13px', margin: 0 }}>

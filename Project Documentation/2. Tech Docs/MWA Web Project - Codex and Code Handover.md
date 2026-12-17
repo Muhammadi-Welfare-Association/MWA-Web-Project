@@ -1,6 +1,26 @@
 > **MANDATORY MAINTENANCE INSTRUCTION — CODEX AND CODE**
 > Read this handover before changing the MWA project. After every code, configuration, database-rule, deployment, integration or documentation change, update this same file before handing work back to the user. Record what changed, why, affected files, checks and results, deployment/Git status, outstanding work and the next action. Update it even when work is incomplete or blocked, so another assistant can resume without this chat. Never mark planned work as implemented or an attempted deployment as successful. Keep credentials, donor/customer records and private email contents out of this file. Commit the handover with the associated changes when committing is authorised. Both assistants must preserve these instructions and maintain a single authoritative handover rather than separate competing copies.
 
+## Global SVG inline-icon alignment & standard gap fix (Issue #245 / PR #247) — 17 December 2026 (Antigravity)
+
+- **Root cause:** `Website/website/index.html` line 21 had `img,svg{max-width:100%;display:block}`, forcing every `<svg>` outside a `flex`/`grid` container onto its own line above adjacent text (visibly affecting inline icons across Expenses and any future inline icon+text markup). `Centralised Calendar` did not have that reset.
+- **What changed:**
+  - `Website/website/index.html`: Split `img,svg{max-width:100%;display:block}` so `img` keeps `display:block` while `svg` defaults to `display:inline-block;vertical-align:-.125em;flex-shrink:0`. Preserved explicit `display:block` on full-bleed artwork SVGs (`.hero-art svg`, `.path-art svg`, `.gallery-item svg,.gallery-item img`, `.modal-art svg,.modal-art img`, `.sun-journey svg`).
+  - `Website/website/InsightsCharts.jsx`: Added explicit `display: 'block'` to the yearly submissions chart `<svg>`.
+  - `Website/shared/admin-ui.css`: Added `--mwa-icon-gap: .375em`, `svg.lucide` inline baseline, and a zero-specificity `:where(...)` rule giving inline text-flow `svg.lucide` icons a consistent `margin-inline-end` while excluding badge/icon/shield/pill containers.
+  - `Website/website/niaz.css`, `Centralised Calendar/src/components/event-merge.css`, `Website/website/expenses.css`: Kept `margin-inline-end: 0` on flex headings/badges (`.niaz-panel h2>svg`, `.merge-head h2>svg`, `.expenses-badge svg`) so flex `gap` is never doubled.
+  - `Website/website/ExpensesApprovalPolicies.jsx`, `ExpensesClaimsList.jsx`, `ExpensesNewClaimForm.jsx`, `ExpensesOverview.jsx`, `ExpensesPayeeBankForm.jsx`, `ExpensesPayments.jsx`, `ExpensesPendingApprovals.jsx`, `ExpensesTransferStatementModal.jsx`: Removed 32 ad-hoc inline `style={{ verticalAlign: ..., marginRight: ... }}` icon overrides and converted two inline-text `<div>` notices in `ExpensesPendingApprovals.jsx` to semantic `<p>`.
+  - `Website/website/expenses-entry.test.mjs`: Added regression test asserting the global `index.html` SVG reset, artwork `display:block` preservation, and `admin-ui.css` inline-icon gap rules.
+- **Verification:**
+  - `npm --prefix Website test`: 160 passed, 2 skipped, 0 failed (`expenses-entry.test.mjs` 15/15; `test:admin-team` 2/2).
+  - `npm --prefix "Centralised Calendar" test`: 100 passed, 0 failed.
+  - `npm run format:check`: passed.
+  - `npm run lint`: 0 errors (149 pre-existing warnings).
+  - `VITE_MWA_AI_ENABLED=false npm --prefix Website run build` & `npm --prefix "Centralised Calendar" run build`: both built cleanly.
+  - PR #247 CI & CodeQL: all 5 checks green (Hygiene & Production Build, Frontend Unit & SSR Render Tests, Cloud Functions & Firestore Emulator Tests, CodeQL, CodeQL JavaScript).
+- **Git / Deployment status:** Reconciled with `origin/main` (`d973c0c`) and approved for squash merge into `main` (PR #247, closes #245). Not deployed to Firebase Hosting.
+- **Next action:** Deploy to Firebase Hosting only when separately authorised.
+
 ## MWA Saturday School page and Form Builder registration template (Issue #252, branch `feature/252-saturday-school-page`) — 17 December 2026 (Claude Code cloud session)
 
 **State: implemented and locally verified; a PR is open for review. Not merged and not deployed.** The owner decided that Tutoring (#249, merged to main as `c0dc091`) and Saturday School go live **together with the Membership deployment**, not separately. Neither is deployed yet.

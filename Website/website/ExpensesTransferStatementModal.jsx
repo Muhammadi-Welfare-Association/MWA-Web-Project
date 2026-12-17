@@ -204,11 +204,7 @@ export default function ExpensesTransferStatementModal({
           <div className="expenses-notice" role="status" style={{ margin: 0 }}>
             <div>
               <strong>
-                <CheckCircle2
-                  size={15}
-                  aria-hidden="true"
-                  style={{ verticalAlign: '-2px', marginRight: '6px' }}
-                />
+                <CheckCircle2 size={15} aria-hidden="true" />
                 Generated {generatedMeta.statementId}
               </strong>{' '}
               <span style={{ fontSize: '13px', color: 'var(--muted)' }}>
@@ -298,11 +294,7 @@ export default function ExpensesTransferStatementModal({
                   }}
                 >
                   <strong style={{ fontSize: '13px' }}>
-                    <AlertTriangle
-                      size={14}
-                      aria-hidden="true"
-                      style={{ verticalAlign: '-2px', marginRight: '5px' }}
-                    />
+                    <AlertTriangle size={14} aria-hidden="true" />
                     Excluded Claims &amp; Reasons (Rendered on Statement PDF)
                   </strong>
                   {hasBankVerificationBlocker && onOpenPayeeVerification && (

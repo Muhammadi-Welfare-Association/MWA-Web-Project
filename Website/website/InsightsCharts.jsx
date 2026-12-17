@@ -82,7 +82,7 @@ export function YearlyChart({ items, onSelect, disabled = false }) {
           role="group"
           aria-label="Yearly submissions line chart"
           viewBox={`0 0 ${width} ${height}`}
-          style={{ minWidth: width, width: '100%', height }}
+          style={{ display: 'block', minWidth: width, width: '100%', height }}
         >
           <line x1="30" y1="145" x2={width - 25} y2="145" stroke="#667085" />
           <polyline
