@@ -39,6 +39,7 @@ function validateContent(value) {
     const text =
       value.content[field.key] ??
       (field.key.startsWith('tutoring_') ||
+      field.key.startsWith('saturday_school_') ||
       field.key.startsWith('service_') ||
       field.key.startsWith('photo_') ||
       field.key.startsWith('media_hub_')

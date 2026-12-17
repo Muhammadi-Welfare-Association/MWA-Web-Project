@@ -9,6 +9,7 @@ import {
   FORM_TEMPLATES,
   templateFields,
   applyTemplate,
+  MAX_FORM_QUESTIONS,
   makeField,
   consentLast,
   moveField,
@@ -937,7 +938,7 @@ export default function FormBuilder() {
                   <button
                     type="button"
                     className="btn alt small"
-                    disabled={draft.fields.length >= 30}
+                    disabled={draft.fields.length >= MAX_FORM_QUESTIONS}
                     key={type}
                     onClick={() =>
                       update(

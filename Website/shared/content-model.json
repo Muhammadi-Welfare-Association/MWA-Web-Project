@@ -95,6 +95,29 @@
       "tutoring_page_contact_body": "Questions about subjects, class times or availability? Send an enrolment enquiry or email the MWA team.",
       "tutoring_page_email": "info@muhammadiwelfare.org.au",
       "tutoring_enquiry_form": "",
+      "saturday_school_page_eyebrow": "Saturdays at the MWA centre",
+      "saturday_school_page_intro": "Quran, Islamic Studies and Urdu for children and young people, from Pre-Kindy to age 17, at the MWA centre in Kemps Creek.",
+      "saturday_school_page_when": "Every Saturday during NSW school terms",
+      "saturday_school_page_where": "MWA centre, Kemps Creek",
+      "saturday_school_page_who": "Students from Pre-Kindy (ages 3–4) to ages 16–17",
+      "saturday_school_page_body": "MWA Saturday School nurtures the next generation in faith, knowledge and character. Students learn Quran, Islamic Studies and Urdu with dedicated teachers, and grow in the Akhlaq of the Ahlul Bayt (as) alongside friends from our community.",
+      "saturday_school_page_subjects_title": "What students learn",
+      "saturday_school_page_subjects_intro": "Three core subjects, taught in classes grouped by age and level.",
+      "saturday_school_page_quran_title": "Quran",
+      "saturday_school_page_quran_topics": "Reading with Tajweed and Makharij\nRecitation and memorisation of selected surahs\nUnderstanding meaning and reflection",
+      "saturday_school_page_islamic_title": "Islamic Studies",
+      "saturday_school_page_islamic_topics": "Beliefs (Aqaid) and practice (Fiqh)\nAkhlaq and good character\nLives of the Prophet (saw) and the Ahlul Bayt (as)",
+      "saturday_school_page_urdu_title": "Urdu",
+      "saturday_school_page_urdu_topics": "Reading and writing\nSpeaking and listening\nBuilding confidence in a community language",
+      "saturday_school_page_how_title": "How registration works",
+      "saturday_school_page_how_body": "Complete one registration form for each child.\nFees are $50 per child, paid at the beginning of Term 1.\nThe school team confirms your child’s class before the term begins.",
+      "saturday_school_page_letter_title": "From the Principal",
+      "saturday_school_page_letter_body": "Dear Students,\n\nI warmly welcome you all to MWA Saturday School. Our Imam Bargah at the MWA centre in Kemps Creek is home to all of our students, from our very youngest in Pre-Kindy, aged 3–4, to our oldest students, aged 16–17.\n\nI kindly request all students to treat our Imam Bargah with respect and to behave with the Akhlaq of Ahlul Bayt (as) towards one another and our environment.\n\nI hope that during the course of this year, each of you will increase in your knowledge and understanding of our wonderful religion through studying Quran, Islamic Studies and Urdu, and also enjoy your time both inside and outside the classroom with your teachers and friends.\n\nThere are exciting plans being made to deliver more experiences, and I hope that you will all take part. I pray that the year ahead is both spiritually fulfilling and intellectually fruitful for all, and remember to keep us all in your prayers as you will be in mine.",
+      "saturday_school_page_letter_sign": "Sukaina Rizvi\nPrincipal, MWA Saturday School",
+      "saturday_school_page_contact_title": "Saturday School enquiries",
+      "saturday_school_page_contact_body": "Questions about classes, fees or registration? Contact the school team. Existing families can also use the parent portal.",
+      "saturday_school_page_email": "school@muhammadiwelfare.org.au",
+      "saturday_school_enquiry_form": "",
       "service_counselling_title": "Counselling",
       "service_counselling_eyebrow": "Here to listen",
       "service_counselling_intro": "Support starts with a conversation.",
@@ -813,6 +836,169 @@
       "key": "tutoring_enquiry_form",
       "group": "Learning · MWA Tutoring page",
       "label": "Enquiry form · Form Builder link or form ID (blank uses the contact form)",
+      "kind": "text",
+      "long": false,
+      "optional": true
+    },
+    {
+      "key": "saturday_school_page_eyebrow",
+      "group": "Learning · MWA Saturday School page",
+      "label": "Eyebrow",
+      "kind": "text",
+      "long": false
+    },
+    {
+      "key": "saturday_school_page_intro",
+      "group": "Learning · MWA Saturday School page",
+      "label": "Intro",
+      "kind": "text",
+      "long": true
+    },
+    {
+      "key": "saturday_school_page_when",
+      "group": "Learning · MWA Saturday School page",
+      "label": "At a glance · When",
+      "kind": "text",
+      "long": false
+    },
+    {
+      "key": "saturday_school_page_where",
+      "group": "Learning · MWA Saturday School page",
+      "label": "At a glance · Where",
+      "kind": "text",
+      "long": false
+    },
+    {
+      "key": "saturday_school_page_who",
+      "group": "Learning · MWA Saturday School page",
+      "label": "At a glance · Who",
+      "kind": "text",
+      "long": false
+    },
+    {
+      "key": "saturday_school_page_body",
+      "group": "Learning · MWA Saturday School page",
+      "label": "About Saturday School",
+      "kind": "text",
+      "long": true
+    },
+    {
+      "key": "saturday_school_page_subjects_title",
+      "group": "Learning · MWA Saturday School page",
+      "label": "Subjects · heading",
+      "kind": "text",
+      "long": false
+    },
+    {
+      "key": "saturday_school_page_subjects_intro",
+      "group": "Learning · MWA Saturday School page",
+      "label": "Subjects · introduction",
+      "kind": "text",
+      "long": true
+    },
+    {
+      "key": "saturday_school_page_quran_title",
+      "group": "Learning · MWA Saturday School page",
+      "label": "Quran · heading",
+      "kind": "text",
+      "long": false
+    },
+    {
+      "key": "saturday_school_page_quran_topics",
+      "group": "Learning · MWA Saturday School page",
+      "label": "Quran · topics (one per line)",
+      "kind": "text",
+      "long": true
+    },
+    {
+      "key": "saturday_school_page_islamic_title",
+      "group": "Learning · MWA Saturday School page",
+      "label": "Islamic Studies · heading",
+      "kind": "text",
+      "long": false
+    },
+    {
+      "key": "saturday_school_page_islamic_topics",
+      "group": "Learning · MWA Saturday School page",
+      "label": "Islamic Studies · topics (one per line)",
+      "kind": "text",
+      "long": true
+    },
+    {
+      "key": "saturday_school_page_urdu_title",
+      "group": "Learning · MWA Saturday School page",
+      "label": "Urdu · heading",
+      "kind": "text",
+      "long": false
+    },
+    {
+      "key": "saturday_school_page_urdu_topics",
+      "group": "Learning · MWA Saturday School page",
+      "label": "Urdu · topics (one per line)",
+      "kind": "text",
+      "long": true
+    },
+    {
+      "key": "saturday_school_page_how_title",
+      "group": "Learning · MWA Saturday School page",
+      "label": "Registration steps · heading",
+      "kind": "text",
+      "long": false
+    },
+    {
+      "key": "saturday_school_page_how_body",
+      "group": "Learning · MWA Saturday School page",
+      "label": "Registration steps (one per line)",
+      "kind": "text",
+      "long": true
+    },
+    {
+      "key": "saturday_school_page_letter_title",
+      "group": "Learning · MWA Saturday School page",
+      "label": "Principal letter · heading",
+      "kind": "text",
+      "long": false
+    },
+    {
+      "key": "saturday_school_page_letter_body",
+      "group": "Learning · MWA Saturday School page",
+      "label": "Principal letter · text",
+      "kind": "text",
+      "long": true
+    },
+    {
+      "key": "saturday_school_page_letter_sign",
+      "group": "Learning · MWA Saturday School page",
+      "label": "Principal letter · signature",
+      "kind": "text",
+      "long": true
+    },
+    {
+      "key": "saturday_school_page_contact_title",
+      "group": "Learning · MWA Saturday School page",
+      "label": "Contact title",
+      "kind": "text",
+      "long": false
+    },
+    {
+      "key": "saturday_school_page_contact_body",
+      "group": "Learning · MWA Saturday School page",
+      "label": "Contact body",
+      "kind": "text",
+      "long": true
+    },
+    {
+      "key": "saturday_school_page_email",
+      "group": "Learning · MWA Saturday School page",
+      "label": "Email",
+      "kind": "email",
+      "long": false,
+      "optional": true
+    },
+    {
+      "key": "saturday_school_enquiry_form",
+      "group": "Learning · MWA Saturday School page",
+      "label": "Registration form · Form Builder link or form ID (blank uses the contact form)",
       "kind": "text",
       "long": false,
       "optional": true
