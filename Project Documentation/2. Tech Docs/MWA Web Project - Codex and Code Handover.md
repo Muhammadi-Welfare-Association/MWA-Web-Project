@@ -7,7 +7,7 @@
 
 - **New public page `/saturday-school/`.**
   - It has the same layout as `/tutoring/`: back button to `/#school`, When/Where/Who facts, Quran, Islamic Studies and Urdu cards, registration steps ($50 per child, paid at the beginning of Term 1), a contact aside (school@…), and a **From the Principal** section.
-  - The Principal's letter is the official page's welcome (Sukaina Rizvi) with the 2022 references removed (owner decision). Confirm the current principal before launch.
+  - The Principal's letter is the official page's welcome (Sukaina Rizvi) with the 2022 references removed (owner decision). The owner confirmed Sukaina Rizvi is still the principal; the letter ends with just her name and "Principal".
   - The Explore links include the existing parent portal.
 - **Shared renderer.** `tutoring-page.*` became `learning-pages.js` and `learning-pages.css`, `tutoring-links.mjs` became `learning-links.mjs`, and `shared/tutoring-page.json` became `shared/learning-pages.json`. One config-driven renderer now serves both pages. Its skeleton is static markup, and CMS values are set only with `textContent`. Panel enquiry links use `data-learning-enquire="tutoring|saturday-school"`.
 - **CMS.** 25 new `saturday_school_*` fields (group *Learning · MWA Saturday School page*), including the optional `saturday_school_enquiry_form`. `functions/validateContent.js` now also falls back to defaults for the `saturday_school_` prefix, so the already-published document stays valid.
