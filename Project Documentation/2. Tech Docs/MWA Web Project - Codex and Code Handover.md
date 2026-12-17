@@ -546,6 +546,14 @@
   - **Tests:** emulator suites 102 pass/0 fail and 71/0; project tests 21/162/100/415/208 pass, 0 fail; build, format and syntax pass; lint 0 errors, 150 warnings (one new, the same pattern as existing screens). Stripe was simulated throughout. The screen was checked with made-up data at 375px and 1024px. Nothing was tested on the hosted site or against real Stripe.
   - **Deployment:** none. Needs the Firestore rules, the changed functions and Hosting. Gate `MWA_MEMBERSHIP_PAYMENT_HOLDS_ENABLED`, default off. Do not switch on Membership card payments without it.
   - **Next:** review and merge, then the privacy acknowledgement on the application (D18).
+- **17 Dec — Privacy notice on applications built (Issue #244, D18, branch `feature/244-privacy-notice`, PR to `main`).**
+  - **Before this:** PR #243 (payments on hold) merged into `main` as `fde5951` with all five required checks passing; Issue #242 closed. Nothing was deployed.
+  - **Decided by the user (17 Dec):** the notice must be editable in Membership Management so the EC can change it at any time; the President, Secretary or Treasurer can publish a change.
+  - **Built:** a required privacy tick box on the application form; Admissions, "Privacy notice" to read, edit, preview and publish versions with the EC reference. New `Website/functions/membership-privacy-notice.js`, `MembershipPrivacyNotice.jsx`, `MembershipPrivacyText.jsx`; private collection `_membershipPrivacyNotices`. Each application keeps the version accepted and when. Details: `Website/MEMBERSHIP.md`, "Privacy notice on applications".
+  - **Tests:** server suites 103 and 72 passed, 0 failed; project tests 21/165/100/415/208 passed, 0 failed; build, format and syntax passed; lint 0 errors, 150 warnings (unchanged). Form and admin page checked with made-up data at 375px, and the admin page also at 1024px; no sideways overflow. Paragraph spacing was added after that look and was not viewed again. Not tested on the hosted site.
+  - **Deployment:** none. Needs the Firestore rules, and the changed functions and Hosting together, because the server now refuses an application without the tick box.
+  - **Before launch:** the Secretary should read the starting wording. It does not state how long forms are kept (D29 is still with the committee).
+  - **Next:** review and merge, then the referee help queue (D20).
 
 ### Audit publication and main-history reconciliation — 14 December 2026
 

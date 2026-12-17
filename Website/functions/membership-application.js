@@ -3,7 +3,8 @@ const { randomUUID } = require('node:crypto');
 const M = require('./community-identity'),
   Store = require('./my-mwa-store'),
   Model = require('./my-mwa-model'),
-  ApplicantEmails = require('./membership-applicant-emails');
+  ApplicantEmails = require('./membership-applicant-emails'),
+  Privacy = require('./membership-privacy-notice');
 const counts = { two_known: 2, one_known: 1, assistance_needed: 0 };
 function searchTokens(record, profile) {
   const tokens = new Set(['number:' + M.hash(String(record.membershipNumber || ''))]);
@@ -193,7 +194,8 @@ async function submit(db, who, input) {
     }
     const meetingRequired = count < 2,
       state = meetingRequired ? 'referral_assistance_required' : 'pending_referral_verification',
-      createdAt = new Date().toISOString();
+      createdAt = new Date().toISOString(),
+      privacy = await Privacy.accepted(db, tx, input.privacy, createdAt);
     const referrals = [0, 1].map((slot) => ({
       slot: slot + 1,
       referrerMembershipId: reviewed[slot] || null,
@@ -216,6 +218,7 @@ async function submit(db, who, input) {
       applicationForm,
       meetingRequired,
       declarationAcceptedAt: createdAt,
+      privacy,
       submittedAt: createdAt,
       revision: 1
     });

@@ -137,6 +137,7 @@ test(
           '_membershipFeeLimits/private',
           '_membershipReceipts/private',
           '_membershipPaymentHolds/private',
+          '_membershipPrivacyNotices/private',
           '_membershipPaymentBaselines/private',
           '_membershipApplicantEmails/private',
           '_membershipReceiptState/private',

@@ -52,6 +52,7 @@ import MembershipSourceInventory from './MembershipSourceInventory.jsx';
 import MembershipRespondentBridge from './MembershipRespondentBridge.jsx';
 import MembershipFeeFollowUp from './MembershipFeeFollowUp.jsx';
 import MembershipPaymentHolds from './MembershipPaymentHolds.jsx';
+import MembershipPrivacyNotice, { canSeePrivacyNotice } from './MembershipPrivacyNotice.jsx';
 import MembershipInvitations from './MembershipInvitations.jsx';
 import MembershipPayments from './MembershipPayments.jsx';
 import MembershipReinstatements from './MembershipReinstatements.jsx';
@@ -302,6 +303,7 @@ export default function MembershipAdmin() {
       Icon: UserPlus,
       items: [
         [register || approval, 'applications', 'Applications & referrals', FileText],
+        [canSeePrivacyNotice(session), 'privacy', 'Privacy notice', ShieldCheck],
         [approval, 'historical', 'Historical admissions', History],
         [community && register, 'migration', 'Import & review', Upload]
       ]
@@ -467,6 +469,9 @@ export default function MembershipAdmin() {
           )}
           {tab === 'holds' && (finance || followUp) && (
             <MembershipPaymentHolds key={session.user?.uid} request={api} />
+          )}
+          {tab === 'privacy' && canSeePrivacyNotice(session) && (
+            <MembershipPrivacyNotice key={session.user?.uid} request={api} />
           )}
           {tab === 'benefits' && finance && (
             <MembershipBenefits key={session.user?.uid} request={api} />

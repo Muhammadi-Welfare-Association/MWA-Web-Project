@@ -112,6 +112,14 @@ Own history uses default-off `MWA_MEMBERSHIP_OWN_HISTORY_ENABLED` and `VITE_MWA_
 - **No usable email:** nothing is sent when there is no email or it is also on another person's record. The page then shows the mobile number so the Secretary can phone; payment is recorded manually. A returned link email shows the same way.
 - **Return gates:** `MWA_MEMBERSHIP_REINSTATEMENT_ENABLED` and the fee follow-up gate to start a return; the guest payment, renewal payment and notification gates as well for the link. Private collection `_membershipReturnLinks`. The hosted pre-launch test permits need an account, so this payment cannot be tested on the hosted site with them yet.
 
+### Privacy notice on applications (decided 17 December 2026, Issue #244)
+
+- **On the form:** the notice has its own required tick box. `membership-application.js` refuses an application without it, or with an older version of the notice. The applicant then sees the new wording, must tick again and keeps their other answers. Each application saves `privacy: { version, acceptedAt }`; applications sent before this show "Not recorded".
+- **Changing it:** Admissions, "Privacy notice" (`MembershipPrivacyNotice.jsx`, `membership-privacy-notice.js` at `/api/membership/privacy-notice`). The President, Secretary or Treasurer can publish new wording with the EC meeting date or reference; one person is enough. Others with Admissions access, and the Super Admin account, can only read it.
+- **Versions:** each change adds `_membershipPrivacyNotices/v<number>` (private) and never alters an earlier one. Version 1 is the starting wording in the code. Plain text only.
+- **Gate:** none of its own. It comes into use with the application form, so deploy the functions and Hosting together.
+- **Not stated in the notice:** how long forms are kept, until the committee confirms the retention periods (D29).
+
 ### Payments on hold (decided 17 December 2026, Issue #242)
 
 - **What it is:** a card payment Stripe could not confirm, that was refunded or disputed, or that no longer matches the member's record is held and not counted. Finance, "Payments on hold" (`MembershipPaymentHolds.jsx`, `membership-payment-holds.js` at `/api/membership/payments/holds` and `/hold-*`) is where officers clear it.

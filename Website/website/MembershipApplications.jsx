@@ -1,5 +1,5 @@
 import React, { useEffect, useRef, useState } from 'react';
-export function ApplicantForm({ form }) {
+export function ApplicantForm({ form, privacy }) {
   if (!form) return <p>This application was submitted before the full online form existed.</p>;
   const { address } = form,
     years = [form.previousFromYear, form.previousToYear].map((y) => y || 'unknown').join(' to '),
@@ -24,7 +24,13 @@ export function ApplicantForm({ form }) {
           .join('; ') || 'None listed'
       ],
       ['Declarations', `All ${form.declarations.length} confirmed`],
-      ['Signed', `${form.signedName}, ${form.signedDate}`]
+      ['Signed', `${form.signedName}, ${form.signedDate}`],
+      [
+        'Privacy notice',
+        privacy
+          ? `Version ${privacy.version} accepted ${new Date(privacy.acceptedAt).toLocaleDateString('en-AU', { timeZone: 'Australia/Sydney' })}`
+          : 'Not recorded'
+      ]
     ];
   return (
     <>
@@ -502,7 +508,7 @@ export default function MembershipApplications({ request, session }) {
               {app.email} {app.mobile}
             </p>
           )}
-          {canAdmin && <ApplicantForm form={app.applicationForm} />}
+          {canAdmin && <ApplicantForm form={app.applicationForm} privacy={app.privacy} />}
           <ApplicantEmails emails={app.emails} />
           <SecretaryMeeting app={app} busy={busy} onSave={save} canVerify={canVerify} />
           {app.referrals.map((r) => (

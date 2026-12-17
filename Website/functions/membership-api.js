@@ -57,6 +57,12 @@ async function handle(
       return res.json(await require('./community-profile').preview(db, actor, req.body || {}));
     if (path === '/profiles/commit' && req.method === 'POST')
       return res.json(await require('./community-profile').commit(db, actor, req.body || {}));
+    if (path === '/privacy-notice' && req.method === 'GET')
+      return res.json(await require('./membership-privacy-notice').list(db, actor));
+    if (path === '/privacy-notice' && req.method === 'POST')
+      return res.json(
+        await require('./membership-privacy-notice').publish(db, actor, req.body || {})
+      );
     if (path === '/benefits' && req.method === 'GET')
       return res.json(await require('./membership-benefits').list(db, actor));
     if (path === '/benefits' && req.method === 'POST')
