@@ -252,10 +252,9 @@ export default function ExpensesPayeeBankForm({ api, displayName = '' }) {
               </div>
 
               <p style={{ margin: 0, fontSize: '12px', color: 'var(--muted)', lineHeight: 1.5 }}>
-                <Lock size={12} aria-hidden="true" style={{ verticalAlign: '-1px' }} /> Details are
-                encrypted server-side via AES-256-GCM and never stored in plaintext. An independent
-                Office Bearer (Treasurer, President, or Secretary) must verify any new or changed
-                bank details before payout.
+                <Lock size={12} aria-hidden="true" /> Details are encrypted server-side via
+                AES-256-GCM and never stored in plaintext. An independent Office Bearer (Treasurer,
+                President, or Secretary) must verify any new or changed bank details before payout.
               </p>
 
               <div>

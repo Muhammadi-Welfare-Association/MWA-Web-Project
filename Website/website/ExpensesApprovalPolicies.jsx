@@ -296,11 +296,7 @@ export default function ExpensesApprovalPolicies({ api, principal }) {
           <form onSubmit={handleSave} style={{ display: 'grid', gap: '18px' }}>
             <div>
               <h3 style={{ margin: '0 0 10px', fontSize: '1rem' }}>
-                <SlidersHorizontal
-                  size={15}
-                  aria-hidden="true"
-                  style={{ verticalAlign: '-2px', marginRight: '6px' }}
-                />
+                <SlidersHorizontal size={15} aria-hidden="true" />
                 Constitutional Payability Thresholds (AUD)
               </h3>
               <div className="expenses-policy-thresholds">
@@ -578,11 +574,7 @@ export default function ExpensesApprovalPolicies({ api, principal }) {
 
           <div style={{ marginTop: '20px' }}>
             <h3 style={{ margin: '0 0 10px', fontSize: '1rem' }}>
-              <History
-                size={15}
-                aria-hidden="true"
-                style={{ verticalAlign: '-2px', marginRight: '6px' }}
-              />
+              <History size={15} aria-hidden="true" />
               Immutable Policy Version History
             </h3>
             <div className="expenses-table-wrap">

@@ -219,11 +219,7 @@ export default function ExpensesPayments({
         {notice && (
           <div className="expenses-notice" role="status">
             <span>
-              <CheckCircle2
-                size={15}
-                aria-hidden="true"
-                style={{ verticalAlign: '-2px', marginRight: '6px' }}
-              />
+              <CheckCircle2 size={15} aria-hidden="true" />
               {notice}
             </span>
           </div>
@@ -336,11 +332,7 @@ export default function ExpensesPayments({
               >
                 <div>
                   <strong>
-                    <CheckSquare
-                      size={15}
-                      aria-hidden="true"
-                      style={{ verticalAlign: '-2px', marginRight: '6px' }}
-                    />
+                    <CheckSquare size={15} aria-hidden="true" />
                     {selectedIds.size} {selectedIds.size === 1 ? 'claim' : 'claims'} selected for
                     scoped Statement PDF
                   </strong>{' '}
@@ -503,11 +495,7 @@ export default function ExpensesPayments({
               }}
             >
               <h3 style={{ margin: 0, fontSize: '1.05rem' }}>
-                <AlertTriangle
-                  size={15}
-                  aria-hidden="true"
-                  style={{ verticalAlign: '-2px', marginRight: '6px' }}
-                />
+                <AlertTriangle size={15} aria-hidden="true" />
                 {payableItems.length > 0 ? '3.' : '2.'} Excluded Claims &amp; Reasons (
                 {excludedItems.length})
               </h3>
@@ -600,11 +588,7 @@ export default function ExpensesPayments({
             {canAudit && (
               <div style={{ marginTop: '16px' }}>
                 <h3 style={{ margin: '0 0 10px', fontSize: '1.05rem' }}>
-                  <History
-                    size={15}
-                    aria-hidden="true"
-                    style={{ verticalAlign: '-2px', marginRight: '6px' }}
-                  />
+                  <History size={15} aria-hidden="true" />
                   Immutable Statement Download Audit Log (<code>financeAudit</code>)
                 </h3>
                 {auditItems.length === 0 ? (
@@ -658,11 +642,7 @@ export default function ExpensesPayments({
           <div>
             <span className="expenses-badge is-uat">Scheduled for VS-10 (#183)</span>
             <h3 style={{ margin: '8px 0 4px', fontSize: '1.05rem' }}>
-              <CreditCard
-                size={16}
-                aria-hidden="true"
-                style={{ verticalAlign: '-2px', marginRight: '6px' }}
-              />
+              <CreditCard size={16} aria-hidden="true" />
               Manual Payment Recording, Multi-Claim Allocations &amp; Reversals
             </h3>
             <p style={{ margin: 0, fontSize: '13px', color: 'var(--muted)' }}>

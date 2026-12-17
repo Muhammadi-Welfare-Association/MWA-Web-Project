@@ -114,11 +114,7 @@ export default function ExpensesOverview({ api, principal, portfolios = [], onNa
           ) : (
             <>
               <p style={{ margin: '0 0 8px' }}>
-                <ShieldAlert
-                  size={15}
-                  aria-hidden="true"
-                  style={{ verticalAlign: '-2px', marginRight: '6px' }}
-                />
+                <ShieldAlert size={15} aria-hidden="true" />
                 <strong>Separation-of-Duties view (no claim-reading role assigned).</strong>
               </p>
               <p style={{ margin: '0 0 14px' }}>
@@ -315,8 +311,7 @@ export default function ExpensesOverview({ api, principal, portfolios = [], onNa
               <div className="expenses-overview-activity">
                 <div className="expenses-overview-activity-head">
                   <h3 style={{ margin: 0, fontSize: '1.05rem' }}>
-                    <Activity size={16} aria-hidden="true" style={{ verticalAlign: '-2px' }} />{' '}
-                    Recent Activity &amp; Notifications
+                    <Activity size={16} aria-hidden="true" /> Recent Activity &amp; Notifications
                   </h3>
                   {summary.notificationSummary && (
                     <div className="expenses-pill-row" style={{ margin: 0 }}>

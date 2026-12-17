@@ -70,7 +70,7 @@
 .niaz-steps small{font-size:12px;color:var(--muted);display:block;margin-top:3px}
 .niaz-field-grid{display:grid;grid-template-columns:1fr 2fr;gap:18px}
 .niaz-page .niaz-panel h2{display:flex;align-items:center;gap:10px;font-size:22px;margin:0 0 8px;letter-spacing:-.025em}
-.niaz-panel h2>svg{color:var(--accent);flex-shrink:0}
+.niaz-panel h2>svg{color:var(--accent);flex-shrink:0;margin-inline-end:0}
 .niaz-public .niaz-hint{margin:8px 0 18px}
 .niaz-page .event-choice-list{margin:22px 0 14px;padding:0;border:0}
 .niaz-page .event-choice-list legend{font-size:15px;letter-spacing:0;padding:0}

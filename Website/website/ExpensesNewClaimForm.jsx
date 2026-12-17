@@ -788,7 +788,7 @@ export default function ExpensesNewClaimForm({
         ownPayeeStatus !== 'verified' && (
           <div className="expenses-notice" role="status">
             <span>
-              <ShieldAlert size={15} aria-hidden="true" style={{ verticalAlign: '-2px' }} />{' '}
+              <ShieldAlert size={15} aria-hidden="true" />{' '}
               <strong>Bank verification reminder:</strong> Your reimbursement bank details are{' '}
               <strong>
                 {ownPayeeStatus === 'missing'
@@ -1192,10 +1192,9 @@ export default function ExpensesNewClaimForm({
 
           <div className="expenses-quota-bar" aria-live="polite">
             <span>
-              <Paperclip size={13} aria-hidden="true" style={{ verticalAlign: '-2px' }} /> Active
-              evidence: <strong>{quotaStats.activeCount}</strong> /{' '}
-              {DEFAULT_UPLOAD_POLICY.maxFilesPerClaim} files ·{' '}
-              <strong>{formatFileBytes(quotaStats.activeBytes)}</strong> /{' '}
+              <Paperclip size={13} aria-hidden="true" /> Active evidence:{' '}
+              <strong>{quotaStats.activeCount}</strong> / {DEFAULT_UPLOAD_POLICY.maxFilesPerClaim}{' '}
+              files · <strong>{formatFileBytes(quotaStats.activeBytes)}</strong> /{' '}
               {formatFileBytes(DEFAULT_UPLOAD_POLICY.maxTotalBytesPerClaim)}
             </span>
             <span>
@@ -1214,8 +1213,8 @@ export default function ExpensesNewClaimForm({
               />
               <span>
                 <strong>
-                  <FileCheck2 size={15} aria-hidden="true" style={{ verticalAlign: '-2px' }} /> No
-                  receipt available — complete Statutory/Expense Declaration
+                  <FileCheck2 size={15} aria-hidden="true" /> No receipt available — complete
+                  Statutory/Expense Declaration
                 </strong>
                 <small>
                   Generates a signed, branded server-side vector Certificate of Expense PDF (
@@ -1392,11 +1391,7 @@ export default function ExpensesNewClaimForm({
                     <div className="expenses-attachment-top">
                       <div>
                         <strong style={{ fontSize: '13px', overflowWrap: 'anywhere' }}>
-                          <FileText
-                            size={14}
-                            aria-hidden="true"
-                            style={{ verticalAlign: '-2px', marginRight: '5px' }}
-                          />
+                          <FileText size={14} aria-hidden="true" />
                           {att.originalFileName}
                         </strong>
                         <div className="expenses-pill-row" style={{ marginTop: '6px' }}>
@@ -1484,11 +1479,7 @@ export default function ExpensesNewClaimForm({
                   <div className="expenses-attachment-top">
                     <div>
                       <strong style={{ fontSize: '13px', overflowWrap: 'anywhere' }}>
-                        <FileText
-                          size={14}
-                          aria-hidden="true"
-                          style={{ verticalAlign: '-2px', marginRight: '5px' }}
-                        />
+                        <FileText size={14} aria-hidden="true" />
                         {q.file.name}
                       </strong>
                       <div className="expenses-pill-row" style={{ marginTop: '6px' }}>

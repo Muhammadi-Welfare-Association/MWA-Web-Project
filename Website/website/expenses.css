@@ -268,6 +268,10 @@
   white-space: nowrap;
 }
 
+.expenses-badge svg {
+  margin-inline-end: 0;
+}
+
 .expenses-badge.is-live,
 .expenses-badge.is-active {
   border-color: color-mix(in srgb, var(--primary) 40%, var(--line));
