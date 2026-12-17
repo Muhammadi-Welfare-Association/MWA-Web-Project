@@ -669,6 +669,17 @@
   - Rules agreed: PDF made fresh on each download, not stored; members see only receipts for their own membership; payer copies stay email-only; test receipts only for synthetic test members; voided receipts cannot be downloaded; not attached to emails. Same switch as own payment history.
   - Checks: PDF unit tests 3/3 and existing receipt tests passed; emulator tests (new own-receipts test, guest payments with the officer PDF) passed; render tests passed; project tests 21/176/100/428/208 passed; format, syntax, lint (0 errors), build passed; a sample PDF was checked by eye. Full emulator suites left to CI.
   - Known: names in non-Latin scripts are left out of the PDF (standard font), though the emailed copy keeps them.
+### 2026-12-17 — PR #263 merged; B2 membership reports (#265) (Claude Code)
+
+- PR #263 (#262 member profile, notes, register search and sorting) merged to main as `9cbe777` after all five checks passed and user approval; issue #262 closed. Not deployed.
+- B2 decisions agreed with the user: five reports and their contents; access (view = membership-admin, amounts and receipt register = membership-finance, contact = membership-community; downloads add membership-export, a reason and a tick, all logged); arrears = Ordinary Active/Suspended owing fee or late fee, honorary and ceased/lapsed excluded; dates default to the current membership year, custom up to 5 years, EC summary defaults to the last completed year.
+- Issue #265 created; branch `feature/b2-membership-reports`.
+- New `membership-reports-model.js` (pure report logic), `membership-report-lists.js` (reads, access, audit `membership.report_viewed` / `membership.report_downloaded`), `membership-report-files.js` (XLSX, CSV with formula guard, PDF via pdf-lib). Downloads use the existing `MWA_MEMBERSHIP_EXPORT_ENABLED` switch. Routes POST `/reports/view`, `/reports/download`. No new collections, rules or composite indexes (single-field queries only).
+- Screens: new `MembershipReportLists.jsx` at the top of the Reports tab (Membership Admin); existing counts panel renamed "Summary counts"; `.membership-report` keeps cells on one line; fixture sample added.
+- Docs: `MEMBERSHIP.md` section "Reports (#265, B2)".
+- Verified locally: model tests 8/8; new emulator test (access, hidden columns, downloads, switch, reason, PDF only where allowed, audit) plus register and export emulator tests pass; render tests 3/3; project tests 21/184/100/442/208; format, syntax, lint (0 errors) and build pass; fixture checked at 375px, no console errors. Finding: finance and export access apply only to officers holding President, Secretary or Treasurer office, as before.
+- Next: PR, CI, review/approval; then B9, B5, B7, B8.
+
 ### 2026-12-17 — PR #261 merged; B3 member profile and register search (#262) (Claude Code)
 
 - PR #261 (#260 old-records import, permanent numbers, legacy IDs) merged to main as `3260d27` after all five checks passed and user approval; issue #260 closed. Not deployed.
