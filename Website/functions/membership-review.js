@@ -80,7 +80,8 @@ async function list(db, actor, after = '') {
           ? {
               email: p.email || '',
               mobile: p.mobile || '',
-              applicationForm: a.applicationForm || null
+              applicationForm: a.applicationForm || null,
+              privacy: a.privacy || null
             }
           : {}),
         inPersonReviewComplete:

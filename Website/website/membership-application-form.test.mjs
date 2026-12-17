@@ -37,7 +37,8 @@ new Function('require', 'module', 'exports', built.outputFiles[0].text)(
   module,
   module.exports
 );
-const { default: Form, NomineePanel } = module.exports;
+const { default: Form, NomineePanel, PrivacyStep } = module.exports;
+const { FIRST } = createRequire(import.meta.url)('../functions/membership-privacy-notice.js');
 const { DECLARATIONS } = createRequire(import.meta.url)(
   '../functions/membership-application-form.js'
 );
@@ -62,6 +63,23 @@ test('the online form asks for every manual-form section and the server declarat
   assert.deepEqual(shown, DECLARATIONS);
   assert.match(html, /clause 3\.1/);
   assert.match(html, /Other organisations/);
+});
+test('nobody can apply until the privacy notice is shown, and its box is required', () => {
+  const html = render(Form, {});
+  assert.match(html, /Loading the privacy notice/);
+  assert.match(html, /<button disabled="">Submit membership application/);
+  const step = render(PrivacyStep, {
+    privacy: { ...FIRST, notice: 'One <b>\n\nTwo' },
+    error: false
+  });
+  assert.equal((step.match(/<p /g) || []).length, 2);
+  // Plain text only: markup typed by an officer is shown, never run.
+  assert.match(step, /One &lt;b&gt;/);
+  const box = step.match(/<input[^>]*name="privacyAccepted"[^>]*>/)[0];
+  assert.match(box, /type="checkbox"/);
+  assert.match(box, /required/);
+  assert.doesNotMatch(step, /checked/);
+  assert.match(render(PrivacyStep, { privacy: null, error: true }), /you cannot apply yet/);
 });
 test('a chosen nominee replaces the search, and a blank panel shows only the search', () => {
   const blank = render(NomineePanel, { slot: 1, value: null });

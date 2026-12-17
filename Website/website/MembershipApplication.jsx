@@ -1,5 +1,6 @@
 import React, { useEffect, useRef, useState } from 'react';
 import { portalApi } from './community-auth.js';
+import MembershipPrivacyText from './MembershipPrivacyText.jsx';
 const DECLARATIONS = [
   ['informationCorrect', 'The information in this form is correct to the best of my knowledge.'],
   ['adult', 'I am 18 years of age or over.'],
@@ -97,6 +98,32 @@ export function NomineePanel({ slot, value, taken, busy, onChange, search = port
     </fieldset>
   );
 }
+export function PrivacyStep({ privacy, error, onRetry }) {
+  return (
+    <fieldset>
+      <legend>Your privacy</legend>
+      {privacy ? (
+        <>
+          <MembershipPrivacyText notice={privacy.notice} />
+          {/* A new version needs a fresh tick. */}
+          <label className="membership-choice" key={privacy.version}>
+            <input type="checkbox" name="privacyAccepted" required />
+            <span>{privacy.agreement}</span>
+          </label>
+        </>
+      ) : error ? (
+        <>
+          <p role="alert">The privacy notice could not be loaded, so you cannot apply yet.</p>
+          <button type="button" onClick={onRetry}>
+            Try again
+          </button>
+        </>
+      ) : (
+        <p>Loading the privacy notice…</p>
+      )}
+    </fieldset>
+  );
+}
 function YesNo({ name, legend, value, onChange }) {
   return (
     <fieldset>
@@ -126,16 +153,28 @@ export default function MembershipApplication({ onSubmitted }) {
     [previousMember, setPreviousMember] = useState(null),
     [expelled, setExpelled] = useState(null),
     [organisations, setOrganisations] = useState([]),
+    [privacy, setPrivacy] = useState(null),
+    [privacyError, setPrivacyError] = useState(false),
     [busy, setBusy] = useState(false),
     [error, setError] = useState('');
   const live = useRef(true),
     nextKey = useRef(0);
   useEffect(() => {
     live.current = true;
+    loadPrivacy();
     return () => {
       live.current = false;
     };
   }, []);
+  async function loadPrivacy() {
+    setPrivacyError(false);
+    try {
+      const value = await portalApi('/privacy-notice');
+      if (live.current) setPrivacy(value);
+    } catch {
+      if (live.current) setPrivacyError(true);
+    }
+  }
   const count = { two_known: 2, one_known: 1, assistance_needed: 0 }[pathway],
     nominees = selected.slice(0, count).filter(Boolean);
   async function submit(event) {
@@ -147,6 +186,7 @@ export default function MembershipApplication({ onSubmitted }) {
     try {
       await portalApi('/application', {
         pathway,
+        privacy: { version: privacy.version, accepted: f.get('privacyAccepted') === 'on' },
         referrerMembershipIds: nominees.map((row) => row.membershipId),
         form: {
           address: {
@@ -179,6 +219,8 @@ export default function MembershipApplication({ onSubmitted }) {
       if (live.current) onSubmitted();
     } catch (e) {
       if (live.current) setError(e.message);
+      // The notice may have been the reason; a new version appears with an empty tick box.
+      await loadPrivacy();
     } finally {
       if (live.current) setBusy(false);
     }
@@ -353,6 +395,7 @@ export default function MembershipApplication({ onSubmitted }) {
             </button>
           )}
         </fieldset>
+        <PrivacyStep privacy={privacy} error={privacyError} onRetry={loadPrivacy} />
         <fieldset>
           <legend>Declaration</legend>
           <p>I am eligible for Ordinary membership under clause 3.1 of the MWA Constitution:</p>
@@ -371,7 +414,7 @@ export default function MembershipApplication({ onSubmitted }) {
         {nominees.length !== count && <p>Select your referees above before submitting.</p>}
         {error && <p role="alert">{error}</p>}
         <div className="membership-actions">
-          <button disabled={busy || nominees.length !== count}>
+          <button disabled={busy || !privacy || nominees.length !== count}>
             Submit membership application
           </button>
         </div>

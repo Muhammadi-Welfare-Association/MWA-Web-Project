@@ -219,12 +219,31 @@ const holds = {
     }
   ]
 };
+const privacyFirst = createRequire(import.meta.url)(
+  '../functions/membership-privacy-notice.js'
+).FIRST;
+const privacy = {
+  canPublish: true,
+  versions: [
+    {
+      ...privacyFirst,
+      version: 2,
+      ecReference: 'EC meeting 10 December 2026',
+      publishedByName: 'S. Example',
+      publishedAt: '2026-12-11T02:00:00.000Z'
+    },
+    privacyFirst
+  ]
+};
 const entry = (page) =>
   page === 'admin'
     ? `import React from 'react';import {createRoot} from 'react-dom/client';import Admin from './website/MembershipAdmin.jsx';
-window.calls=[];window.fetch=async(url,o)=>({ok:!String(url).includes('/fee-settings'),json:async()=>(o?.body&&window.calls.push([String(url),JSON.parse(o.body)]),String(url).includes('/return-find')?{membershipId:'m1',membershipNumber:'SYN-011',name:'Synthetic Former',endedOn:'2026-10-01'}:String(url).endsWith('/memberships/search')?{items:${JSON.stringify(registerItems)}.filter(i=>(i.firstName+' '+i.lastName).includes(JSON.parse(o.body).q)),matched:JSON.parse(o.body).q?1:12,total:12,next:null}:String(url).endsWith('/memberships/detail')?${JSON.stringify(registerDetail)}:String(url).endsWith('/invitations')?${JSON.stringify(invitations)}:String(url).includes('/payments/hold')?${JSON.stringify(holds)}:String(url).includes('/fee-follow-up')?${JSON.stringify(followUp)}:String(url).endsWith('/api/membership/payments')?{manualEnabled:true,items:[{applicationId:'a1',name:'Synthetic Payer',revision:1,feeSnapshot:{totalCents:14000,annualFeeCents:12000,joiningFeeCents:2000,period:{label:'2027-2028'}}}],next:null}:String(url).endsWith('/applications')?{items:${JSON.stringify(applications)},next:null,secretaryActionsAllowed:true}:String(url).includes('/people')?{items:${JSON.stringify(people)},next:null}:{items:[],next:null})});
+window.calls=[];window.fetch=async(url,o)=>({ok:!String(url).includes('/fee-settings'),json:async()=>(o?.body&&window.calls.push([String(url),JSON.parse(o.body)]),String(url).includes('/return-find')?{membershipId:'m1',membershipNumber:'SYN-011',name:'Synthetic Former',endedOn:'2026-10-01'}:String(url).endsWith('/memberships/search')?{items:${JSON.stringify(registerItems)}.filter(i=>(i.firstName+' '+i.lastName).includes(JSON.parse(o.body).q)),matched:JSON.parse(o.body).q?1:12,total:12,next:null}:String(url).endsWith('/memberships/detail')?${JSON.stringify(registerDetail)}:String(url).endsWith('/invitations')?${JSON.stringify(invitations)}:String(url).includes('/privacy-notice')?${JSON.stringify(privacy)}:String(url).includes('/payments/hold')?${JSON.stringify(holds)}:String(url).includes('/fee-follow-up')?${JSON.stringify(followUp)}:String(url).endsWith('/api/membership/payments')?{manualEnabled:true,items:[{applicationId:'a1',name:'Synthetic Payer',revision:1,feeSnapshot:{totalCents:14000,annualFeeCents:12000,joiningFeeCents:2000,period:{label:'2027-2028'}}}],next:null}:String(url).endsWith('/applications')?{items:${JSON.stringify(applications)},next:null,secretaryActionsAllowed:true}:String(url).includes('/people')?{items:${JSON.stringify(people)},next:null}:{items:[],next:null})});
 createRoot(document.getElementById('root')).render(<Admin/>);`
-    : `import React from 'react';import {createRoot} from 'react-dom/client';import MyMwa from './website/MyMwa.jsx';
+    : page === 'apply'
+      ? `import React from 'react';import {createRoot} from 'react-dom/client';import Apply from './website/MembershipApplication.jsx';
+createRoot(document.getElementById('root')).render(<div className="membership-admin my-mwa"><Apply onSubmitted={()=>{}}/></div>);`
+      : `import React from 'react';import {createRoot} from 'react-dom/client';import MyMwa from './website/MyMwa.jsx';
 createRoot(document.getElementById('root')).render(<MyMwa/>);`;
 async function bundle(page) {
   const result = await build({
@@ -270,7 +289,7 @@ export const onAuthStateChanged=(_a,cb)=>{setTimeout(()=>cb(member?user:null));r
 export const createUserWithEmailAndPassword=async()=>{};export const signInWithEmailAndPassword=async()=>{};export const sendEmailVerification=async()=>{};export const sendPasswordResetEmail=async()=>{};export const signOut=async()=>{};export const updatePassword=async()=>{};export const verifyBeforeUpdateEmail=async()=>{};export const reload=async()=>{};`
                   : `export const communityAuth={currentUser:null};export const communityReady=Promise.resolve();
 window.calls=[];let connected=${page !== 'reclaim'};
-export const portalApi=async(path,body)=>{if(body)window.calls.push([path,body]);if(path==='/membership-reclaim'){connected=true;return{status:'linked'};}return connected?member:reclaim;};
+export const portalApi=async(path,body)=>{if(path==='/privacy-notice'){window.version=(window.version||0)+1;return{...${JSON.stringify(privacyFirst)},version:window.version};}if(path==='/application')throw Error('The privacy notice has changed. Read the new notice and tick the box again.');if(body)window.calls.push([path,body]);if(path==='/membership-reclaim'){connected=true;return{status:'linked'};}return connected?member:reclaim;};
 const reclaim={accountStatus:'active',kind:'non-member',canReadMemberDetails:false,action:'reclaim-membership',reclaim:{name:'Synthetic A.',number:'ending 001'},contacts:{email:'synthetic.a@example.invalid',mobile:'+61400000001'},profile:{firstName:'Synthetic',preferredName:'Synthetic'},benefits:[],security:{canLinkMobile:true}};
 const member=({accountStatus:'active',kind:'member',canReadMemberDetails:true,financialStatus:'unpaid',profile:{firstName:'Synthetic',preferredName:'Synthetic'},membership:{membershipNumber:'SYN-A001',status:'active'},benefits:[],security:{canLinkMobile:true},governance:{voting:{status:'eligible'},ecElectionVoting:{status:'not_yet_eligible',reason:'twelve-month-wait',tenureRemaining:{months:3,days:4}},officeHolding:{status:'review_required',reason:'review-required'}}});
 export const passwordLogin=async()=>{};export const sendMobileLinkCode=async()=>{};export const confirmMobileLink=async()=>{};export const clearMobileVerifier=()=>{};export const enableExistingMobile=async()=>{};export const existingAdminGoogle=async()=>{};export const mobileRegistrationAvailable=true;export const sendMobileSignInCode=async()=>{};export const confirmMobileSignIn=async()=>{};export const verifyMembershipCard=async()=>{};
@@ -284,6 +303,7 @@ export const emailCodeAvailable=true;export const contactChangeAvailable=true;ex
 }
 const pages = {
   admin: await bundle('admin'),
+  apply: await bundle('apply'),
   signin: await bundle('signin'),
   member: await bundle('member'),
   reclaim: await bundle('reclaim')

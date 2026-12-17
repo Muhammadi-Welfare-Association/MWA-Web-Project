@@ -125,6 +125,7 @@ test(
           await activate(n);
           return (
             await A.submit(db, who(n), {
+              privacy: { version: 1, accepted: true },
               pathway: ['assistance_needed', 'one_known', 'two_known'][count],
               referrerMembershipIds: refs.slice(0, count),
               form
@@ -142,6 +143,7 @@ test(
       assert.equal(
         (
           await A.submit(db, who('amina'), {
+            privacy: { version: 1, accepted: true },
             pathway: 'two_known',
             referrerMembershipIds: refs.slice(0, 2),
             form
