@@ -318,7 +318,13 @@ async function handle(
     if (path === '/claim-reviews' && req.method === 'GET')
       return res.json(await require('./membership-review').claims(db, actor, req.query?.after));
     if (path === '/applications' && req.method === 'GET')
-      return res.json(await require('./membership-review').list(db, actor, req.query?.after));
+      return res.json(
+        await require('./membership-review').list(db, actor, req.query?.after, req.query?.show)
+      );
+    if (path === '/application/contact-email' && req.method === 'POST')
+      return res.json(
+        await require('./membership-applicant-emails').requestContact(db, actor, req.body || {})
+      );
     if (path === '/application/referrer-search' && req.method === 'POST')
       return res.json(await require('./membership-review').findReferees(db, actor, req.body || {}));
     if (path === '/application/meeting' && req.method === 'POST')

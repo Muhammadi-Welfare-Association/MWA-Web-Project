@@ -154,15 +154,17 @@ Exports require protected export authority plus independent source scopes. Compl
 
 ## Applicant emails (#236)
 
-`membership-applicant-emails.js` sends four plain service emails to the applicant's verified email, from info@muhammadiwelfare.org.au. Wording was approved on 17 December 2026; keep `compose()` and the approved text in step.
+`membership-applicant-emails.js` sends five plain service emails to the applicant's verified email, from info@muhammadiwelfare.org.au. The wording of the four status emails was approved on 17 December 2026; keep `compose()` and the approved text in step.
 
 | Email | Queued when | Notification rule |
 | --- | --- | --- |
 | Application received (three versions: two, one or no referees named) | the application is submitted | `membership.application-received` |
 | Referee could not be confirmed | a referee is marked not verified, unless one is already waiting to be replaced | `membership.application-referee` |
 | Approved and ready to pay | the EC approval is recorded | `membership.application-approved` |
+| Missed call about referees (#248) | the Secretary, President, Treasurer or Super Admin presses the button after a missed call; at most once a day, and only while referees are needed | `membership.application-contact` |
 | Not approved | the EC refusal is recorded | `membership.application-not-approved` |
 
+- **Needs referees (decided 17 December 2026, #248):** the Applications page can show only open applications short of referees, longest waiting first. The Secretary phones them. There is no queue, assigned officer, due date or reminder; this replaces D20.
 - **Switch:** `MWA_MEMBERSHIP_NOTIFICATIONS_ENABLED`, the same one as renewal reminders. While off, nothing is queued, so applicants who pass a step during that time are not emailed about it later.
 - **Delivery:** queued in the same transaction as the step, in the private collection `_membershipApplicantEmails`, and sent by `membershipNotificationWorker`. The application, rule, account link and sign-in email are read again before sending; an email that is out of date is cancelled. Clear failures are retried up to five times. An uncertain send is never repeated.
 - **Approved email:** offers My MWA payment only when Membership card payments are on; otherwise it asks the applicant to contact the Secretary. It is not sent once the fee year has ended, because the fee then needs review.

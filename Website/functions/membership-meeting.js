@@ -50,6 +50,15 @@ function required(app) {
     )
   );
 }
+/** How many more referees the applicant must find. A refused referee never counts. */
+function refereesNeeded(app) {
+  const kept = (app?.referrals || []).filter(
+    (r) => r.referrerMembershipId && r.verificationStatus !== 'not_verified'
+  );
+  // Two honorary referees are not enough: one must be an Ordinary member.
+  if (kept.length >= 2) return kept.some((r) => r.referrerCategorySnapshot === 'ordinary') ? 0 : 1;
+  return 2 - kept.length;
+}
 const satisfied = (app) => !required(app) || complete(app.secretaryMeeting);
 // Referee evidence is tied to the meeting it followed, or to null when no meeting took place.
 const evidenceRevision = (meeting) => (complete(meeting) ? meeting.revision : null);
@@ -91,6 +100,7 @@ function nextState(referrals, meeting, meetingRequired = true) {
 module.exports = {
   complete,
   required,
+  refereesNeeded,
   satisfied,
   evidenceRevision,
   nextState,

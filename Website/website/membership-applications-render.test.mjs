@@ -23,8 +23,14 @@ new Function('require', 'module', 'exports', built.outputFiles[0].text)(
   module,
   module.exports
 );
-const { ApplicantEmails, ApplicantForm, SecretaryMeeting, RefereeReview, EcDecision } =
-  module.exports;
+const {
+  ApplicantEmails,
+  RefereesNeeded,
+  ApplicantForm,
+  SecretaryMeeting,
+  RefereeReview,
+  EcDecision
+} = module.exports;
 const render = (component, props) =>
   renderToStaticMarkup(React.createElement(component, { busy: false, onSave() {}, ...props }));
 const referral = {
@@ -95,6 +101,24 @@ test('officers see the form answers, with reported history highlighted', () => {
   assert.match(flagged, /reports an expulsion/);
   assert.match(flagged, /&lt;b&gt;Dispute/);
   assert.match(render(ApplicantForm, { form: null }), /before the full online form/);
+});
+test('missing referees are plain to see, and only authorised officers can email', () => {
+  const short = { ...app, refereesNeeded: 2, submittedAt: '2026-12-10T02:00:00.000Z', emails: [] },
+    show = (extra, props) =>
+      render(RefereesNeeded, {
+        app: { ...short, ...extra },
+        canVerify: true,
+        emailsOn: true,
+        ...props
+      });
+  assert.match(show(), /Needs 2 referees<\/strong> · Applied 10 Dec 2026/);
+  assert.match(show(), /No answer\? Send an email/);
+  assert.match(show({ refereesNeeded: 1 }), /Needs 1 more referee/);
+  assert.equal(show({ refereesNeeded: 0 }), '');
+  assert.doesNotMatch(show({}, { canVerify: false }), /<button/);
+  assert.match(show({}, { emailsOn: false }), /Emails are switched off/);
+  const today = [{ kind: 'contact', state: 'sent', at: new Date().toISOString() }];
+  assert.doesNotMatch(show({ emails: today }), /<button/);
 });
 test('officers see what happened to each applicant email and when to phone instead', () => {
   const at = '2026-12-17T02:00:00.000Z',

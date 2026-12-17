@@ -6,6 +6,7 @@ const M = require('./community-identity'),
   Model = require('./my-mwa-model'),
   Secretary = require('./membership-secretary'),
   ApplicantEmails = require('./membership-applicant-emails');
+const OPEN_LIMIT = 500;
 function id(value) {
   if (!M.validId(value)) M.fail(400, 'Choose a valid application or membership ID.');
   return value;
@@ -34,7 +35,7 @@ function audit(db, tx, actor, action, details) {
     ...details
   });
 }
-async function list(db, actor, after = '') {
+async function list(db, actor, after = '', show = '') {
   let current;
   try {
     current = await Store.requireAccess(db, actor, ['membership-admin']);
@@ -42,10 +43,31 @@ async function list(db, actor, after = '') {
     if (e.status !== 403) throw e;
     current = await Store.requireAccess(db, actor, ['membership-approval']);
   }
-  let query = db.collection('membershipApplications').orderBy('__name__');
-  if (after) query = query.startAfter(id(after));
-  const snap = await query.limit(51).get(),
-    privateAllowed = current.modules.includes('membership-admin');
+  const collection = db.collection('membershipApplications'),
+    needsReferees = show === 'needs-referees';
+  let docs,
+    next = null;
+  if (needsReferees) {
+    // Read every open application, so nobody waiting is hidden on a later page.
+    const open = await collection
+      .where('state', 'in', ApplicantEmails.UNDECIDED)
+      .limit(OPEN_LIMIT + 1)
+      .get();
+    if (open.size > OPEN_LIMIT)
+      M.fail(422, 'There are too many open applications to list safely. Show all applications.');
+    docs = open.docs
+      .filter((doc) => Meeting.refereesNeeded(doc.data()) > 0)
+      .sort((a, b) =>
+        String(a.data().submittedAt || '').localeCompare(String(b.data().submittedAt || ''))
+      );
+  } else {
+    let query = collection.orderBy('__name__');
+    if (after) query = query.startAfter(id(after));
+    docs = (await query.limit(51).get()).docs;
+    if (docs.length > 50) next = docs[49].id;
+    docs = docs.slice(0, 50);
+  }
+  const privateAllowed = current.modules.includes('membership-admin');
   await Store.requireAccess(db, actor, [
     privateAllowed ? 'membership-admin' : 'membership-approval'
   ]);
@@ -53,15 +75,15 @@ async function list(db, actor, after = '') {
     module: 'membership',
     action: 'membership.applications_viewed',
     userId: actor.uid,
-    count: Math.min(snap.size, 50),
+    count: docs.length,
     timestamp: new Date().toISOString()
   });
   const emails = await ApplicantEmails.statuses(
     db,
-    snap.docs.slice(0, 50).map((doc) => doc.id)
+    docs.map((doc) => doc.id)
   );
   return {
-    items: snap.docs.slice(0, 50).map((doc) => {
+    items: docs.map((doc) => {
       const a = doc.data(),
         p = a.profileSnapshot || {};
       return {
@@ -73,6 +95,7 @@ async function list(db, actor, after = '') {
             ? nextState(a.referrals || [], a.secretaryMeeting, Meeting.required(a))
             : a.state,
         meetingRequired: Meeting.required(a),
+        refereesNeeded: active(a.state) ? Meeting.refereesNeeded(a) : 0,
         category: a.category || null,
         submittedAt: a.submittedAt,
         name: [p.firstName, p.lastName].filter(Boolean).join(' '),
@@ -95,7 +118,8 @@ async function list(db, actor, after = '') {
         emails: emails[doc.id] || []
       };
     }),
-    next: snap.size > 50 ? snap.docs[49].id : null,
+    next,
+    emailsOn: ApplicantEmails.enabled(),
     secretaryActionsAllowed: await Secretary.allowed(db, actor)
   };
 }

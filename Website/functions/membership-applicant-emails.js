@@ -6,12 +6,14 @@ const { FieldValue } = require('firebase-admin/firestore'),
   { randomUUID } = require('node:crypto'),
   M = require('./community-identity'),
   Meeting = require('./membership-meeting'),
+  Secretary = require('./membership-secretary'),
   Runtime = require('./notification-runtime-policy');
 const SITE = 'https://refreshed.muhammadiwelfare.org.au',
   COLLECTION = '_membershipApplicantEmails',
   KINDS = {
     received: 'membership.application-received',
     referee: 'membership.application-referee',
+    contact: 'membership.application-contact',
     approved: 'membership.application-approved',
     rejected: 'membership.application-not-approved'
   },
@@ -40,12 +42,41 @@ function queue(db, tx, { applicationId, kind, step, now = Date.now() }) {
     createdAt: iso(now)
   });
 }
+/** Sent only when an officer asks, after a missed call, and at most once a day. */
+async function requestContact(db, actor, input, { now = Date.now() } = {}) {
+  const applicationId = M.validId(input?.applicationId)
+    ? input.applicationId
+    : M.fail(400, 'Choose a valid application.');
+  if (!enabled()) M.fail(409, 'Membership emails are switched off.');
+  return db.runTransaction(async (tx) => {
+    await Secretary.authority(db, actor, tx);
+    const app = (await tx.get(db.doc('membershipApplications/' + applicationId))).data(),
+      step = Meeting.sydneyToday(now),
+      sent = await tx.get(ref(db, `${applicationId}_contact_${step}`));
+    if (outdated('contact', app, now))
+      M.fail(409, 'This application no longer needs referees. Refresh the page.');
+    if (sent.exists) M.fail(409, 'This applicant has already been emailed today.');
+    queue(db, tx, { applicationId, kind: 'contact', step, now });
+    tx.create(db.collection('auditLog').doc(), {
+      module: 'membership',
+      action: 'membership.applicant_contact_email_requested',
+      userId: actor.uid,
+      applicationId,
+      timestamp: iso(now)
+    });
+    return { queued: true };
+  });
+}
 /** Why this email no longer matches the application, or null while it still does. */
 function outdated(kind, app, now) {
   if (!app) return 'application-missing';
   if (kind === 'received') return UNDECIDED.includes(app.state) ? null : 'application-moved-on';
   if (kind === 'referee')
     return UNDECIDED.includes(app.state) && refused(app.referrals) ? null : 'application-moved-on';
+  if (kind === 'contact')
+    return UNDECIDED.includes(app.state) && Meeting.refereesNeeded(app) > 0
+      ? null
+      : 'application-moved-on';
   if (kind === 'rejected') return app.state === 'rejected' ? null : 'application-moved-on';
   if (kind !== 'approved' || app.state !== 'approved_pending_payment')
     return 'application-moved-on';
@@ -81,6 +112,7 @@ function compose(
     subjects = {
       received: 'We have received your MWA membership application',
       referee: 'Your MWA membership application needs another step',
+      contact: 'We tried to call you about your MWA membership application',
       approved: 'Your MWA membership application is approved',
       rejected: 'Your MWA membership application'
     };
@@ -106,7 +138,14 @@ function compose(
         (met ? 'to help you' : 'to arrange a short meeting in person and help you') +
         ' with another referee.'
     ];
-  else if (kind === 'approved') {
+  else if (kind === 'contact') {
+    const two = Meeting.refereesNeeded(app) > 1;
+    lines = [
+      `We tried to call you about your MWA membership application but could not reach you. Your application is still open. It needs ${two ? 'two referees' : 'one more referee'} before the Executive Committee can decide.`,
+      'Please reply to this email with a good time to call you.',
+      `You are also welcome to come to the MWA centre in person, at 81–89 Clifton Avenue, Kemps Creek NSW 2178. Our officers can help you find ${two ? 'two members' : 'another member'} who can support your application.`
+    ];
+  } else if (kind === 'approved') {
     const fee = app.feeSnapshot;
     lines = [
       'The Executive Committee has approved your application. Your membership starts once your first payment is confirmed.',
@@ -270,4 +309,17 @@ async function statuses(db, applicationIds) {
   for (const rows of Object.values(found)) rows.sort((a, b) => a.at.localeCompare(b.at));
   return found;
 }
-module.exports = { COLLECTION, KINDS, queue, refused, outdated, compose, deliver, run, statuses };
+module.exports = {
+  COLLECTION,
+  KINDS,
+  UNDECIDED,
+  enabled,
+  requestContact,
+  queue,
+  refused,
+  outdated,
+  compose,
+  deliver,
+  run,
+  statuses
+};
