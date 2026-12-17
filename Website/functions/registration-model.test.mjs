@@ -58,7 +58,7 @@ test('builder preserves Community Connect field types, validates choices and kee
   }
   for (const input of [
     [],
-    new Array(31).fill(choice),
+    Array.from({ length: 51 }, (_, i) => ({ ...choice, id: 'q' + i })),
     [{ ...choice, id: '__proto__' }],
     [{ ...choice, id: 123 }],
     [choice, choice],
@@ -161,4 +161,31 @@ test('MWA Tutoring enrolment template mirrors the enrolment questions and keeps 
   );
   assert.deepEqual([own.title, own.description, own.purpose], ['Term 1', 'Mine', 'Custom']);
   assert.equal(own.fields.length, 10);
+});
+test('Form Builder accepts up to 50 questions and the Saturday School template validates', async () => {
+  const { MAX_FORM_QUESTIONS } = await import('./registration-model.mjs');
+  assert.equal(MAX_FORM_QUESTIONS, 50);
+  const text = (i) => ({ id: 'q' + i, type: 'text', label: 'Q' + i, required: false });
+  assert.equal(cleanFields(Array.from({ length: 50 }, (_, i) => text(i))).length, 50);
+  assert.throws(() => cleanFields(Array.from({ length: 51 }, (_, i) => text(i))), /1 and 50/);
+  const template = FORM_TEMPLATES.find((item) => item.name === 'MWA Saturday School registration');
+  assert(template);
+  const fields = cleanFields(templateFields(template));
+  assert.equal(fields.length, 43);
+  const byId = Object.fromEntries(fields.map((field) => [field.id, field]));
+  assert.deepEqual(byId.father_title.options, ['Mr', 'Dr']);
+  assert.deepEqual(byId.mother_title.options, ['Mrs', 'Miss', 'Ms', 'Dr']);
+  assert.deepEqual(byId.child_admission.options, ['New admission', 'Returning student']);
+  assert.equal(byId.family_fees.options.length, 5);
+  assert.equal(byId.volunteer_areas.type, 'checkboxes');
+  assert.equal(byId.volunteer_areas.options.length, 8);
+  assert.deepEqual(byId.declaration.options, ['Agree', 'Disagree']);
+  assert.equal(fields.filter((field) => field.id.startsWith('policy_')).length, 10);
+  assert(byId.policy_cleanliness.description.includes('Islamic toilet manners'));
+  assert.equal(byId.child_dob.type, 'date');
+  assert.equal(byId.signature_date.type, 'date');
+  // Required answers are enforced exactly as configured.
+  const errors = validateAnswers(fields, {});
+  assert.equal(errors.father_family_name, 'This answer is required.');
+  assert.equal(errors.father_given_name, undefined);
 });

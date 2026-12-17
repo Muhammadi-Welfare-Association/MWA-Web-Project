@@ -5,7 +5,7 @@ import { validateAnswers } from '../functions/registration-model.mjs';
 import RegistrationFields from './RegistrationFields.jsx';
 import { RegistrationIntroduction } from './RegistrationIntroduction.jsx';
 import RegistrationPoster from './RegistrationPoster.jsx';
-import { registrationReturn } from './tutoring-links.mjs';
+import { registrationReturn } from './learning-links.mjs';
 import './registrations.css';
 
 export function RegistrationList({ panel = false }) {

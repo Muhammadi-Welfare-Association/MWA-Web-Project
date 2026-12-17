@@ -1,6 +1,32 @@
 > **MANDATORY MAINTENANCE INSTRUCTION — CODEX AND CODE**
 > Read this handover before changing the MWA project. After every code, configuration, database-rule, deployment, integration or documentation change, update this same file before handing work back to the user. Record what changed, why, affected files, checks and results, deployment/Git status, outstanding work and the next action. Update it even when work is incomplete or blocked, so another assistant can resume without this chat. Never mark planned work as implemented or an attempted deployment as successful. Keep credentials, donor/customer records and private email contents out of this file. Commit the handover with the associated changes when committing is authorised. Both assistants must preserve these instructions and maintain a single authoritative handover rather than separate competing copies.
 
+## MWA Saturday School page and Form Builder registration template (Issue #252, branch `feature/252-saturday-school-page`) — 17 December 2026 (Claude Code cloud session)
+
+**State: implemented and locally verified; a PR is open for review. Not merged and not deployed.** The owner decided that Tutoring (#249, merged to main as `c0dc091`) and Saturday School go live **together with the Membership deployment**, not separately. Neither is deployed yet.
+
+- **New public page `/saturday-school/`.**
+  - It has the same layout as `/tutoring/`: back button to `/#school`, When/Where/Who facts, Quran, Islamic Studies and Urdu cards, registration steps ($50 per child, paid at the beginning of Term 1), a contact aside (school@…), and a **From the Principal** section.
+  - The Principal's letter is the official page's welcome (Sukaina Rizvi) with the 2022 references removed (owner decision). The owner confirmed Sukaina Rizvi is still the principal; the letter ends with just her name and "Principal".
+  - The Explore links include the existing parent portal.
+- **Shared renderer.** `tutoring-page.*` became `learning-pages.js` and `learning-pages.css`, `tutoring-links.mjs` became `learning-links.mjs`, and `shared/tutoring-page.json` became `shared/learning-pages.json`. One config-driven renderer now serves both pages. Its skeleton is static markup, and CMS values are set only with `textContent`. Panel enquiry links use `data-learning-enquire="tutoring|saturday-school"`.
+- **CMS.** 25 new `saturday_school_*` fields (group *Learning · MWA Saturday School page*), including the optional `saturday_school_enquiry_form`. `functions/validateContent.js` now also falls back to defaults for the `saturday_school_` prefix, so the already-published document stays valid.
+- **Home panel.** The Saturday School title and *Explore Saturday School* open the page. *Registration enquiry* now follows the CMS form link, and falls back to `/?topic=Saturday+School#contact`. It no longer opens the old `data-action="school"` demo modal; that handler is left in place, unused by the panel.
+- **Enquiries.** The topic **Saturday School** was added to `functions/enquiries-core.js` `TOPICS` and to the home contact select. This needs the functions deploy before the hosting deploy.
+- **Form Builder.**
+  - `MAX_FORM_QUESTIONS = 50` (it was 30) in `registration-model.mjs`, `FormBuilder.jsx` and `functions/insights-mapping.js`.
+  - The new **MWA Saturday School registration** template has 43 questions, one form per child (owner decision). It mirrors the official Google Form: both parents or guardians, address, emergency contact, the child's details, fees, the 10 policy agreements (long wording in help text), volunteer areas, declaration, signature and date.
+  - `from=saturday-school` returns forms to the page.
+- **MWA Khadim.** The `school` destination now opens `/saturday-school/`.
+- **Session environment.** A personal cloud environment `mwa-web-project` was created that allows `muhammadiwelfare.org.au` and `docs.google.com`, so the official pages and forms could be read.
+- **Verification:**
+  - `npm --prefix Website test`: 171 pass, 2 skipped.
+  - Functions tests: 418 pass, 99 skipped (emulator).
+  - Prettier check is clean, and ESLint reports 0 errors.
+  - Test-env build passes.
+  - Playwright review of `/saturday-school/` (desktop, dark, mobile), `/tutoring/`, both panels, the `?topic=Saturday+School` preselect, and the registration back label "Back to MWA Saturday School".
+- **Deploy (with Membership, after approval):** deploy the `functions:mwa-website` targets that include `websiteCmsApi` (content, enquiries and registrations) and `mwaAiChat` **before** hosting. Then, in Form Builder, create forms from both templates and paste their links into the CMS.
+
 ## MWA Tutoring page and Form Builder enrolment template (Issue #249, branch `feature/249-mwa-tutoring-page`) — 17 December 2026 (Claude Code cloud session)
 
 **State: implemented and locally verified on the feature branch. A PR was opened for review. Not merged and not deployed.** This work is independent of the Membership deployment runbook below.

@@ -21,7 +21,8 @@ function validRevision(value) {
   return number;
 }
 function schema(fields) {
-  if (!Array.isArray(fields) || !fields.length || fields.length > 30) return null;
+  // Keep in step with MAX_FORM_QUESTIONS in registration-model.mjs.
+  if (!Array.isArray(fields) || !fields.length || fields.length > 50) return null;
   const ids = new Set(),
     result = [];
   for (const field of fields) {

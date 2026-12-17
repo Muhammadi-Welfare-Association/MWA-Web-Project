@@ -19,6 +19,7 @@ const standard = [
   { id: 'diet', label: 'Dietary requirements', type: 'textarea', required: false },
   { id: 'access', label: 'Accessibility requirements', type: 'textarea', required: false }
 ];
+export const MAX_FORM_QUESTIONS = 50;
 export const FORM_TEMPLATES = [
   { name: 'Basic registration', ids: ['name', 'email', 'phone'] },
   { name: 'Community meal', ids: ['name', 'email', 'phone', 'diet', 'access'] },
@@ -78,6 +79,276 @@ export const FORM_TEMPLATES = [
           'Please provide information on the current level and barriers for the student, as well as the desired outcomes from tutoring',
         required: true
       }
+    ]
+  },
+  {
+    // Mirrors the official "MWA Saturday School - Student Registration Form" Google Form, one form
+    // per child (Issue #252). Long policy wording sits in the question help text.
+    name: 'MWA Saturday School registration',
+    details: {
+      title: 'MWA Saturday School - Student Registration Form',
+      description:
+        'Fill in all the sections, using one form for each child.\nAll data is confidential and is only for school use.',
+      purpose:
+        'All data is confidential and is only used by MWA Saturday School to register and look after your child.'
+    },
+    fields: [
+      {
+        id: 'father_title',
+        type: 'radio',
+        label: 'Father / male guardian: Title',
+        description: 'Parent / guardian information',
+        required: false,
+        options: ['Mr', 'Dr']
+      },
+      {
+        id: 'father_family_name',
+        type: 'text',
+        label: 'Father / male guardian: Family name',
+        required: true
+      },
+      {
+        id: 'father_given_name',
+        type: 'text',
+        label: 'Father / male guardian: Given name',
+        required: false
+      },
+      {
+        id: 'father_mobile',
+        type: 'phone',
+        label: 'Father / male guardian: Mobile number',
+        required: true
+      },
+      {
+        id: 'father_email',
+        type: 'email',
+        label: 'Father / male guardian: Email address',
+        required: true
+      },
+      {
+        id: 'mother_title',
+        type: 'radio',
+        label: 'Mother / female guardian: Title',
+        required: false,
+        options: ['Mrs', 'Miss', 'Ms', 'Dr']
+      },
+      {
+        id: 'mother_family_name',
+        type: 'text',
+        label: 'Mother / female guardian: Family name',
+        required: false
+      },
+      {
+        id: 'mother_given_name',
+        type: 'text',
+        label: 'Mother / female guardian: Given name',
+        required: true
+      },
+      {
+        id: 'mother_mobile',
+        type: 'phone',
+        label: 'Mother / female guardian: Mobile number',
+        required: true
+      },
+      {
+        id: 'mother_email',
+        type: 'email',
+        label: 'Mother / female guardian: Email address',
+        required: false
+      },
+      {
+        id: 'residential_address',
+        type: 'text',
+        label: 'Residential address',
+        description: 'Contact details',
+        required: true
+      },
+      { id: 'home_phone', type: 'phone', label: 'Home phone', required: false },
+      {
+        id: 'emergency_name',
+        type: 'text',
+        label: 'Emergency contact name',
+        description: 'Emergency contact details',
+        required: true
+      },
+      { id: 'emergency_number', type: 'phone', label: 'Emergency contact number', required: true },
+      {
+        id: 'emergency_relationship',
+        type: 'text',
+        label: 'Relationship to student',
+        required: true
+      },
+      {
+        id: 'child_admission',
+        type: 'radio',
+        label: 'Admission',
+        description: 'Student enrolled (one form for each child)',
+        required: true,
+        options: ['New admission', 'Returning student']
+      },
+      { id: 'child_family_name', type: 'text', label: "Child's family name", required: true },
+      { id: 'child_first_name', type: 'text', label: "Child's first name", required: true },
+      { id: 'child_dob', type: 'date', label: "Child's date of birth", required: true },
+      { id: 'child_age', type: 'number', label: "Child's age", required: true },
+      {
+        id: 'child_gender',
+        type: 'radio',
+        label: "Child's gender",
+        required: true,
+        options: ['Male', 'Female']
+      },
+      {
+        id: 'child_learning_needs',
+        type: 'text',
+        label: 'Any learning difficulties / known disabilities',
+        required: false
+      },
+      { id: 'child_allergies', type: 'text', label: 'Known allergies', required: false },
+      { id: 'child_medications', type: 'text', label: 'Medications', required: false },
+      {
+        id: 'child_medication_allergies',
+        type: 'radio',
+        label: 'Allergies to any medications',
+        required: true,
+        options: ['Yes', 'No']
+      },
+      { id: 'child_school', type: 'text', label: 'Name of mainstream school', required: true },
+      { id: 'child_school_suburb', type: 'text', label: 'Suburb of the school', required: true },
+      {
+        id: 'child_school_year',
+        type: 'text',
+        label: 'Class / year in mainstream school',
+        required: true
+      },
+      {
+        id: 'family_fees',
+        type: 'radio',
+        label: 'Please tick the amount of fees you are required to pay at the beginning of Term 1',
+        description:
+          'Count all of your children registering this year. Complete a separate form for each child.',
+        required: true,
+        options: [
+          '1 Kid, Total Fees = $50',
+          '2 Kids, Total Fees = $100',
+          '3 Kids, Total Fees = $150',
+          '4 Kids, Total Fees = $200',
+          '5 Kids, Total Fees = $250'
+        ]
+      },
+      {
+        id: 'policy_excursions',
+        type: 'radio',
+        label:
+          'I consent for my child/children to go on supervised excursion/trips outside school and indemnify school of all liabilities.',
+        description:
+          'Policies: please read the following school policies carefully and indicate your consent.',
+        required: true,
+        options: ['Yes', 'No']
+      },
+      {
+        id: 'policy_photographs',
+        type: 'radio',
+        label:
+          'I agree to permit the school to take photographs of my child/children and to publish the photographs/work of child on different occasions such as school newsletter, school website etc.',
+        required: true,
+        options: ['Yes', 'No']
+      },
+      {
+        id: 'policy_funding',
+        type: 'radio',
+        label:
+          'I agree to permit the school to use the provided information about my child/children for the purpose of applying for and monitoring funding under the NSW Community Languages Schools Program',
+        required: true,
+        options: ['Yes', 'No']
+      },
+      {
+        id: 'policy_fee_timing',
+        type: 'radio',
+        label: 'I agree to pay term fees during the first two weeks of the Term.',
+        required: true,
+        options: ['Yes', 'No']
+      },
+      {
+        id: 'policy_fee_attendance',
+        type: 'radio',
+        label:
+          'I agree to pay term fees regardless of however many classes my child(/ren) attend or is/are absent from.',
+        required: true,
+        options: ['Yes', 'No']
+      },
+      {
+        id: 'volunteer_areas',
+        type: 'checkboxes',
+        label: 'I agree to contribute to any other volunteer roster as requested by MWA School.',
+        description: 'Please select AT LEAST ONE or more areas you can volunteer at MWASS.',
+        required: true,
+        options: [
+          'Cleaning up/vacuuming',
+          'Snack preparation',
+          'Outdoor supervision of students',
+          'Admin assistance',
+          'Teaching assistance',
+          'Teaching: Quran (Tajweed and Makharij)',
+          'Teaching: Islamic Studies',
+          'Teaching: Urdu'
+        ]
+      },
+      {
+        id: 'policy_punctuality',
+        type: 'radio',
+        label: 'I agree that I shall bring the child to the school on time',
+        required: true,
+        options: ['Yes', 'No']
+      },
+      {
+        id: 'policy_cleanliness',
+        type: 'radio',
+        label:
+          'I agree that I am responsible to ensure that the child is not najis while at the school.',
+        description:
+          "If the child needs assistance to use the toilet I will be available to help my child. Although it might be part of the curriculum it is not the school's duty to ensure your child follows Islamic toilet manners.",
+        required: true,
+        options: ['Yes', 'No']
+      },
+      {
+        id: 'policy_dress_code',
+        type: 'radio',
+        label:
+          'I agree that the child shall always attend the school in the proper Islamic Dress Code (long sleeves and long pants for all children above 9 years, hijab for all girls).',
+        required: true,
+        options: ['Yes', 'No']
+      },
+      {
+        id: 'policy_after_classes',
+        type: 'radio',
+        label: 'I agree and understand that I shall look after the child after classes.',
+        required: true,
+        options: ['Yes', 'No']
+      },
+      {
+        id: 'policy_devices',
+        type: 'radio',
+        label:
+          'I understand that devices used or displayed during school hours might be confiscated and may not be returned.',
+        description:
+          'If the child is found to be using/displaying video games, consoles, iPods, mobile phones or similar devices during the school hours the devices might be confiscated and may not be returned.',
+        required: true,
+        options: ['Yes', 'No']
+      },
+      {
+        id: 'declaration',
+        type: 'radio',
+        label: 'I state that all the details provided on this form are correct.',
+        required: true,
+        options: ['Agree', 'Disagree']
+      },
+      {
+        id: 'signature',
+        type: 'text',
+        label: 'Signature (Please enter full name)',
+        required: true
+      },
+      { id: 'signature_date', type: 'date', label: 'Date', required: true }
     ]
   }
 ];
@@ -200,8 +471,8 @@ export function cleanIntroduction(description, runs) {
   return { description: formatted, descriptionRuns };
 }
 export function cleanFields(fields) {
-  if (!Array.isArray(fields) || !fields.length || fields.length > 30)
-    throw Error('Add between 1 and 30 questions.');
+  if (!Array.isArray(fields) || !fields.length || fields.length > MAX_FORM_QUESTIONS)
+    throw Error('Add between 1 and ' + MAX_FORM_QUESTIONS + ' questions.');
   const ids = new Set();
   const result = fields.map((field) => {
     if (
