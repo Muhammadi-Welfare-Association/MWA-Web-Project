@@ -563,6 +563,17 @@
   - **Deployment:** none. Functions and Hosting only; no new rules or indexes.
   - **Live check, read-only, 17 Dec:** the Expenses pages (up to #182) and its three functions are already live; Hosting was last released on 16 December 2026 at 01:15 UTC, not by this session. No Membership or My MWA functions are live. The user accepts Membership work going out with a shared deploy from `main` while the site is in testing, with its switches off. The Expenses developer is sending a fix by PR only; any deploy is to be agreed first.
   - **Next:** review and merge, then live backups and failure alerts (D31, D32).
+- **17 Dec — Backups checked and decided; failure alerts being planned (D31, D32). Documentation only, not yet committed.**
+  - PR #250 ("Needs referees" and missed-call email) merged into `main` as `05f3131` with all five required checks passing; Issue #248 closed. The user approved the email wording. Nothing was deployed.
+  - **Live backups, read-only check:** Firestore has a daily and a Sunday schedule, created 5 November 2026 (UTC), each kept 98 days. 47 backups, all READY, covering every day from 6 November to 16 December (UTC). Point-in-time recovery is on (7 days). Database delete protection is off. Auth accounts and stored files are outside these backups. No restore from a live backup is recorded.
+  - **Decided by the user:** launch with the 98-day daily backups; the monthly copies kept 12 months (part of D31) wait until later.
+  - **Next:** agree how failure alerts work (recipients already set by D32), then the practice restore and delete protection, one decision at a time. No live setting was changed.
+- **17 Dec — Daily alert email built (Issue #254, D32, branch `feature/254-failure-alerts`, PR to `main`).** This also commits the backups note above.
+  - **Decided by the user (17 Dec):** one email a day, only when something needs attention, plus Google's own alert as a safety net. Recipients follow D32 (Super Admin everything; Treasurer payment items only).
+  - **Built:** `Website/functions/membership-alerts.js`; hourly `membershipAlertCheck` that checks and sends once a day from 7 am Sydney time; every scheduled Membership job wrapped with `track()` (in `index.js` and `membership-payment-runtime.js`); private collection `_membershipAlerts` (rules and rules test). Email shows counts and an admin link only. Switch `MWA_MEMBERSHIP_ALERTS_ENABLED`, default off. Details and the Google alert steps: `Website/MEMBERSHIP.md`, "Daily alert email".
+  - **Tests:** new unit (4) and emulator tests passed; project tests 21/166/100/420/208 passed, 0 failed; build and syntax passed; lint 0 errors, 150 warnings. The two full server suites were left to the PR checks because this computer was overloaded.
+  - **Before switching on:** deploy the functions and rules; give the functions' service account permission to list Firestore backups; then, with approval, set up the Google alert. Nothing deployed and no Google setting changed.
+  - **Next:** review and merge; then the practice restore and database delete protection, one decision at a time.
 
 ### Audit publication and main-history reconciliation — 14 December 2026
 

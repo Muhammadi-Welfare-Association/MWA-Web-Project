@@ -172,6 +172,26 @@ Exports require protected export authority plus independent source scopes. Compl
 - **Officer view:** each application lists its emails and says when to phone the applicant instead. Returned mail is matched to its application.
 - **Known gap:** the website does not let someone apply again after a refusal, so the refusal email does not invite it.
 
+## Daily alert email (decided 17 December 2026, #254)
+
+`membership-alerts.js`, run by `membershipAlertCheck`, emails officers when something needs attention. No email means nothing does.
+
+- **When:** once a day from 7 am Sydney time, repeating each morning until fixed. The function runs hourly, so a missed morning is caught up and a stopped check is noticed quickly.
+- **Who:** the Super Admin gets everything. Each Treasurer with `membership-finance` gets a separate email with payment items only.
+- **What:** payments on hold; card payment updates that failed three or more times; emails that may not have been sent in the last 7 days; Membership background jobs whose latest run failed, or that have not finished for 2 hours; and no good database backup in 36 hours. A check that cannot finish is listed too.
+- **Privacy:** counts and a link only. No names, amounts, contact details or error text.
+- **Job records:** `track()` wraps each job and notes its last good run in the private collection `_membershipAlerts`. Jobs whose own switch is off still check in, so they are not reported. Wrap any new scheduled Membership job and add it to `JOBS`.
+- **Switch:** `MWA_MEMBERSHIP_ALERTS_ENABLED`, default off. While off, nothing is recorded or sent.
+- **Permission needed:** the functions' service account must be able to list Firestore backups (`datastore.backups.list`, for example through the Cloud Datastore Backups Viewer role). Without it, each email says the backups could not be checked.
+
+**Google's safety-net alert (not set up yet; needs approval).** After the function is deployed and switched on, in Google Cloud console for the project:
+
+1. Monitoring, Alerting, Edit notification channels: add the Super Admin's email address.
+2. Create a policy on the metric *Cloud Run Revision, Request Count*, filtered to service `membershipalertcheck` and response code class other than `2xx`. Alert when the count is above 0 in an hour.
+3. Add a second condition on the same metric and service with no response filter: alert when the metric is absent for 3 hours. Trigger when **any** condition is met.
+4. Name it "MWA Membership alert check", choose the email channel, and save.
+5. Confirm it works by checking that an hourly run appears on the chart.
+
 ## Recruitment, reports and notifications
 
 Membership Drive is independently assigned. Track explicit adult outreach consent, methods, source evidence, outcomes and source-derived conversion; suppress revoked/stale/shared contacts and identity holds. Existing activity or membership is not recruitment consent. Current tracking/export does not send invitations/messages. Reports separate record counts from unique canonical people, use declared denominators and distinguish verified receipts/allocations from issued balances and held sources. Private cached finance is cleared on account/grant revocation. Gate `MWA_MEMBERSHIP_DRIVE_ENABLED`.
