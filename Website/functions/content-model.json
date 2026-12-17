@@ -77,6 +77,24 @@
       "tutoring_eyebrow": "Confidence through learning",
       "tutoring_title": "MWA Tutoring",
       "tutoring_body": "Connect with MWA about tutoring opportunities and learning support for your family.",
+      "tutoring_page_eyebrow": "Sundays at the MWA centre",
+      "tutoring_page_intro": "Friendly, structured tutoring for Primary and High School students, held every Sunday at the MWA centre in Kemps Creek.",
+      "tutoring_page_when": "Every Sunday during school terms",
+      "tutoring_page_where": "MWA centre, Kemps Creek",
+      "tutoring_page_who": "Primary and High School students",
+      "tutoring_page_body": "MWA Tutoring helps students build confidence, strengthen their foundations and work towards their goals in a supportive community setting. Classes follow the NSW curriculum, so what students practise on Sunday connects with what they learn at school during the week.",
+      "tutoring_page_subjects_title": "Subjects we teach",
+      "tutoring_page_subjects_intro": "Support across the standard NSW Primary and High School subjects.",
+      "tutoring_page_primary_title": "Primary School · Kindergarten to Year 6",
+      "tutoring_page_primary_subjects": "English: reading, writing, spelling and grammar\nMathematics: number, problem solving and reasoning\nScience and Technology\nHSIE: History and Geography\nNAPLAN, OC and Selective School test preparation",
+      "tutoring_page_high_title": "High School · Years 7 to 12",
+      "tutoring_page_high_subjects": "English\nMathematics: Standard, Advanced and Extension\nScience: Biology, Chemistry and Physics\nHSIE: History, Geography and Commerce\nNAPLAN, exam and HSC preparation",
+      "tutoring_page_how_title": "How enrolment works",
+      "tutoring_page_how_body": "Complete the enrolment enquiry, using one form per child.\nThe tutoring team reviews the student’s year level, subjects and learning needs.\nWe contact you to confirm the class, start date and any other details before classes begin.",
+      "tutoring_page_contact_title": "Tutoring enquiries",
+      "tutoring_page_contact_body": "Questions about subjects, class times or availability? Send an enrolment enquiry or email the MWA team.",
+      "tutoring_page_email": "info@muhammadiwelfare.org.au",
+      "tutoring_enquiry_form": "",
       "service_counselling_title": "Counselling",
       "service_counselling_eyebrow": "Here to listen",
       "service_counselling_intro": "Support starts with a conversation.",
@@ -670,6 +688,134 @@
       "label": "Tutoring · description",
       "kind": "text",
       "long": true
+    },
+    {
+      "key": "tutoring_page_eyebrow",
+      "group": "Learning · MWA Tutoring page",
+      "label": "Eyebrow",
+      "kind": "text",
+      "long": false
+    },
+    {
+      "key": "tutoring_page_intro",
+      "group": "Learning · MWA Tutoring page",
+      "label": "Intro",
+      "kind": "text",
+      "long": true
+    },
+    {
+      "key": "tutoring_page_when",
+      "group": "Learning · MWA Tutoring page",
+      "label": "At a glance · When",
+      "kind": "text",
+      "long": false
+    },
+    {
+      "key": "tutoring_page_where",
+      "group": "Learning · MWA Tutoring page",
+      "label": "At a glance · Where",
+      "kind": "text",
+      "long": false
+    },
+    {
+      "key": "tutoring_page_who",
+      "group": "Learning · MWA Tutoring page",
+      "label": "At a glance · Who",
+      "kind": "text",
+      "long": false
+    },
+    {
+      "key": "tutoring_page_body",
+      "group": "Learning · MWA Tutoring page",
+      "label": "About tutoring",
+      "kind": "text",
+      "long": true
+    },
+    {
+      "key": "tutoring_page_subjects_title",
+      "group": "Learning · MWA Tutoring page",
+      "label": "Subjects · heading",
+      "kind": "text",
+      "long": false
+    },
+    {
+      "key": "tutoring_page_subjects_intro",
+      "group": "Learning · MWA Tutoring page",
+      "label": "Subjects · introduction",
+      "kind": "text",
+      "long": true
+    },
+    {
+      "key": "tutoring_page_primary_title",
+      "group": "Learning · MWA Tutoring page",
+      "label": "Primary · heading",
+      "kind": "text",
+      "long": false
+    },
+    {
+      "key": "tutoring_page_primary_subjects",
+      "group": "Learning · MWA Tutoring page",
+      "label": "Primary · subjects (one per line)",
+      "kind": "text",
+      "long": true
+    },
+    {
+      "key": "tutoring_page_high_title",
+      "group": "Learning · MWA Tutoring page",
+      "label": "High School · heading",
+      "kind": "text",
+      "long": false
+    },
+    {
+      "key": "tutoring_page_high_subjects",
+      "group": "Learning · MWA Tutoring page",
+      "label": "High School · subjects (one per line)",
+      "kind": "text",
+      "long": true
+    },
+    {
+      "key": "tutoring_page_how_title",
+      "group": "Learning · MWA Tutoring page",
+      "label": "Enrolment steps · heading",
+      "kind": "text",
+      "long": false
+    },
+    {
+      "key": "tutoring_page_how_body",
+      "group": "Learning · MWA Tutoring page",
+      "label": "Enrolment steps (one per line)",
+      "kind": "text",
+      "long": true
+    },
+    {
+      "key": "tutoring_page_contact_title",
+      "group": "Learning · MWA Tutoring page",
+      "label": "Contact title",
+      "kind": "text",
+      "long": false
+    },
+    {
+      "key": "tutoring_page_contact_body",
+      "group": "Learning · MWA Tutoring page",
+      "label": "Contact body",
+      "kind": "text",
+      "long": true
+    },
+    {
+      "key": "tutoring_page_email",
+      "group": "Learning · MWA Tutoring page",
+      "label": "Email",
+      "kind": "email",
+      "long": false,
+      "optional": true
+    },
+    {
+      "key": "tutoring_enquiry_form",
+      "group": "Learning · MWA Tutoring page",
+      "label": "Enquiry form · Form Builder link or form ID (blank uses the contact form)",
+      "kind": "text",
+      "long": false,
+      "optional": true
     },
     {
       "key": "service_counselling_title",
