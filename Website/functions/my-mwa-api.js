@@ -218,6 +218,16 @@ async function handle(
       return res.json(await require('./membership-reinstatement').submit(db, who, req.body || {}));
     if (path === '/privacy-notice' && req.method === 'GET')
       return res.json(await require('./membership-privacy-notice').current(db));
+    if (path === '/application-draft' && req.method === 'GET')
+      return res.json(await require('./membership-application-lifecycle').getDraft(db, who));
+    if (path === '/application-draft' && req.method === 'POST')
+      return res.json(
+        await require('./membership-application-lifecycle').saveDraft(db, who, req.body || {})
+      );
+    if (path === '/application/withdraw' && req.method === 'POST')
+      return res.json(
+        await require('./membership-application-lifecycle').withdraw(db, who, req.body || {})
+      );
     if (path === '/application' && req.method === 'POST')
       return res.json(await require('./membership-application').submit(db, who, req.body || {}));
     M.fail(404, 'My MWA action not found.');

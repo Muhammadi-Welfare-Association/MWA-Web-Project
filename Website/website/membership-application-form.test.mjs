@@ -37,7 +37,7 @@ new Function('require', 'module', 'exports', built.outputFiles[0].text)(
   module,
   module.exports
 );
-const { default: Form, NomineePanel, PrivacyStep } = module.exports;
+const { default: Loader, ApplicationForm: Form, NomineePanel, PrivacyStep } = module.exports;
 const { FIRST } = createRequire(import.meta.url)('../functions/membership-privacy-notice.js');
 const { DECLARATIONS } = createRequire(import.meta.url)(
   '../functions/membership-application-form.js'
@@ -63,6 +63,37 @@ test('the online form asks for every manual-form section and the server declarat
   assert.deepEqual(shown, DECLARATIONS);
   assert.match(html, /clause 3\.1/);
   assert.match(html, /Other organisations/);
+});
+test('the form waits for any saved draft, then puts the saved answers back', () => {
+  assert.match(render(Loader, {}), /Loading your application/);
+  const html = render(Form, {
+    draft: {
+      pathway: 'one_known',
+      fields: { street: '1 Synthetic Street', suburb: 'Testville', age: '40', signedName: 'A B' },
+      previousMember: true,
+      expelled: false,
+      organisations: [{ name: 'Synthetic Club', membershipNumber: '', joined: '', period: '' }],
+      referees: [{ membershipId: 'synthetic-member', label: 'Synthetic Referee · 0001' }],
+      declarations: ['adult', 'faith'],
+      expiresOn: '2027-03-17'
+    }
+  });
+  assert.match(html, /value="1 Synthetic Street"/);
+  assert.match(html, /value="Testville"/);
+  assert.match(html, /value="Synthetic Club"/);
+  assert.match(html, /Synthetic Referee · 0001/);
+  assert.match(
+    html,
+    /<input[^>]*value="one_known"[^>]*checked=""|checked=""[^>]*value="one_known"/
+  );
+  assert.match(html, /name="lapseReason"/);
+  const ticked = [...html.matchAll(/<input[^>]*name="declaration-(\w+)"[^>]*>/g)]
+    .filter((m) => /checked/.test(m[0]))
+    .map((m) => m[1]);
+  assert.deepEqual(ticked, ['adult', 'faith']);
+  assert.doesNotMatch(html.match(/<input[^>]*name="privacyAccepted"[^>]*>/)?.[0] || '', /checked/);
+  assert.match(html, /kept until 17 March 2027/);
+  assert.match(html, /Save and finish later/);
 });
 test('nobody can apply until the privacy notice is shown, and its box is required', () => {
   const html = render(Form, {});

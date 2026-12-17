@@ -172,6 +172,14 @@ Exports require protected export authority plus independent source scopes. Compl
 - **Officer view:** each application lists its emails and says when to phone the applicant instead. Returned mail is matched to its application.
 - **Known gap:** the website does not let someone apply again after a refusal, so the refusal email does not invite it.
 
+## Saving, withdrawing and applying again (decided 17 December 2026, #256, D19)
+
+- **Save and finish later:** saved only when the applicant presses the button, in `_membershipApplicationDrafts/{personId}` (server-only). Answers and chosen referees return on any device; the privacy box must be ticked again. A draft is deleted when the person applies, and 90 days after it was last saved (Firestore TTL on `expiresAt`; the server also ignores an expired draft). Officers never see drafts.
+- **Withdraw:** only the applicant, from My MWA, while the application is open (before the EC decision). Optional reason, shown to officers only. The application becomes `withdrawn`, officer actions stop, and the confirmation email `membership.application-withdrawn` is sent under the usual applicant email switch. Officers see "Withdrawn by the applicant" and the date.
+- **Apply again:** after withdrawing, straight away, but not after a third withdrawal within 12 months (the person is asked to contact the Membership Secretary). After a refusal, from 12 months after the EC decision date (`decidedOn` on the applicant index). Earlier applications are listed on the new one for officers (`earlier`); `_membershipApplicantHistory/{personId}` holds the withdrawal dates.
+- **Deletion:** `membershipApplicationCleanup` (every 30 minutes) deletes withdrawn applications two years after withdrawal, with their emails, and logs `membership.withdrawn_application_deleted`. Refusals made before this change have no `decidedOn`; those applicants are asked to contact the Secretary.
+- **Before deploying:** the TTL policy in `firestore.indexes.json` must be deployed with the indexes.
+
 ## Daily alert email (decided 17 December 2026, #254)
 
 `membership-alerts.js`, run by `membershipAlertCheck`, emails officers when something needs attention. No email means nothing does.

@@ -56,8 +56,8 @@ test('non-members receive application choices but no injected member details or 
       membership: { membershipNumber: 'PRIVATE-NUMBER' },
       benefits: [{ id: 'private', title: 'PRIVATE-BENEFIT' }]
     });
-    assert.match(html, /Apply for MWA membership/);
-    assert.match(html, /I need help finding two referrers/);
+    // The form opens after any saved draft has loaded; its fields are tested with the form.
+    assert.match(html, /Loading your application/);
     assert.doesNotMatch(html, /PRIVATE-NUMBER|PRIVATE-BENEFIT|Your membership<\/h3>/);
   }
 });
@@ -287,6 +287,48 @@ test('applying needs both contacts verified, and the form opens once they are', 
   }
   assert.match(
     render({ ...apply, contacts: { email: 'a@example.invalid', mobile: '+61491570006' } }),
-    /Submit membership application/
+    /Loading your application/
   );
+});
+test('an open application can be withdrawn; an ended one shows when the person may apply again', () => {
+  const base = { kind: 'non-member', canReadMemberDetails: false, benefits: [] };
+  const open = render({
+    ...base,
+    action: 'track-application',
+    application: {
+      state: 'pending_referral_verification',
+      applicationId: 'synthetic-app',
+      inPersonReviewRequired: false,
+      canWithdraw: true
+    }
+  });
+  assert.match(open, /Withdraw my application/);
+  assert.doesNotMatch(open, /Loading your application/);
+  const again = render({
+    ...base,
+    action: 'apply',
+    application: { state: 'withdrawn', reapply: { allowed: true } }
+  });
+  assert.match(again, /withdrawn by you/);
+  assert.match(again, /start a new application/);
+  assert.match(again, /Loading your application/);
+  assert.doesNotMatch(again, /Withdraw my application/);
+  const refused = render({
+    ...base,
+    action: 'track-application',
+    application: {
+      state: 'rejected',
+      reapply: { allowed: false, reason: 'after-refusal', from: '2027-12-17' }
+    }
+  });
+  assert.match(refused, /not approved/);
+  assert.match(refused, /apply again from 2027-12-17/);
+  assert.doesNotMatch(refused, /Loading your application|Withdraw my application/);
+  const limit = render({
+    ...base,
+    action: 'track-application',
+    application: { state: 'withdrawn', reapply: { allowed: false, reason: 'withdrawal-limit' } }
+  });
+  assert.match(limit, /contact the Membership Secretary about applying again/);
+  assert.doesNotMatch(limit, /Loading your application/);
 });

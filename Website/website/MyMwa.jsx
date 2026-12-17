@@ -34,6 +34,7 @@ import {
 import './membership.css';
 import './my-mwa.css';
 import MembershipApplication from './MembershipApplication.jsx';
+import MembershipWithdraw from './MembershipWithdraw.jsx';
 import MembershipPayment from './MembershipPayment.jsx';
 import MembershipReinstatement from './MembershipReinstatement.jsx';
 import MembershipEligibility from './MembershipEligibility.jsx';
@@ -128,7 +129,26 @@ export function MembershipStatus({ data, uid, onSubmitted }) {
           </p>
           {data.application ? (
             <>
-              <p>Application status: {data.application.state.replaceAll('_', ' ')}</p>
+              <p>
+                Application status:{' '}
+                {data.application.state === 'withdrawn'
+                  ? 'withdrawn by you'
+                  : data.application.state === 'rejected'
+                    ? 'not approved'
+                    : data.application.state.replaceAll('_', ' ')}
+              </p>
+              {data.application.reapply?.allowed && (
+                <p>You can start a new application below if you would like to apply again.</p>
+              )}
+              {data.application.reapply?.reason === 'after-refusal' && (
+                <p>
+                  You can apply again from {data.application.reapply.from}. Please contact the
+                  Membership Secretary if you would like to talk about it.
+                </p>
+              )}
+              {['withdrawal-limit', 'review'].includes(data.application.reapply?.reason) && (
+                <p>Please contact the Membership Secretary about applying again.</p>
+              )}
               {data.application.state === 'approved_pending_payment' && (
                 <p>
                   EC approval is recorded. Membership activation is awaiting verified payment
@@ -172,8 +192,15 @@ export function MembershipStatus({ data, uid, onSubmitted }) {
                     entered and verified.
                   </p>
                 )}
+              {data.application.canWithdraw && (
+                <MembershipWithdraw
+                  applicationId={data.application.applicationId}
+                  onWithdrawn={onSubmitted}
+                />
+              )}
             </>
-          ) : (
+          ) : null}
+          {(!data.application || data.application.reapply?.allowed) &&
             data.action === 'apply' &&
             (data.contacts && !(data.contacts.email && data.contacts.mobile) ? (
               <p>
@@ -181,8 +208,7 @@ export function MembershipStatus({ data, uid, onSubmitted }) {
               </p>
             ) : (
               <MembershipApplication key={uid} onSubmitted={onSubmitted} />
-            ))
-          )}
+            ))}
           {data.action === 'contact-secretary' && (
             <p>Please contact the Membership Secretary about your membership record.</p>
           )}

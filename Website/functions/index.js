@@ -665,6 +665,20 @@ exports.membershipNotificationWorker = require('firebase-functions/v2/scheduler'
     };
   }
 );
+// D19: withdrawn applications are kept for two years. Unfinished ones expire through Firestore TTL.
+exports.membershipApplicationCleanup = require('firebase-functions/v2/scheduler').onSchedule(
+  {
+    schedule: 'every 30 minutes',
+    region: 'australia-southeast1',
+    timeoutSeconds: 240,
+    maxInstances: 1,
+    concurrency: 1
+  },
+  () =>
+    require('./membership-alerts').track(db, 'application-cleanup', () =>
+      require('./membership-application-lifecycle').cleanup(db)
+    )
+);
 // Hourly, so a stopped check is noticed the same morning; it emails at most once a day.
 exports.membershipAlertCheck = require('firebase-functions/v2/scheduler').onSchedule(
   {

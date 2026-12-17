@@ -104,7 +104,8 @@ async function list(db, actor, after = '', show = '') {
               email: p.email || '',
               mobile: p.mobile || '',
               applicationForm: a.applicationForm || null,
-              privacy: a.privacy || null
+              privacy: a.privacy || null,
+              withdrawalReason: a.withdrawal?.reason || ''
             }
           : {}),
         inPersonReviewComplete:
@@ -114,6 +115,8 @@ async function list(db, actor, after = '', show = '') {
           ? { ...a.secretaryMeeting, ...(!privateAllowed ? { notes: undefined } : {}) }
           : null,
         referrals: a.referrals || [],
+        withdrawnAt: a.withdrawal?.at || null,
+        earlier: (a.earlier || []).map(({ state, at }) => ({ state, at })),
         membershipId: a.membershipId || null,
         emails: emails[doc.id] || []
       };
@@ -558,6 +561,8 @@ async function decide(db, actor, input) {
       applicationId,
       state: newState,
       membershipId: memberId || null,
+      // Refused applicants may apply again a year after this date.
+      decidedOn: ecResolution.date,
       inPersonReviewRequired: !Meeting.satisfied(app),
       ...(feeSnapshot
         ? {

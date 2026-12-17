@@ -157,6 +157,22 @@
       "defaultEnabled": true
     },
     {
+      "id": "membership.application-withdrawn",
+      "module": "membership",
+      "moduleName": "Membership Management",
+      "name": "Application \u00b7 withdrawn by the applicant",
+      "viewScopes": [
+        "membership-admin"
+      ],
+      "manageScopes": [
+        "membership-admin"
+      ],
+      "kind": "event",
+      "adapter": "membership-applicant",
+      "editable": true,
+      "defaultEnabled": true
+    },
+    {
       "id": "membership.application-approved",
       "module": "membership",
       "moduleName": "Membership Management",
