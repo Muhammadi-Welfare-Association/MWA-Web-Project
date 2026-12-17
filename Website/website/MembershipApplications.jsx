@@ -405,7 +405,6 @@ export function EcDecision({ app, busy, onSave }) {
           applicationId: app.applicationId,
           revision: app.revision,
           decision,
-          membershipNumber: fields.get('number') || '',
           ecResolutionDate: fields.get('ecResolutionDate'),
           ecResolutionReference: fields.get('ecResolutionReference'),
           reason: fields.get('reason')
@@ -443,12 +442,6 @@ export function EcDecision({ app, busy, onSave }) {
             placeholder="For example, EC minutes item 4"
           />
         </label>
-        {decision === 'approve' && (
-          <label>
-            Membership number
-            <input name="number" required maxLength={80} />
-          </label>
-        )}
         <label>
           Internal note (not shown to the applicant)
           <input name="reason" required maxLength={1200} />

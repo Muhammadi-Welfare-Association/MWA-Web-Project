@@ -669,6 +669,22 @@
   - Rules agreed: PDF made fresh on each download, not stored; members see only receipts for their own membership; payer copies stay email-only; test receipts only for synthetic test members; voided receipts cannot be downloaded; not attached to emails. Same switch as own payment history.
   - Checks: PDF unit tests 3/3 and existing receipt tests passed; emulator tests (new own-receipts test, guest payments with the officer PDF) passed; render tests passed; project tests 21/176/100/428/208 passed; format, syntax, lint (0 errors), build passed; a sample PDF was checked by eye. Full emulator suites left to CI.
   - Known: names in non-Latin scripts are left out of the PDF (standard font), though the emailed copy keeps them.
+### 2026-12-17 — #260 old-records import, permanent member numbers and legacy IDs (Claude Code)
+
+- Branch `feature/260-import-legacy-ids` (from main `f74afec`); PR to be opened for review. Not deployed; no real data imported; no emails sent.
+- New template `membership-historical-v3` (file kept locally in Project Documentation, not in Git). `import-workbook.js` reads it (real Excel dates or DD/MM/YYYY text, whole numbers as text, formulas refused, exact headers, 500 rows).
+- `import-people-model.js`: groups old records into people (3 of name/email/mobile = automatic merge; 1–2 = officer conflict; none = separate; blanks never match), works out status from the latest last-fee date (1 July–30 June year; Active / Active fee due in July / Suspended Aug–Sep / Lapsed from 1 Oct / Needs review; April–June payments flagged), officer corrections with a reason, and shared contacts.
+- User decision (17 Dec 2026): different people cannot share a sign-in email or mobile; the officer chooses who keeps each shared one and the others are imported without it.
+- `import-people.js`: decide, correct, keep (shared contact), finalise (numbers `MWA-0001` in first-joined then surname order from server-only `_membershipNumberState/counter`, never reused, limit 9999), and `next()` used by EC approval. Each action audited; Super Admin refused; refused after numbers are confirmed.
+- `import-staging.js`: v3 preview, people plan, confirmed people fed into the existing reviewed import (`readRows` derives v2-shaped rows). `import-historical(-model).js` keep `legacyIds` on the membership.
+- EC approval (`membership-review.js`) now gives the next number automatically; the typed number field was removed from `MembershipApplications.jsx`. A repeated approval returns the existing result.
+- Register search matches old IDs; member detail shows "Old member IDs" (not on the card).
+- API: POST `/import-staging/people-decide|people-correct|people-keep|people-confirm` (dedicated import service only; `index.js` and `membership-api.js` path lists updated).
+- Screen: `MembershipImportPeople.jsx` inside `MembershipImportStaging.jsx`.
+- Rules: deny `_membershipNumberState`; module-access rules test updated.
+- Docs: `Website/MEMBERSHIP.md` new section.
+- Verified locally: model unit tests 6/6; emulator tests import-people, my-mwa, applicant emails, import-historical, import-historical-batch, import-staging, register, import-review-export all pass; render tests pass; root tests 21/178/100/434/208; format, syntax, lint (0 errors, 152 warnings) and build pass. The rules test needs the emulator and is left to CI. Not checked in a browser.
+- Next: CI, then review/approval to merge. Then resume B3 (member profile). Trial import with the real filled template needs separate approval.
 
 ### Audit publication and main-history reconciliation — 14 December 2026
 

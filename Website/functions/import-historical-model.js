@@ -42,7 +42,18 @@ function row(input) {
   const notes = typeof input.notes === 'string' ? input.notes.trim() : '';
   if (notes.length > 1200 || M.hasControl(notes, true))
     M.fail(400, 'Historical notes must be text up to 1,200 characters.');
+  // Old member IDs, from the old-records template only (#260).
+  const legacyIds = input.legacyIds;
+  if (
+    legacyIds !== undefined &&
+    (!Array.isArray(legacyIds) ||
+      !legacyIds.length ||
+      legacyIds.length > 20 ||
+      legacyIds.some((v) => typeof v !== 'string' || !v || v.length > 40))
+  )
+    M.fail(400, 'Old member IDs need review.');
   return {
+    ...(legacyIds ? { legacyIds: [...legacyIds] } : {}),
     profile,
     membershipNumber,
     migrationReference,

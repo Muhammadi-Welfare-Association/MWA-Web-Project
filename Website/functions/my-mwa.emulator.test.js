@@ -370,7 +370,7 @@ test(
       assert.equal(member.application.paymentDue.totalCents, 14000);
       assert.equal(
         (await db.doc('memberships/' + result.membershipId).get()).data().membershipNumber,
-        '0007'
+        'MWA-0001'
       );
       assert.equal(
         (await db.doc('_membershipReferrerSearch/' + result.membershipId).get()).exists,

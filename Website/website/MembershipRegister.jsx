@@ -38,6 +38,12 @@ export function MemberDetail({ item }) {
           <dt>My MWA</dt>
           <dd>{item.hasAccount ? 'Has an account' : 'No account'}</dd>
         </div>
+        {item.legacyIds?.length > 0 && (
+          <div>
+            <dt>Old member IDs</dt>
+            <dd>{item.legacyIds.join(', ')}</dd>
+          </div>
+        )}
         {item.contact && (
           <>
             <div>
@@ -216,7 +222,7 @@ export default function MembershipRegister({ request }) {
       >
         <div className="membership-fields">
           <label>
-            Name or membership number
+            Name, membership number or old member ID
             <input
               type="search"
               maxLength={160}

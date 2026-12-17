@@ -41,7 +41,7 @@ async function handle(
     const actor = { ...current, token },
       path = req.path.replace(/^\/api\/membership/, '').replace(/\/$/, '') || '/';
     if (
-      /^\/import-staging\/(row-preview|row-commit|batch-preview|batch-commit|error-workbook|corrections-preview|corrections-commit)$/.test(
+      /^\/import-staging\/(row-preview|row-commit|batch-preview|batch-commit|error-workbook|corrections-preview|corrections-commit|people-decide|people-correct|people-keep|people-confirm)$/.test(
         path
       ) &&
       !allowImportUpload
@@ -263,6 +263,14 @@ async function handle(
       return res.json(
         await require('./bulk-profile-corrections').commit(db, actor, req.body || {})
       );
+    const people = {
+      '/import-staging/people-decide': 'decide',
+      '/import-staging/people-correct': 'correct',
+      '/import-staging/people-keep': 'keep',
+      '/import-staging/people-confirm': 'finalise'
+    }[path];
+    if (people && req.method === 'POST')
+      return res.json(await require('./import-people')[people](db, actor, req.body || {}));
     if (path === '/import-staging/error-workbook' && req.method === 'POST')
       return res.json(await require('./import-review-export').generate(db, actor, req.body || {}));
     if (path === '/import-staging/upload' && req.method === 'POST') {
