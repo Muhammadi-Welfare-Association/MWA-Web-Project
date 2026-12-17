@@ -135,7 +135,44 @@ const registerDetail = {
   fees: [
     { period: '2027–28', state: 'unpaid', paidCents: 0, dueCents: 14000 },
     { period: '2026–27', state: 'paid', paidCents: 14000, dueCents: null }
-  ]
+  ],
+  legacyIds: ['OLD-0012', 'OLD-0418'],
+  joining: {
+    applicationDate: '2001-01-10',
+    referees: ['Synthetic Referee One', 'Synthetic Referee Two'],
+    ecDate: '2001-01-30',
+    ecReference: 'EC-01/2',
+    imported: false,
+    importedJoinDate: null
+  },
+  receipts: [
+    {
+      receiptId: 'r1',
+      number: 'MR-2026-0001',
+      paidOn: '2026-07-04',
+      amountCents: 14000,
+      valid: true
+    }
+  ],
+  emails: [
+    { kind: 'receipt', on: '2026-07-04', outcome: 'sent', reference: 'MR-2026-0001' },
+    { kind: 'reminder', on: '2026-06-01', outcome: 'sent' }
+  ],
+  calls: [{ kind: 'fee', on: '2026-07-15', outcome: 'will-pay' }],
+  timeline: [
+    { kind: 'fee-paid', on: '2026-07-04' },
+    { kind: 'contact-corrected', on: '2026-02-02', fields: ['mobile', 'email'] },
+    { kind: 'joined', on: '2001-02-03' }
+  ],
+  notes: [
+    {
+      noteId: 'n1',
+      text: 'Prefers phone calls after 6pm.',
+      byName: 'Synthetic Secretary',
+      at: '2026-03-03T00:00:00Z'
+    }
+  ],
+  canWriteNotes: true
 };
 const applications = [
   {

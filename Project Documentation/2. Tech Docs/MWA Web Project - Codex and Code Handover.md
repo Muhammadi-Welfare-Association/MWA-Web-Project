@@ -669,6 +669,18 @@
   - Rules agreed: PDF made fresh on each download, not stored; members see only receipts for their own membership; payer copies stay email-only; test receipts only for synthetic test members; voided receipts cannot be downloaded; not attached to emails. Same switch as own payment history.
   - Checks: PDF unit tests 3/3 and existing receipt tests passed; emulator tests (new own-receipts test, guest payments with the officer PDF) passed; render tests passed; project tests 21/176/100/428/208 passed; format, syntax, lint (0 errors), build passed; a sample PDF was checked by eye. Full emulator suites left to CI.
   - Known: names in non-Latin scripts are left out of the PDF (standard font), though the emailed copy keeps them.
+### 2026-12-17 — PR #261 merged; B3 member profile and register search (#262) (Claude Code)
+
+- PR #261 (#260 old-records import, permanent numbers, legacy IDs) merged to main as `3260d27` after all five checks passed and user approval; issue #260 closed. Not deployed.
+- New branch `feature/b3-member-profile` for issue #262.
+- `membership-profile.js`: profile sections (joining, receipts, contact history, changes timeline, notes), `addNote` (Membership Admin; Super Admin refused; 1,000 characters; permanent; idempotent by request ID; audited) and `receiptPdf` (membership-admin + finance with office; member copy; audited).
+- `membership-register.js`: detail includes the sections and `canWriteNotes`; search adds exact email/mobile search for membership-community officers (contact values never returned), joining-year filter and five sort orders; `contactSearch` flag drives the search label.
+- Routes: POST `/memberships/notes`, `/memberships/receipt-pdf` in `membership-api.js`.
+- Rules: deny `_membershipNotes`; module-access rules test updated.
+- Screens: new `MembershipMemberProfile.jsx`; `MembershipRegister.jsx` year filter, sort and profile; fixture data added.
+- Verified locally: register emulator tests 2/2 (new profile test covers sections, privacy, notes, owner, finance gating, contact search, year, sorts); new render test 3/3; project tests 21/181/100/434/208; format, syntax, lint (0 errors) and build pass; checked in the local fixture at 375px with no console errors. Receipt PDF download success path not exercised end to end (uses the existing tested PDF renderer).
+- Next: CI, review/approval to merge, then B2.
+
 ### 2026-12-17 — #260 old-records import, permanent member numbers and legacy IDs (Claude Code)
 
 - Branch `feature/260-import-legacy-ids` (from main `f74afec`); PR to be opened for review. Not deployed; no real data imported; no emails sent.

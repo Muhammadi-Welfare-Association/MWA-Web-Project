@@ -374,6 +374,10 @@ async function handle(
       return res.json(await require('./membership-register').search(db, actor, req.body || {}));
     if (path === '/memberships/detail' && req.method === 'POST')
       return res.json(await require('./membership-register').detail(db, actor, req.body || {}));
+    if (path === '/memberships/notes' && req.method === 'POST')
+      return res.json(await require('./membership-profile').addNote(db, actor, req.body || {}));
+    if (path === '/memberships/receipt-pdf' && req.method === 'POST')
+      return res.json(await require('./membership-profile').receiptPdf(db, actor, req.body || {}));
     if (path === '/people' && req.method === 'POST')
       return res.status(201).json(await Store.createPerson(db, actor, req.body || {}));
     if (path === '/migration-preview' && req.method === 'POST')
