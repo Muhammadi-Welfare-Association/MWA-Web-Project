@@ -217,6 +217,7 @@ service cloud.firestore {
     match /_membershipImportLimits/{path=**} { allow read, write: if false; }
     match /_membershipNumbers/{path=**} { allow read, write: if false; }
     match /_membershipNumberState/{path=**} { allow read, write: if false; }
+    match /_membershipNotes/{path=**} { allow read, write: if false; }
 
     // Booking verification & idempotency (server-only).
     match /_bookingEmailActions/{path=**} { allow read, write: if false; }

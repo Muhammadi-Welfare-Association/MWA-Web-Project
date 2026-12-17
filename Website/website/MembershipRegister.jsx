@@ -1,5 +1,6 @@
 import React, { useEffect, useRef, useState } from 'react';
 import { Ellipsis } from 'lucide-react';
+import MembershipMemberProfile from './MembershipMemberProfile.jsx';
 const REVIEW = 'Needs review',
   STANDING = {
     active: 'Active',
@@ -10,7 +11,14 @@ const REVIEW = 'Needs review',
   },
   CATEGORY = { ordinary: 'Ordinary', honorary: 'Honorary', 'review-required': REVIEW },
   FEE = { paid: 'Paid', unpaid: 'Unpaid', 'review-required': REVIEW },
-  NONE = { q: '', standing: '', category: '', account: '' },
+  NONE = { q: '', standing: '', category: '', account: '', year: '', sort: 'name' },
+  SORT = {
+    name: 'Name A to Z',
+    number: 'Membership number',
+    'joined-newest': 'Joined, newest first',
+    'joined-oldest': 'Joined, oldest first',
+    standing: 'Standing'
+  },
   money = (c) =>
     new Intl.NumberFormat('en-AU', { style: 'currency', currency: 'AUD' }).format(c / 100),
   day = (value) =>
@@ -19,7 +27,7 @@ const REVIEW = 'Needs review',
           new Date(value + 'T00:00:00Z')
         )
       : 'Not recorded';
-export function MemberDetail({ item }) {
+export function MemberDetail({ item, request, onChanged }) {
   return (
     <>
       <dl className="membership-application-answers">
@@ -78,13 +86,17 @@ export function MemberDetail({ item }) {
           )}
         </>
       )}
+      {item.timeline && (
+        <MembershipMemberProfile item={item} request={request} onChanged={onChanged} />
+      )}
       <p className="membership-drawer-id">Membership ID: {item.membershipId}</p>
     </>
   );
 }
 function Row({ item, open, onToggle, request }) {
   const [data, setData] = useState(null),
-    [error, setError] = useState('');
+    [error, setError] = useState(''),
+    [version, setVersion] = useState(0);
   useEffect(() => {
     if (!open) return;
     const abort = new AbortController();
@@ -98,7 +110,7 @@ function Row({ item, open, onToggle, request }) {
         if (!abort.signal.aborted) setError(e.message);
       });
     return () => abort.abort();
-  }, [open, item.membershipId, request]);
+  }, [open, item.membershipId, request, version]);
   const id = 'member-' + item.membershipId;
   return (
     <>
@@ -131,7 +143,13 @@ function Row({ item, open, onToggle, request }) {
             <div className="membership-register-detail">
               {error && <p role="alert">{error}</p>}
               {!data && !error && <p>Loading member…</p>}
-              {data && <MemberDetail item={data} />}
+              {data && (
+                <MemberDetail
+                  item={data}
+                  request={request}
+                  onChanged={() => setVersion((v) => v + 1)}
+                />
+              )}
             </div>
           </td>
         </tr>
@@ -196,7 +214,7 @@ export default function MembershipRegister({ request }) {
       setForm(next);
       setFilters({ ...next, q: filters.q });
     },
-    filtered = Object.values(filters).some(Boolean),
+    filtered = Object.entries(filters).some(([k, v]) => k !== 'sort' && v),
     select = (name, label, options) => (
       <label>
         {label}
@@ -222,7 +240,9 @@ export default function MembershipRegister({ request }) {
       >
         <div className="membership-fields">
           <label>
-            Name, membership number or old member ID
+            {data?.contactSearch
+              ? 'Name, number, old member ID, email or mobile'
+              : 'Name, membership number or old member ID'}
             <input
               type="search"
               maxLength={160}
@@ -234,6 +254,27 @@ export default function MembershipRegister({ request }) {
           {select('standing', 'Standing', STANDING)}
           {select('category', 'Category', CATEGORY)}
           {select('account', 'My MWA', { yes: 'Has an account', no: 'No account' })}
+          <label>
+            Year joined
+            <input
+              inputMode="numeric"
+              pattern="[0-9]{4}"
+              maxLength={4}
+              placeholder="All"
+              value={form.year}
+              onChange={(e) => setForm((old) => ({ ...old, year: e.target.value.trim() }))}
+            />
+          </label>
+          <label>
+            Sort by
+            <select value={form.sort} onChange={(e) => choose('sort', e.target.value)}>
+              {Object.entries(SORT).map(([id, text]) => (
+                <option key={id} value={id}>
+                  {text}
+                </option>
+              ))}
+            </select>
+          </label>
         </div>
         <div className="membership-actions">
           <button>Search</button>

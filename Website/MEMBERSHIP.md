@@ -162,6 +162,12 @@ Status comes from the latest last-fee date across a person's records, with the m
 
 `import-people.js` records conflict decisions, shared-contact owners and corrections (each audited), then, once everything is decided, confirms numbers: people get the next `MWA-0001`-style numbers in order of first joining date then surname, from the counter `_membershipNumberState/counter` (server-only; numbers are never reused, limit 9999). The confirmed people then go through the existing reviewed import and historical admission. Old IDs are kept on the membership as `legacyIds`; the register search finds them and the member detail shows them, but the card does not. EC approval now gives the next number automatically from the same counter instead of a typed number. The Super Admin cannot make import decisions.
 
+## Member profile and register search (#262)
+
+Opening a member in the register (`membership-register.js` `detail`, sections from `membership-profile.js`) shows, for Membership Admin: Joining (application date, referee names, EC decision date and reference; never form answers or internal reasons), Contact history (applicant emails, receipts, fee reminders and invitations, plus recorded fee and invitation calls: dates and outcomes only, never email text or addresses), a Changes timeline (from `_membershipDecisions` by membership and `membership.profile_corrected` / `membership.email_identifier_changed` audit entries by person) and Notes. Receipts with a member-copy PDF (`POST /memberships/receipt-pdf`, audited) need finance access with an office. Notes (`POST /memberships/notes`, `_membershipNotes`, server-only) are up to 1,000 characters, keep author and date, cannot be edited or deleted, are never shown to members, and are audited; the Super Admin can read but not write them. Every open is audited.
+
+Register search covers the whole register. Officers with membership-community access can also find someone by exact email or mobile (normalised); results never include contact details. Filters add a joining year; sort is by name (default), membership number, joined newest or oldest first, or standing.
+
 ## Applicant emails (#236)
 
 `membership-applicant-emails.js` sends five plain service emails to the applicant's verified email, from info@muhammadiwelfare.org.au. The wording of the four status emails was approved on 17 December 2026; keep `compose()` and the approved text in step.
