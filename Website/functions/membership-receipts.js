@@ -226,7 +226,8 @@ function details(receipt, person, member, methods, copy) {
       : 'If you do not recognise this payment, please contact us. No change was made to your membership details.'
   };
 }
-const ADDRESS = '81–89 Clifton Avenue, Kemps Creek NSW 2178',
+const MY_MWA = 'You can also download this receipt as a PDF from My MWA.',
+  ADDRESS = '81–89 Clifton Avenue, Kemps Creek NSW 2178',
   CONTACT = 'info@muhammadiwelfare.org.au',
   TEST = 'TEST RECEIPT — no real money was paid.';
 function renderText(v) {
@@ -241,6 +242,7 @@ function renderText(v) {
     `Amount paid: ${v.total} (${v.totalNote})`,
     '',
     v.note,
+    ...(v.label === 'Payer’s copy' ? [] : ['', MY_MWA]),
     '',
     ADDRESS,
     `Questions? ${CONTACT}, quoting the receipt number.`
@@ -256,7 +258,7 @@ function renderHtml(v) {
     )
     .join(
       ''
-    )}</table><table role="presentation" width="100%" cellpadding="0" cellspacing="0" style="margin-top:16px;background:#f5faf7;border:1px solid #d5e3da"><tr><td style="padding:12px 16px;font-size:15px;font-weight:600">Amount paid<br><span style="font-weight:400;${muted}">${e(v.totalNote)}</span></td><td align="right" style="padding:12px 16px;font-size:26px;font-weight:700">${e(v.total)}</td></tr></table><p style="margin:16px 0 0;font-size:13px;${muted}">${e(v.note)}</p></td></tr><tr><td style="padding:14px 22px;border-top:2px solid #176446;font-size:12px;${muted}">Muhammadi Welfare Association<br>${ADDRESS}<br>Questions? ${CONTACT}, quoting the receipt number.</td></tr></table></td></tr></table></body></html>`;
+    )}</table><table role="presentation" width="100%" cellpadding="0" cellspacing="0" style="margin-top:16px;background:#f5faf7;border:1px solid #d5e3da"><tr><td style="padding:12px 16px;font-size:15px;font-weight:600">Amount paid<br><span style="font-weight:400;${muted}">${e(v.totalNote)}</span></td><td align="right" style="padding:12px 16px;font-size:26px;font-weight:700">${e(v.total)}</td></tr></table><p style="margin:16px 0 0;font-size:13px;${muted}">${e(v.note)}</p>${v.label === 'Payer’s copy' ? '' : `<p style="margin:8px 0 0;font-size:13px;${muted}">${e(MY_MWA)}</p>`}</td></tr><tr><td style="padding:14px 22px;border-top:2px solid #176446;font-size:12px;${muted}">Muhammadi Welfare Association<br>${ADDRESS}<br>Questions? ${CONTACT}, quoting the receipt number.</td></tr></table></td></tr></table></body></html>`;
 }
 /**
  * Where messages about this member can go without My MWA: their verified account email, else the
@@ -370,10 +372,11 @@ async function deliver(
   });
   return { number: r.number, copies };
 }
-/** The same receipt as a web page, for the Secretary to print for someone who cannot be emailed. */
-async function printable(db, id, copy) {
-  const r = (await ref(db, id).get()).data();
-  if (!r?.number || !r.copies?.[copy]) M.fail(404, 'This receipt copy is not available.');
+/** One copy of a receipt as it is printed, for officers (`printable`, `pdf`) and members (`own`). */
+async function view(db, id, copy, { personId, read = (doc) => doc.get() } = {}) {
+  const r = (await read(ref(db, id))).data();
+  if (!r?.number || (personId ? r.personId !== personId : !r.copies?.[copy]))
+    M.fail(404, 'This receipt copy is not available.');
   if (r.voidedAt)
     M.fail(409, 'This receipt is no longer valid because the money was returned to the payer.');
   const [person, member, ...allocations] = await Promise.all(
@@ -381,22 +384,117 @@ async function printable(db, id, copy) {
       'communityPeople/' + r.personId,
       'memberships/' + r.membershipId,
       ...r.allocationIds.map((a) => '_membershipPaymentAllocations/' + a)
-    ].map(async (path) => (await db.doc(path).get()).data())
+    ].map(async (path) => (await read(db.doc(path))).data())
   );
   if (!person || person.mergedInto || member?.personId !== r.personId)
     M.fail(409, 'Review this member’s identity before giving out the receipt.');
-  const logo = require('node:fs').readFileSync(
-    require('node:path').join(__dirname, 'assets/mwa-logo.png')
-  );
-  return renderHtml(
-    details(
+  return {
+    receipt: r,
+    member,
+    view: details(
       r,
       person,
       member,
       allocations.map((a) => a?.method),
       copy
     )
-  ).replace('cid:mwa-logo', 'data:image/png;base64,' + logo.toString('base64'));
+  };
+}
+/** The same receipt as a web page, for the Secretary to print for someone who cannot be emailed. */
+async function printable(db, id, copy) {
+  const { view: v } = await view(db, id, copy);
+  const logo = require('node:fs').readFileSync(
+    require('node:path').join(__dirname, 'assets/mwa-logo.png')
+  );
+  return renderHtml(v).replace('cid:mwa-logo', 'data:image/png;base64,' + logo.toString('base64'));
+}
+/** The same copy as an A4 PDF, returned as base64 for the browser to save. */
+async function pdf(db, id, copy, options) {
+  const { view: v, receipt } = await view(db, id, copy, options),
+    Pdf = require('./membership-receipt-pdf');
+  return {
+    filename: Pdf.filename(receipt.number),
+    pdf: (await Pdf.render(v)).toString('base64')
+  };
+}
+const historyOn = () => process.env.MWA_MEMBERSHIP_OWN_HISTORY_ENABLED === 'true';
+const ownCopy = (receipt, account) =>
+  receipt.payer && M.email(receipt.payer.email) === M.email(account?.verifiedContacts?.email)
+    ? 'own'
+    : 'member';
+/** The signed-in member's own receipts, newest first. Receipts paid for others are not here. */
+async function own(db, who, { now = Date.now(), enabled = historyOn() } = {}) {
+  if (!enabled) M.fail(503, 'Own payment history is not enabled.');
+  const History = require('./my-mwa-history');
+  return db.runTransaction(async (tx) => {
+    const { personId } = await History.context(db, tx, who),
+      rows = await tx.get(
+        db.collection('_membershipReceipts').where('personId', '==', personId).limit(200)
+      ),
+      members = new Map(),
+      items = [];
+    for (const doc of rows.docs) {
+      const r = doc.data();
+      if (!r.number || r.personId !== personId) continue;
+      if (!members.has(r.membershipId))
+        members.set(
+          r.membershipId,
+          M.validId(r.membershipId)
+            ? (await tx.get(db.doc('memberships/' + r.membershipId))).data()
+            : null
+        );
+      const member = members.get(r.membershipId);
+      if (member?.personId !== personId) continue;
+      // Test receipts belong to test members only.
+      if (r.test && !member.syntheticTestActivation) continue;
+      items.push({
+        receiptId: doc.id,
+        number: r.number,
+        paidOn: r.paidOn,
+        period: r.period,
+        amountCents: r.amountCents,
+        kind: r.kind,
+        fullyPaid: r.fullyPaid !== false,
+        test: !!r.test,
+        valid: !r.voidedAt
+      });
+    }
+    items.sort((a, b) => b.paidOn.localeCompare(a.paidOn) || b.number.localeCompare(a.number));
+    tx.create(db.collection('auditLog').doc(), {
+      module: 'membership',
+      action: 'membership.own_receipts_viewed',
+      userId: who.uid,
+      personId,
+      count: items.length,
+      timestamp: iso(now)
+    });
+    return { accountUid: who.uid, items };
+  });
+}
+async function ownPdf(db, who, input, { now = Date.now(), enabled = historyOn() } = {}) {
+  if (!enabled) M.fail(503, 'Own payment history is not enabled.');
+  const id = M.validId(input?.receiptId) ? input.receiptId : M.fail(400, 'Choose a receipt.');
+  const { personId, account } = await db.runTransaction(async (tx) => ({
+    ...(await require('./my-mwa-history').context(db, tx, who)),
+    account: (await tx.get(db.doc('_communityAccountLinks/' + who.uid))).data()
+  }));
+  const r = (await ref(db, id).get()).data();
+  if (!r || r.personId !== personId) M.fail(404, 'This receipt copy is not available.');
+  const member = M.validId(r.membershipId)
+    ? (await db.doc('memberships/' + r.membershipId).get()).data()
+    : null;
+  if (r.test && !member?.syntheticTestActivation)
+    M.fail(404, 'This receipt copy is not available.');
+  const result = await pdf(db, id, ownCopy(r, account), { personId });
+  await db.collection('auditLog').add({
+    module: 'membership',
+    action: 'membership.own_receipt_downloaded',
+    userId: who.uid,
+    personId,
+    receiptId: id,
+    timestamp: iso(now)
+  });
+  return result;
 }
 async function run(db, options = {}) {
   if (!enabled()) return { disabled: true };
@@ -416,6 +514,9 @@ module.exports = {
   recordJoining,
   recordReturn,
   printable,
+  pdf,
+  own,
+  ownPdf,
   deliver,
   run,
   memberEmail,

@@ -662,6 +662,13 @@
   - Rules agreed: drafts 90 days and private; withdraw only by the applicant before the EC decision; reapply after withdrawal at most twice in 12 months; after refusal 12 months from the EC decision; withdrawn kept 2 years. Email wording approved 17 Dec.
   - Checks: new unit tests 3/3; emulator tests (new journey, privacy notice, applicant emails) 3/3; project tests 21/173/100/425/208 passed; format, syntax, lint (0 errors), build passed; preview at 375px: saving works, no console errors. Full emulator suites left to CI (computer overloaded).
   - Known: refusals recorded before this change have no `decidedOn`, so those people are asked to contact the Secretary. The TTL policy must be deployed with the indexes.
+- **17 Dec — PR #257 (save, withdraw, apply again) merged to main as `22a43bd` with the user's approval after all five checks passed; #256 closed.**
+- **17 Dec — #258 PDF receipts and receipts in My MWA (brief B4, D23), branch `feature/b4-pdf-receipts`; user approved the plan.** Not deployed.
+  - New `Website/functions/membership-receipt-pdf.js` (A4 PDF with pdf-lib), `Website/website/MembershipOwnReceipts.jsx`, `Website/website/save-pdf.js`.
+  - Changed: `membership-receipts.js` (`view`, `pdf`, `own`, `ownPdf`; email line about My MWA), `membership-fee-follow-up.js` (`receiptPdf`), `membership-api.js` (POST `/fee-follow-up/receipt-pdf`), `my-mwa-api.js` (GET `/receipts`, POST `/receipt-pdf`), `MembershipFeeFollowUp.jsx`, `MyMwa.jsx` (Payments tab), `MEMBERSHIP.md`, `package.json` emulator lists.
+  - Rules agreed: PDF made fresh on each download, not stored; members see only receipts for their own membership; payer copies stay email-only; test receipts only for synthetic test members; voided receipts cannot be downloaded; not attached to emails. Same switch as own payment history.
+  - Checks: PDF unit tests 3/3 and existing receipt tests passed; emulator tests (new own-receipts test, guest payments with the officer PDF) passed; render tests passed; project tests 21/176/100/428/208 passed; format, syntax, lint (0 errors), build passed; a sample PDF was checked by eye. Full emulator suites left to CI.
+  - Known: names in non-Latin scripts are left out of the PDF (standard font), though the emailed copy keeps them.
 
 ### Audit publication and main-history reconciliation — 14 December 2026
 

@@ -568,6 +568,19 @@ test(
       );
       assert.match(html, /Ali One/);
       assert.doesNotMatch(html, /Khan|cid:/);
+      const saved = await Follow.receiptPdf(
+        db,
+        secretary,
+        { receiptId: waiting.receiptId, copy: 'member' },
+        { now }
+      );
+      assert.equal(saved.filename, `MWA-receipt-${held.number}.pdf`);
+      assert.equal(Buffer.from(saved.pdf, 'base64').subarray(0, 5).toString(), '%PDF-');
+      for (const [actor, input, status] of [
+        [president, { receiptId: waiting.receiptId, copy: 'member' }, 403],
+        [secretary, { receiptId: waiting.receiptId, copy: 'own' }, 400]
+      ])
+        await assert.rejects(Follow.receiptPdf(db, actor, input, { now }), { status });
       await Follow.receiptHandled(
         db,
         secretary,

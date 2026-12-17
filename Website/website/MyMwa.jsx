@@ -35,6 +35,7 @@ import './membership.css';
 import './my-mwa.css';
 import MembershipApplication from './MembershipApplication.jsx';
 import MembershipWithdraw from './MembershipWithdraw.jsx';
+import MembershipOwnReceipts from './MembershipOwnReceipts.jsx';
 import MembershipPayment from './MembershipPayment.jsx';
 import MembershipReinstatement from './MembershipReinstatement.jsx';
 import MembershipEligibility from './MembershipEligibility.jsx';
@@ -803,7 +804,10 @@ function MyMwaAccount() {
                 </section>
               )}
               {active && view === 'history' && (
-                <MembershipOwnHistory key={user.uid} uid={user.uid} embedded />
+                <>
+                  <MembershipOwnReceipts key={'receipts-' + user.uid} uid={user.uid} />
+                  <MembershipOwnHistory key={user.uid} uid={user.uid} embedded />
+                </>
               )}
               {active && view === 'activity' && (
                 <MembershipOwnActivity key={user.uid} uid={user.uid} embedded />
