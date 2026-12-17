@@ -77,64 +77,67 @@ export function SecretaryMeeting({ app, busy, onSave, canVerify }) {
           ? `Recorded meeting: ${app.secretaryMeeting.meetingDate} · ${app.secretaryMeeting.recordedAuthority} ${app.secretaryMeeting.recordedBy}`
           : 'A personal meeting at MWA is required because the applicant does not have two accepted referees. Meet the applicant before arranging or verifying referees.'}
       </p>
-      {canVerify && !['approved', 'approved_pending_payment', 'rejected'].includes(app.state) && (
-        <form
-          onSubmit={(e) => {
-            e.preventDefault();
-            const f = new FormData(e.currentTarget);
-            onSave('/application/meeting', {
-              applicationId: app.applicationId,
-              revision: app.revision,
-              action,
-              meetingDate: f.get('meetingDate'),
-              notes: f.get('notes'),
-              attested: f.get('attested') === 'on'
-            });
-          }}
-        >
-          <p>
-            Recording or correcting the meeting resets existing referee verifications. Their
-            previous evidence remains in the application history.
-          </p>
-          <label>
-            Meeting action
-            <select value={action} onChange={(e) => setAction(e.target.value)}>
-              <option value="record">Record completed in-person meeting</option>
-              <option value="invalidate">Invalidate meeting evidence / require a new review</option>
-            </select>
-          </label>
-          {action === 'record' && (
-            <>
-              <label>
-                In-person meeting date
-                <input
-                  name="meetingDate"
-                  type="date"
-                  required
-                  defaultValue={app.secretaryMeeting?.meetingDate || ''}
-                />
-              </label>
-              <label>
-                <span>
-                  <input type="checkbox" name="attested" required /> I met this applicant personally
-                  at MWA and got to know them before arranging their referees.
-                </span>
-              </label>
-            </>
-          )}
-          <label>
-            Meeting or correction notes
-            <textarea name="notes" required maxLength={1200} />
-          </label>
-          <p>
-            Record a short meeting summary, without sensitive personal details or identity document
-            numbers.
-          </p>
-          <button disabled={busy}>
-            {action === 'record' ? 'Record in-person meeting' : 'Invalidate meeting evidence'}
-          </button>
-        </form>
-      )}
+      {canVerify &&
+        !['approved', 'approved_pending_payment', 'rejected', 'withdrawn'].includes(app.state) && (
+          <form
+            onSubmit={(e) => {
+              e.preventDefault();
+              const f = new FormData(e.currentTarget);
+              onSave('/application/meeting', {
+                applicationId: app.applicationId,
+                revision: app.revision,
+                action,
+                meetingDate: f.get('meetingDate'),
+                notes: f.get('notes'),
+                attested: f.get('attested') === 'on'
+              });
+            }}
+          >
+            <p>
+              Recording or correcting the meeting resets existing referee verifications. Their
+              previous evidence remains in the application history.
+            </p>
+            <label>
+              Meeting action
+              <select value={action} onChange={(e) => setAction(e.target.value)}>
+                <option value="record">Record completed in-person meeting</option>
+                <option value="invalidate">
+                  Invalidate meeting evidence / require a new review
+                </option>
+              </select>
+            </label>
+            {action === 'record' && (
+              <>
+                <label>
+                  In-person meeting date
+                  <input
+                    name="meetingDate"
+                    type="date"
+                    required
+                    defaultValue={app.secretaryMeeting?.meetingDate || ''}
+                  />
+                </label>
+                <label>
+                  <span>
+                    <input type="checkbox" name="attested" required /> I met this applicant
+                    personally at MWA and got to know them before arranging their referees.
+                  </span>
+                </label>
+              </>
+            )}
+            <label>
+              Meeting or correction notes
+              <textarea name="notes" required maxLength={1200} />
+            </label>
+            <p>
+              Record a short meeting summary, without sensitive personal details or identity
+              document numbers.
+            </p>
+            <button disabled={busy}>
+              {action === 'record' ? 'Record in-person meeting' : 'Invalidate meeting evidence'}
+            </button>
+          </form>
+        )}
     </section>
   );
 }
@@ -181,7 +184,7 @@ export function RefereeReview({ app, referral: r, busy, request, onSave, canVeri
       <p>Verification: {r.verificationStatus.replaceAll('_', ' ')}</p>
       {canVerify &&
         (app.inPersonReviewComplete || !app.meetingRequired) &&
-        !['approved', 'approved_pending_payment', 'rejected'].includes(app.state) && (
+        !['approved', 'approved_pending_payment', 'rejected', 'withdrawn'].includes(app.state) && (
           <>
             {error && <p role="alert">{error}</p>}
             {app.inPersonReviewComplete && (
@@ -293,7 +296,8 @@ const EMAILS = {
     referee: 'Referee could not be confirmed',
     contact: 'Missed call about referees',
     approved: 'Approved and ready to pay',
-    rejected: 'Not approved'
+    rejected: 'Not approved',
+    withdrawn: 'Withdrawal confirmed'
   },
   EMAIL_REASONS = {
     'application-moved-on': 'the application had already moved on',
@@ -390,7 +394,8 @@ export function ApplicantEmails({ emails }) {
 }
 export function EcDecision({ app, busy, onSave }) {
   const [decision, setDecision] = useState('');
-  if (['approved', 'approved_pending_payment', 'rejected'].includes(app.state)) return null;
+  if (['approved', 'approved_pending_payment', 'rejected', 'withdrawn'].includes(app.state))
+    return null;
   return (
     <form
       onSubmit={(e) => {
@@ -560,8 +565,32 @@ export default function MembershipApplications({ request, session }) {
         <article key={app.applicationId + ':' + app.revision} className="membership-application">
           <h3>{app.name}</h3>
           <p>
-            {app.state.replaceAll('_', ' ')} · {app.applicationId}
+            {app.state === 'withdrawn'
+              ? 'Withdrawn by the applicant'
+              : app.state.replaceAll('_', ' ')}{' '}
+            · {app.applicationId}
           </p>
+          {app.withdrawnAt && (
+            <p>
+              Withdrawn {day(app.withdrawnAt)}
+              {canAdmin && app.withdrawalReason ? ` · Reason: ${app.withdrawalReason}` : ''}
+            </p>
+          )}
+          {app.earlier?.length > 0 && (
+            <p>
+              Earlier applications:{' '}
+              {app.earlier
+                .map(
+                  (e) =>
+                    (e.state === 'withdrawn'
+                      ? 'withdrawn'
+                      : e.state === 'rejected'
+                        ? 'not approved'
+                        : e.state.replaceAll('_', ' ')) + (e.at ? ' ' + day(e.at) : '')
+                )
+                .join('; ')}
+            </p>
+          )}
           {canAdmin && (
             <p>
               {app.email}{' '}

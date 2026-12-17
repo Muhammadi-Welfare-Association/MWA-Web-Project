@@ -147,18 +147,63 @@ function YesNo({ name, legend, value, onChange }) {
   );
 }
 const number = (value) => (value ? Number(value) : null);
-export default function MembershipApplication({ onSubmitted }) {
-  const [pathway, setPathway] = useState('assistance_needed'),
-    [selected, setSelected] = useState([null, null]),
-    [previousMember, setPreviousMember] = useState(null),
-    [expelled, setExpelled] = useState(null),
-    [organisations, setOrganisations] = useState([]),
+const DRAFT_FIELDS = [
+  'street',
+  'suburb',
+  'postcode',
+  'homePhone',
+  'alternateEmail',
+  'age',
+  'nswResidentSince',
+  'lapseReason',
+  'previousFromYear',
+  'previousToYear',
+  'expulsionReason',
+  'signedName'
+];
+const longDate = (date) =>
+  new Date(date + 'T00:00:00').toLocaleDateString('en-AU', {
+    day: 'numeric',
+    month: 'long',
+    year: 'numeric'
+  });
+/** Loads any saved draft first, so the form opens with the saved answers already in place. */
+export default function MembershipApplication({ onSubmitted, api = portalApi }) {
+  const [draft, setDraft] = useState(undefined);
+  useEffect(() => {
+    let live = true;
+    api('/application-draft')
+      .then((value) => live && setDraft(value.draft || null))
+      .catch(() => live && setDraft(null));
+    return () => {
+      live = false;
+    };
+  }, [api]);
+  if (draft === undefined) return <p role="status">Loading your application…</p>;
+  return <ApplicationForm draft={draft} onSubmitted={onSubmitted} api={api} />;
+}
+export function ApplicationForm({ draft, onSubmitted, api = portalApi }) {
+  const saved = draft?.fields || {},
+    savedReferees = draft?.referees || [];
+  const [pathway, setPathway] = useState(draft?.pathway || 'assistance_needed'),
+    [selected, setSelected] = useState([savedReferees[0] || null, savedReferees[1] || null]),
+    [previousMember, setPreviousMember] = useState(draft?.previousMember ?? null),
+    [expelled, setExpelled] = useState(draft?.expelled ?? null),
+    [organisations, setOrganisations] = useState(
+      (draft?.organisations || []).map((_, index) => index + 1)
+    ),
+    [savedNotice, setSavedNotice] = useState(
+      draft
+        ? `Your saved answers are back. They will be kept until ${longDate(draft.expiresOn)}.`
+        : ''
+    ),
     [privacy, setPrivacy] = useState(null),
     [privacyError, setPrivacyError] = useState(false),
     [busy, setBusy] = useState(false),
     [error, setError] = useState('');
   const live = useRef(true),
-    nextKey = useRef(0);
+    form = useRef(null),
+    nextKey = useRef(draft?.organisations?.length || 0);
   useEffect(() => {
     live.current = true;
     loadPrivacy();
@@ -169,7 +214,7 @@ export default function MembershipApplication({ onSubmitted }) {
   async function loadPrivacy() {
     setPrivacyError(false);
     try {
-      const value = await portalApi('/privacy-notice');
+      const value = await api('/privacy-notice');
       if (live.current) setPrivacy(value);
     } catch {
       if (live.current) setPrivacyError(true);
@@ -177,6 +222,42 @@ export default function MembershipApplication({ onSubmitted }) {
   }
   const count = { two_known: 2, one_known: 1, assistance_needed: 0 }[pathway],
     nominees = selected.slice(0, count).filter(Boolean);
+  async function saveForLater() {
+    const f = new FormData(form.current),
+      value = (name) => f.get(name) || '';
+    setBusy(true);
+    setError('');
+    setSavedNotice('');
+    try {
+      const result = await api('/application-draft', {
+        pathway,
+        fields: Object.fromEntries(DRAFT_FIELDS.map((name) => [name, value(name)])),
+        previousMember,
+        expelled,
+        organisations: organisations.map((key) => ({
+          name: value(`organisation-name-${key}`),
+          membershipNumber: value(`organisation-number-${key}`),
+          joined: value(`organisation-joined-${key}`),
+          period: value(`organisation-period-${key}`)
+        })),
+        referees: selected
+          .slice(0, count)
+          .filter(Boolean)
+          .map(({ membershipId, label }) => ({ membershipId, label })),
+        declarations: DECLARATIONS.map(([key]) => key).filter(
+          (key) => f.get(`declaration-${key}`) === 'on'
+        )
+      });
+      if (live.current)
+        setSavedNotice(
+          `Saved. You can finish your application later from My MWA, on any device, until ${longDate(result.expiresOn)}.`
+        );
+    } catch (e) {
+      if (live.current) setError(e.message);
+    } finally {
+      if (live.current) setBusy(false);
+    }
+  }
   async function submit(event) {
     event.preventDefault();
     const f = new FormData(event.currentTarget),
@@ -184,7 +265,7 @@ export default function MembershipApplication({ onSubmitted }) {
     setBusy(true);
     setError('');
     try {
-      await portalApi('/application', {
+      await api('/application', {
         pathway,
         privacy: { version: privacy.version, accepted: f.get('privacyAccepted') === 'on' },
         referrerMembershipIds: nominees.map((row) => row.membershipId),
@@ -275,18 +356,30 @@ export default function MembershipApplication({ onSubmitted }) {
         accepted, please come to MWA personally so the Secretary can meet you and help arrange your
         referees. The Executive Committee decides every application.
       </p>
-      <form onSubmit={submit}>
+      <form ref={form} onSubmit={submit}>
         <fieldset>
           <legend>Your details</legend>
           <p>Your name, mobile and email are taken from your MWA community account.</p>
           <div className="membership-fields">
             <label>
               Street address
-              <input name="street" required maxLength={160} autoComplete="street-address" />
+              <input
+                name="street"
+                required
+                maxLength={160}
+                autoComplete="street-address"
+                defaultValue={saved.street}
+              />
             </label>
             <label>
               Suburb
-              <input name="suburb" required maxLength={100} autoComplete="address-level2" />
+              <input
+                name="suburb"
+                required
+                maxLength={100}
+                autoComplete="address-level2"
+                defaultValue={saved.suburb}
+              />
             </label>
             <label>
               NSW postcode
@@ -298,23 +391,42 @@ export default function MembershipApplication({ onSubmitted }) {
                 maxLength={4}
                 title="Four digits"
                 autoComplete="postal-code"
+                defaultValue={saved.postcode}
               />
             </label>
             <label>
               Home phone (optional)
-              <input name="homePhone" type="tel" maxLength={20} />
+              <input name="homePhone" type="tel" maxLength={20} defaultValue={saved.homePhone} />
             </label>
             <label>
               Alternate email (optional)
-              <input name="alternateEmail" type="email" maxLength={254} />
+              <input
+                name="alternateEmail"
+                type="email"
+                maxLength={254}
+                defaultValue={saved.alternateEmail}
+              />
             </label>
             <label>
               Age in years
-              <input name="age" type="number" required min={18} max={120} step={1} />
+              <input
+                name="age"
+                type="number"
+                required
+                min={18}
+                max={120}
+                step={1}
+                defaultValue={saved.age}
+              />
             </label>
             <label>
               Living in NSW since
-              <input name="nswResidentSince" type="date" required />
+              <input
+                name="nswResidentSince"
+                type="date"
+                required
+                defaultValue={saved.nswResidentSince}
+              />
             </label>
           </div>
         </fieldset>
@@ -328,15 +440,34 @@ export default function MembershipApplication({ onSubmitted }) {
           <div className="membership-fields">
             <label>
               Why did your membership lapse?
-              <textarea name="lapseReason" required maxLength={600} />
+              <textarea
+                name="lapseReason"
+                required
+                maxLength={600}
+                defaultValue={saved.lapseReason}
+              />
             </label>
             <label>
               From year, if known
-              <input name="previousFromYear" type="number" min={1970} max={2100} step={1} />
+              <input
+                name="previousFromYear"
+                type="number"
+                min={1970}
+                max={2100}
+                step={1}
+                defaultValue={saved.previousFromYear}
+              />
             </label>
             <label>
               To year, if known
-              <input name="previousToYear" type="number" min={1970} max={2100} step={1} />
+              <input
+                name="previousToYear"
+                type="number"
+                min={1970}
+                max={2100}
+                step={1}
+                defaultValue={saved.previousToYear}
+              />
             </label>
           </div>
         )}
@@ -349,7 +480,12 @@ export default function MembershipApplication({ onSubmitted }) {
         {expelled && (
           <label>
             Reason for expulsion
-            <textarea name="expulsionReason" required maxLength={600} />
+            <textarea
+              name="expulsionReason"
+              required
+              maxLength={600}
+              defaultValue={saved.expulsionReason}
+            />
           </label>
         )}
         <fieldset>
@@ -359,19 +495,36 @@ export default function MembershipApplication({ onSubmitted }) {
             <div className="membership-fields" key={key}>
               <label>
                 Organisation {index + 1} name
-                <input name={`organisation-name-${key}`} required maxLength={160} />
+                <input
+                  name={`organisation-name-${key}`}
+                  required
+                  maxLength={160}
+                  defaultValue={draft?.organisations?.[key - 1]?.name}
+                />
               </label>
               <label>
                 Membership number
-                <input name={`organisation-number-${key}`} maxLength={80} />
+                <input
+                  name={`organisation-number-${key}`}
+                  maxLength={80}
+                  defaultValue={draft?.organisations?.[key - 1]?.membershipNumber}
+                />
               </label>
               <label>
                 Date first joined
-                <input name={`organisation-joined-${key}`} maxLength={40} />
+                <input
+                  name={`organisation-joined-${key}`}
+                  maxLength={40}
+                  defaultValue={draft?.organisations?.[key - 1]?.joined}
+                />
               </label>
               <label>
                 Period
-                <input name={`organisation-period-${key}`} maxLength={80} />
+                <input
+                  name={`organisation-period-${key}`}
+                  maxLength={80}
+                  defaultValue={draft?.organisations?.[key - 1]?.period}
+                />
               </label>
               <button
                 type="button"
@@ -401,23 +554,42 @@ export default function MembershipApplication({ onSubmitted }) {
           <p>I am eligible for Ordinary membership under clause 3.1 of the MWA Constitution:</p>
           {DECLARATIONS.map(([key, label]) => (
             <label className="membership-choice" key={key}>
-              <input type="checkbox" name={`declaration-${key}`} required />
+              <input
+                type="checkbox"
+                name={`declaration-${key}`}
+                required
+                defaultChecked={draft?.declarations?.includes(key)}
+              />
               <span>{label}</span>
             </label>
           ))}
           <label>
             Type your full name as your signature
-            <input name="signedName" required maxLength={200} autoComplete="name" />
+            <input
+              name="signedName"
+              required
+              maxLength={200}
+              autoComplete="name"
+              defaultValue={saved.signedName}
+            />
           </label>
           <p>Today’s date is recorded when you submit.</p>
         </fieldset>
         {nominees.length !== count && <p>Select your referees above before submitting.</p>}
         {error && <p role="alert">{error}</p>}
+        {savedNotice && <p role="status">{savedNotice}</p>}
         <div className="membership-actions">
           <button disabled={busy || !privacy || nominees.length !== count}>
             Submit membership application
           </button>
+          <button type="button" disabled={busy} onClick={saveForLater}>
+            Save and finish later
+          </button>
         </div>
+        <p>
+          Saving keeps your answers and referees for 90 days. You will need to tick the privacy box
+          again when you apply.
+        </p>
       </form>
     </section>
   );

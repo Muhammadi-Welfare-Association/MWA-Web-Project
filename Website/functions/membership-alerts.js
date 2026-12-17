@@ -24,7 +24,8 @@ const COLLECTION = '_membershipAlerts',
     reminders: { label: 'Fee reminder emails' },
     invitations: { label: 'Invitation emails' },
     'applicant-emails': { label: 'Applicant emails' },
-    'import-cleanup': { label: 'Deleting old import files' }
+    'import-cleanup': { label: 'Deleting old import files' },
+    'application-cleanup': { label: 'Deleting old withdrawn applications' }
   },
   EMAILS = {
     _membershipReceipts: true,

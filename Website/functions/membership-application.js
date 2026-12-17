@@ -160,13 +160,18 @@ async function submit(db, who, input) {
       M.fail(409, 'Your community profile changed. Refresh before applying.');
     if (!link.data().verifiedContacts?.email || !link.data().verifiedContacts?.mobile)
       M.fail(409, 'Verify both your email and your mobile in My MWA before applying.');
-    if (current.exists) {
+    const Lifecycle = require('./membership-application-lifecycle');
+    // An open or approved application is a repeat of this request; an ended one may be followed.
+    if (current.exists && !['withdrawn', 'rejected'].includes(current.data().state)) {
       return {
         applicationId: current.data().applicationId,
         state: current.data().state,
         replayed: true
       };
     }
+    const again = current.exists
+      ? await Lifecycle.beforeSubmit(db, tx, self.personId, current.data(), Date.now())
+      : null;
     if (memberships.size)
       M.fail(409, 'Your membership record needs review before another application can be created.');
     const reviewed = [];
@@ -220,9 +225,13 @@ async function submit(db, who, input) {
       declarationAcceptedAt: createdAt,
       privacy,
       submittedAt: createdAt,
-      revision: 1
+      revision: 1,
+      ...(again ? { earlier: again.earlier } : {})
     });
-    tx.create(index, { applicationId, state, inPersonReviewRequired: meetingRequired, createdAt });
+    // Replaces the record of an ended application; earlier ones stay in the history.
+    tx.set(index, { applicationId, state, inPersonReviewRequired: meetingRequired, createdAt });
+    again?.write(tx);
+    tx.delete(Lifecycle.draftRef(db, self.personId));
     ApplicantEmails.queue(db, tx, { applicationId, kind: 'received', step: 1 });
     tx.create(db.collection('auditLog').doc(), {
       module: 'membership',
@@ -236,4 +245,4 @@ async function submit(db, who, input) {
     return { applicationId, state, replayed: false };
   });
 }
-module.exports = { search, submit, searchTokens, findNominees };
+module.exports = { search, submit, searchTokens, findNominees, account };

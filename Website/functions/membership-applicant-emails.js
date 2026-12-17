@@ -14,6 +14,7 @@ const SITE = 'https://refreshed.muhammadiwelfare.org.au',
     received: 'membership.application-received',
     referee: 'membership.application-referee',
     contact: 'membership.application-contact',
+    withdrawn: 'membership.application-withdrawn',
     approved: 'membership.application-approved',
     rejected: 'membership.application-not-approved'
   },
@@ -77,6 +78,7 @@ function outdated(kind, app, now) {
     return UNDECIDED.includes(app.state) && Meeting.refereesNeeded(app) > 0
       ? null
       : 'application-moved-on';
+  if (kind === 'withdrawn') return app.state === 'withdrawn' ? null : 'application-moved-on';
   if (kind === 'rejected') return app.state === 'rejected' ? null : 'application-moved-on';
   if (kind !== 'approved' || app.state !== 'approved_pending_payment')
     return 'application-moved-on';
@@ -113,6 +115,7 @@ function compose(
       received: 'We have received your MWA membership application',
       referee: 'Your MWA membership application needs another step',
       contact: 'We tried to call you about your MWA membership application',
+      withdrawn: 'You have withdrawn your MWA membership application',
       approved: 'Your MWA membership application is approved',
       rejected: 'Your MWA membership application'
     };
@@ -137,6 +140,11 @@ function compose(
       'We could not confirm one of your referees. Your application is still open. The Membership Secretary will contact you ' +
         (met ? 'to help you' : 'to arrange a short meeting in person and help you') +
         ' with another referee.'
+    ];
+  else if (kind === 'withdrawn')
+    lines = [
+      'You have withdrawn your application for MWA membership, so it will not go to the Executive Committee. You are still welcome at our programs, and your My MWA account stays open.',
+      'If this was a mistake, or you would like to apply again later, please contact the Membership Secretary.'
     ];
   else if (kind === 'contact') {
     const two = Meeting.refereesNeeded(app) > 1;

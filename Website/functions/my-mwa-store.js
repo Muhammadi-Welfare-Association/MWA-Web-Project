@@ -272,7 +272,9 @@ async function session(db, who) {
       action: state === 'draft' ? 'continue-application' : 'track-application',
       application: {
         state,
+        applicationId: application.data().applicationId,
         inPersonReviewRequired: application.data()?.inPersonReviewRequired !== false,
+        canWithdraw: require('./membership-application-lifecycle').OPEN.includes(state),
         ...(state === 'approved_pending_payment'
           ? {
               paymentDue: due,
@@ -286,6 +288,21 @@ async function session(db, who) {
           : {})
       }
     };
+  if (['withdrawn', 'rejected'].includes(state) && projection.action === 'track-application') {
+    const history = await db.doc('_membershipApplicantHistory/' + account.personId).get(),
+      rule = require('./membership-application-lifecycle').reapply(
+        application.data(),
+        history.data()
+      );
+    projection = {
+      ...projection,
+      ...(rule.allowed ? { action: 'apply' } : {}),
+      application: {
+        ...projection.application,
+        reapply: { allowed: rule.allowed, from: rule.from || null, reason: rule.reason || null }
+      }
+    };
+  }
   if (memberships.empty && projection.action === 'apply') {
     const Link = require('./community-identity-link'),
       found = await db.runTransaction((tx) => Link.reclaimable(db, tx, who.uid, account));
