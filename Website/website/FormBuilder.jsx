@@ -8,6 +8,8 @@ import {
   FIELD_TYPES,
   FORM_TEMPLATES,
   templateFields,
+  applyTemplate,
+  MAX_FORM_QUESTIONS,
   makeField,
   consentLast,
   moveField,
@@ -30,12 +32,13 @@ import {
   responseName
 } from './registration-response-model.mjs';
 import './registrations.css';
+const DEFAULT_PURPOSE = 'Your answers will be used by MWA to organise this activity.';
 const newDraft = () => ({
   revision: 0,
   title: '',
   description: '',
   descriptionRuns: [],
-  purpose: 'Your answers will be used by MWA to organise this activity.',
+  purpose: DEFAULT_PURPOSE,
   expiryDate: '',
   eventId: '',
   competitionId: '',
@@ -808,7 +811,10 @@ export default function FormBuilder() {
             </section>
             <section className="registration-card">
               <h2>Start with a template</h2>
-              <p>Choosing a template replaces the questions in this draft.</p>
+              <p>
+                Choosing a template replaces the questions in this draft. A blank title or
+                introduction is filled from the template.
+              </p>
               <div className="registration-actions">
                 {FORM_TEMPLATES.map((template) => (
                   <button
@@ -816,8 +822,11 @@ export default function FormBuilder() {
                     className="btn alt small"
                     key={template.name}
                     onClick={() => {
-                      if (window.confirm('Replace the current questions with this template?'))
-                        update('fields', templateFields(template));
+                      if (window.confirm('Replace the current questions with this template?')) {
+                        const next = applyTemplate(draft, template, DEFAULT_PURPOSE);
+                        if (next.description !== draft.description) draftGeneration.current++;
+                        setDraft(next);
+                      }
                     }}
                   >
                     {template.name}
@@ -929,7 +938,7 @@ export default function FormBuilder() {
                   <button
                     type="button"
                     className="btn alt small"
-                    disabled={draft.fields.length >= 30}
+                    disabled={draft.fields.length >= MAX_FORM_QUESTIONS}
                     key={type}
                     onClick={() =>
                       update(
