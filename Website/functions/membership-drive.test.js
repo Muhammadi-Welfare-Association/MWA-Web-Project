@@ -44,3 +44,34 @@ test('changed contacts, conversion, identity holds and opt-outs suppress contact
   assert.equal(D.contactAllowed({ ...record, consentStatus: 'opted-out' }, person), false);
   assert.equal(D.contactAllowed(record, { ...person, mergedInto: 'other' }), false);
 });
+test('eight stages: officers set four, the rest follow the person', () => {
+  const progress = {
+    personId: 'p',
+    operationId: 'two',
+    revision: 1,
+    action: 'progress',
+    notes: 'Called back'
+  };
+  for (const stage of ['not-contacted', 'interested', 'follow-up', 'declined'])
+    assert.equal(D.clean({ ...progress, stage }, { now }).stage, stage);
+  for (const stage of [
+    'invitation-sent',
+    'application-submitted',
+    'joined',
+    'do-not-contact',
+    'contacted'
+  ])
+    assert.throws(() => D.clean({ ...progress, stage }, { now }), { status: 400 });
+  // Old names still read correctly.
+  assert.equal(D.stageOf({ stage: 'prospect' }), 'not-contacted');
+  assert.equal(D.stageOf({ stage: 'contacted' }), 'invitation-sent');
+  assert.equal(D.stageOf({ stage: 'closed' }), 'declined');
+  assert.equal(D.stageOf({ stage: 'interested' }, { applying: true }), 'application-submitted');
+  assert.equal(D.stageOf({ stage: 'interested', consentStatus: 'opted-out' }), 'do-not-contact');
+  assert.equal(
+    D.stageOf({ startedAsNonMember: true, everConsented: true }, { converted: true }),
+    'joined'
+  );
+  assert.equal(D.stageOf({}, { converted: true }), 'already-member');
+  assert.equal(D.stageOf(null), 'not-contacted');
+});

@@ -93,7 +93,7 @@ test(
         revision: 1,
         operationId: 'progress-1',
         action: 'progress',
-        stage: 'contacted',
+        stage: 'interested',
         followUpOn: '2027-01-05',
         notes: 'PRIVATE FOLLOWUP NOTE'
       };
@@ -122,12 +122,34 @@ test(
         ),
         { status: 409 }
       );
-      await D.save(
-        db,
-        actor,
-        { ...consent, revision: 3, operationId: 'reconsent' },
-        { now, enabled: true }
+      // An officer cannot lift an opt-out (#282); the person's own website tick does.
+      await assert.rejects(
+        D.save(
+          db,
+          actor,
+          { ...consent, revision: 3, operationId: 'reconsent' },
+          { now, enabled: true }
+        ),
+        { status: 409 }
       );
+      await db.runTransaction(async (tx) => {
+        const pre = await D.consentReads(db, tx, 'p', now),
+          profile = (await tx.get(db.doc('communityPeople/p'))).data().profile;
+        assert.equal(
+          D.applyConsent(db, tx, 'p', pre, {
+            profile,
+            email: profile.email,
+            kind: 'education-enquiry',
+            sourceId: 'retick',
+            consent: {
+              version: require('./membership-consent').version,
+              at: new Date(now).toISOString()
+            },
+            label: 'Enquiry'
+          }),
+          'opt-in-again'
+        );
+      });
       await db.doc('communityPeople/p').update({ 'profile.email': 'changed@example.invalid' });
       assert.equal((await D.list(db, actor, '', { now })).items[0].contactAllowed, false);
       await D.save(

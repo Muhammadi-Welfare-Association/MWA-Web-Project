@@ -367,3 +367,21 @@ test('canonicalizeBookingUpdate validates merged fields, preserves visibility an
   assert.throws(() => V.canonicalizeBookingUpdate(before, { contactEmail: 'not-an-email' }, deps));
   assert.throws(() => V.canonicalizeBookingUpdate(before, [], deps));
 });
+
+test('only an explicit membership consent tick of the current wording survives canonicalisation', () => {
+  const { version } = require('./membership-consent.json');
+  const ticked = V.canonicalBookingPayload({
+    ...booking,
+    membershipConsent: true,
+    consentVersion: version
+  });
+  assert.equal(ticked.membershipConsent, true);
+  // Re-validating the prepared payload keeps the tick.
+  assert.equal(V.canonicalBookingPayload(ticked).membershipConsent, true);
+  for (const extra of [
+    {},
+    { membershipConsent: 'yes', consentVersion: version },
+    { membershipConsent: true, consentVersion: 'old' }
+  ])
+    assert.equal('membershipConsent' in V.canonicalBookingPayload({ ...booking, ...extra }), false);
+});

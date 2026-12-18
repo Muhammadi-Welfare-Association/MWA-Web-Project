@@ -245,6 +245,7 @@ function queueView(item, id) {
     candidates: Array.isArray(item.candidates) ? item.candidates : [],
     personId: item.personId || null,
     suggestion: item.suggestion || null,
+    consentWaiting: !!item.consent && item.status === 'open',
     revision: item.revision || 1,
     createdAt: item.createdAt || null,
     closedAt: item.closedAt || null,

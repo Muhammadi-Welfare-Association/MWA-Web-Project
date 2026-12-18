@@ -1,5 +1,8 @@
 import React, { useEffect, useRef, useState } from 'react';
 import catalog from '../functions/membership-drive-catalog.json';
+// Stage names as officers read them; old names from before the eight stages still show correctly.
+export const stageLabel = (stage) =>
+  catalog.labels[catalog.legacy[stage] || stage] || String(stage || '').replaceAll('-', ' ');
 function Consent({ item, request, onSaved, enabled }) {
   const [personId, setPersonId] = useState(item?.personId || ''),
     [status, setStatus] = useState(''),
@@ -131,7 +134,10 @@ function Consent({ item, request, onSaved, enabled }) {
   );
 }
 function Progress({ item, request, onSaved, enabled }) {
-  const [stage, setStage] = useState(catalog.stages.includes(item.stage) ? item.stage : 'prospect'),
+  const current = catalog.legacy[item.stage] || item.stage;
+  const [stage, setStage] = useState(
+      catalog.officerStages.includes(current) ? current : 'not-contacted'
+    ),
     [date, setDate] = useState(item.followUpOn || ''),
     [notes, setNotes] = useState(''),
     [busy, setBusy] = useState(false),
@@ -170,13 +176,17 @@ function Progress({ item, request, onSaved, enabled }) {
           <label>
             Stage
             <select value={stage} onChange={(e) => setStage(e.target.value)}>
-              {catalog.stages.map((v) => (
+              {catalog.officerStages.map((v) => (
                 <option key={v} value={v}>
-                  {v.replaceAll('-', ' ')}
+                  {stageLabel(v)}
                 </option>
               ))}
             </select>
           </label>
+          <p className="niaz-hint">
+            Invitation sent, Application submitted, Approved / joined and Do not contact are set
+            automatically.
+          </p>
           <label>
             Next follow-up date
             <input type="date" value={date} onChange={(e) => setDate(e.target.value)} />
@@ -227,7 +237,7 @@ function History({ personId, request }) {
       {data?.items.map((v) => (
         <article key={v.eventId}>
           <p>
-            {v.recordedAt} · {v.consentStatus} · {v.stage}
+            {v.recordedAt} · {v.consentStatus} · {stageLabel(v.stage)}
           </p>
           {v.notes && <p>{v.notes}</p>}
           {v.followUpOn && <p>Follow-up: {v.followUpOn}</p>}
@@ -298,7 +308,8 @@ export default function MembershipDrive({ request }) {
               <h3>{item.name || item.personId}</h3>
               <History personId={item.personId} request={request} />
               <p>
-                Consent: {item.consentStatus}. Stage: {item.stage}. Person ID: {item.personId}.
+                Consent: {item.consentStatus}. Stage: {stageLabel(item.stage)}. Person ID:{' '}
+                {item.personId}.
               </p>
               {item.converted ? (
                 <p>This prospect is now a verified member; recruitment contact is suppressed.</p>

@@ -689,7 +689,9 @@ async function submitEOI(db, input, person) {
         niazEoiConsumedAt: now()
       });
     tx.set(limitRef, { count: (limit?.count || 0) + 1, expiresAt: Date.now() + 7200000 });
-    tx.create(ref, record);
+    // Optional membership consent box (#282); unticked stores nothing.
+    const membershipConsent = require('./membership-consent').capture(input);
+    tx.create(ref, membershipConsent ? { ...record, membershipConsent } : record);
     audit(db, tx, person, 'niaz.eoi_submitted', key);
     queue(db, tx, 'eoi:' + key, 'eoi', eventIds[0], { eoiId: key });
     return { id: key, ...record };

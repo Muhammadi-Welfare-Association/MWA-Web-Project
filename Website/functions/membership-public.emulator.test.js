@@ -71,7 +71,9 @@ test(
           joiningFeeCents: 0,
           yearStart: '2026-07-01',
           yearEnd: '2027-06-30'
-        }
+        },
+        // The consent box (#282) stays hidden unless its switch is on.
+        consentPrompt: process.env.MWA_MEMBERSHIP_CONSENT_ENABLED === 'true'
       });
       assert.doesNotMatch(
         JSON.stringify(result),

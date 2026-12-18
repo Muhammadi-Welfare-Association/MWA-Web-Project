@@ -65,6 +65,7 @@ import {
   clashOptions
 } from '../utils/seriesClashChoices.mjs';
 import { availableBookingTypes } from '../utils/bookingTypes.js';
+import membershipConsentWording from '../../functions/membership-consent.json';
 
 // Speaker / program details / prayer-time (variable) scheduling apply to this booking type only.
 const PROGRAM_TYPE_NAME = 'mwa programs';
@@ -153,6 +154,20 @@ export function BookingModalInner({
       .toLowerCase() === PROGRAM_TYPE_NAME ||
       isProgramType(departments, editing.departmentId));
   const [form, setForm] = useState(() => emptyForm(editing, initialDate, isAdmin, hijriOverrides));
+  // Optional membership consent box (#282): public requests only, shown while switched on.
+  const [consentPrompt, setConsentPrompt] = useState(false),
+    [membershipConsent, setMembershipConsent] = useState(false);
+  useEffect(() => {
+    if (!open || isAdmin || editing) return;
+    let live = true;
+    fetch('/api/membership-info', { headers: { Accept: 'application/json' } })
+      .then((r) => (r.ok ? r.json() : {}))
+      .then((v) => live && setConsentPrompt(v?.consentPrompt === true))
+      .catch(() => {});
+    return () => {
+      live = false;
+    };
+  }, [open, isAdmin, editing]);
   const [err, setErr] = useState('');
   const [ok, setOk] = useState('');
   const [busy, setBusy] = useState(false);
@@ -587,6 +602,9 @@ export function BookingModalInner({
           : form.contactPhone,
       notes: form.notes,
       visibility: form.visibility,
+      ...(consentPrompt && membershipConsent && !isAdmin
+        ? { membershipConsent: true, consentVersion: membershipConsentWording.version }
+        : {}),
       ...programPayload()
     };
   }
@@ -1672,6 +1690,17 @@ export function BookingModalInner({
             )}
             <label>Notes (optional)</label>
             <textarea rows={2} value={form.notes} onChange={(e) => set('notes', e.target.value)} />
+            {consentPrompt && !isAdmin && !editing && (
+              <label className="membership-consent">
+                <input
+                  type="checkbox"
+                  name="membershipConsent"
+                  checked={membershipConsent}
+                  onChange={(e) => setMembershipConsent(e.target.checked)}
+                />{' '}
+                {membershipConsentWording.text}
+              </label>
+            )}
 
             {/* Public submitters default to Public; admin-created bookings default to
                 Private. Private and pending bookings appear publicly only as masked items. */}

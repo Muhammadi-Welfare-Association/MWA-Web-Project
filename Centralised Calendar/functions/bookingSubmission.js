@@ -282,8 +282,20 @@ function createBookingSubmissionService(deps) {
         contactVerification?.method === 'email' || contactVerification?.method === 'auth-email';
       const contactPhoneVerified =
         contactVerification?.method === 'mobile' || contactVerification?.method === 'auth-phone';
+      // The person's own tick only, while switched on; staff never consent on someone's behalf.
+      const { membershipConsent: ticked, consentVersion: _version, ...bookingFields } = payload;
+      const consent =
+        ticked === true &&
+        !submitterIsAdmin &&
+        process.env.MWA_MEMBERSHIP_CONSENT_ENABLED === 'true'
+          ? {
+              version: require('./membership-consent.json').version,
+              at: new Date(now).toISOString()
+            }
+          : null;
       const savedBooking = {
-        ...payload,
+        ...bookingFields,
+        ...(consent ? { membershipConsent: consent } : {}),
         departmentName: department.name,
         venueName: venue.name,
         status: initialStatus,

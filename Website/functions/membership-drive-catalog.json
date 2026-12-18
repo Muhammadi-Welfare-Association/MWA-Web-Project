@@ -1,4 +1,27 @@
 {
-  "stages": ["prospect", "contacted", "interested", "follow-up", "closed"],
+  "stages": [
+    "not-contacted",
+    "invitation-sent",
+    "interested",
+    "follow-up",
+    "application-submitted",
+    "joined",
+    "declined",
+    "do-not-contact"
+  ],
+  "officerStages": ["not-contacted", "interested", "follow-up", "declined"],
+  "labels": {
+    "not-contacted": "Not contacted",
+    "invitation-sent": "Invitation sent",
+    "interested": "Interested",
+    "follow-up": "Follow-up required",
+    "application-submitted": "Application submitted",
+    "joined": "Approved / joined",
+    "declined": "Declined",
+    "do-not-contact": "Do not contact",
+    "already-member": "Already a member",
+    "review-required": "Needs review"
+  },
+  "legacy": { "prospect": "not-contacted", "contacted": "invitation-sent", "closed": "declined" },
   "channels": ["email", "phone"]
 }

@@ -6,7 +6,20 @@ const M = require('./community-identity'),
   Fee = require('./membership-fees-model'),
   Member = require('./my-mwa-model'),
   { OWNER_EMAIL } = require('./adminAccess');
-const { stages } = require('./membership-drive-catalog.json');
+const { officerStages, legacy } = require('./membership-drive-catalog.json');
+const CLOSED_APPLICATIONS = ['approved', 'rejected', 'withdrawn'];
+const SYSTEM_CONSENT = 'system-membership-consent';
+// The stage shown for a case: automatic stages first, then what an officer or a send set.
+function stageOf(record, { converted = false, applying = false } = {}) {
+  if (converted)
+    return record?.startedAsNonMember === true && record?.everConsented === true
+      ? 'joined'
+      : 'already-member';
+  if (record?.consentStatus === 'opted-out') return 'do-not-contact';
+  if (applying) return 'application-submitted';
+  const stage = legacy[record?.stage] || record?.stage;
+  return stage || 'not-contacted';
+}
 function clean(input, { now = Date.now() } = {}) {
   if (
     !M.validId(input?.personId) ||
@@ -49,7 +62,7 @@ function clean(input, { now = Date.now() } = {}) {
     };
   }
   if (
-    !stages.includes(input.stage) ||
+    !officerStages.includes(input.stage) ||
     typeof input.notes !== 'string' ||
     !input.notes.trim() ||
     input.notes.length > 1200 ||
@@ -164,7 +177,11 @@ async function identity(db, reader, personId, contacts) {
     )
       identityHold = true;
   }
-  return { person, converted, identityHold };
+  const applications = await reader.get(
+    db.collection('membershipApplications').where('applicantPersonId', '==', personId).limit(5)
+  );
+  const applying = applications.docs.some((d) => !CLOSED_APPLICATIONS.includes(d.data().state));
+  return { person, converted, identityHold, applying };
 }
 async function sealed(db, tx, personId, value, now = Date.now()) {
   if (
@@ -206,7 +223,7 @@ async function save(
         M.fail(409, 'This recruitment operation was already used.');
       return { ...oldEvent.result, replayed: true };
     }
-    const before = (await tx.get(ref)).data() || { revision: 0, stage: 'prospect' },
+    const before = (await tx.get(ref)).data() || { revision: 0, stage: 'not-contacted' },
       contacts =
         value.action === 'consent' && value.consentStatus !== 'consented'
           ? null
@@ -214,6 +231,16 @@ async function save(
       identityState = await identity(db, tx, value.personId, contacts);
     if (before.revision > 0 && !(await sealed(db, tx, value.personId, before, now)))
       M.fail(409, 'Recruitment consent history needs assisted review.');
+    // Only the person's own new opt-in on a website form lifts an opt-out.
+    if (
+      value.action === 'consent' &&
+      value.consentStatus === 'consented' &&
+      before.consentStatus === 'opted-out'
+    )
+      M.fail(
+        409,
+        'This person opted out. Only their own new opt-in on a website form can lift it.'
+      );
     if ((before.revision || 0) !== value.revision)
       M.fail(
         409,
@@ -308,13 +335,7 @@ async function list(db, actor, after = '', { now = Date.now() } = {}) {
           .filter(Boolean)
           .join(' '),
         consentStatus: verified ? v.consentStatus || 'not-recorded' : 'review-required',
-        stage: !verified
-          ? 'review-required'
-          : state.converted
-            ? v.startedAsNonMember === true && v.everConsented === true
-              ? 'converted'
-              : 'already-member'
-            : v.stage,
+        stage: !verified ? 'review-required' : stageOf(v, state),
         converted:
           verified && state.converted && v.startedAsNonMember === true && v.everConsented === true,
         contactAllowed: allowed,
@@ -420,7 +441,7 @@ async function report(db, actor, { now = Date.now() } = {}) {
         if (state.converted) converted++;
       }
       if (contactAllowed(v, state.person, state)) contactAllowedCount++;
-      const stage = state.converted ? 'converted' : v.stage;
+      const stage = stageOf(v, state);
       stages[stage] = (stages[stage] || 0) + 1;
     }
     tx.create(db.collection('auditLog').doc(), {
@@ -478,7 +499,7 @@ async function outreachInTransaction(db, tx, actor, { now = Date.now() } = {}) {
         email: email || '',
         mobile: mobile || '',
         consentOn: v.consentOn,
-        stage: v.stage,
+        stage: stageOf(v, state),
         followUpOn: v.followUpOn || ''
       }
     });
@@ -490,6 +511,84 @@ async function outreachInTransaction(db, tx, actor, { now = Date.now() } = {}) {
   }
   return { items, asOf: rows.readTime?.toDate?.().toISOString() || new Date(now).toISOString() };
 }
+// A person's own website tick (#282). All reads happen here, before any write.
+async function consentReads(db, tx, personId, now = Date.now()) {
+  const [record, members] = await Promise.all([
+    tx.get(db.doc('membershipRecruitment/' + personId)),
+    tx.get(db.collection('memberships').where('personId', '==', personId).limit(5))
+  ]);
+  const value = record.data() || null;
+  return {
+    record: value,
+    member: members.docs.some((d) => ['active', 'approved', 'suspended'].includes(d.data().status)),
+    sealed: !value || (await sealed(db, tx, personId, value, now))
+  };
+}
+/**
+ * Record email consent ticked on a website form. Only for non-members, and only when the email
+ * given is the one on the profile. Returns what happened, for the caller's log.
+ */
+function applyConsent(db, tx, personId, pre, { profile, email, kind, sourceId, consent, label }) {
+  if (pre.member) return 'member';
+  if (!pre.sealed) return 'review-required';
+  const given = M.email(email);
+  if (!given || M.email(profile?.email) !== given) return 'email-mismatch';
+  const before = pre.record || { revision: 0, stage: 'not-contacted' },
+    at = consent.at,
+    ref = db.doc('membershipRecruitment/' + personId),
+    history = ref.collection('history').doc(E.hash([SYSTEM_CONSENT, kind, sourceId]));
+  let channels = [
+    ...new Set([...(before.consentStatus === 'consented' ? before.channels || [] : []), 'email'])
+  ];
+  let evidence;
+  try {
+    evidence = contactEvidence(profile, channels);
+  } catch {
+    channels = ['email'];
+    evidence = contactEvidence(profile, channels);
+  }
+  const after = {
+      ...before,
+      personId,
+      lastEventId: history.id,
+      createdAt: before.createdAt || at,
+      startedAsNonMember: before.startedAsNonMember ?? true,
+      everConsented: true,
+      revision: (before.revision || 0) + 1,
+      updatedAt: at,
+      updatedBy: SYSTEM_CONSENT,
+      consentStatus: 'consented',
+      consentOn: Fee.sydneyDate(Date.parse(at)),
+      sourceReference: `Ticked on the website: ${label} (wording ${consent.version})`,
+      adultVerified: true,
+      channels,
+      contactEvidence: evidence,
+      consentRecordedAt: at,
+      consentSource: { kind, sourceId, version: consent.version },
+      stage: legacy[before.stage] || before.stage || 'not-contacted'
+    },
+    result = { personId, revision: after.revision };
+  tx.set(ref, after);
+  tx.create(history, {
+    action: 'consent',
+    fingerprint: E.hash([kind, sourceId, consent]),
+    before,
+    after,
+    result,
+    actorUid: SYSTEM_CONSENT,
+    recordedAt: at
+  });
+  tx.create(db.collection('auditLog').doc(), {
+    module: 'membership',
+    action: 'membership.recruitment_consent_ticked',
+    userId: SYSTEM_CONSENT,
+    personId,
+    sourceType: kind,
+    liftedOptOut: before.consentStatus === 'opted-out',
+    timestamp: at
+  });
+  return before.consentStatus === 'opted-out' ? 'opt-in-again' : 'recorded';
+}
 async function outreach(db, actor, options = {}) {
   return db.runTransaction((tx) => outreachInTransaction(db, tx, actor, options));
 }
@@ -498,7 +597,11 @@ module.exports = {
   outreachInTransaction,
   outreach,
   report,
-  stages,
+  stageOf,
+  consentReads,
+  applyConsent,
+  officerStages,
+  SYSTEM_CONSENT,
   clean,
   contactAllowed,
   save,

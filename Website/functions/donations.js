@@ -178,6 +178,9 @@ function validate(input, now = new Date()) {
       throw fault('Choose a first date from today through the next year.');
     value.recurring = { amount: cents(r.amount), frequency: r.frequency, firstDate: date };
   }
+  // Optional membership consent box (#282); unticked stores nothing.
+  const membershipConsent = require('./membership-consent').capture(input, { now: +now });
+  if (membershipConsent) value.membershipConsent = membershipConsent;
   return value;
 }
 function startTimestamp(date) {

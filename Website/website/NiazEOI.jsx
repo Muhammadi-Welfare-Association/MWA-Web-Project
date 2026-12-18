@@ -1,3 +1,5 @@
+import MembershipConsentBox from './MembershipConsentBox.jsx';
+import { consentFields } from './membership-consent-prompt.js';
 import React, { useEffect, useLayoutEffect, useRef, useState } from 'react';
 import { ArrowLeft, ShieldCheck, CalendarDays, HandHeart, Info, CheckCircle2 } from 'lucide-react';
 import { useAuth } from '@calendar/contexts/AuthContext.jsx';
@@ -53,7 +55,8 @@ export default function NiazEOI() {
     requestId.current = crypto.randomUUID();
   }
   const [arrangement, setArrangement] = useState(''),
-    [optionalReminders, setOptionalReminders] = useState(false);
+    [optionalReminders, setOptionalReminders] = useState(false),
+    [membershipConsent, setMembershipConsent] = useState(false);
   function clearOffer() {
     setName('');
     setType('one_time');
@@ -511,6 +514,7 @@ export default function NiazEOI() {
                 optionalReminders,
                 notes: intent === 'joint' ? notes : arrangement,
                 inKind,
+                ...consentFields(membershipConsent),
                 requestId: requestId.current
               },
               proof
@@ -518,6 +522,7 @@ export default function NiazEOI() {
             if (ticket !== generation.current) return;
             requestId.current = crypto.randomUUID();
             setSelected([]);
+            setMembershipConsent(false);
             setShowProgrammeSearch(true);
             setNotice('EOI submitted; not yet approved');
             const data = await niazApi('/mine', undefined, proof);
@@ -561,6 +566,7 @@ export default function NiazEOI() {
               onChange={(e) => {
                 if (e.target.value === 'new' && hasSponsored) {
                   setSelected([]);
+                  setMembershipConsent(false);
                   setShowProgrammeSearch(true);
                 }
                 setIntent(e.target.value);
@@ -618,6 +624,7 @@ export default function NiazEOI() {
             />
             Email me a follow-up three days before the programme
           </label>
+          <MembershipConsentBox checked={membershipConsent} onChange={setMembershipConsent} />
           <p className="niaz-hint">
             Email notices require an email address in your sponsor record. If you verified only a
             mobile number, contact MWA to arrange an email contact.

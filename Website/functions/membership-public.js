@@ -69,12 +69,24 @@ async function info(db, { now = Date.now(), enabled = flag() } = {}) {
     enabled ? readBenefits(db, now).catch(() => []) : [],
     readFees(db, now).catch(() => null)
   ]);
-  return { benefits, fees: fee };
+  // Public forms show the membership consent box only while it is switched on (#282).
+  return { benefits, fees: fee, consentPrompt: require('./membership-consent').flag() };
 }
 async function serve(db, req, res, { now = Date.now(), enabled = flag() } = {}) {
   if (req.method !== 'GET') return res.status(405).json({ error: 'Method not allowed.' });
-  if (!cache || now - cache.at >= TTL || now < cache.at || cache.enabled !== enabled)
-    cache = { at: now, enabled, value: await info(db, { now, enabled }) };
+  if (
+    !cache ||
+    now - cache.at >= TTL ||
+    now < cache.at ||
+    cache.enabled !== enabled ||
+    cache.consent !== require('./membership-consent').flag()
+  )
+    cache = {
+      at: now,
+      enabled,
+      consent: require('./membership-consent').flag(),
+      value: await info(db, { now, enabled })
+    };
   res.set('Cache-Control', 'public, max-age=300');
   return res.json(cache.value);
 }

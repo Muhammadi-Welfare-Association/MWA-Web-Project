@@ -48,6 +48,12 @@ export function ReviewItem({ item, canAct, busy, reasons, onAct, onMerge }) {
           .join(' · ')}
       </p>
       {own && <p>Recorded as: {personLine(own)}</p>}
+      {item.consentWaiting && (
+        <p>
+          Ticked the membership email consent box. It is recorded when you add or link this person,
+          if they are not a member.
+        </p>
+      )}
       {item.suggestion && (
         <p>
           New details given:{' '}

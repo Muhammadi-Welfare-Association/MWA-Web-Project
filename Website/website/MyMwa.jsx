@@ -1,4 +1,6 @@
 import React, { useEffect, useRef, useState } from 'react';
+import MembershipConsentBox from './MembershipConsentBox.jsx';
+import { consentFields } from './membership-consent-prompt.js';
 import {
   onAuthStateChanged,
   createUserWithEmailAndPassword,
@@ -228,6 +230,7 @@ function MyMwaAccount() {
     [credentialConfirmed, setCredentialConfirmed] = useState(false),
     [profile, setProfile] = useState(empty),
     [privacy, setPrivacy] = useState(false),
+    [membershipConsent, setMembershipConsent] = useState(false),
     [busy, setBusy] = useState(false),
     [error, setError] = useState(''),
     [notice, setNotice] = useState(''),
@@ -394,7 +397,11 @@ function MyMwaAccount() {
     setBusy(true);
     setError('');
     try {
-      const result = await portalApi('/activate', { profile, privacyAccepted: privacy });
+      const result = await portalApi('/activate', {
+        profile,
+        privacyAccepted: privacy,
+        ...consentFields(membershipConsent)
+      });
       if (stamp === epoch.current) {
         setData(result);
         setRefresh((n) => n + 1);
@@ -732,6 +739,10 @@ function MyMwaAccount() {
                         I acknowledge this use of my profile and contact details.
                       </span>
                     </label>
+                    <MembershipConsentBox
+                      checked={membershipConsent}
+                      onChange={setMembershipConsent}
+                    />
                     <div className="membership-actions">
                       <button disabled={busy || !privacy}>Activate community profile</button>
                     </div>

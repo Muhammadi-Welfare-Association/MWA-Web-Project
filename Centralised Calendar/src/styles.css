@@ -365,3 +365,5 @@ td.dt-cell { font-weight: 400; }
 .series-clash-bulk{display:flex;flex-wrap:wrap;align-items:center;gap:6px;margin:0 0 6px}
 .series-clash-bulk .btn{padding:4px 10px;font-size:12.5px}
 .series-clash-kind.is-area{background:#ffedd5;color:#9a3412}
+.membership-consent{display:flex;gap:8px;align-items:flex-start;margin:12px 0;font-size:14px;line-height:1.45;max-width:100%;overflow-wrap:anywhere}
+.membership-consent input[type=checkbox]{flex:none;display:inline-block;width:auto;min-width:0;margin:3px 0 0;padding:0}

@@ -71,7 +71,7 @@ test(
             revision: 1,
             operationId: 'blocked-progress',
             action: 'progress',
-            stage: 'contacted',
+            stage: 'interested',
             notes: 'No contact should occur'
           },
           opts

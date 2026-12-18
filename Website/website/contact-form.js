@@ -1,4 +1,5 @@
 import { appCheckHeaders } from './app-check-headers.js';
+import { addConsentBox } from './membership-consent-prompt.js';
 const form = document.querySelector('#contact-form');
 if (form) {
   // Links such as /?topic=Tutoring#contact preselect a listed enquiry topic.
@@ -10,6 +11,8 @@ if (form) {
     [...topicSelect.options].some((o) => o.value === requestedTopic)
   )
     topicSelect.value = requestedTopic;
+  // Optional membership consent box (#282), shown only while switched on.
+  const readConsent = addConsentBox(form.querySelector('button[type="submit"],button'));
   let requestId = '',
     signature = '';
   form.onsubmit = async (event) => {
@@ -21,7 +24,8 @@ if (form) {
       email: form.querySelector('#email').value,
       topic: form.querySelector('#topic').value,
       message: form.querySelector('#message').value,
-      website: form.querySelector('[name="website"]')?.value || ''
+      website: form.querySelector('[name="website"]')?.value || '',
+      ...readConsent()
     };
     const next = JSON.stringify(value);
     if (next !== signature) {

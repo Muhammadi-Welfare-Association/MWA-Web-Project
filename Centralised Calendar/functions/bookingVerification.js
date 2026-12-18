@@ -128,7 +128,12 @@ function canonicalBookingPayload(data) {
     contactEmail,
     contactPhone: string(data.contactPhone || '', 50, 'contact phone'),
     notes: string(data.notes || '', 2000, 'notes'),
-    visibility: data.visibility === 'private' ? 'private' : 'public'
+    visibility: data.visibility === 'private' ? 'private' : 'public',
+    // Optional membership consent box (#282): only an explicit tick of the current wording.
+    ...(data.membershipConsent === true &&
+    data.consentVersion === require('./membership-consent.json').version
+      ? { membershipConsent: true, consentVersion: data.consentVersion }
+      : {})
   };
 }
 
