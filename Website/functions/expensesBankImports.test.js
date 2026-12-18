@@ -1,0 +1,783 @@
+'use strict';
+
+const { test } = require('node:test');
+const assert = require('node:assert/strict');
+const ExcelJS = require('exceljs');
+const { OWNER_EMAIL } = require('./adminAccess');
+const { handle } = require('./expenses-api');
+const { buildPrincipal } = require('./expensesRbac');
+const { getOverviewSummary } = require('./expensesClaims');
+const {
+  upsertBankAccount,
+  previewBankStatementImport,
+  commitBankStatementImport,
+  voidBankImport,
+  listBankImportsWorkspace,
+  listBankTransactions
+} = require('./expensesBankImports');
+
+const ORIGINS = new Set(['https://refreshed.muhammadiwelfare.org.au']);
+
+function createMockDb(initialDocs = {}) {
+  const store = new Map(Object.entries(initialDocs));
+  let autoCounter = 0;
+
+  function makeSnap(id, docPath, data) {
+    return {
+      id,
+      ref: makeDocRef(docPath),
+      exists: data !== undefined,
+      data: () => (data !== undefined ? { ...data } : undefined)
+    };
+  }
+
+  function makeDocRef(docPath) {
+    const parts = docPath.split('/');
+    const id = parts[parts.length - 1];
+    return {
+      id,
+      path: docPath,
+      async get() {
+        return makeSnap(id, docPath, store.get(docPath));
+      },
+      async set(data) {
+        store.set(docPath, { ...data });
+      },
+      async update(patch) {
+        const cur = store.get(docPath) || {};
+        store.set(docPath, { ...cur, ...patch });
+      },
+      async delete() {
+        store.delete(docPath);
+      }
+    };
+  }
+
+  function makeQuery(colPath, filters = [], orders = [], max = null) {
+    return {
+      where(field, op, value) {
+        return makeQuery(colPath, [...filters, { field, op, value }], orders, max);
+      },
+      orderBy(field, dir = 'asc') {
+        return makeQuery(colPath, filters, [...orders, { field, dir }], max);
+      },
+      limit(n) {
+        return makeQuery(colPath, filters, orders, n);
+      },
+      async get() {
+        const prefix = colPath + '/';
+        let rows = [];
+        for (const [key, val] of store.entries()) {
+          if (!key.startsWith(prefix)) continue;
+          const rest = key.slice(prefix.length);
+          if (rest.includes('/')) continue;
+          rows.push({ id: rest, path: key, data: { ...val } });
+        }
+        for (const f of filters) {
+          if (f.op === '==') rows = rows.filter((r) => r.data[f.field] === f.value);
+          if (f.op === 'in' && Array.isArray(f.value)) {
+            rows = rows.filter((r) => f.value.includes(r.data[f.field]));
+          }
+        }
+        if (orders.length > 0) {
+          rows.sort((a, b) => {
+            for (const ord of orders) {
+              const av = a.data[ord.field];
+              const bv = b.data[ord.field];
+              if (typeof av === 'number' && typeof bv === 'number') {
+                if (av !== bv) return ord.dir === 'desc' ? bv - av : av - bv;
+              } else {
+                const cmp = String(av ?? '').localeCompare(String(bv ?? ''));
+                if (cmp !== 0) return ord.dir === 'desc' ? -cmp : cmp;
+              }
+            }
+            return 0;
+          });
+        }
+        if (typeof max === 'number') rows = rows.slice(0, max);
+        const docs = rows.map((r) => makeSnap(r.id, r.path, r.data));
+        return {
+          docs,
+          size: docs.length,
+          forEach(cb) {
+            for (const d of docs) cb(d);
+          }
+        };
+      }
+    };
+  }
+
+  return {
+    store,
+    doc(docPath) {
+      return makeDocRef(docPath);
+    },
+    collection(colPath) {
+      return {
+        ...makeQuery(colPath),
+        doc(id) {
+          const docId = id || `auto_${++autoCounter}`;
+          return makeDocRef(`${colPath}/${docId}`);
+        }
+      };
+    },
+    batch() {
+      const ops = [];
+      return {
+        set(ref, data) {
+          ops.push(() => store.set(ref.path, { ...data }));
+        },
+        async commit() {
+          for (const op of ops) op();
+        }
+      };
+    },
+    async runTransaction(fn) {
+      const staged = new Map();
+      const tx = {
+        async get(refOrQuery) {
+          if (typeof refOrQuery.path === 'string') {
+            const val = staged.has(refOrQuery.path)
+              ? staged.get(refOrQuery.path)
+              : store.get(refOrQuery.path);
+            return makeSnap(refOrQuery.id, refOrQuery.path, val);
+          }
+          return refOrQuery.get();
+        },
+        set(ref, data) {
+          staged.set(ref.path, { ...data });
+        },
+        create(ref, data) {
+          if (store.has(ref.path) || staged.has(ref.path)) {
+            throw new Error(`Document already exists: ${ref.path}`);
+          }
+          staged.set(ref.path, { ...data });
+        },
+        update(ref, patch) {
+          const cur = staged.has(ref.path) ? staged.get(ref.path) : store.get(ref.path) || {};
+          staged.set(ref.path, { ...cur, ...patch });
+        }
+      };
+      const result = await fn(tx);
+      for (const [k, v] of staged.entries()) {
+        store.set(k, v);
+      }
+      return result;
+    }
+  };
+}
+
+function b64(utf8Text) {
+  return Buffer.from(utf8Text, 'utf8').toString('base64');
+}
+
+function makeActors() {
+  return {
+    treasurer: buildPrincipal({
+      uid: 'tr-1',
+      email: 'treasurer@muhammadiwelfare.org.au',
+      isAdmin: true,
+      accessDoc: { status: 'active', claimantEligible: true, roles: ['treasurer'] }
+    }),
+    president: buildPrincipal({
+      uid: 'pr-1',
+      email: 'president@muhammadiwelfare.org.au',
+      isAdmin: true,
+      accessDoc: { status: 'active', claimantEligible: true, roles: ['president'] }
+    }),
+    auditor: buildPrincipal({
+      uid: 'aud-1',
+      email: 'auditor@muhammadiwelfare.org.au',
+      isAdmin: false,
+      accessDoc: { status: 'active', claimantEligible: false, roles: ['auditor'] }
+    }),
+    superOnly: buildPrincipal({
+      uid: 'owner-1',
+      email: OWNER_EMAIL,
+      isAdmin: true,
+      accessDoc: null
+    }),
+    volunteer: buildPrincipal({
+      uid: 'vol-1',
+      email: 'volunteer@muhammadiwelfare.org.au',
+      isAdmin: false,
+      accessDoc: { status: 'active', claimantEligible: true, roles: ['volunteer'] }
+    })
+  };
+}
+
+test('CBA NetBank 4-col headerless CSV preserves identical same-day rows while deduplicating overlapping re-uploads and intra-day exports', async () => {
+  const db = createMockDb();
+  const { treasurer } = makeActors();
+
+  // CBA NetBank CSV is newest-first, headerless 4-col: Date, Signed Amount, Narrative, Running Balance.
+  // Includes a Pending row + two legitimate identical -$50.00 COLES debits on 14/12/2026 + 1 incoming credit.
+  const csv1 = [
+    'Pending,-19.99,PENDING CARD AUTHORISATION,',
+    '15/12/2026,+250.00,DIRECT CREDIT COMMUNITY DONATION,+5150.00',
+    '14/12/2026,-50.00,COLES SUPERMARKETS AUSTRAL NSW,+4900.00',
+    '14/12/2026,-50.00,COLES SUPERMARKETS AUSTRAL NSW,+4950.00'
+  ].join('\r\n');
+
+  const preview1 = await previewBankStatementImport(db, {
+    actor: treasurer,
+    bankAccountId: 'cba-operating',
+    preset: 'cba_netbank_csv',
+    fileName: 'CSVData-Dec15.csv',
+    contentBase64: b64(csv1)
+  });
+
+  assert.equal(preview1.exactFileAlreadyImported, false);
+  assert.equal(preview1.invalidRows.length, 0);
+  assert.equal(preview1.skippedInfoRows.length, 1); // Pending row skipped cleanly
+  assert.equal(preview1.summary.totalParsedCount, 3);
+  assert.equal(preview1.summary.newCount, 3);
+  assert.equal(preview1.summary.duplicateCount, 0);
+  assert.equal(preview1.summary.newDebitCount, 2);
+  assert.equal(preview1.summary.newDebitTotalCents, -10000);
+  assert.equal(preview1.summary.newCreditCount, 1);
+  assert.equal(preview1.summary.newCreditTotalCents, 25000);
+
+  const commit1 = await commitBankStatementImport(db, {
+    actor: treasurer,
+    bankAccountId: 'cba-operating',
+    preset: 'cba_netbank_csv',
+    fileName: 'CSVData-Dec15.csv',
+    contentBase64: b64(csv1),
+    idempotencyKey: 'netbank-commit-1'
+  });
+
+  assert.equal(commit1.replayed, false);
+  assert.equal(commit1.importRecord.rowCount, 3);
+  assert.equal(commit1.importRecord.duplicateSkippedCount, 0);
+  assert.match(commit1.importRecord.importNumber, /^BIMP-FY\d{4}-\d{2}-0001$/);
+
+  // Idempotent replay returns exact same response without writing duplicate records
+  const replay1 = await commitBankStatementImport(db, {
+    actor: treasurer,
+    bankAccountId: 'cba-operating',
+    preset: 'cba_netbank_csv',
+    fileName: 'CSVData-Dec15.csv',
+    contentBase64: b64(csv1),
+    idempotencyKey: 'netbank-commit-1'
+  });
+  assert.equal(replay1.replayed, true);
+  assert.equal(replay1.importRecord.id, commit1.importRecord.id);
+
+  // Exact same file with a new idempotency key is flagged in preview and rejected on commit (409)
+  const exactDupPreview = await previewBankStatementImport(db, {
+    actor: treasurer,
+    bankAccountId: 'cba-operating',
+    preset: 'cba_netbank_csv',
+    fileName: 'CSVData-Dec15-copy.csv',
+    contentBase64: b64(csv1)
+  });
+  assert.equal(exactDupPreview.exactFileAlreadyImported, true);
+  assert.equal(exactDupPreview.summary.newCount, 0);
+  assert.equal(exactDupPreview.summary.duplicateCount, 3);
+
+  await assert.rejects(
+    () =>
+      commitBankStatementImport(db, {
+        actor: treasurer,
+        bankAccountId: 'cba-operating',
+        preset: 'cba_netbank_csv',
+        fileName: 'CSVData-Dec15-copy.csv',
+        contentBase64: b64(csv1),
+        idempotencyKey: 'netbank-commit-dup'
+      }),
+    (err) => err.status === 409 && err.code === 'duplicate-statement-file'
+  );
+
+  // Overlapping statement covering 14–18 Dec (row indices shifted + 1 new third -$50.00 COLES on 14/12 @ $4850
+  // would be kept if genuinely new, while the two existing 14/12 rows + 15/12 credit are skipped!)
+  const csvOverlap = [
+    '18/12/2026,-143.50,Transfer to xx6789 CommBank app EXP-FY2026-27-0009,+5006.50',
+    '15/12/2026,+250.00,DIRECT CREDIT COMMUNITY DONATION,+5150.00',
+    '14/12/2026,-50.00,COLES SUPERMARKETS AUSTRAL NSW,+4900.00',
+    '14/12/2026,-50.00,COLES SUPERMARKETS AUSTRAL NSW,+4950.00'
+  ].join('\n');
+
+  const previewOverlap = await previewBankStatementImport(db, {
+    actor: treasurer,
+    bankAccountId: 'cba-operating',
+    preset: 'cba_netbank_csv',
+    fileName: 'CSVData-Dec18.csv',
+    contentBase64: b64(csvOverlap)
+  });
+  assert.equal(previewOverlap.summary.totalParsedCount, 4);
+  assert.equal(previewOverlap.summary.duplicateCount, 3);
+  assert.equal(previewOverlap.summary.newCount, 1);
+  assert.equal(previewOverlap.summary.newDebitTotalCents, -14350);
+
+  const commitOverlap = await commitBankStatementImport(db, {
+    actor: treasurer,
+    bankAccountId: 'cba-operating',
+    preset: 'cba_netbank_csv',
+    fileName: 'CSVData-Dec18.csv',
+    contentBase64: b64(csvOverlap),
+    idempotencyKey: 'netbank-commit-overlap'
+  });
+  assert.equal(commitOverlap.importRecord.rowCount, 1);
+  assert.equal(commitOverlap.importRecord.duplicateSkippedCount, 3);
+
+  const reg = await listBankTransactions(db, treasurer, { bankAccountId: 'cba-operating' });
+  assert.equal(reg.items.length, 4);
+  assert.deepEqual(
+    reg.items.map((x) => [x.transactionDate, x.amountCents, x.runningBalanceCents]),
+    [
+      ['2026-12-18', -14350, 500650],
+      ['2026-12-15', 25000, 515000],
+      ['2026-12-14', -5000, 490000],
+      ['2026-12-14', -5000, 495000]
+    ]
+  );
+
+  // Overview KPI summary surfaces unmatched bank debits for Treasurer
+  const overview = await getOverviewSummary(db, treasurer);
+  assert.equal(overview.bankRegisterSummary.activeTransactionCount, 4);
+  assert.equal(overview.bankRegisterSummary.unmatchedDebitCount, 3);
+  assert.equal(overview.bankRegisterSummary.unmatchedDebitCents, -24350);
+  assert.equal(overview.bankRegisterSummary.creditCount, 1);
+});
+
+test('CBA CommBiz XLSX parses preamble metadata, split Debit/Credit columns, cross-format deduplication, and rejects spreadsheet formulas', async () => {
+  const db = createMockDb();
+  const { treasurer } = makeActors();
+
+  // First import 1 row via CBA NetBank CSV (with running balance)
+  await commitBankStatementImport(db, {
+    actor: treasurer,
+    bankAccountId: 'cba-operating',
+    preset: 'cba_netbank_csv',
+    fileName: 'netbank-seed.csv',
+    contentBase64: b64('14/12/2026,-88.00,SYDNEY WATER CORP,+4200.00\n'),
+    idempotencyKey: 'seed-netbank'
+  });
+
+  // Build an authentic CBA CommBiz XLSX with 3 preamble rows, split Debit/Credit columns, and no running balance on row 1
+  const wb = new ExcelJS.Workbook();
+  const ws = wb.addWorksheet('CommBiz Export');
+  ws.addRow(['Commonwealth Bank of Australia — CommBiz Transaction History']);
+  ws.addRow(['Organisation: Muhammadi Welfare Association', 'Exported: 18/12/2026']);
+  ws.addRow([]);
+  ws.addRow(['Process Date', 'Transaction Description', 'Reference', 'Debit', 'Credit', 'Balance']);
+  // Duplicate of NetBank seed (no running balance here -> cross-format occurrence dedup!)
+  ws.addRow(['14/12/2026', 'SYDNEY WATER CORP', '', 88.0, '', '']);
+  // New CommBiz batch payout debit with Reference appended + DR/CR balance text
+  ws.addRow([
+    new Date(Date.UTC(2026, 11, 17)),
+    'COMMBIZ EFT BATCH',
+    'PAY-FY2026-27-0004',
+    315.45,
+    '',
+    '3,884.55 CR'
+  ]);
+  // New credit deposit
+  ws.addRow(['18 Dec 2026', 'HALL HIRE DEPOSIT', 'INV-204', '', '180.00', '4,064.55 CR']);
+
+  const xlsxBuf = Buffer.from(await wb.xlsx.writeBuffer());
+
+  const preview = await previewBankStatementImport(db, {
+    actor: treasurer,
+    bankAccountId: 'cba-operating',
+    preset: 'cba_commbiz',
+    fileName: 'CommBiz-Dec2026.xlsx',
+    contentBase64: xlsxBuf.toString('base64')
+  });
+
+  assert.equal(preview.fileKind, 'xlsx');
+  assert.equal(preview.selectedWorksheet, 'CommBiz Export');
+  assert.equal(preview.skippedInfoRows.length, 2); // 2 non-empty preamble rows skipped
+  assert.equal(preview.summary.totalParsedCount, 3);
+  assert.equal(preview.summary.duplicateCount, 1); // SYDNEY WATER cross-format deduped!
+  assert.equal(preview.summary.newCount, 2);
+  assert.equal(preview.summary.newDebitTotalCents, -31545);
+  assert.equal(preview.summary.newCreditTotalCents, 18000);
+
+  const committed = await commitBankStatementImport(db, {
+    actor: treasurer,
+    bankAccountId: 'cba-operating',
+    preset: 'cba_commbiz',
+    fileName: 'CommBiz-Dec2026.xlsx',
+    contentBase64: xlsxBuf.toString('base64'),
+    idempotencyKey: 'commbiz-xlsx-1'
+  });
+  assert.equal(committed.importRecord.rowCount, 2);
+
+  const debitsOnly = await listBankTransactions(db, treasurer, {
+    bankAccountId: 'cba-operating',
+    direction: 'debit'
+  });
+  assert.equal(debitsOnly.items.length, 2);
+  assert.match(debitsOnly.items[0].narrative, /COMMBIZ EFT BATCH · PAY-FY2026-27-0004/);
+
+  // Formula-bearing XLSX cell must fail closed with 400 formula-cell-prohibited
+  const badWb = new ExcelJS.Workbook();
+  const badWs = badWb.addWorksheet('Statements');
+  badWs.addRow(['Date', 'Description', 'Amount']);
+  badWs.addRow(['18/12/2026', 'FORMULA INJECTION', { formula: 'SUM(10,20)', result: 30 }]);
+  const badBuf = Buffer.from(await badWb.xlsx.writeBuffer());
+
+  await assert.rejects(
+    () =>
+      previewBankStatementImport(db, {
+        actor: treasurer,
+        bankAccountId: 'cba-operating',
+        preset: 'cba_commbiz',
+        fileName: 'Formula.xlsx',
+        contentBase64: badBuf.toString('base64')
+      }),
+    (err) => err.status === 400 && err.code === 'formula-cell-prohibited'
+  );
+
+  // Legacy .xls magic bytes rejected with clear guidance
+  const fakeOleXls = Buffer.from([0xd0, 0xcf, 0x11, 0xe0, 0xa1, 0xb1, 0x1a, 0xe1]);
+  await assert.rejects(
+    () =>
+      previewBankStatementImport(db, {
+        actor: treasurer,
+        bankAccountId: 'cba-operating',
+        preset: 'cba_commbiz',
+        fileName: 'Legacy.xls',
+        contentBase64: fakeOleXls.toString('base64')
+      }),
+    (err) => err.status === 400 && err.code === 'unsupported-xls-format'
+  );
+});
+
+test('Westpac, NAB, ANZ, St.George presets and saved per-account Custom Mapping work cleanly while blocking plaintext BSB/account digits', async () => {
+  const db = createMockDb();
+  const { treasurer } = makeActors();
+
+  // Plaintext BSB or full account number in bank account label or maskedSuffix is blocked
+  await assert.rejects(
+    () =>
+      upsertBankAccount(db, {
+        actor: treasurer,
+        label: 'MWA CBA 062-111 12345678',
+        defaultPreset: 'cba_netbank_csv',
+        idempotencyKey: 'bad-acct-1'
+      }),
+    (err) => err.status === 400 && err.code === 'plaintext-bank-secret-forbidden'
+  );
+  await assert.rejects(
+    () =>
+      upsertBankAccount(db, {
+        actor: treasurer,
+        label: 'MWA Building Fund',
+        maskedSuffix: '12345678',
+        defaultPreset: 'cba_netbank_csv',
+        idempotencyKey: 'bad-acct-2'
+      }),
+    (err) => err.status === 400 && err.code === 'invalid-masked-suffix'
+  );
+
+  // Valid custom account with 4-digit suffix normalizes to ****4321
+  const acctRes = await upsertBankAccount(db, {
+    actor: treasurer,
+    label: 'MWA Building Fund',
+    institution: 'Westpac',
+    maskedSuffix: '4321',
+    defaultPreset: 'westpac',
+    idempotencyKey: 'good-acct-1'
+  });
+  assert.equal(acctRes.account.id, 'mwa-building-fund');
+  assert.equal(acctRes.account.maskedSuffix, '****4321');
+
+  // Westpac CSV (includes a raw Bank Account column in CSV which must NEVER be stored)
+  const westpacCsv = [
+    'Bank Account,Date,Narrative,Debit Amount,Credit Amount,Balance,Categories',
+    '032000123456,16/12/2026,BUNNINGS GROUP LTD,124.90,,9875.10,MAINT'
+  ].join('\n');
+  const wpCommit = await commitBankStatementImport(db, {
+    actor: treasurer,
+    bankAccountId: 'mwa-building-fund',
+    preset: 'westpac',
+    fileName: 'Westpac.csv',
+    contentBase64: b64(westpacCsv),
+    idempotencyKey: 'wp-1'
+  });
+  assert.equal(wpCommit.importRecord.rowCount, 1);
+  // Ensure raw account number from Westpac CSV column 1 is nowhere in stored records
+  for (const val of db.store.values()) {
+    assert.doesNotMatch(JSON.stringify(val), /032000123456/);
+  }
+
+  // ANZ headerless 3-column CSV
+  const anzPreview = await previewBankStatementImport(db, {
+    actor: treasurer,
+    bankAccountId: 'cba-operating',
+    preset: 'anz',
+    fileName: 'ANZ.csv',
+    contentBase64: b64('16/12/2026,-42.15,OFFICEWORKS SYDNEY\n')
+  });
+  assert.equal(anzPreview.summary.newCount, 1);
+  assert.equal(anzPreview.summary.newDebitTotalCents, -4215);
+
+  // NAB headerless 7-column CSV
+  const nabPreview = await previewBankStatementImport(db, {
+    actor: treasurer,
+    bankAccountId: 'cba-operating',
+    preset: 'nab',
+    fileName: 'NAB.csv',
+    contentBase64: b64('16 Dec 26,-75.00,082123456,,EFTPOS,WOOLWORTHS AUSTRAL,2410.00\n')
+  });
+  assert.equal(nabPreview.summary.newCount, 1);
+  assert.equal(nabPreview.rows[0].narrative, 'WOOLWORTHS AUSTRAL');
+
+  // St.George CSV
+  const stgPreview = await previewBankStatementImport(db, {
+    actor: treasurer,
+    bankAccountId: 'cba-operating',
+    preset: 'stgeorge',
+    fileName: 'StGeorge.csv',
+    contentBase64: b64('Date,Description,Debit,Credit,Balance\n16/12/2026,AUSPOST,18.20,,510.80\n')
+  });
+  assert.equal(stgPreview.summary.newCount, 1);
+  assert.equal(stgPreview.summary.newDebitTotalCents, -1820);
+
+  // Custom Column Mapping with saveCustomMappingToAccount: true
+  const customCsv = [
+    'Export Header Line 1',
+    'PostedOn,Memo,RefCode,Outflow,Inflow',
+    '2026-12-17,ALDI AUSTRAL,REF-77,63.40,'
+  ].join('\n');
+  const customMapping = {
+    hasHeaderRow: true,
+    skipTopRows: 1,
+    dateColumn: 'PostedOn',
+    dateFormat: 'YYYY-MM-DD',
+    amountMode: 'split',
+    debitColumn: 'Outflow',
+    creditColumn: 'Inflow',
+    narrativeColumn: 'Memo',
+    secondaryNarrativeColumn: 'RefCode',
+    balanceColumn: ''
+  };
+
+  const customCommit = await commitBankStatementImport(db, {
+    actor: treasurer,
+    bankAccountId: 'mwa-building-fund',
+    preset: 'custom',
+    customMapping,
+    saveCustomMappingToAccount: true,
+    fileName: 'CustomBank.csv',
+    contentBase64: b64(customCsv),
+    idempotencyKey: 'custom-commit-1'
+  });
+  assert.equal(customCommit.importRecord.rowCount, 1);
+
+  // Subsequent preview on mwa-building-fund automatically reuses saved customMapping!
+  const wsAfter = await listBankImportsWorkspace(db, treasurer);
+  const savedAcct = wsAfter.accounts.find((a) => a.id === 'mwa-building-fund');
+  assert.equal(savedAcct.defaultPreset, 'custom');
+  assert.equal(savedAcct.customMapping.dateColumn, 'PostedOn');
+});
+
+test('Void Import non-destructively marks import voided, unblocks clean re-import, and blocks voiding (409) if any row is reconciled', async () => {
+  const db = createMockDb();
+  const { treasurer } = makeActors();
+  const csv = '14/12/2026,-99.00,WRONG ACCOUNT UPLOAD,+1500.00\n';
+
+  const committed = await commitBankStatementImport(db, {
+    actor: treasurer,
+    bankAccountId: 'cba-operating',
+    preset: 'cba_netbank_csv',
+    fileName: 'Mistake.csv',
+    contentBase64: b64(csv),
+    idempotencyKey: 'void-flow-1'
+  });
+  const importId = committed.importRecord.id;
+
+  const voided = await voidBankImport(db, {
+    actor: treasurer,
+    importId,
+    voidReason: 'Uploaded under wrong account during UAT check',
+    expectedVersion: 1,
+    idempotencyKey: 'void-op-1'
+  });
+  assert.equal(voided.importRecord.status, 'voided');
+  assert.equal(voided.voidedTransactionCount, 1);
+
+  // Active register now has 0 active rows on cba-operating, and re-uploading the exact file succeeds cleanly!
+  const activeTx = await listBankTransactions(db, treasurer, { bankAccountId: 'cba-operating' });
+  assert.equal(activeTx.items.length, 0);
+
+  const reimported = await commitBankStatementImport(db, {
+    actor: treasurer,
+    bankAccountId: 'cba-operating',
+    preset: 'cba_netbank_csv',
+    fileName: 'Mistake.csv',
+    contentBase64: b64(csv),
+    idempotencyKey: 'void-flow-reimport'
+  });
+  assert.equal(reimported.importRecord.rowCount, 1);
+
+  // Simulate one transaction reconciled in VS-12 -> voiding must fail 409 import-has-reconciled-transactions
+  const newTxId = `${reimported.importRecord.id}_0000`;
+  const txDocPath = `_expensesUat_bankTransactions/${newTxId}`;
+  db.store.set(txDocPath, {
+    ...db.store.get(txDocPath),
+    reconciliationStatus: 'reconciled',
+    allocatedAmountCents: 9900
+  });
+
+  await assert.rejects(
+    () =>
+      voidBankImport(db, {
+        actor: treasurer,
+        importId: reimported.importRecord.id,
+        voidReason: 'Attempt after reconciliation',
+        idempotencyKey: 'void-blocked-reconciled'
+      }),
+    (err) => err.status === 409 && err.code === 'import-has-reconciled-transactions'
+  );
+});
+
+test('HTTP /api/expenses/bank-imports & /bank-transactions enforce Treasurer write RBAC, Office-Bearer/Auditor read-only, and Super-Admin SoD 403', async () => {
+  const db = createMockDb({
+    'calendarSettings/auth': { passwordLoginDisabled: false },
+    'users/tr-1': {
+      role: 'admin',
+      email: 'treasurer@muhammadiwelfare.org.au',
+      modules: ['expenses']
+    },
+    'users/aud-1': {
+      role: 'admin',
+      email: 'auditor@muhammadiwelfare.org.au',
+      modules: ['expenses']
+    },
+    'users/owner-1': { role: 'admin', email: OWNER_EMAIL },
+    '_expensesUat_access/treasurer@muhammadiwelfare.org.au': {
+      email: 'treasurer@muhammadiwelfare.org.au',
+      status: 'active',
+      claimantEligible: true,
+      roles: ['treasurer'],
+      revision: 1
+    },
+    '_expensesUat_access/auditor@muhammadiwelfare.org.au': {
+      email: 'auditor@muhammadiwelfare.org.au',
+      status: 'active',
+      claimantEligible: false,
+      roles: ['auditor'],
+      revision: 1
+    },
+    '_expensesUat_access/volunteer@muhammadiwelfare.org.au': {
+      email: 'volunteer@muhammadiwelfare.org.au',
+      status: 'active',
+      claimantEligible: true,
+      roles: ['volunteer'],
+      revision: 1
+    }
+  });
+
+  const tokens = {
+    treasurer: {
+      uid: 'tr-1',
+      email: 'treasurer@muhammadiwelfare.org.au',
+      email_verified: true,
+      admin: true,
+      firebase: { sign_in_provider: 'google.com' }
+    },
+    auditor: {
+      uid: 'aud-1',
+      email: 'auditor@muhammadiwelfare.org.au',
+      email_verified: true,
+      admin: false,
+      firebase: { sign_in_provider: 'google.com' }
+    },
+    superOnly: {
+      uid: 'owner-1',
+      email: OWNER_EMAIL,
+      email_verified: true,
+      admin: true,
+      firebase: { sign_in_provider: 'google.com' }
+    },
+    volunteer: {
+      uid: 'vol-1',
+      email: 'volunteer@muhammadiwelfare.org.au',
+      email_verified: true,
+      admin: false,
+      firebase: { sign_in_provider: 'google.com' }
+    }
+  };
+
+  const getAuth = () => ({
+    verifyIdToken: async (tok) => {
+      if (!tokens[tok]) throw new Error('Invalid token');
+      return tokens[tok];
+    }
+  });
+
+  async function callApi(method, path, tokenKey, body = null) {
+    const headers = {
+      authorization: `Bearer ${tokenKey}`,
+      origin: 'https://refreshed.muhammadiwelfare.org.au',
+      ...(body ? { 'content-type': 'application/json' } : {})
+    };
+    const req = {
+      method,
+      path,
+      query: {},
+      body,
+      get: (h) => headers[String(h).toLowerCase()] || '',
+      is: (t) => t === 'application/json' && Boolean(body)
+    };
+    let statusCode = 200;
+    let payload = null;
+    const res = {
+      set: () => {},
+      status(code) {
+        statusCode = code;
+        return this;
+      },
+      json(obj) {
+        payload = obj;
+        return this;
+      },
+      end() {
+        return this;
+      }
+    };
+    await handle(req, res, { db, getAuth, origins: ORIGINS, env: {} });
+    return { status: statusCode, body: payload };
+  }
+
+  const samplePayload = {
+    bankAccountId: 'cba-operating',
+    preset: 'cba_netbank_csv',
+    fileName: 'CSVData.csv',
+    contentBase64: b64('14/12/2026,-64.00,CBA NETBANK TEST,+900.00\n'),
+    idempotencyKey: 'http-bimp-1'
+  };
+
+  // Super Admin without Treasurer/Office-Bearer/Auditor role is hard SoD-blocked (403)
+  const superPost = await callApi('POST', '/api/expenses/bank-imports', 'superOnly', samplePayload);
+  assert.equal(superPost.status, 403);
+  assert.equal(superPost.body.code, 'super-admin-sod-blocked');
+
+  const superGet = await callApi('GET', '/api/expenses/bank-transactions', 'superOnly');
+  assert.equal(superGet.status, 403);
+  assert.equal(superGet.body.code, 'super-admin-sod-blocked');
+
+  // Volunteer is blocked (403 missing-capability)
+  const volGet = await callApi('GET', '/api/expenses/bank-imports', 'volunteer');
+  assert.equal(volGet.status, 403);
+  assert.equal(volGet.body.code, 'missing-capability');
+
+  // Auditor cannot upload (403 missing-capability), but CAN read imports & register (200)
+  const audPost = await callApi('POST', '/api/expenses/bank-imports', 'auditor', samplePayload);
+  assert.equal(audPost.status, 403);
+  assert.equal(audPost.body.code, 'missing-capability');
+
+  // Treasurer commits cleanly (200)
+  const trPost = await callApi('POST', '/api/expenses/bank-imports', 'treasurer', samplePayload);
+  assert.equal(trPost.status, 200);
+  assert.equal(trPost.body.importRecord.rowCount, 1);
+
+  const audGet = await callApi('GET', '/api/expenses/bank-transactions', 'auditor');
+  assert.equal(audGet.status, 200);
+  assert.equal(audGet.body.canManage, false);
+  assert.equal(audGet.body.items.length, 1);
+});

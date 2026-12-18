@@ -8,12 +8,17 @@ import { fileURLToPath } from 'node:url';
 import React from 'react';
 import { renderToStaticMarkup } from 'react-dom/server';
 import {
+  BANK_IMPORT_STATUS_META,
+  BANK_PRESET_META,
+  BANK_RECONCILIATION_SUBVIEWS,
   DEFAULT_DECLARATION_TEMPLATES,
   PAYMENT_STATUS_META,
   PAYMENT_SUBVIEWS,
   WORKSPACE_TABS,
   canGenerateUnmaskedTransferStatement,
   canInitiatePayments,
+  canManageBankReconciliation,
+  canViewBankReconciliation,
   computeGst10Cents,
   filterVisibleTabs,
   formatActivityActionLabel,
@@ -43,6 +48,7 @@ const output = await build({
       export { default as ExpensesApprovalPolicies } from './website/ExpensesApprovalPolicies.jsx';
       export { default as ExpensesPendingApprovals } from './website/ExpensesPendingApprovals.jsx';
       export { default as ExpensesPayments } from './website/ExpensesPayments.jsx';
+      export { default as ExpensesBankReconciliation } from './website/ExpensesBankReconciliation.jsx';
       export { default as ExpensesTransferStatementModal } from './website/ExpensesTransferStatementModal.jsx';
       export { default as ExpensesNewClaimForm } from './website/ExpensesNewClaimForm.jsx';
       export { default as ExpensesClaimsList } from './website/ExpensesClaimsList.jsx';
@@ -109,6 +115,7 @@ const {
   ExpensesApprovalPolicies,
   ExpensesPendingApprovals,
   ExpensesPayments,
+  ExpensesBankReconciliation,
   ExpensesTransferStatementModal,
   ExpensesNewClaimForm,
   ExpensesClaimsList,
@@ -191,7 +198,7 @@ test('ExpensesAdmin renders UAT banner when authorised and access alert when not
   };
   const okHtml = renderToStaticMarkup(React.createElement(ExpensesAdmin));
   assert.match(okHtml, /MWA · UAT TEST ENVIRONMENT/);
-  assert.match(okHtml, /UAT Preview · VS-10/);
+  assert.match(okHtml, /UAT Preview · VS-11/);
   assert.match(okHtml, /Expenses Administration/);
 });
 
@@ -748,4 +755,160 @@ test('global SVG reset keeps inline icons on the same line with a standard gap (
     /svg\.lucide\{display:inline-block;vertical-align:-.125em;flex-shrink:0\}/
   );
   assert.match(sharedCss, />svg\.lucide\{margin-inline-end:var\(--mwa-icon-gap/);
+});
+
+test('ExpensesBankReconciliation renders upload wizard & canonical Bank Register for Treasurer and read-only oversight for President/Auditor while SoD-filtering Super Admin (VS-11)', () => {
+  const noopApi = () => new Promise(() => {});
+  const trPrincipal = {
+    uid: 'tr-1',
+    email: 'treasurer@muhammadiwelfare.org.au',
+    roles: ['treasurer'],
+    hasOfficeBearerRole: true,
+    capabilities: ['bank.import_reconcile', 'claims.read_all', 'audit.read']
+  };
+  const audPrincipal = {
+    uid: 'aud-1',
+    email: 'auditor@muhammadiwelfare.org.au',
+    roles: ['auditor'],
+    hasOfficeBearerRole: false,
+    capabilities: ['claims.read_all', 'audit.read']
+  };
+  const superOnlyPrincipal = {
+    uid: 'owner-1',
+    email: 'admin@muhammadiwelfare.org.au',
+    roles: ['super_admin'],
+    hasOfficeBearerRole: false,
+    capabilities: ['settings.manage', 'roles.manage', 'backups.export', 'audit.read']
+  };
+
+  assert.equal(canManageBankReconciliation(trPrincipal), true);
+  assert.equal(canManageBankReconciliation(audPrincipal), false);
+  assert.equal(canManageBankReconciliation(superOnlyPrincipal), false);
+
+  assert.equal(canViewBankReconciliation(trPrincipal), true);
+  assert.equal(canViewBankReconciliation(audPrincipal), true);
+  assert.equal(canViewBankReconciliation(superOnlyPrincipal), false);
+  assert.equal(
+    filterVisibleTabs(superOnlyPrincipal).some((t) => t.id === 'bank-reconciliation'),
+    false
+  );
+  assert.equal(
+    filterVisibleTabs(audPrincipal).some((t) => t.id === 'bank-reconciliation'),
+    true
+  );
+
+  const bankTab = WORKSPACE_TABS.find((t) => t.id === 'bank-reconciliation');
+  assert.ok(bankTab);
+  assert.equal(bankTab.live, true);
+  assert.equal(bankTab.liveInSlice, 'VS-11');
+  assert.equal(BANK_RECONCILIATION_SUBVIEWS.length, 3);
+  assert.equal(BANK_PRESET_META.cba_netbank_csv.primary, true);
+  assert.equal(BANK_PRESET_META.cba_commbiz.supportsXlsx, true);
+  assert.equal(BANK_IMPORT_STATUS_META.voided.label, 'Voided');
+  assert.equal(formatActivityActionLabel('bankImport.completed'), 'Bank statement imported');
+
+  const sampleWorkspace = {
+    canManage: true,
+    accountsVersion: 1,
+    accounts: [
+      {
+        id: 'cba-operating',
+        label: 'MWA CBA Operating Account',
+        institution: 'CBA',
+        maskedSuffix: '****1234',
+        defaultPreset: 'cba_netbank_csv',
+        status: 'active',
+        customMapping: null
+      }
+    ],
+    kpis: {
+      activeTransactionCount: 2,
+      unmatchedDebitCount: 1,
+      unmatchedDebitCents: -14350,
+      reconciledDebitCount: 0,
+      reconciledDebitCents: 0,
+      creditCount: 1,
+      creditTotalCents: 25000,
+      completedImportCount: 1,
+      voidedImportCount: 0,
+      latestTransactionDate: '2026-12-18'
+    },
+    imports: []
+  };
+  const sampleTransactions = [
+    {
+      id: 'btx-1',
+      bankImportId: 'bimp-1',
+      bankAccountId: 'cba-operating',
+      bankAccountLabel: 'MWA CBA Operating Account',
+      transactionDate: '2026-12-18',
+      statementSequence: 1,
+      fingerprint: 'abcdef0123456789abcdef0123456789abcdef0123456789abcdef0123456789',
+      direction: 'debit',
+      amountCents: -14350,
+      runningBalanceCents: 500650,
+      narrative: 'Transfer to xx6789 CommBank app EXP-FY2026-27-0009',
+      reconciliationStatus: 'unmatched',
+      financialYear: 'FY2026-27'
+    },
+    {
+      id: 'btx-2',
+      bankImportId: 'bimp-1',
+      bankAccountId: 'cba-operating',
+      bankAccountLabel: 'MWA CBA Operating Account',
+      transactionDate: '2026-12-17',
+      statementSequence: 0,
+      fingerprint: '1234567890abcdef1234567890abcdef1234567890abcdef1234567890abcdef',
+      direction: 'credit',
+      amountCents: 25000,
+      runningBalanceCents: 515000,
+      narrative: 'DIRECT CREDIT COMMUNITY DONATION',
+      reconciliationStatus: 'unmatched',
+      financialYear: 'FY2026-27'
+    }
+  ];
+
+  // Treasurer Upload Wizard SSR render
+  const trWizardHtml = renderToStaticMarkup(
+    React.createElement(ExpensesBankReconciliation, {
+      api: noopApi,
+      principal: trPrincipal,
+      initialWorkspace: sampleWorkspace,
+      initialTransactions: sampleTransactions,
+      initialSubView: 'upload_wizard'
+    })
+  );
+  assert.match(trWizardHtml, /Bank Reconciliation &amp; Canonical Bank Register/);
+  assert.match(trWizardHtml, /Treasurer Import &amp; Reconcile Access/);
+  assert.match(trWizardHtml, /Commonwealth Bank — NetBank CSV \(4-column headerless\)/);
+  assert.match(trWizardHtml, /Commonwealth Bank — CommBiz CSV \/ XLSX/);
+  assert.match(trWizardHtml, /Parse &amp; Preview Statement/);
+
+  // Treasurer Canonical Bank Register SSR render
+  const trRegisterHtml = renderToStaticMarkup(
+    React.createElement(ExpensesBankReconciliation, {
+      api: noopApi,
+      principal: trPrincipal,
+      initialWorkspace: sampleWorkspace,
+      initialTransactions: sampleTransactions,
+      initialSubView: 'transactions'
+    })
+  );
+  assert.match(trRegisterHtml, /Transfer to xx6789 CommBank app EXP-FY2026-27-0009/);
+  assert.match(trRegisterHtml, /-\$143\.50/);
+  assert.match(trRegisterHtml, /\$5,006\.50/);
+  assert.match(trRegisterHtml, /Credit \/ Deposit \(Non-Expense\)/);
+
+  // Auditor read-only oversight SSR render (hides Upload Statement Wizard)
+  const audRegisterHtml = renderToStaticMarkup(
+    React.createElement(ExpensesBankReconciliation, {
+      api: noopApi,
+      principal: audPrincipal,
+      initialWorkspace: { ...sampleWorkspace, canManage: false },
+      initialTransactions: sampleTransactions
+    })
+  );
+  assert.match(audRegisterHtml, /Read-Only Register Oversight/);
+  assert.match(audRegisterHtml, /Read-only oversight mode:/);
+  assert.doesNotMatch(audRegisterHtml, /Upload Statement Wizard/);
 });

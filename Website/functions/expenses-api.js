@@ -43,6 +43,14 @@ const {
   markPaymentPaid,
   reversePayment
 } = require('./expensesPayments');
+const {
+  upsertBankAccount,
+  previewBankStatementImport,
+  commitBankStatementImport,
+  voidBankImport,
+  listBankImportsWorkspace,
+  listBankTransactions
+} = require('./expensesBankImports');
 
 const ALLOWED_AUDIT_ENTITY_TYPES = new Set([
   'all',
@@ -624,6 +632,176 @@ async function handle(req, res, { db, getAuth, origins, payeeKey = null, env = p
       });
       return res.json({
         ok: true,
+        ...result,
+        environment
+      });
+    }
+
+    if (subPath === '/bank-accounts') {
+      if (req.method !== 'POST') return res.status(405).json({ error: 'Method not allowed.' });
+      if (!origin || !origins.has(origin)) {
+        return res.status(403).json({ error: 'Request origin is not allowed.' });
+      }
+      if (!req.is('application/json')) {
+        return res.status(415).json({ error: 'Use a JSON request body.' });
+      }
+      const body = req.body && typeof req.body === 'object' ? req.body : {};
+      const expectedVersion =
+        body.expectedVersion === null || body.expectedVersion === undefined
+          ? null
+          : Number(body.expectedVersion);
+      if (expectedVersion !== null && (!Number.isInteger(expectedVersion) || expectedVersion < 0)) {
+        return res
+          .status(400)
+          .json({ error: 'expectedVersion must be a non-negative integer or null.' });
+      }
+
+      const result = await upsertBankAccount(db, {
+        actor: principal,
+        accountId: body.accountId || null,
+        label: body.label,
+        institution: body.institution || 'CBA',
+        maskedSuffix: body.maskedSuffix ?? null,
+        defaultPreset: body.defaultPreset || 'cba_netbank_csv',
+        status: body.status || 'active',
+        customMapping: body.customMapping ?? null,
+        expectedVersion,
+        idempotencyKey: body.idempotencyKey || null,
+        note: body.note || '',
+        env
+      });
+      return res.json({
+        ok: true,
+        ...result,
+        environment
+      });
+    }
+
+    if (subPath === '/bank-imports/preview') {
+      if (req.method !== 'POST') return res.status(405).json({ error: 'Method not allowed.' });
+      if (!origin || !origins.has(origin)) {
+        return res.status(403).json({ error: 'Request origin is not allowed.' });
+      }
+      if (!req.is('application/json')) {
+        return res.status(415).json({ error: 'Use a JSON request body.' });
+      }
+      const body = req.body && typeof req.body === 'object' ? req.body : {};
+      const preview = await previewBankStatementImport(db, {
+        actor: principal,
+        bankAccountId: body.bankAccountId,
+        preset: body.preset || null,
+        customMapping: body.customMapping ?? null,
+        worksheetName: body.worksheetName || null,
+        fileName: body.fileName,
+        contentBase64: body.contentBase64,
+        env
+      });
+      return res.json({
+        ok: true,
+        ...preview,
+        environment
+      });
+    }
+
+    if (subPath === '/bank-imports') {
+      if (req.method === 'GET') {
+        const bankAccountId =
+          typeof req.query?.bankAccountId === 'string' ? req.query.bankAccountId.trim() : null;
+        const limit = Number.parseInt(String(req.query?.limit ?? '100'), 10);
+        const workspace = await listBankImportsWorkspace(db, principal, {
+          bankAccountId: bankAccountId || null,
+          limit: Number.isFinite(limit) ? limit : 100,
+          env
+        });
+        return res.json({
+          ...workspace,
+          environment
+        });
+      }
+
+      if (req.method === 'POST') {
+        if (!origin || !origins.has(origin)) {
+          return res.status(403).json({ error: 'Request origin is not allowed.' });
+        }
+        if (!req.is('application/json')) {
+          return res.status(415).json({ error: 'Use a JSON request body.' });
+        }
+        const body = req.body && typeof req.body === 'object' ? req.body : {};
+        const committed = await commitBankStatementImport(db, {
+          actor: principal,
+          bankAccountId: body.bankAccountId,
+          preset: body.preset || null,
+          customMapping: body.customMapping ?? null,
+          saveCustomMappingToAccount: Boolean(body.saveCustomMappingToAccount),
+          worksheetName: body.worksheetName || null,
+          fileName: body.fileName,
+          contentBase64: body.contentBase64,
+          note: body.note || '',
+          idempotencyKey: body.idempotencyKey || null,
+          env
+        });
+        return res.json({
+          ok: true,
+          ...committed,
+          environment
+        });
+      }
+
+      return res.status(405).json({ error: 'Method not allowed.' });
+    }
+
+    const bankImportActionMatch = /^\/bank-imports\/([a-zA-Z0-9._:-]+)\/void$/.exec(subPath);
+    if (bankImportActionMatch) {
+      if (req.method !== 'POST') return res.status(405).json({ error: 'Method not allowed.' });
+      if (!origin || !origins.has(origin)) {
+        return res.status(403).json({ error: 'Request origin is not allowed.' });
+      }
+      if (!req.is('application/json')) {
+        return res.status(415).json({ error: 'Use a JSON request body.' });
+      }
+      const body = req.body && typeof req.body === 'object' ? req.body : {};
+      const expectedVersion =
+        body.expectedVersion === null || body.expectedVersion === undefined
+          ? null
+          : Number(body.expectedVersion);
+      if (expectedVersion !== null && (!Number.isInteger(expectedVersion) || expectedVersion < 1)) {
+        return res
+          .status(400)
+          .json({ error: 'expectedVersion must be a positive integer or null.' });
+      }
+      const voided = await voidBankImport(db, {
+        actor: principal,
+        importId: bankImportActionMatch[1],
+        voidReason: body.voidReason,
+        expectedVersion,
+        idempotencyKey: body.idempotencyKey || null,
+        env
+      });
+      return res.json({
+        ok: true,
+        ...voided,
+        environment
+      });
+    }
+
+    if (subPath === '/bank-transactions') {
+      if (req.method !== 'GET') return res.status(405).json({ error: 'Method not allowed.' });
+      const str = (v) => (typeof v === 'string' && v.trim() ? v.trim() : null);
+      const limit = Number.parseInt(String(req.query?.limit ?? '200'), 10);
+      const result = await listBankTransactions(db, principal, {
+        bankAccountId: str(req.query?.bankAccountId),
+        direction: str(req.query?.direction),
+        reconciliationStatus: str(req.query?.reconciliationStatus),
+        financialYear: str(req.query?.financialYear),
+        bankImportId: str(req.query?.bankImportId),
+        dateFrom: str(req.query?.dateFrom),
+        dateTo: str(req.query?.dateTo),
+        includeVoided: req.query?.includeVoided === 'true' || req.query?.includeVoided === '1',
+        search: str(req.query?.search),
+        limit: Number.isFinite(limit) ? limit : 200,
+        env
+      });
+      return res.json({
         ...result,
         environment
       });
