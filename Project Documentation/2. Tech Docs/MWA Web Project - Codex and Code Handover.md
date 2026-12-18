@@ -786,6 +786,13 @@ User-approved `/learn` proposal updating the MWA workspace governance rules (doc
   - Rules agreed: PDF made fresh on each download, not stored; members see only receipts for their own membership; payer copies stay email-only; test receipts only for synthetic test members; voided receipts cannot be downloaded; not attached to emails. Same switch as own payment history.
   - Checks: PDF unit tests 3/3 and existing receipt tests passed; emulator tests (new own-receipts test, guest payments with the officer PDF) passed; render tests passed; project tests 21/176/100/428/208 passed; format, syntax, lint (0 errors), build passed; a sample PDF was checked by eye. Full emulator suites left to CI.
   - Known: names in non-Latin scripts are left out of the PDF (standard font), though the emailed copy keeps them.
+### 18 December 2026 — PR #290 CI fix: test accounts cleaned up (Issue #289)
+
+- The first CI run of PR #290 failed one check, "Cloud Functions & Firestore Emulator Tests" (88 passed, 1 failed). `my-mwa-auth.emulator.test.js` expects only its own account in the shared Authentication emulator, and the new `community-account-merge.emulator.test.js` had left seven test accounts behind.
+- Fix, tests only: the new suite deletes the accounts it created when each test ends. No product code changed.
+- Verified locally: both suites run together in CI order, 6/6 pass. The full CI result must be checked on PR #290 before merging. Not deployed.
+- Next: when all PR #290 checks pass, merge it (approved by the project owner on 18 December 2026), then build B8 part 2 (two memberships).
+
 ### 2026-12-18 — PR #285 merged; B8 part 1 duplicates with accounts (#289) (Claude Code)
 
 - PR #285 (#284 B7 part 2) merged to main as `9b55aa9` after user approval with 5/5 CI checks, including the full emulator suite. The user accepted the email wording and the build choices. #284 closed; no parent issue lists it as a checkbox. Not deployed.

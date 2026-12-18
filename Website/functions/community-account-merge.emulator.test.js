@@ -29,7 +29,8 @@ const secretary = officer('b8-secretary', 'b8-secretary@example.invalid'),
 async function world(fn) {
   const app = initializeApp({ projectId: 'demo-mwa-auth' }, 'b8-' + randomUUID()),
     db = getFirestore(app),
-    auth = getAuth(app);
+    auth = getAuth(app),
+    created = [];
   const data = async (path) => (await db.doc(path).get()).data();
   async function signIn(email) {
     const res = await fetch(
@@ -54,6 +55,7 @@ async function world(fn) {
       phoneNumber: mobile,
       password: PASSWORD
     });
+    created.push(uid);
     assert.equal(await signIn(email), true);
     const who = { uid, email, mobile, passwordAuthenticated: true };
     await Portal.activate(db, who, {
@@ -153,6 +155,8 @@ async function world(fn) {
       revision
     });
   } finally {
+    // Later suites share this Authentication emulator and count its accounts.
+    if (created.length) await auth.deleteUsers(created);
     await deleteApp(app);
   }
 }
