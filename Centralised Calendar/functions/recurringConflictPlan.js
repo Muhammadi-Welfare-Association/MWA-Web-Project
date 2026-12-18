@@ -1,7 +1,8 @@
 // How an admin-created repeating series handles each clashing date (#273).
 //   merge   - create the date pending, then finish it in the merge review (the result is confirmed)
-//   keep    - keep both events: confirmed when the clash is only the venue's scheduling buffer,
-//             unconfirmed (pending, private) when the times actually overlap
+//   keep    - keep both events: confirmed when the clash is only the scheduling buffer in the same
+//             venue; unconfirmed (pending, private) when the times overlap or the buffer clash is
+//             with a linked venue area (the same rule as approving a single booking, #275)
 //   replace - delete the existing event(s) on that date, like the Delete action, and create confirmed
 //   skip    - keep the existing event and leave the new one out on that date
 // 'review' is the older name for keeping both as pending; it is still accepted from old clients.
@@ -29,6 +30,13 @@ function overlapsInTime(occurrence, conflict) {
   );
   if (!values.every(Number.isFinite)) return true;
   return values[0] < values[3] && values[2] < values[1];
+}
+
+// 'time' when the times overlap, 'area' for a buffer-only clash with a booking in another (linked)
+// venue area, 'buffer' for a buffer-only clash in the same venue. Only 'buffer' can be waived.
+function clashOverlap(occurrence, conflict, venueId) {
+  if (overlapsInTime(occurrence, conflict)) return 'time';
+  return conflict.venueId === venueId ? 'buffer' : 'area';
 }
 
 // Why an existing event can't be replaced, or '' when it can (mirrors deleteBooking's rules).
@@ -78,8 +86,9 @@ function planRecurringConflicts(
       throw new Error('Choose how to handle every conflicting date before creating the series.');
     if (choice.action === 'skip') return { occurrence, position, action: 'skip' };
     if (choice.action === 'keep' || choice.action === 'review') {
-      const actual = conflicts.filter((conflict) => overlapsInTime(occurrence, conflict));
-      const bufferOnly = choice.action === 'keep' && actual.length === 0;
+      const bufferOnly =
+        choice.action === 'keep' &&
+        conflicts.every((conflict) => clashOverlap(occurrence, conflict, venueId) === 'buffer');
       return {
         occurrence,
         position,
@@ -128,4 +137,10 @@ function planRecurringConflicts(
   return plan;
 }
 
-module.exports = { canMergeOccurrence, overlapsInTime, replaceBlocker, planRecurringConflicts };
+module.exports = {
+  canMergeOccurrence,
+  clashOverlap,
+  overlapsInTime,
+  replaceBlocker,
+  planRecurringConflicts
+};

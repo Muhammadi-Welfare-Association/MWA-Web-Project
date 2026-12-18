@@ -33,7 +33,7 @@
 
 ## Events & Bookings: PDF event pick list and repeat-series clash choices (Issues #272, #273, branch `feature/272-273-calendar-pdf-list-and-series-clashes`) — 18 December 2026 (Claude Code cloud session)
 
-**Status:** built and tested on the branch, PR open for the owner's review. Not merged, not deployed. The owner asked for it to ship with the Membership deployment.
+**Status:** merged to main via PR #274 (`01335e0`) after the owner approved the screens; the linked-venue follow-up is Issue #275 on branch `feature/275-series-keep-both-venue-rule`. Not deployed: ships with the Membership deployment.
 
 **#272 — Download calendar (PDF), monthly, admin only**
 - The count line ("15 event(s) in December … Only confirmed events are listed.") is replaced by an **Events in this PDF** list: date, start time and title, each with a tick box (all ticked by default), All/None buttons and "N of M selected".
@@ -51,7 +51,7 @@
   4. **Skip this date** — kept at the owner's request.
 - "Apply to all clashing dates" buttons set one choice on every date where it is allowed.
 - Server: `Centralised Calendar/functions/recurringConflictPlan.js` validates each choice again (stale conflict lists, merge eligibility, replace blockers, an event can't be both merged and replaced). The old `review` action from older clients is still accepted and treated as keep-both-pending. `previewRecurringBooking` now returns `overlap` ('time' | 'buffer'), `replaceBlocker` and `venueName` per conflict.
-- Note: a keep-both on a buffer-only clash is confirmed even where the clashing booking is in a related venue area. The single-booking approval flow still blocks that case; flagged to the owner to confirm whether series should follow the same rule.
+- **Linked-venue rule (Issue #275, owner decision 18 Dec 2026):** keep-both is approved only when every clash is buffer-only **in the same venue**, the same rule as approving a single booking. A buffer clash with a booking in a linked venue area (preview `overlap: 'area'`, tag "Buffer clash · linked area") keeps the new date pending and private, like a time clash.
 
 **Checks:** Calendar app tests 106/106, Calendar functions tests 211/211 (emulator suites run in CI), Prettier clean, ESLint 0 errors (no new warnings), Calendar build passes. Screens were checked in a local preview with sample data (desktop and mobile).
 

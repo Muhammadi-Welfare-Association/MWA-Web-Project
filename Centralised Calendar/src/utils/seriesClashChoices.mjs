@@ -4,9 +4,19 @@
 const quote = (title) => `“${String(title || '').trim() || 'the existing event'}”`;
 const names = (conflicts) => conflicts.map((c) => quote(c.title)).join(', ');
 
+// 'time' if any times overlap; 'area' if only buffers clash but one is in a linked venue area;
+// 'buffer' if only buffers clash in the same venue (the only case 'keep both' approves).
 export function clashKind(occurrence) {
-  return occurrence.conflicts.every((c) => c.overlap === 'buffer') ? 'buffer' : 'time';
+  const kinds = occurrence.conflicts.map((c) => c.overlap);
+  if (kinds.includes('time')) return 'time';
+  return kinds.includes('area') ? 'area' : 'buffer';
 }
+
+export const CLASH_LABELS = {
+  time: 'Time clash',
+  area: 'Buffer clash · linked area',
+  buffer: 'Buffer clash'
+};
 
 // Each option: { action, label, detail, disabled, reason }. The order is the order shown.
 export function clashOptions(occurrence) {
@@ -32,7 +42,9 @@ export function clashOptions(occurrence) {
       detail:
         kind === 'buffer'
           ? 'Only the venue’s set-up/clean-up buffer clashes, so both events are approved.'
-          : 'The times overlap, so the new event is added unconfirmed (pending, not public) for an admin to resolve later.',
+          : kind === 'area'
+            ? 'The buffer clashes with a booking in a linked venue area, so the new event is added unconfirmed (pending, not public) for an admin to resolve later.'
+            : 'The times overlap, so the new event is added unconfirmed (pending, not public) for an admin to resolve later.',
       disabled: false,
       reason: ''
     },

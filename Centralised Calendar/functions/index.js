@@ -61,7 +61,7 @@ const { resolveBookingDates } = require('./hijriRecompute');
 const { sourceDateUpdate } = require('./bookingDateEdit');
 const {
   canMergeOccurrence,
-  overlapsInTime,
+  clashOverlap,
   replaceBlocker,
   planRecurringConflicts
 } = require('./recurringConflictPlan');
@@ -1287,7 +1287,7 @@ exports.previewRecurringBooking = onCall(async (request) => {
     const conflicts = (overlapMap.details.get(refs[i].id) || []).map(
       ({ hasMergeHistory, ...conflict }) => ({
         ...conflict,
-        overlap: overlapsInTime(o, conflict) ? 'time' : 'buffer',
+        overlap: clashOverlap(o, conflict, venue.id),
         canMerge: canMergeOccurrence(o, conflict, venue.id, department.name),
         replaceBlocker: replaceBlocker({ ...conflict, hasMergeHistory }, nowIso)
       })

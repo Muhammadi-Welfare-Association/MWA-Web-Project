@@ -2,6 +2,7 @@ const test = require('node:test');
 const assert = require('node:assert/strict');
 const {
   canMergeOccurrence,
+  clashOverlap,
   overlapsInTime,
   replaceBlocker,
   planRecurringConflicts
@@ -236,4 +237,16 @@ test('an event cannot be merged on one date and replaced on another', () => {
       ),
     /both merged and replaced/
   );
+});
+
+test('keep both follows the linked-venue buffer rule (#275)', () => {
+  const buffer = { ...other, startAt: '2027-03-10T10:30:00Z', endAt: '2027-03-10T11:30:00Z' };
+  const linked = { ...buffer, id: 'hall', venueId: 'hall' };
+  assert.equal(clashOverlap(event, buffer, 'main'), 'buffer');
+  assert.equal(clashOverlap(event, linked, 'main'), 'area');
+  assert.equal(clashOverlap(event, other, 'main'), 'time');
+  const [, row] = plan([linked], [{ index: 2, action: 'keep' }]);
+  assert.deepEqual([row.status, row.waivedConflictIds], ['pending', []]);
+  const [, mixed] = plan([buffer, linked], [{ index: 2, action: 'keep' }]);
+  assert.equal(mixed.status, 'pending');
 });
