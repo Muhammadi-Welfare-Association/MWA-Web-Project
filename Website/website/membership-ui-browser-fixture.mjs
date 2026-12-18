@@ -26,6 +26,78 @@ const people = [
   lastActivity: ['2026-12-01', '2024-05-01', '2026-11-20'][index]
 }));
 // Community Database tags and counts (#277), as the server returns them for an officer with every grant.
+const review = {
+  open: 2,
+  canAct: true,
+  recordingEnabled: true,
+  sources: [
+    { kind: 'niaz-eoi', label: 'Niaz application', mode: 'auto' },
+    { kind: 'enquiry', label: 'Enquiry', mode: 'queue' }
+  ],
+  dismissReasons: [
+    { id: 'not-community', label: 'Not a community member' },
+    { id: 'spam', label: 'Spam or nonsense' }
+  ],
+  items: [
+    {
+      id: 'a'.repeat(64),
+      kind: 'enquiry',
+      label: 'Enquiry',
+      reason: 'needs-confirmation',
+      reasonText: 'Confirm whether this person is part of the community.',
+      status: 'open',
+      contact: {
+        name: 'Synthetic Enquirer',
+        email: 'enquirer@example.invalid',
+        mobile: '',
+        suburb: ''
+      },
+      topic: 'Volunteering',
+      sourceDate: '2026-12-02T00:00:00.000Z',
+      candidates: [],
+      personId: null,
+      suggestion: null,
+      revision: 1,
+      people: []
+    },
+    {
+      id: 'b'.repeat(64),
+      kind: 'niaz-sponsor',
+      label: 'Niaz sponsor',
+      reason: 'possible-duplicate',
+      reasonText: 'A new person was created who has the same name as someone else.',
+      status: 'open',
+      contact: {
+        name: 'Synthetic Sponsor',
+        email: 'sponsor.two@example.invalid',
+        mobile: '',
+        suburb: 'Austral'
+      },
+      topic: null,
+      sourceDate: '2026-12-03T00:00:00.000Z',
+      candidates: ['p1'],
+      personId: 'p9',
+      suggestion: null,
+      revision: 1,
+      people: [
+        {
+          personId: 'p1',
+          name: 'Synthetic Sponsor',
+          email: 'sponsor@example.invalid',
+          mobile: '',
+          suburb: 'Austral'
+        },
+        {
+          personId: 'p9',
+          name: 'Synthetic Sponsor',
+          email: 'sponsor.two@example.invalid',
+          mobile: '',
+          suburb: 'Austral'
+        }
+      ]
+    }
+  ]
+};
 const directory = {
   asOf: '2026-12-18T01:00:00.000Z',
   summary: {
@@ -356,7 +428,7 @@ const privacy = {
 const entry = (page) =>
   page === 'admin'
     ? `import React from 'react';import {createRoot} from 'react-dom/client';import Admin from './website/MembershipAdmin.jsx';
-window.calls=[];window.fetch=async(url,o)=>({ok:!String(url).includes('/fee-settings'),json:async()=>(o?.body&&window.calls.push([String(url),JSON.parse(o.body)]),String(url).includes('/return-find')?{membershipId:'m1',membershipNumber:'SYN-011',name:'Synthetic Former',endedOn:'2026-10-01'}:String(url).endsWith('/memberships/search')?{items:${JSON.stringify(registerItems)}.filter(i=>(i.firstName+' '+i.lastName).includes(JSON.parse(o.body).q)),matched:JSON.parse(o.body).q?1:12,total:12,next:null}:String(url).endsWith('/memberships/detail')?${JSON.stringify(registerDetail)}:String(url).endsWith('/invitations')?${JSON.stringify(invitations)}:String(url).includes('/privacy-notice')?${JSON.stringify(privacy)}:String(url).includes('/payments/hold')?${JSON.stringify(holds)}:String(url).includes('/fee-follow-up')?${JSON.stringify(followUp)}:String(url).endsWith('/api/membership/payments')?{manualEnabled:true,items:[{applicationId:'a1',name:'Synthetic Payer',revision:1,feeSnapshot:{totalCents:14000,annualFeeCents:12000,joiningFeeCents:2000,period:{label:'2027-2028'}}}],next:null}:/\\/applications(\\?|$)/.test(String(url))?{emailsOn:true,items:${JSON.stringify(applications)},next:null,secretaryActionsAllowed:true}:String(url).endsWith('/reports/view')?${JSON.stringify(reportView)}:String(url).includes('/people')?{...${JSON.stringify(directory)},items:${JSON.stringify(people)},next:null}:{items:[],next:null})});
+window.calls=[];window.fetch=async(url,o)=>({ok:!String(url).includes('/fee-settings'),json:async()=>(o?.body&&window.calls.push([String(url),JSON.parse(o.body)]),String(url).includes('/return-find')?{membershipId:'m1',membershipNumber:'SYN-011',name:'Synthetic Former',endedOn:'2026-10-01'}:String(url).endsWith('/memberships/search')?{items:${JSON.stringify(registerItems)}.filter(i=>(i.firstName+' '+i.lastName).includes(JSON.parse(o.body).q)),matched:JSON.parse(o.body).q?1:12,total:12,next:null}:String(url).endsWith('/memberships/detail')?${JSON.stringify(registerDetail)}:String(url).endsWith('/invitations')?${JSON.stringify(invitations)}:String(url).includes('/privacy-notice')?${JSON.stringify(privacy)}:String(url).includes('/payments/hold')?${JSON.stringify(holds)}:String(url).includes('/fee-follow-up')?${JSON.stringify(followUp)}:String(url).endsWith('/api/membership/payments')?{manualEnabled:true,items:[{applicationId:'a1',name:'Synthetic Payer',revision:1,feeSnapshot:{totalCents:14000,annualFeeCents:12000,joiningFeeCents:2000,period:{label:'2027-2028'}}}],next:null}:/\\/applications(\\?|$)/.test(String(url))?{emailsOn:true,items:${JSON.stringify(applications)},next:null,secretaryActionsAllowed:true}:String(url).endsWith('/reports/view')?${JSON.stringify(reportView)}:String(url).includes('/people/review')?${JSON.stringify(review)}:String(url).includes('/people')?{...${JSON.stringify(directory)},reviewWaiting:2,items:${JSON.stringify(people)},next:null}:{items:[],next:null})});
 createRoot(document.getElementById('root')).render(<Admin/>);`
     : page === 'apply'
       ? `import React from 'react';import {createRoot} from 'react-dom/client';import Apply from './website/MembershipApplication.jsx';

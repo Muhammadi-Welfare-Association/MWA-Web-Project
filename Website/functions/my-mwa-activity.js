@@ -18,6 +18,7 @@ async function verified(db, tx, who, personId, doc) {
     link.status !== 'reviewed' ||
     typeof kind !== 'string' ||
     !Object.hasOwn(Source.kinds, kind) ||
+    Source.kinds[kind].manual === false ||
     !M.validId(link.sourceId) ||
     !M.validId(link.reviewId) ||
     !M.validId(link.reviewedBy) ||

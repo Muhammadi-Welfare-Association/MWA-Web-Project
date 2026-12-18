@@ -705,6 +705,36 @@ exports.niazNotificationWorker = require('firebase-functions/v2/scheduler').onSc
   },
   () => require('./niaz-notifications').run(db)
 );
+// Automatic community recording (B6): each new submission is matched once, and only while
+// MWA_COMMUNITY_RECORDING_ENABLED is 'true'. Retries are safe: a record is never processed twice.
+const communityRecorder = (document, kind) =>
+  firestore.onDocumentCreated(
+    { document, region: 'australia-southeast1', retry: true, maxInstances: 2 },
+    async (event) => {
+      const Rec = require('./community-recording');
+      if (!Rec.flag()) return;
+      const id =
+        kind === 'registration-response'
+          ? require('./community-recording-model').responseId(
+              event.params.formId,
+              event.params.responseId
+            )
+          : event.params.id;
+      const resolved =
+        kind === 'enquiries'
+          ? require('./community-recording-model').kindOf('enquiries', event.data?.data())
+          : kind;
+      await Rec.record(db, resolved, id);
+    }
+  );
+exports.communityRecordNiazSponsor = communityRecorder('niazSponsors/{id}', 'niaz-sponsor');
+exports.communityRecordNiazEoi = communityRecorder('niazEOIs/{id}', 'niaz-eoi');
+exports.communityRecordEnquiry = communityRecorder('enquiries/{id}', 'enquiries');
+exports.communityRecordBooking = communityRecorder('events/{id}', 'event-contact');
+exports.communityRecordRegistration = communityRecorder(
+  'registrationForms/{formId}/responses/{responseId}',
+  'registration-response'
+);
 exports.registrationInsightsIndex = firestore.onDocumentWritten(
   {
     document: 'registrationForms/{formId}/responses/{responseId}',
