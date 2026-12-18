@@ -48,20 +48,26 @@ test(
           verifiedPaidCents: 0
         });
       await batch.commit();
+      for (const [id, extra] of [
+        ['r1', { number: 'MWA-M-2027-000001' }],
+        ['r2', { number: 'MWA-TEST-2027-000001', test: true, voidedAt: '2027-07-09T00:00:00Z' }],
+        // Not issued yet, so it has no number and no row.
+        ['r3', {}]
+      ])
+        await db.doc('_membershipReceipts/' + id).set({
+          membershipId: 'active',
+          personId: 'p',
+          period: { startDate: '2027-07-01', endDate: '2028-06-30' },
+          amountCents: 14000,
+          paidOn: '2027-07-02',
+          payer: { email: 'payer@example.invalid' },
+          copies: { member: { state: 'sent' } },
+          ...extra
+        });
       const input = { scope: 'complete', confirmed: true, purpose: 'Local synthetic round-trip' };
       await assert.rejects(X.generate(db, actor, input, { enabled: false }), { status: 503 });
       const result = await X.generate(db, actor, input, { enabled: true });
       assert.equal(result.counts.Memberships, 3);
-      const reports = require('./membership-reports');
-      const general = await reports.report(db, actor, 'membership');
-      assert.equal(general.membershipRecordCount, 3);
-      assert.equal(general.uniqueLinkedPeople, 1);
-      assert.equal(general.duplicateMembershipIdentityCount, 1);
-      assert.equal(general.statuses.ceased, 1);
-      assert.equal(general.statuses.approved, 1);
-      const finance = await reports.report(db, actor, 'finance');
-      assert.equal(finance.periodReviewCount, 501);
-      assert.doesNotMatch(JSON.stringify([general, finance]), /guest@example|000active|Guest/);
       assert.equal(result.counts['Membership Periods'], 501);
       assert.ok(result.base64.length > 100);
       assert.ok(result.asOf);
@@ -70,6 +76,22 @@ test(
       await book.xlsx.load(Buffer.from(result.base64, 'base64'));
       assert.equal(book.getWorksheet('Membership Periods').rowCount, 502);
       assert.equal(book.getWorksheet('Memberships').rowCount, 4);
+      const receipts = book.getWorksheet('Issued Receipts'),
+        cells = (n) => receipts.getRow(n).values.slice(1).map(String);
+      assert.equal(result.counts['Issued Receipts'], 2);
+      assert.deepEqual(cells(2), [
+        'MWA-M-2027-000001',
+        'Guest Example',
+        '000active',
+        'active',
+        '2027-2028',
+        '14000',
+        '2027-07-02',
+        'No',
+        'No'
+      ]);
+      assert.deepEqual(cells(3).slice(-2), ['Yes', 'Yes']);
+      assert.doesNotMatch(JSON.stringify(receipts.getSheetValues()), /@example|copies|sent/);
       const audit = await db
         .collection('auditLog')
         .where('action', '==', 'membership.export_generated')

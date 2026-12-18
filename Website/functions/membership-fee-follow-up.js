@@ -161,6 +161,7 @@ async function list(db, actor, { now = Date.now() } = {}) {
     today: Fee.sydneyDate(now),
     items,
     receipts: unsent,
+    standing: await require('./membership-standing-emails').phoneList(db),
     returns: returns.sort((a, b) => a.name.localeCompare(b.name)),
     returnsEnabled: process.env.MWA_MEMBERSHIP_REINSTATEMENT_ENABLED === 'true'
   };
@@ -268,6 +269,13 @@ async function receiptHandled(db, actor, input, { now = Date.now() } = {}) {
     return { handled: true, replayed: false };
   });
 }
+/** A member who could not be emailed about a suspension or ending has been told another way. */
+async function standingHandled(db, actor, input, { now = Date.now() } = {}) {
+  return db.runTransaction(async (tx) => {
+    await secretary(db, actor, tx);
+    return require('./membership-standing-emails').handled(db, tx, actor, input, now);
+  });
+}
 const returns = () => {
   if (!enabled()) M.fail(503, 'Membership fee follow-up is not enabled.');
   return require('./membership-reinstatement');
@@ -285,5 +293,6 @@ module.exports = {
   recordCall,
   receipt,
   receiptHandled,
+  standingHandled,
   problemRef
 };

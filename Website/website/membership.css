@@ -155,3 +155,17 @@
 .membership-merge-record dl{margin:0 0 .75em;display:grid;gap:2px}
 .membership-merge-record dt{font-size:12px;font-weight:600;color:var(--muted)}
 .membership-merge-record dd{margin:0 0 .45em}
+.membership-dashboard{margin-top:24px}
+.membership-dashboard h3{margin:24px 0 12px}
+.membership-dashboard section>p{margin-block:12px}
+.membership-dashboard-actions{list-style:none;margin:0 0 1em;padding:0;display:grid;gap:8px;max-width:44em}
+.membership-dashboard-actions button{display:flex;align-items:center;justify-content:space-between;gap:16px;width:100%;min-height:48px;text-align:start;white-space:normal}
+.membership-dashboard-actions span{min-width:0;overflow-wrap:anywhere}
+.membership-dashboard-actions strong{font-size:1.25em;font-variant-numeric:tabular-nums}
+.membership-dashboard-figures{display:grid;grid-template-columns:repeat(auto-fit,minmax(min(100%,7em),1fr));gap:12px;margin-block:12px}
+.membership-dashboard-figures>div{border:1px solid var(--line);border-radius:12px;padding:12px 14px;background:var(--surface);min-width:0}
+.membership-dashboard-figures dt{font-size:13px;font-weight:600;color:var(--muted)}
+.membership-dashboard-figures dd{margin:.2em 0 0;font-size:1.5em;font-weight:700;font-variant-numeric:tabular-nums;overflow-wrap:anywhere}
+.membership-activity-list{list-style:none;margin:1em 0;padding:0;display:grid;gap:8px}
+.membership-activity-list li{border:1px solid var(--line);border-radius:12px;padding:10px 14px;background:var(--surface);display:grid;gap:2px;min-width:0;overflow-wrap:anywhere}
+.membership-activity-list span{color:var(--muted)}

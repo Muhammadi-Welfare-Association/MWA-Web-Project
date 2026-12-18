@@ -248,4 +248,4 @@ function sourceRefFor(db, kind, sourceId) {
   }
   return db.doc(R.SOURCES[kind].collection + '/' + sourceId);
 }
-module.exports = { list, act };
+module.exports = { list, act, visible };

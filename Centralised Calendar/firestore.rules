@@ -203,6 +203,7 @@ service cloud.firestore {
     match /_membershipPrivacyNotices/{path=**} { allow read, write: if false; }
     match /_membershipPaymentBaselines/{path=**} { allow read, write: if false; }
     match /_membershipApplicantEmails/{path=**} { allow read, write: if false; }
+    match /_membershipStandingEmails/{path=**} { allow read, write: if false; }
     match /_membershipReturnLinks/{path=**} { allow read, write: if false; }
     match /_membershipFeeCalls/{path=**} { allow read, write: if false; }
     match /membershipCampaigns/{path=**} { allow read, write: if false; }

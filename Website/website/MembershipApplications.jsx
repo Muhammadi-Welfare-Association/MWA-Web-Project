@@ -455,13 +455,13 @@ export function EcDecision({ app, busy, onSave }) {
     </form>
   );
 }
-export default function MembershipApplications({ request, session }) {
+export default function MembershipApplications({ request, session, initialShow = '' }) {
   const [items, setItems] = useState([]),
     [next, setNext] = useState(null),
     [error, setError] = useState(''),
     [busy, setBusy] = useState(false),
     [reload, setReload] = useState(0),
-    [show, setShow] = useState(''),
+    [show, setShow] = useState(initialShow),
     [emailsOn, setEmailsOn] = useState(false),
     [secretaryAllowed, setSecretaryAllowed] = useState(false);
   const active = useRef(true),

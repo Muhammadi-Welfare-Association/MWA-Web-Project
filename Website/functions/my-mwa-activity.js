@@ -1,95 +1,78 @@
-// Own activity projection from immutable reviewed identity evidence, never email matching alone.
+// A person's own activity in My MWA (#294). A record is shown only while the name on it matches
+// their profile and its email or mobile is one they have verified in My MWA. This is checked
+// against the original record every time; anything else is left out.
 'use strict';
 const M = require('./community-identity'),
   Own = require('./my-mwa-history'),
-  Evidence = require('./membership-payment-evidence'),
+  R = require('./community-recording-model'),
+  Recording = require('./community-recording'),
   Source = require('./community-source-review');
-const labels = {
-  'niaz-sponsor': 'Niaz sponsorship contact',
-  'niaz-eoi': 'Niaz expression of interest',
-  'sandbox-donation': 'Sandbox donation',
-  'event-contact': 'Event / booking contact'
-};
-async function verified(db, tx, who, personId, doc) {
+const LIMIT = 200,
+  LABELS = {
+    'niaz-sponsor': 'Niaz sponsorship',
+    'niaz-eoi': 'Niaz application',
+    'registration-response': 'Registration form',
+    'event-contact': 'Venue booking request',
+    'sandbox-donation': 'Test donation'
+  },
+  // These records can also be linked by an officer, so their contact is read without the rules
+  // that decide whether one is recorded automatically.
+  DIRECT = ['niaz-sponsor', 'event-contact', 'sandbox-donation'];
+const title = (value) =>
+  typeof value === 'string' && value.trim() && value.length <= 160 && !M.hasControl(value)
+    ? value.trim()
+    : '';
+function date(value) {
+  const at = value?.toDate ? value.toDate() : new Date(value || NaN);
+  return Number.isFinite(at.getTime())
+    ? require('./membership-fees-model').sydneyDate(at.getTime())
+    : null;
+}
+/** The original record and the contact on it, or null when it can no longer be relied on. */
+async function original(db, reader, link) {
+  const { sourceType: kind, sourceId } = link,
+    config = typeof kind === 'string' && Object.hasOwn(Source.kinds, kind) && Source.kinds[kind];
+  if (!config || link.module !== config.module || link.role !== config.role) return null;
+  if (!M.validId(sourceId)) return null;
+  if (kind === 'sandbox-donation') {
+    const source = (await reader.get(db.doc(config.collection + '/' + sourceId))).data();
+    return source ? { source, info: Source.sourceContact(kind, source) } : null;
+  }
+  const { source, info } = await Recording.readSource(db, reader, kind, sourceId);
+  if (!source) return null;
+  return { source, info: DIRECT.includes(kind) ? Source.sourceContact(kind, source) : info };
+}
+async function row(db, reader, doc, own) {
   const link = doc.data(),
     kind = link.sourceType;
-  if (
-    link.personId !== personId ||
-    link.status !== 'reviewed' ||
-    typeof kind !== 'string' ||
-    !Object.hasOwn(Source.kinds, kind) ||
-    Source.kinds[kind].manual === false ||
-    !M.validId(link.sourceId) ||
-    !M.validId(link.reviewId) ||
-    !M.validId(link.reviewedBy) ||
-    !Number.isSafeInteger(link.revision) ||
-    link.revision < 1 ||
-    typeof link.identitySeal !== 'string' ||
-    !/^[a-f0-9]{64}$/.test(link.identitySeal)
-  )
-    return null;
-  const config = Source.kinds[kind];
-  if (link.module !== config.module || link.role !== config.role) return null;
-  const proof = (await tx.get(db.doc('_communityRequests/' + link.reviewId))).data();
-  if (
-    !proof?.after ||
-    proof.kind !== 'community-source-review' ||
-    proof.personId !== personId ||
-    proof.sourceLinkId !== doc.id ||
-    proof.actorUid !== link.reviewedBy ||
-    typeof proof.notes !== 'string' ||
-    !proof.notes.trim() ||
-    typeof proof.sourceReference !== 'string' ||
-    !proof.sourceReference.trim() ||
-    Evidence.hash(proof.after) !== Evidence.hash(link)
-  )
-    return null;
-  const source = (await tx.get(db.doc(config.collection + '/' + link.sourceId))).data();
-  if (!source) return null;
-  const parent =
-    kind === 'niaz-eoi' && M.validId(source.sponsorId)
-      ? (await tx.get(db.doc('niazSponsors/' + source.sponsorId))).data()
-      : null;
-  let info;
+  if (link.personId !== own.personId || link.status !== 'reviewed') return null;
+  let found;
   try {
-    info = Source.sourceContact(kind, source, parent);
-    if (Source.identitySeal(kind, source, parent) !== link.identitySeal) return null;
-  } catch (e) {
-    if ([404, 409].includes(e.status)) return null;
-    throw e;
+    found = await original(db, reader, link);
+  } catch (error) {
+    if ([400, 404, 409].includes(error.status)) return null;
+    throw error;
   }
-  const current = await Source.assess(
-    db,
-    tx,
-    {
-      source,
-      parent,
-      info,
-      owner: { uid: who.uid },
-      available: true,
-      identityHold: false,
-      reviewToken: link.identitySeal
-    },
-    { kind, personId }
-  );
-  if (current.holds.length) return null;
-  const row = {
-    id: doc.id,
-    kind,
-    label: labels[kind],
-    sourceId: link.sourceId,
-    status: 'reviewed-source',
-    href: kind.startsWith('niaz-') ? '/niaz' : kind === 'event-contact' ? '/calendar/' : '/'
-  };
-  if (kind === 'sandbox-donation') {
-    row.status = 'sandbox-record';
-    row.requestedAmountCents =
-      Number.isSafeInteger(source.amount) && source.amount >= 0 && source.amount <= 10000000
-        ? source.amount
-        : null;
-    row.currency = 'AUD';
+  const info = found?.info;
+  if (
+    !info?.name ||
+    M.normalName(info.name) !== own.name ||
+    !((info.email && info.email === own.email) || (info.mobile && info.mobile === own.mobile))
+  )
+    return null;
+  const { source } = found;
+  let label = LABELS[kind],
+    name = '';
+  if (!label) {
+    const topic = title(source.topic);
+    label = !topic || /enquiry$/i.test(topic) ? topic || 'Enquiry' : topic + ' enquiry';
   }
-  return row;
+  if (kind === 'event-contact') name = title(source.title);
+  if (kind === 'registration-response') {
+    const { formId } = R.splitResponse(link.sourceId);
+    name = title((await reader.get(db.doc('registrationForms/' + formId))).data()?.title);
+  }
+  return { id: doc.id, kind, label, title: name, date: date(source.createdAt) };
 }
 async function list(
   db,
@@ -99,27 +82,33 @@ async function list(
 ) {
   if (!enabled) M.fail(503, 'Own activity history is not enabled.');
   if (v.accountUid !== who?.uid) M.fail(409, 'Your session changed. Sign in again.');
-  if (v.after && !M.validId(v.after)) M.fail(400, 'Choose a valid activity page.');
   return db.runTransaction(async (tx) => {
-    const { personId } = await Own.context(db, tx, who);
-    let query = db
-      .collection('_communitySourceLinks')
-      .where('personId', '==', personId)
-      .orderBy('__name__');
-    if (v.after) query = query.startAfter(v.after);
-    const page = await tx.get(query.limit(21)),
+    const { personId } = await Own.context(db, tx, who),
+      account = (await tx.get(db.doc('_communityAccountLinks/' + who.uid))).data(),
+      person = (await tx.get(db.doc('communityPeople/' + personId))).data(),
+      own = {
+        personId,
+        name: R.fullName(person.profile),
+        email: M.email(account.verifiedContacts?.email),
+        mobile: M.mobile(account.verifiedContacts?.mobile)
+      },
+      found = await tx.get(
+        db
+          .collection('_communitySourceLinks')
+          .where('personId', '==', personId)
+          .orderBy('__name__')
+          .limit(LIMIT + 1)
+      ),
+      links = own.name ? found.docs.slice(0, LIMIT) : [],
+      reader = Recording.txReader(tx),
       items = [];
-    for (const doc of page.docs.slice(0, 20)) {
-      const row = await verified(db, tx, who, personId, doc);
+    for (let i = 0; i < links.length; i += 20)
       items.push(
-        row || {
-          id: doc.id,
-          kind: 'review-required',
-          label: 'Linked activity',
-          status: doc.data().status === 'revoked' ? 'revoked' : 'requires-review'
-        }
+        ...(
+          await Promise.all(links.slice(i, i + 20).map((doc) => row(db, reader, doc, own)))
+        ).filter(Boolean)
       );
-    }
+    items.sort((a, b) => (b.date || '').localeCompare(a.date || '') || a.id.localeCompare(b.id));
     tx.create(db.collection('auditLog').doc(), {
       module: 'membership',
       action: 'membership.own_activity_viewed',
@@ -131,7 +120,8 @@ async function list(
     return {
       accountUid: who.uid,
       items,
-      next: page.size > 20 ? page.docs[19].id : null,
+      // Only for an unusually long history, so nobody reads this list as complete.
+      incomplete: found.size > LIMIT,
       checkedAt: new Date(now).toISOString()
     };
   });

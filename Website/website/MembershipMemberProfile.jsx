@@ -26,6 +26,8 @@ const CHANGE = {
     receipt: 'Receipt',
     'receipt-payer': 'Receipt (payer copy)',
     reminder: 'Fee reminder',
+    'standing-suspended': 'Membership suspended',
+    'standing-ended': 'Membership ended',
     invitation: 'Invitation to My MWA'
   },
   OUTCOME = {

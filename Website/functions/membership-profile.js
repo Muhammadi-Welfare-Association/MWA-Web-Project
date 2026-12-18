@@ -60,6 +60,7 @@ async function sections(db, id, member, allowed) {
     decisions,
     application,
     applicantEmails,
+    standingEmails,
     receipts,
     reminders,
     invitations,
@@ -71,6 +72,7 @@ async function sections(db, id, member, allowed) {
     rows(db, '_membershipDecisions', 'membershipId', id),
     applicationId ? db.doc('membershipApplications/' + applicationId).get() : null,
     rows(db, '_membershipApplicantEmails', 'applicationId', applicationId),
+    rows(db, '_membershipStandingEmails', 'membershipId', id),
     rows(db, '_membershipReceipts', 'membershipId', id),
     rows(db, '_membershipNotificationLog', 'membershipId', id),
     rows(db, '_membershipInvitationEmails', 'membershipId', id),
@@ -97,6 +99,11 @@ async function sections(db, id, member, allowed) {
   const emails = [
     ...applicantEmails.map((e) => ({
       kind: 'application-' + (e.kind || 'update'),
+      on: day(e.sentAt || e.createdAt),
+      outcome: ['pending', 'retry', 'sending'].includes(e.state) ? 'waiting' : e.state || ''
+    })),
+    ...standingEmails.map((e) => ({
+      kind: 'standing-' + e.kind,
       on: day(e.sentAt || e.createdAt),
       outcome: ['pending', 'retry', 'sending'].includes(e.state) ? 'waiting' : e.state || ''
     })),

@@ -73,12 +73,13 @@ async function handle(
       return res.json(
         await require('./membership-report-lists').download(db, actor, req.body || {})
       );
-    if (path === '/reports' && req.method === 'GET')
-      return res.json(
-        req.query?.scope === 'drive'
-          ? await require('./membership-campaigns').report(db, actor)
-          : await require('./membership-reports').report(db, actor, req.query?.scope)
-      );
+    if (path === '/dashboard' && req.method === 'GET')
+      return res.json(await require('./membership-dashboard').view(db, actor));
+    if (path === '/reports' && req.method === 'GET') {
+      if (req.query?.scope !== 'drive')
+        throw Object.assign(Error('Choose a supported report.'), { status: 400 });
+      return res.json(await require('./membership-campaigns').report(db, actor));
+    }
     if (path === '/drive/campaigns' && req.method === 'GET')
       return res.json(await require('./membership-campaigns').list(db, actor));
     const campaign = /^\/drive\/campaigns\/(preview|prepare|reminder|confirm|cancel)$/.exec(path);
@@ -392,7 +393,8 @@ async function handle(
       'POST /fee-follow-up/return-start': (F) => F.startReturn(db, actor, req.body || {}),
       'POST /fee-follow-up/receipt': (F) => F.receipt(db, actor, req.body || {}),
       'POST /fee-follow-up/receipt-pdf': (F) => F.receiptPdf(db, actor, req.body || {}),
-      'POST /fee-follow-up/receipt-handled': (F) => F.receiptHandled(db, actor, req.body || {})
+      'POST /fee-follow-up/receipt-handled': (F) => F.receiptHandled(db, actor, req.body || {}),
+      'POST /fee-follow-up/standing-handled': (F) => F.standingHandled(db, actor, req.body || {})
     }[req.method + ' ' + path];
     if (followUp) return res.json(await followUp(require('./membership-fee-follow-up')));
     const invitations = {
