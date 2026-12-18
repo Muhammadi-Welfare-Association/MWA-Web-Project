@@ -310,11 +310,40 @@ async function completeMobile(db, auth, who, { now = Date.now(), on = enabled() 
     message: 'Your mobile was changed. Please sign in again.'
   };
 }
+// Two My MWA accounts of one person (B8): the closed one is named by a masked contact only.
+const ACCOUNT_NOTICES = {
+  'account-closed': {
+    subject: 'One of your My MWA accounts was closed',
+    change: (closed) =>
+      `MWA found two My MWA accounts for you. The account that signed in with ${closed} was closed. Your other account stays open and its sign-in has not changed.`
+  },
+  'account-reopened': {
+    subject: 'Your My MWA account was opened again',
+    change: (closed) =>
+      `The My MWA account that signed in with ${closed} was opened again. You can sign in to it as before.`
+  }
+};
 /** Fixed wording: a warning never names the new contact. */
 async function deliver(db, id, send) {
   const ref = db.doc('_communityContactNotices/' + id),
     n = (await ref.get()).data();
   if (n?.status !== 'queued') return;
+  if (ACCOUNT_NOTICES[n.field]) {
+    const { subject, change } = ACCOUNT_NOTICES[n.field];
+    await send({
+      to: n.to,
+      key: 'account-merge-' + id,
+      subject,
+      body:
+        `${change(n.closedSignIn)} This was done on ` +
+        `${sydney(n.createdAt, { dateStyle: 'long', timeStyle: 'short' })}.\n\n` +
+        'If you asked for this, you do not need to do anything.\n\n' +
+        'If you did not, reply to this email straight away, or email info@muhammadiwelfare.org.au.\n\n' +
+        'Muhammadi Welfare Association'
+    });
+    await ref.update({ status: 'sent', sentAt: new Date().toISOString() });
+    return;
+  }
   const thing = n.field === 'email' ? 'email address' : 'mobile number';
   await send({
     to: n.to,

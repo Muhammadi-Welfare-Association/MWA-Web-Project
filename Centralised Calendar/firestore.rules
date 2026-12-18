@@ -157,6 +157,7 @@ service cloud.firestore {
     match /_communityAliases/{path=**} { allow read, write: if false; }
     match /_communityMergeRequests/{path=**} { allow read, write: if false; }
     match /_communityMergeRecoveries/{path=**} { allow read, write: if false; }
+    match /_communityAccountMerges/{path=**} { allow read, write: if false; }
     match /_communityAccountLinks/{path=**} { allow read, write: if false; }
     match /_communityRequests/{path=**} { allow read, write: if false; }
     match /_communityState/{path=**} { allow read, write: if false; }

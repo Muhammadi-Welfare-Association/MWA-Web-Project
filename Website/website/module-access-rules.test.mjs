@@ -211,6 +211,7 @@ test(
           '_communityAliases/private',
           '_communityMergeRequests/private',
           '_communityMergeRecoveries/private',
+          '_communityAccountMerges/private',
           '_communityAccountLinks/private',
           '_communityRequests/private',
           '_communityState/private',

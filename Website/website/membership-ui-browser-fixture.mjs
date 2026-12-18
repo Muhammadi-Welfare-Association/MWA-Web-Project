@@ -98,6 +98,71 @@ const review = {
     }
   ]
 };
+const mergeRecord = (personId, name, extra) => ({
+  personId,
+  name,
+  email: personId + '@example.invalid',
+  mobile: '',
+  suburb: 'Austral',
+  activity: 2,
+  account: null,
+  membership: null,
+  ...extra
+});
+const mergeAccount = (email, kept) => ({
+  email,
+  mobile: '+61400000000',
+  google: false,
+  lastSignIn: '2026-12-10T02:00:00.000Z',
+  kept
+});
+const mergeRecords = [
+  mergeRecord('p-synthetic-record-one-0001', 'Synthetic Person', {
+    stays: true,
+    account: mergeAccount('old.sign.in@example.invalid', false),
+    membership: { number: 'SYN-0042', standing: 'active', joinedOn: '2020-03-01' }
+  }),
+  mergeRecord('p-synthetic-record-two-0002', 'Synthetic Person', {
+    stays: false,
+    account: mergeAccount('new.sign.in@example.invalid', true)
+  })
+];
+const mergeView = {
+  both: true,
+  survivorId: mergeRecords[0].personId,
+  otherId: mergeRecords[1].personId,
+  keepPersonId: mergeRecords[1].personId,
+  records: mergeRecords,
+  activityMoving: 2
+};
+const mergeItem = (requestId, status, extra) => ({
+  requestId,
+  revision: 1,
+  status,
+  view: mergeView,
+  reason: 'Same person, seen face to face with identification.',
+  method: 'in-person',
+  requestedBy: 'secretary@example.invalid',
+  requestedAt: '2026-12-17T02:00:00.000Z',
+  expiresAt: '2026-12-31T02:00:00.000Z',
+  decidedBy: null,
+  decidedAt: null,
+  decisionReason: null,
+  accountPending: false,
+  canUndo: false,
+  undoUntil: null,
+  undo: null,
+  ...extra
+});
+const accountMerges = [
+  mergeItem('r1', 'waiting'),
+  mergeItem('r2', 'approved', {
+    decidedBy: 'owner@example.invalid',
+    decidedAt: '2026-12-17T05:00:00.000Z',
+    canUndo: true,
+    undoUntil: '2027-01-16T05:00:00.000Z'
+  })
+];
 const directory = {
   asOf: '2026-12-18T01:00:00.000Z',
   summary: {
@@ -508,7 +573,7 @@ const privacy = {
 const entry = (page) =>
   page === 'admin'
     ? `import React from 'react';import {createRoot} from 'react-dom/client';import Admin from './website/MembershipAdmin.jsx';
-window.calls=[];window.fetch=async(url,o)=>({ok:!String(url).includes('/fee-settings'),json:async()=>(o?.body&&window.calls.push([String(url),JSON.parse(o.body)]),String(url).includes('/return-find')?{membershipId:'m1',membershipNumber:'SYN-011',name:'Synthetic Former',endedOn:'2026-10-01'}:String(url).endsWith('/memberships/search')?{items:${JSON.stringify(registerItems)}.filter(i=>(i.firstName+' '+i.lastName).includes(JSON.parse(o.body).q)),matched:JSON.parse(o.body).q?1:12,total:12,next:null}:String(url).endsWith('/memberships/detail')?${JSON.stringify(registerDetail)}:String(url).endsWith('/drive/campaigns/preview')?{matched:14,leftOut:{'no-consent':11},willReceive:3}:String(url).endsWith('/drive/campaigns')?${JSON.stringify(campaigns)}:String(url).includes('/reports?scope=drive')?${JSON.stringify(driveReport)}:String(url).endsWith('/invitations')?${JSON.stringify(invitations)}:String(url).includes('/privacy-notice')?${JSON.stringify(privacy)}:String(url).includes('/payments/hold')?${JSON.stringify(holds)}:String(url).includes('/fee-follow-up')?${JSON.stringify(followUp)}:String(url).endsWith('/api/membership/payments')?{manualEnabled:true,items:[{applicationId:'a1',name:'Synthetic Payer',revision:1,feeSnapshot:{totalCents:14000,annualFeeCents:12000,joiningFeeCents:2000,period:{label:'2027-2028'}}}],next:null}:/\\/applications(\\?|$)/.test(String(url))?{emailsOn:true,items:${JSON.stringify(applications)},next:null,secretaryActionsAllowed:true}:String(url).endsWith('/reports/view')?${JSON.stringify(reportView)}:String(url).includes('/people/review')?${JSON.stringify(review)}:String(url).includes('/people')?{...${JSON.stringify(directory)},reviewWaiting:2,items:${JSON.stringify(people)},next:null}:{items:[],next:null})});
+window.calls=[];window.fetch=async(url,o)=>({ok:!String(url).includes('/fee-settings'),json:async()=>(o?.body&&window.calls.push([String(url),JSON.parse(o.body)]),String(url).includes('/return-find')?{membershipId:'m1',membershipNumber:'SYN-011',name:'Synthetic Former',endedOn:'2026-10-01'}:String(url).endsWith('/memberships/search')?{items:${JSON.stringify(registerItems)}.filter(i=>(i.firstName+' '+i.lastName).includes(JSON.parse(o.body).q)),matched:JSON.parse(o.body).q?1:12,total:12,next:null}:String(url).endsWith('/memberships/detail')?${JSON.stringify(registerDetail)}:String(url).endsWith('/drive/campaigns/preview')?{matched:14,leftOut:{'no-consent':11},willReceive:3}:String(url).endsWith('/drive/campaigns')?${JSON.stringify(campaigns)}:String(url).includes('/reports?scope=drive')?${JSON.stringify(driveReport)}:String(url).endsWith('/invitations')?${JSON.stringify(invitations)}:String(url).includes('/privacy-notice')?${JSON.stringify(privacy)}:String(url).includes('/payments/hold')?${JSON.stringify(holds)}:String(url).includes('/fee-follow-up')?${JSON.stringify(followUp)}:String(url).endsWith('/api/membership/payments')?{manualEnabled:true,items:[{applicationId:'a1',name:'Synthetic Payer',revision:1,feeSnapshot:{totalCents:14000,annualFeeCents:12000,joiningFeeCents:2000,period:{label:'2027-2028'}}}],next:null}:/\\/applications(\\?|$)/.test(String(url))?{emailsOn:true,items:${JSON.stringify(applications)},next:null,secretaryActionsAllowed:true}:String(url).endsWith('/reports/view')?${JSON.stringify(reportView)}:String(url).endsWith('/duplicates/accounts')?{role:window.mergeRole||'secretary',enabled:true,items:${JSON.stringify(accountMerges)}}:String(url).endsWith('/duplicates/accounts/preview')?(JSON.parse(o.body).keepPersonId?{...${JSON.stringify(mergeView)},reviewToken:'t',enabled:true}:{choose:true,enabled:true,records:${JSON.stringify(mergeRecords.map(({ stays, ...r }) => ({ ...r, account: { ...r.account, kept: undefined } })))}}):String(url).endsWith('/undo-preview')?{requestId:'r2',newActivity:[{type:'event-contact',recordedAt:'2026-12-18T01:00:00.000Z'}]}:String(url).includes('/people/review')?${JSON.stringify(review)}:String(url).includes('/people')?{...${JSON.stringify(directory)},reviewWaiting:2,items:${JSON.stringify(people)},next:null}:{items:[],next:null})});
 createRoot(document.getElementById('root')).render(<Admin/>);`
     : page === 'apply'
       ? `import React from 'react';import {createRoot} from 'react-dom/client';import Apply from './website/MembershipApplication.jsx';

@@ -364,6 +364,21 @@ async function handle(
       );
     if (path === '/duplicates/recover' && req.method === 'POST')
       return res.json(await require('./community-merge').recover(db, actor, req.body || {}));
+    const accountMerge = {
+      'GET /duplicates/accounts': (A) => A.list(db, actor),
+      'POST /duplicates/accounts/preview': (A) => A.preview(db, getAuth(), actor, req.body || {}),
+      'POST /duplicates/accounts/request': (A) => A.request(db, getAuth(), actor, req.body || {}),
+      'POST /duplicates/accounts/withdraw': (A) => A.withdraw(db, actor, req.body || {}),
+      'POST /duplicates/accounts/decide': (A) => A.decide(db, getAuth(), actor, req.body || {}),
+      'POST /duplicates/accounts/finish': (A) => A.finish(db, getAuth(), actor, req.body || {}),
+      'POST /duplicates/accounts/undo-preview': (A) =>
+        A.undoPreview(db, getAuth(), actor, req.body || {}),
+      'POST /duplicates/accounts/undo-request': (A) =>
+        A.undoRequest(db, getAuth(), actor, req.body || {}),
+      'POST /duplicates/accounts/undo-decide': (A) =>
+        A.undoDecide(db, getAuth(), actor, req.body || {})
+    }[req.method + ' ' + path];
+    if (accountMerge) return res.json(await accountMerge(require('./community-account-merge')));
     const followUp = {
       'GET /fee-follow-up': (F) => F.list(db, actor),
       'POST /fee-follow-up/call': (F) => F.recordCall(db, actor, req.body || {}),

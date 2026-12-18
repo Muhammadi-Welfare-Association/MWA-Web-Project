@@ -786,6 +786,26 @@ User-approved `/learn` proposal updating the MWA workspace governance rules (doc
   - Rules agreed: PDF made fresh on each download, not stored; members see only receipts for their own membership; payer copies stay email-only; test receipts only for synthetic test members; voided receipts cannot be downloaded; not attached to emails. Same switch as own payment history.
   - Checks: PDF unit tests 3/3 and existing receipt tests passed; emulator tests (new own-receipts test, guest payments with the officer PDF) passed; render tests passed; project tests 21/176/100/428/208 passed; format, syntax, lint (0 errors), build passed; a sample PDF was checked by eye. Full emulator suites left to CI.
   - Known: names in non-Latin scripts are left out of the PDF (standard font), though the emailed copy keeps them.
+### 18 December 2026 — PR #290 CI fix: test accounts cleaned up (Issue #289)
+
+- The first CI run of PR #290 failed one check, "Cloud Functions & Firestore Emulator Tests" (88 passed, 1 failed). `my-mwa-auth.emulator.test.js` expects only its own account in the shared Authentication emulator, and the new `community-account-merge.emulator.test.js` had left seven test accounts behind.
+- Fix, tests only: the new suite deletes the accounts it created when each test ends. No product code changed.
+- Verified locally: both suites run together in CI order, 6/6 pass. The full CI result must be checked on PR #290 before merging. Not deployed.
+- Next: when all PR #290 checks pass, merge it (approved by the project owner on 18 December 2026), then build B8 part 2 (two memberships).
+
+### 2026-12-18 — PR #285 merged; B8 part 1 duplicates with accounts (#289) (Claude Code)
+
+- PR #285 (#284 B7 part 2) merged to main as `9b55aa9` after user approval with 5/5 CI checks, including the full emulator suite. The user accepted the email wording and the build choices. #284 closed; no parent issue lists it as a checkbox. Not deployed.
+- B8 decisions (user, 18 December 2026): the four cases and refusals; the person chooses which of two accounts stays (used within 30 days) and the other is closed, not deleted; two memberships follow fixed rules with the Treasurer confirming any money (part 2); undo for 30 days with the same two people's steps. Plan confirmed in two parts: accounts, then memberships.
+- Issue #289 created (assigned to its creator); branch `feature/b8-account-merge`.
+- New: `functions/community-account-merge.js`, `community-account-merge-context.js`, `community-account-merge-undo.js`, `community-account-merge.emulator.test.js` (in both emulator lists); `website/MembershipAccountMerge.jsx`, `account-merge-render.test.mjs`.
+- Changed: `membership-api.js` (`/duplicates/accounts` routes), `community-contact-change.js` (two new notice wordings), `membership-drive.js` (`applyMergedOptOut`), `community-merge.js` (the simple recovery refuses these merges), `my-mwa-store.js` (message for a closed account), `MembershipAdmin.jsx`, `MembershipDuplicates.jsx` (text), `membership.css`, UI fixture, Firestore rules and their test (`_communityAccountMerges` denied to clients).
+- New environment setting (not set anywhere): `MWA_COMMUNITY_ACCOUNT_MERGE_ENABLED`. No new functions, rewrites or composite indexes. Deploying needs the Firestore rules, `websiteCmsApi` and `communityContactNotice`.
+- Choices made while building, for the reviewer: a record with neither an account nor a membership can also be joined to one that has them; an open identity request must be closed first; an undo is also refused if the kept account's own email or mobile changed; an opt-out carries over and an undo does not lift it.
+- Docs: `MEMBERSHIP.md`, "Duplicates with an account or a membership (B8 part 1, Issue #289)".
+- Verified locally: new emulator tests 5/5 against Firestore and the Authentication emulator (a closed account signs in again with its old password after an undo); with the related emulator and rules tests, 29/29 pass; render tests 3/3; Admin Team 2/2; project tests 21/209/107/607/247 passing, 0 failures; format, syntax, lint (0 errors) and Website build pass; fixture at 375px shows no sideways overflow or console errors. The full emulator suite was left to CI. No real account, member record or email was used.
+- Next: PR for #289 and review; then B8 part 2 (two memberships). Switching on needs deploy coordination and separate approval.
+
 ### 2026-12-18 — PR #283 merged; B7 part 2 campaigns, invitations, unsubscribe and results (#284) (Claude Code)
 
 - PR #283 (#282 B7 part 1) merged to main as `3f36d38` after user approval. Its first CI run failed on one test that still expected the old public membership information; the test was corrected (`581a597`) and all 5 checks then passed. #282 closed; no parent issue lists it as a checkbox. Not deployed.

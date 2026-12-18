@@ -134,8 +134,9 @@ export default function MembershipDuplicates({ request, initialPair = null }) {
       <p>
         The duplicate must be unowned and have no membership, application or identity conflict. A
         retained verified community-only account is supported only when that controlled workflow is
-        enabled. Its profile, UID, verified contacts and password stay unchanged. Member-bound,
-        protected or conflicting accounts require assisted resolution. A merge is never automatic.
+        enabled. Its profile, UID, verified contacts and password stay unchanged. If either record
+        has an account or a membership, use “Duplicates with an account or membership” below. A
+        merge is never automatic.
       </p>
       {error && <p role="alert">{error}</p>}
       {notice && <p role="status">{notice}</p>}

@@ -167,6 +167,11 @@ async function session(db, who) {
     };
   }
   const account = link.data();
+  if (account.status === 'closed')
+    M.fail(
+      403,
+      'This account was closed because you have another My MWA account. Sign in with that one, or contact the Membership Secretary.'
+    );
   if (!Model.accountAuthenticated(who))
     return {
       accountStatus: 'password-required',

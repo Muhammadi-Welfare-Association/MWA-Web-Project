@@ -148,3 +148,9 @@
 .membership-review-contact{font-weight:600}
 .membership-review .membership-actions label{display:grid;gap:4px;min-width:0;max-width:100%}
 .membership-review .membership-actions select,.membership-review .membership-actions input{max-width:100%}
+.membership-merge-pair{display:grid;grid-template-columns:repeat(auto-fit,minmax(min(100%,17em),1fr));gap:12px;margin-block:12px}
+.membership-merge-record{border:1px solid var(--line);border-radius:12px;padding:12px 14px;background:var(--surface);min-width:0;overflow-wrap:anywhere}
+.membership-merge-record h4{margin:0 0 .5em}
+.membership-merge-record dl{margin:0 0 .75em;display:grid;gap:2px}
+.membership-merge-record dt{font-size:12px;font-weight:600;color:var(--muted)}
+.membership-merge-record dd{margin:0 0 .45em}
