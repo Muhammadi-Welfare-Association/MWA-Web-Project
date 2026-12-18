@@ -59,6 +59,11 @@ import MembershipPayments from './MembershipPayments.jsx';
 import MembershipReinstatements from './MembershipReinstatements.jsx';
 import MembershipElection from './MembershipElection.jsx';
 import MembershipEligibilityReview from './MembershipEligibilityReview.jsx';
+import CommunityDirectoryFilters, {
+  DirectorySummary,
+  NO_FILTERS,
+  labelOf
+} from './CommunityDirectoryFilters.jsx';
 async function api(path, body, signal) {
   const user = auth.currentUser;
   if (!user) throw Error('Sign in again.');
@@ -132,7 +137,9 @@ export default function MembershipAdmin() {
     [notice, setNotice] = useState(''),
     [busy, setBusy] = useState(false),
     [reload, setReload] = useState(0),
-    [openPerson, setOpenPerson] = useState(null);
+    [openPerson, setOpenPerson] = useState(null),
+    [filters, setFilters] = useState(NO_FILTERS),
+    [directory, setDirectory] = useState(null);
   const generation = useRef(0),
     request = useRef(null),
     writeId = useRef(null);
@@ -161,11 +168,13 @@ export default function MembershipAdmin() {
     setError('');
     setItems([]);
     setNext(null);
-    api('/people?q=' + encodeURIComponent(search), null, control.signal)
+    setDirectory(null);
+    api('/people/directory', { q: search, ...filters }, control.signal)
       .then((data) => {
         if (epoch === generation.current) {
           setItems(data.items);
           setNext(data.next);
+          setDirectory(data);
         }
       })
       .catch((e) => {
@@ -175,7 +184,8 @@ export default function MembershipAdmin() {
         if (epoch === generation.current) setBusy(false);
       });
     return () => control.abort();
-  }, [tab, search, reload, session.user?.uid, community]);
+  }, [tab, search, filters, reload, session.user?.uid, community]);
+  const showMembership = (directory?.options?.membership?.length || 0) > 0;
   async function action(fn) {
     const epoch = generation.current;
     setBusy(true);
@@ -191,9 +201,7 @@ export default function MembershipAdmin() {
   }
   async function more() {
     await action(async (epoch) => {
-      const data = await api(
-        '/people?q=' + encodeURIComponent(search) + '&after=' + encodeURIComponent(next)
-      );
+      const data = await api('/people/directory', { q: search, ...filters, after: next });
       if (epoch === generation.current) {
         setItems((old) => [...old, ...data.items]);
         setNext(data.next);
@@ -531,7 +539,20 @@ export default function MembershipAdmin() {
                   Clear
                 </button>
               </form>
-              <p>Contacts shown here are not proof of account ownership.</p>
+              <CommunityDirectoryFilters
+                options={directory?.options}
+                value={filters}
+                busy={busy}
+                onApply={(value) => {
+                  setFilters(value);
+                  setOpenPerson(null);
+                }}
+              />
+              <DirectorySummary data={directory} />
+              <p>
+                Contacts shown here are not proof of account ownership. Tags and activity come from
+                linked records you have access to.
+              </p>
               <div className="membership-table membership-people">
                 <table>
                   <caption>Community people</caption>
@@ -540,6 +561,9 @@ export default function MembershipAdmin() {
                       <th>Name</th>
                       <th>Contact</th>
                       <th>Suburb</th>
+                      {showMembership && <th>Membership</th>}
+                      <th>Engagement</th>
+                      <th>Activity</th>
                       <th>Person ID</th>
                       <th>
                         <span className="visually-hidden">Actions</span>
@@ -576,6 +600,32 @@ export default function MembershipAdmin() {
                               )}
                             </td>
                             <td>{p.profile?.suburb || '—'}</td>
+                            {showMembership && (
+                              <td>
+                                {p.membership
+                                  ? labelOf(directory?.options?.membership, p.membership)
+                                  : '—'}
+                              </td>
+                            )}
+                            <td>
+                              {p.engagement?.length
+                                ? p.engagement.map((tag) => (
+                                    <span className="membership-badge" key={tag}>
+                                      {labelOf(directory?.options?.engagement, tag)}
+                                    </span>
+                                  ))
+                                : '—'}
+                            </td>
+                            <td>
+                              {p.lastActivity ? (
+                                <>
+                                  <span>Last {p.lastActivity}</span>
+                                  <small>First {p.firstActivity}</small>
+                                </>
+                              ) : (
+                                'None linked'
+                              )}
+                            </td>
                             <td>
                               <code title={p.personId}>{p.personId.slice(0, 8)}…</code>
                               <small>Revision {p.revision ?? 0}</small>
@@ -597,7 +647,7 @@ export default function MembershipAdmin() {
                           </tr>
                           {expanded && (
                             <tr className="membership-drawer" id={'person-' + p.personId}>
-                              <td colSpan={5}>
+                              <td colSpan={showMembership ? 8 : 7}>
                                 <p className="membership-drawer-id">Person ID: {p.personId}</p>
                                 <div
                                   className="mwa-module-menu"

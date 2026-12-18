@@ -15,8 +15,48 @@ const people = [
 ].map(([firstName, lastName, email, mobile, suburb], index) => ({
   personId: index + '0000000-aaaa-4bbb-8ccc-' + String(index).repeat(12),
   revision: index + 1,
-  profile: { firstName, lastName, email, mobile, suburb }
+  profile: { firstName, lastName, email, mobile, suburb },
+  membership: ['applicant', 'never', 'financial'][index],
+  engagement: [
+    ['form-respondent', 'website-user'],
+    ['niaz-sponsor'],
+    ['niaz-sponsor', 'event-contact', 'website-user']
+  ][index],
+  firstActivity: ['2025-02-10', '2024-05-01', '2019-07-01'][index],
+  lastActivity: ['2026-12-01', '2024-05-01', '2026-11-20'][index]
 }));
+// Community Database tags and counts (#277), as the server returns them for an officer with every grant.
+const directory = {
+  asOf: '2026-12-18T01:00:00.000Z',
+  summary: {
+    total: 3,
+    membership: { financial: 1, member: 0, former: 0, applicant: 1, never: 1 },
+    engagement: {
+      'niaz-sponsor': 2,
+      'niaz-applicant': 0,
+      'event-contact': 1,
+      'form-respondent': 1,
+      'website-user': 2
+    }
+  },
+  options: {
+    suburbs: ['Austral', 'Kemps Creek', 'Liverpool'],
+    engagement: [
+      ['niaz-sponsor', 'Niaz Sponsor'],
+      ['niaz-applicant', 'Niaz Applicant'],
+      ['event-contact', 'Event Contact'],
+      ['form-respondent', 'Form Respondent'],
+      ['website-user', 'Registered Website User']
+    ].map(([id, label]) => ({ id, label })),
+    membership: [
+      ['financial', 'Financial Member'],
+      ['member', 'Member (not financial)'],
+      ['former', 'Lapsed or Former Member'],
+      ['applicant', 'Membership Applicant'],
+      ['never', 'Never Member']
+    ].map(([id, label]) => ({ id, label }))
+  }
+};
 const fee = (id, name, values) => ({
   periodId: id,
   membershipNumber: 'SYN-' + id,
@@ -316,7 +356,7 @@ const privacy = {
 const entry = (page) =>
   page === 'admin'
     ? `import React from 'react';import {createRoot} from 'react-dom/client';import Admin from './website/MembershipAdmin.jsx';
-window.calls=[];window.fetch=async(url,o)=>({ok:!String(url).includes('/fee-settings'),json:async()=>(o?.body&&window.calls.push([String(url),JSON.parse(o.body)]),String(url).includes('/return-find')?{membershipId:'m1',membershipNumber:'SYN-011',name:'Synthetic Former',endedOn:'2026-10-01'}:String(url).endsWith('/memberships/search')?{items:${JSON.stringify(registerItems)}.filter(i=>(i.firstName+' '+i.lastName).includes(JSON.parse(o.body).q)),matched:JSON.parse(o.body).q?1:12,total:12,next:null}:String(url).endsWith('/memberships/detail')?${JSON.stringify(registerDetail)}:String(url).endsWith('/invitations')?${JSON.stringify(invitations)}:String(url).includes('/privacy-notice')?${JSON.stringify(privacy)}:String(url).includes('/payments/hold')?${JSON.stringify(holds)}:String(url).includes('/fee-follow-up')?${JSON.stringify(followUp)}:String(url).endsWith('/api/membership/payments')?{manualEnabled:true,items:[{applicationId:'a1',name:'Synthetic Payer',revision:1,feeSnapshot:{totalCents:14000,annualFeeCents:12000,joiningFeeCents:2000,period:{label:'2027-2028'}}}],next:null}:/\\/applications(\\?|$)/.test(String(url))?{emailsOn:true,items:${JSON.stringify(applications)},next:null,secretaryActionsAllowed:true}:String(url).endsWith('/reports/view')?${JSON.stringify(reportView)}:String(url).includes('/people')?{items:${JSON.stringify(people)},next:null}:{items:[],next:null})});
+window.calls=[];window.fetch=async(url,o)=>({ok:!String(url).includes('/fee-settings'),json:async()=>(o?.body&&window.calls.push([String(url),JSON.parse(o.body)]),String(url).includes('/return-find')?{membershipId:'m1',membershipNumber:'SYN-011',name:'Synthetic Former',endedOn:'2026-10-01'}:String(url).endsWith('/memberships/search')?{items:${JSON.stringify(registerItems)}.filter(i=>(i.firstName+' '+i.lastName).includes(JSON.parse(o.body).q)),matched:JSON.parse(o.body).q?1:12,total:12,next:null}:String(url).endsWith('/memberships/detail')?${JSON.stringify(registerDetail)}:String(url).endsWith('/invitations')?${JSON.stringify(invitations)}:String(url).includes('/privacy-notice')?${JSON.stringify(privacy)}:String(url).includes('/payments/hold')?${JSON.stringify(holds)}:String(url).includes('/fee-follow-up')?${JSON.stringify(followUp)}:String(url).endsWith('/api/membership/payments')?{manualEnabled:true,items:[{applicationId:'a1',name:'Synthetic Payer',revision:1,feeSnapshot:{totalCents:14000,annualFeeCents:12000,joiningFeeCents:2000,period:{label:'2027-2028'}}}],next:null}:/\\/applications(\\?|$)/.test(String(url))?{emailsOn:true,items:${JSON.stringify(applications)},next:null,secretaryActionsAllowed:true}:String(url).endsWith('/reports/view')?${JSON.stringify(reportView)}:String(url).includes('/people')?{...${JSON.stringify(directory)},items:${JSON.stringify(people)},next:null}:{items:[],next:null})});
 createRoot(document.getElementById('root')).render(<Admin/>);`
     : page === 'apply'
       ? `import React from 'react';import {createRoot} from 'react-dom/client';import Apply from './website/MembershipApplication.jsx';
