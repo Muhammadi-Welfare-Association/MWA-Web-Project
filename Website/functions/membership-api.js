@@ -373,6 +373,9 @@ async function handle(
       'POST /invitations/call': (I) => I.recordCall(db, actor, req.body || {})
     }[req.method + ' ' + path];
     if (invitations) return res.json(await invitations(require('./membership-invitations')));
+    // Filters and searches are sent in the body so names never reach request logs.
+    if (path === '/people/directory' && req.method === 'POST')
+      return res.json(await require('./community-directory').list(db, actor, req.body || {}));
     if (path === '/people' && req.method === 'GET')
       return res.json(await Store.list(db, actor, req.query));
     // Searches are sent in the body so names never reach request logs.

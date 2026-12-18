@@ -168,6 +168,50 @@ Opening a member in the register (`membership-register.js` `detail`, sections fr
 
 Register search covers the whole register. Officers with membership-community access can also find someone by exact email or mobile (normalised); results never include contact details. Filters add a joining year; sort is by name (default), membership number, joined newest or oldest first, or standing.
 
+## Community Database tags and filters (decided 18 December 2026, #277, B5)
+
+The Community tab now loads through `POST /people/directory` (`functions/community-directory.js`, pure logic in `community-directory-model.js`; screen `website/CommunityDirectoryFilters.jsx` in `MembershipAdmin.jsx`). Search words and filters travel in the request body. Everything is worked out from linked records on each load. Officers never type tags in.
+
+- **Engagement tags.** These come from reviewed source links:
+  - Niaz Sponsor
+  - Niaz Applicant (Niaz EOI)
+  - Event Contact
+  - Form Respondent
+
+  Registered Website User comes from an account whose sign-in link is active. Test (sandbox) donations never count.
+- **Membership tag.** Each person gets exactly one:
+  - Financial Member: the same paid-current-year rule as My MWA and renewals.
+  - Member (not financial): active, approved or suspended. Honorary members are counted here.
+  - Membership Applicant: an application that is not approved, rejected or withdrawn.
+  - Lapsed or Former Member.
+  - Never Member.
+
+  Synthetic test memberships are ignored. Merged people are left out.
+- **First and last activity.** These use each linked record's own date:
+  - Niaz sponsor or EOI created date
+  - event start
+  - each linked registration response's created date
+  - membership joining date
+  - application submitted date
+- **Filters.** They combine with search:
+  - suburb (from the suburbs on profiles)
+  - engagement tags (every ticked tag)
+  - membership tag
+  - last activity: 12 months, 2 years, none in 2 years or more, or no linked activity
+- **Access.**
+  - Niaz tags need `niaz`; Event Contact needs `events-bookings`; Form Respondent needs `form-insights-people`.
+  - Registered Website User needs only `membership-community`.
+  - Membership tags need `membership-admin`.
+  - A tag an officer cannot see is left out of their rows, activity dates, filter choices and counts. Asking for it is refused. Access is checked again after reading.
+- **Counts.** The summary shows people matching, with the time. Membership counts add up to that total. Engagement counts can overlap.
+- **Logging and limits.** Each view is logged as `membership.community_directory_viewed` with the filters used, but never the search words. Reads are bounded at 5,000 records of each kind, with a clear message above that.
+- **What comes next.** Automatic recording of new activity, and more sources, is B6, built next. The agreed rule (18 December 2026):
+  - An exact name and email-or-mobile match to exactly one person is recorded against them, whether or not they are a member.
+  - No match creates a new community person.
+  - A partial or unclear match goes to the Secretary's review queue.
+  - Anonymous activity stays anonymous.
+  - Test records never count.
+
 ## Public Membership page (decided 18 December 2026, #270, B9)
 
 `/membership` (`website/membership-page.js`, `membership-page.css`) is a public page with no sign-in. The "Become a member" buttons on the home page and footer open it. It shows:

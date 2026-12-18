@@ -683,6 +683,39 @@ User-approved `/learn` proposal updating the MWA workspace governance rules (doc
   - Rules agreed: PDF made fresh on each download, not stored; members see only receipts for their own membership; payer copies stay email-only; test receipts only for synthetic test members; voided receipts cannot be downloaded; not attached to emails. Same switch as own payment history.
   - Checks: PDF unit tests 3/3 and existing receipt tests passed; emulator tests (new own-receipts test, guest payments with the officer PDF) passed; render tests passed; project tests 21/176/100/428/208 passed; format, syntax, lint (0 errors), build passed; a sample PDF was checked by eye. Full emulator suites left to CI.
   - Known: names in non-Latin scripts are left out of the PDF (standard font), though the emailed copy keeps them.
+### 2026-12-18 — PR #271 merged; B5 Community Database tags and filters (#277) (Claude Code)
+
+- PR #271 (#270 public Membership page) merged to main as `83fe404` after all five checks passed and user approval; issue #270 closed. No parent issue lists #270 as a checkbox. Not deployed.
+- B5 decisions agreed with the user:
+  - Engagement tags: Niaz Sponsor, Niaz Applicant, Event Contact, Form Respondent, Registered Website User. Test donations never count. Donor, Volunteer, Reciter, EC, Former EC and Venue Booker wait for B6 sources.
+  - Five membership tags, exactly one per person, worked out fresh on each load.
+  - Filters: suburb, engagement tags, membership tag, last activity (12 months, 2 years, none in 2+ years, none linked). First and last activity come from each linked record's own date.
+  - Access: each engagement tag needs its module's access; membership tags need `membership-admin`; hidden tags are left out of rows, dates, filters and counts.
+  - Summary counts; views logged without search words; bounded at 5,000.
+- User added (18 December 2026): every community interaction must be recorded against a person. Agreed to build **B6 straight after B5**, before B7, with this rule:
+  - An exact name and contact match to one person is recorded automatically.
+  - No match creates a new person.
+  - A partial match goes to the Secretary's review.
+  - Anonymous activity stays anonymous.
+  - Test records never count.
+  - The details are to be confirmed when B6 is grilled.
+- Issue #277 created (assigned to its creator); branch `feature/b5-community-tags`.
+- New code:
+  - `functions/community-directory-model.js` (pure tags, projection by access, filters, counts, paging).
+  - `functions/community-directory.js` (bounded reads, financial standing via `my-mwa-model.membershipProjection`, access re-check, audit `membership.community_directory_viewed` with filters only).
+  - Route `POST /people/directory`.
+  - `website/CommunityDirectoryFilters.jsx`; `MembershipAdmin.jsx` Community tab now uses the directory route with new Membership, Engagement and Activity columns.
+  - `membership.css` filter styles, plus one-line cells in the people table.
+  - The fixture has directory sample data.
+- No new collections, rules, indexes, hosting rewrites or environment settings. The existing `GET /people` remains in place.
+- Docs: `MEMBERSHIP.md` section "Community Database tags and filters (#277, B5)".
+- Verified locally:
+  - Model tests 6/6; new emulator test passes (financial, applicant, sponsor, form respondent and website user; test donation and test membership ignored; revoked links and disabled accounts ignored; merged excluded; limited officer sees no Niaz, form or membership data and cannot filter by them; logs carry no search words; no Community access is refused) along with the public and profile emulator tests.
+  - New render test 3/3; existing membership render tests 9/9; Admin Team owner/read-only checks 2/2.
+  - Project tests 21/191/100/451/208 passing, 0 failures; format, syntax, lint (0 errors, 152 warnings) and build pass.
+  - Fixture at 375px: filters and counts display; Apply filters sends the chosen suburb; the page stays 375 wide with the table scrolling inside its box; no console errors.
+- Next: PR, CI, review/approval; then B6 (grill first), B7, B8.
+
 ### 2026-12-18 — PR #266 merged; B9 public Membership page (#270) (Claude Code)
 
 - PR #266 (#265 membership reports) merged to main as `eca915c` after all five checks passed and user approval; issue #265 closed and assigned to its creator under the new rule from #267/#268. No parent issue lists #265 as a checkbox. Not deployed.
