@@ -1,4 +1,5 @@
 import React, { useCallback, useEffect, useRef, useState } from 'react';
+import { FeeLine } from './MembershipMergeFees.jsx';
 
 const STATUS = {
   waiting: 'Waiting for Super Admin',
@@ -80,6 +81,12 @@ export function RecordCard({ record, children }) {
           {m
             ? `${m.number || 'No number'} · ${standing(m.standing)}${m.joinedOn ? ' · joined ' + day(m.joinedOn) : ''}`
             : 'None'}
+          {m && 'kept' in m && (
+            <>
+              <br />
+              <strong>{m.kept ? 'Kept' : 'Will be marked as a duplicate'}</strong>
+            </>
+          )}
         </dd>
         <dt>Linked activities</dt>
         <dd>{record.activity}</dd>
@@ -91,7 +98,38 @@ export function RecordCard({ record, children }) {
   );
 }
 
-export function Changes({ view }) {
+const RULE = {
+  earlier: 'it has the earlier joining date',
+  current: 'the earlier membership has ended and this one is current',
+  'both-ended':
+    'it has the earlier joining date. Both have ended, so it stays ended and the person returns through the normal steps'
+};
+/** What happens to two memberships and the fees on the one that closes. */
+function Memberships({ m, choices = {} }) {
+  return (
+    <>
+      <li>
+        {m.keptNumber} is kept because {RULE[m.rule]}. Its number and joining date do not change.
+      </li>
+      <li>
+        {m.duplicateNumber} is marked as a duplicate of {m.keptNumber}. It gets no more bills or
+        reminders and is left out of member counts and voting lists. Its number is never used again.
+      </li>
+      {m.closedBills.length > 0 && (
+        <li>
+          Unpaid bills on {m.duplicateNumber} are closed: {m.closedBills.join(', ')}.
+        </li>
+      )}
+      {m.lines.map((line) => (
+        <li key={line.periodId}>
+          <FeeLine line={line} memberships={m} choice={choices[line.periodId]} />
+        </li>
+      ))}
+    </>
+  );
+}
+
+export function Changes({ view, fees }) {
   const other = view.records.find((r) => r.personId === view.otherId),
     stays = view.records.find((r) => r.personId === view.survivorId),
     kept = view.records.find((r) => r.account?.kept),
@@ -102,7 +140,11 @@ export function Changes({ view }) {
         {other.name}’s second record ({other.personId}) will lead to the record that stays (
         {stays.personId}).
       </li>
-      {stays.membership && <li>The membership number, join date and standing do not change.</li>}
+      {view.memberships ? (
+        <Memberships m={view.memberships} choices={fees?.choices} />
+      ) : (
+        stays.membership && <li>The membership number, join date and standing do not change.</li>
+      )}
       {kept && (
         <li>
           The person keeps signing in with {kept.account.email || kept.account.mobile}. Nothing
@@ -134,6 +176,7 @@ export function MergeRequest({ item, role, enabled, busy, onAct, onUndoCheck }) 
     [undoing, setUndoing] = useState(null);
   const undo = item.undo,
     undoWaiting = undo?.status === 'waiting',
+    treasurer = item.status === 'waiting' && item.fees?.status === 'waiting',
     deciding = role === 'super-admin' && (item.status === 'waiting' || undoWaiting),
     path = undoWaiting ? 'undo-decide' : 'decide',
     short = reason.trim().length < 12;
@@ -142,7 +185,11 @@ export function MergeRequest({ item, role, enabled, busy, onAct, onUndoCheck }) 
       <p>
         <strong>{[...new Set(item.view.records.map((r) => r.name))].join(' and ')}</strong>
         <span className="membership-badge">
-          {undo && UNDO[undo.status] ? UNDO[undo.status] : STATUS[item.status]}
+          {undo && UNDO[undo.status]
+            ? UNDO[undo.status]
+            : treasurer
+              ? 'Waiting for the Treasurer'
+              : STATUS[item.status]}
         </span>
       </p>
       <p>
@@ -160,6 +207,11 @@ export function MergeRequest({ item, role, enabled, busy, onAct, onUndoCheck }) 
         {item.method === 'in-person' ? 'face to face' : 'using a recorded contact'}. Reason:{' '}
         {item.reason}
       </p>
+      {item.fees?.status === 'confirmed' && (
+        <p>
+          Fees confirmed by {item.fees.by}.{item.fees.note && <> Note: {item.fees.note}</>}
+        </p>
+      )}
       {item.decisionReason && <p>Decision note: {item.decisionReason}</p>}
       {undo && (
         <p>
@@ -174,7 +226,7 @@ export function MergeRequest({ item, role, enabled, busy, onAct, onUndoCheck }) 
             <RecordCard key={r.personId} record={r} />
           ))}
         </div>
-        <Changes view={item.view} />
+        <Changes view={item.view} fees={item.fees} />
       </details>
       {item.accountPending && role !== 'viewer' && (
         <div className="membership-actions">
@@ -188,6 +240,7 @@ export function MergeRequest({ item, role, enabled, busy, onAct, onUndoCheck }) 
       )}
       {deciding && (
         <>
+          {treasurer && <p>The Treasurer must confirm the fees before you can approve this.</p>}
           <label>
             <input
               type="checkbox"
@@ -202,7 +255,7 @@ export function MergeRequest({ item, role, enabled, busy, onAct, onUndoCheck }) 
           <div className="membership-actions">
             <button
               type="button"
-              disabled={busy || !enabled || !confirmed}
+              disabled={busy || !enabled || !confirmed || treasurer}
               onClick={() => onAct(item, path, { decision: 'approve', confirmed: true })}
             >
               {undoWaiting ? 'Approve undo' : 'Approve merge'}
@@ -251,7 +304,11 @@ export function MergeRequest({ item, role, enabled, busy, onAct, onUndoCheck }) 
         <section aria-label="Ask to undo">
           <p>
             Both records
-            {item.view.both ? ', and the closed account,' : ''} will go back to how they were.
+            {item.view.both ? ', and the closed account,' : ''}
+            {item.view.memberships
+              ? ', and both memberships with their bills and payments,'
+              : ''}{' '}
+            will go back to how they were.
           </p>
           {undoing.newActivity.length > 0 && (
             <>
@@ -375,7 +432,11 @@ export default function MembershipAccountMerge({ request, initialPair = null }) 
     );
     if (!v) return;
     reset();
-    setNotice('Sent to the Super Admin for approval. Nothing has changed yet.');
+    setNotice(
+      v.treasurer
+        ? 'Sent to the Treasurer to check the fees, then to the Super Admin. Nothing has changed yet.'
+        : 'Sent to the Super Admin for approval. Nothing has changed yet.'
+    );
     load();
   }
   async function act(item, action, value) {
@@ -411,8 +472,9 @@ export default function MembershipAccountMerge({ request, initialPair = null }) 
       <h2>Duplicates with an account or membership</h2>
       <p>
         Use this when one person has two records and at least one has a My MWA account or a
-        membership. The Membership Secretary prepares it and a Super Admin approves it. Nothing
-        changes before then.
+        membership. The Membership Secretary prepares it and a Super Admin approves it. If both have
+        a membership with fees to settle, the Treasurer checks them first. Nothing changes before
+        approval.
       </p>
       {error && <p role="alert">{error}</p>}
       {notice && <p role="status">{notice}</p>}

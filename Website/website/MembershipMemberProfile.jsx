@@ -10,6 +10,7 @@ const CHANGE = {
     'fee-cleared': 'Fee cleared',
     imported: 'Added from old records',
     'honorary-awarded': 'Made an Honorary Member',
+    'merged-payment': 'Yearly fee counted from a merged duplicate membership',
     approved: 'Membership approved',
     suspended: 'Suspended',
     ceased: 'Membership ended',
@@ -81,7 +82,7 @@ function Joining({ j }) {
     </>
   );
 }
-function Receipts({ item, request, save }) {
+export function Receipts({ item, request, save = savePdf }) {
   const [busy, setBusy] = useState(''),
     [error, setError] = useState('');
   async function download(receiptId) {

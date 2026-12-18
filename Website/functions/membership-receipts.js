@@ -386,7 +386,12 @@ async function view(db, id, copy, { personId, read = (doc) => doc.get() } = {}) 
       ...r.allocationIds.map((a) => '_membershipPaymentAllocations/' + a)
     ].map(async (path) => (await read(db.doc(path))).data())
   );
-  if (!person || person.mergedInto || member?.personId !== r.personId)
+  // A receipt of a merged duplicate membership (#292) stays valid for officers to give out.
+  if (
+    !person ||
+    (person.mergedInto && member?.status !== 'duplicate') ||
+    member?.personId !== r.personId
+  )
     M.fail(409, 'Review this member’s identity before giving out the receipt.');
   return {
     receipt: r,

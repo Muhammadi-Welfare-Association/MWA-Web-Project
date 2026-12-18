@@ -5,6 +5,7 @@ const M = require('./community-identity'),
   Store = require('./community-store'),
   Dates = require('./membership-eligibility-model'),
   R = require('./membership-renewal-payments'),
+  Two = require('./community-membership-merge'),
   { OWNER_EMAIL } = require('./adminAccess');
 const STANDING = ['active', 'approved', 'suspended', 'ceased'],
   CATEGORY = ['ordinary', 'honorary'],
@@ -58,7 +59,8 @@ function matches(item, v) {
       item.firstName,
       item.lastName,
       item.known,
-      ...(item.legacyIds || [])
+      ...(item.legacyIds || []),
+      ...(item.mergedNumbers || [])
     ].join(' ')
   );
   return (
@@ -121,7 +123,19 @@ async function search(db, actor, input) {
       .get();
   if (members.size > MAX)
     M.fail(422, 'There are too many members to search at once. No partial list was shown.');
-  const ids = [...new Set(members.docs.map((d) => d.data().personId).filter(M.validId))],
+  // A duplicate is never listed. Its number and old IDs find the membership that was kept.
+  const byId = new Map(members.docs.map((d) => [d.id, d.data()])),
+    listed = members.docs.filter((d) => d.data().status !== Two.DUPLICATE),
+    merged = new Map();
+  for (const [id, m] of byId)
+    if (m.status === Two.DUPLICATE) {
+      const kept = Two.leadsTo(byId, id);
+      merged.set(kept, [
+        ...(merged.get(kept) || []),
+        ...[m.membershipNumber, ...legacy(m)].filter(Boolean)
+      ]);
+    }
+  const ids = [...new Set(listed.map((d) => d.data().personId).filter(M.validId))],
     [people, owners] = await Promise.all([
       docs(
         db,
@@ -134,7 +148,7 @@ async function search(db, actor, input) {
     ]),
     profiles = new Map(people.map((d) => [d.id, d.data()?.profile || {}])),
     accounts = new Set(owners.filter((d) => d.exists).map((d) => d.id)),
-    all = members.docs.map((d) => {
+    all = listed.map((d) => {
       const m = d.data(),
         p = profiles.get(m.personId) || {};
       return {
@@ -144,6 +158,7 @@ async function search(db, actor, input) {
         lastName: p.lastName || '',
         known: p.preferredName || '',
         legacyIds: legacy(m),
+        mergedNumbers: merged.get(d.id) || [],
         joinedOn: Dates.day(m.joinedAt) || null,
         category: category(m),
         status: standing(m),
@@ -195,11 +210,53 @@ async function fee(db, doc, now) {
     dueCents
   };
 }
+/** Memberships merged into this one, with their own years and receipts. Money needs Finance. */
+async function duplicates(db, id, finance) {
+  return Promise.all(
+    (await Two.duplicatesOf(db, id)).map(async (m) => {
+      const [periods, receipts] = finance
+        ? await Promise.all(
+            ['membershipPeriods', '_membershipReceipts'].map((name) =>
+              db.collection(name).where('membershipId', '==', m.id).limit(200).get()
+            )
+          )
+        : [];
+      return {
+        membershipNumber: m.membershipNumber || '',
+        joinedOn: Dates.day(m.joinedAt) || null,
+        standing: standing({ status: m.standingBeforeMerge }),
+        mergedOn: Dates.day(m.duplicateMarkedAt) || null,
+        years: finance
+          ? periods.docs
+              .map((d) => d.data())
+              .filter((p) => p.verifiedPaidCents > 0)
+              .sort((a, b) => (b.endDate || '').localeCompare(a.endDate || ''))
+              .map((p) => ({
+                period: p.feeSnapshot?.period?.label || p.startDate || '',
+                paidCents: p.verifiedPaidCents + (p.verifiedLateFeePaidCents || 0),
+                countedCents: p.movedPayment?.cents || 0
+              }))
+          : null,
+        receipts: finance
+          ? receipts.docs
+              .filter((d) => d.data().number && !d.data().voidedAt)
+              .map((d) => ({
+                receiptId: d.id,
+                number: d.data().number,
+                paidOn: d.data().paidOn || null,
+                amountCents: d.data().amountCents
+              }))
+          : null
+      };
+    })
+  );
+}
 async function detail(db, actor, input, { now = Date.now() } = {}) {
   const before = await Store.requireAccess(db, actor, ['membership-admin']),
-    id = input?.membershipId;
-  if (!M.validId(id)) M.fail(400, 'Choose a member.');
-  const member = (await db.doc('memberships/' + id).get()).data();
+    asked = input?.membershipId;
+  if (!M.validId(asked)) M.fail(400, 'Choose a member.');
+  const id = await Two.resolve(db, asked),
+    member = (await db.doc('memberships/' + id).get()).data();
   if (!member) M.fail(404, 'This membership was not found. Reload the register.');
   const hasPerson = M.validId(member.personId),
     can = (current) => ({
@@ -222,6 +279,7 @@ async function detail(db, actor, input, { now = Date.now() } = {}) {
     ended = decision?.data(),
     // Access is read again last, so anything withdrawn meanwhile is not returned.
     extra = await require('./membership-profile').sections(db, id, member, first),
+    others = await duplicates(db, id, first.finance),
     allowed = can(await Store.requireAccess(db, actor, ['membership-admin']));
   await audit(db, actor, 'membership.register_member_viewed', { membershipId: id });
   return {
@@ -244,6 +302,7 @@ async function detail(db, actor, input, { now = Date.now() } = {}) {
         : null,
     ...extra,
     receipts: allowed.finance ? extra.receipts : null,
+    duplicates: others.map((d) => (allowed.finance ? d : { ...d, years: null, receipts: null })),
     canWriteNotes: M.email(actor.token?.email) !== OWNER_EMAIL
   };
 }

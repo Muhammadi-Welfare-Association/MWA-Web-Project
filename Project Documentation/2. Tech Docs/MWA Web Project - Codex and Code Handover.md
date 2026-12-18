@@ -786,6 +786,16 @@ User-approved `/learn` proposal updating the MWA workspace governance rules (doc
   - Rules agreed: PDF made fresh on each download, not stored; members see only receipts for their own membership; payer copies stay email-only; test receipts only for synthetic test members; voided receipts cannot be downloaded; not attached to emails. Same switch as own payment history.
   - Checks: PDF unit tests 3/3 and existing receipt tests passed; emulator tests (new own-receipts test, guest payments with the officer PDF) passed; render tests passed; project tests 21/176/100/428/208 passed; format, syntax, lint (0 errors), build passed; a sample PDF was checked by eye. Full emulator suites left to CI.
   - Known: names in non-Latin scripts are left out of the PDF (standard font), though the emailed copy keeps them.
+### 18 December 2026 — B8 part 2: two memberships for one person, with the Treasurer's step (Issue #292)
+
+- PR #290 (B8 part 1) was merged to `main` as `7c6a522` after all five checks passed, with the project owner's approval. Issue #289 is closed. Not deployed.
+- Branch `feature/b8-membership-merge`. Built: the rules for which membership is kept, marking the other as a duplicate, the Treasurer's fee step, counting a year once with the original receipt, and undo. Details are in `Website/MEMBERSHIP.md`.
+- New files: `community-membership-merge.js`, `community-membership-merge-fees.js`, `community-membership-merge.emulator.test.js`, `MembershipMergeFees.jsx`, `merge-fees-render.test.mjs`. Changed: the three part 1 merge modules, the register, profile, receipts, reports, export, voting history, daily renewals, renewal automation, claim review, `membership-api.js` and the related screens.
+- Also fixed: on phones, text in an opened member panel in the Register was cut off because it inherited the table's one-line rule (`membership.css`).
+- Verified locally: 15 related emulator suites together, 24/24 (5 new tests); root unit tests with no failures; Admin Team checks, format, lint (0 errors) and build. New screens checked at phone width with made-up data. The full emulator suite is left to CI.
+- Off by default (`MWA_COMMUNITY_ACCOUNT_MERGE_ENABLED`). No new collections, rules or indexes. Not deployed; switching on needs the part 1 deployment list plus the functions that share the changed modules (`membershipExportApi`, `membershipStandingPreparation`, `membershipRenewalRollover`, `membershipRenewalBillPreparation`, `membershipNotificationPreparation`), with separate approval.
+- Next: CI on the pull request, then the project owner's approval to merge. After that, a line-by-line check of the whole Membership module against the brief.
+
 ### 18 December 2026 — PR #290 CI fix: test accounts cleaned up (Issue #289)
 
 - The first CI run of PR #290 failed one check, "Cloud Functions & Firestore Emulator Tests" (88 passed, 1 failed). `my-mwa-auth.emulator.test.js` expects only its own account in the shared Authentication emulator, and the new `community-account-merge.emulator.test.js` had left seven test accounts behind.

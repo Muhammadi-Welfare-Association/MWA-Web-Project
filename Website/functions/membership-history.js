@@ -128,10 +128,11 @@ async function list(db, actor, after = '') {
   const rows = await q.limit(51).get(),
     items = [];
   for (const doc of rows.docs.slice(0, 50)) {
-    const m = doc.data(),
-      p = M.validId(m.personId)
-        ? (await db.doc('communityPeople/' + m.personId).get()).data()
-        : null;
+    const m = doc.data();
+    if (m.status === 'duplicate') continue;
+    const p = M.validId(m.personId)
+      ? (await db.doc('communityPeople/' + m.personId).get()).data()
+      : null;
     items.push({
       membershipId: doc.id,
       membershipNumber: typeof m.membershipNumber === 'string' ? m.membershipNumber : '',

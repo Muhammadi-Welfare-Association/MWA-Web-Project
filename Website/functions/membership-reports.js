@@ -16,6 +16,8 @@ function money(rows, allocations, references, today) {
       periodReviewCount: 0
     };
   for (const p of rows) {
+    // An unpaid bill on a merged duplicate membership was closed and is not owed.
+    if (p.paymentStatus === 'closed-duplicate') continue;
     const ints =
       ['expectedCents', 'verifiedPaidCents'].every(
         (k) => Number.isSafeInteger(p[k]) && p[k] >= 0
@@ -109,7 +111,8 @@ async function report(db, actor, scope = 'membership', { now = Date.now() } = {}
     }
     let result;
     if (scope === 'membership') {
-      const members = await read('memberships'),
+      const recorded = await read('memberships'),
+        members = recorded.filter((m) => m.status !== 'duplicate'),
         people = await read('communityPeople'),
         apps = await read('membershipApplications'),
         byPerson = new Map(),

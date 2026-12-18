@@ -92,8 +92,15 @@ async function read(db, reader, reviewId, personId) {
         await reader.get(
           db.collection('memberships').where('membershipNumber', '==', r.claimedNumber).limit(5)
         )
-      ).docs)
-        if (m.data().personId) ids.add(m.data().personId);
+      ).docs) {
+        const found = m.data().personId,
+          // The number of a merged duplicate leads to the person who was kept.
+          alias =
+            M.validId(found) && m.data().status === 'duplicate'
+              ? (await reader.get(db.doc('_communityAliases/' + found))).data()
+              : null;
+        if (found) ids.add(alias?.canonicalPersonId || found);
+      }
     if (personId) ids.add(valid(personId));
   }
   if (ids.size > 20)

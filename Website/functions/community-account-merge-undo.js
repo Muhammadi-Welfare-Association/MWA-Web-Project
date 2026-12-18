@@ -2,7 +2,8 @@
 // Every write of an approved account merge, as before and after, and the checks that decide
 // whether it can be put back exactly (B8, #289).
 const M = require('./community-identity'),
-  C = require('./community-account-merge-context');
+  C = require('./community-account-merge-context'),
+  Two = require('./community-membership-merge');
 const { hash, iso } = C;
 const FIELDS = ['email', 'mobile'];
 
@@ -67,6 +68,7 @@ function writes(c, { mergeId, at }) {
   for (const d of O.aliases.docs) put(d, { ...d.data(), canonicalPersonId: S.id }, 'alias');
   for (const d of O.tombstones.docs) put(d, { ...d.data(), mergedInto: S.id }, 'tombstone');
   for (const d of O.sources.docs) put(d, { ...d.data(), personId: S.id }, 'activity');
+  if (c.two) list.push(...Two.writes(c.two, { mergeId, at }));
   return list;
 }
 function apply(db, tx, list) {
@@ -127,6 +129,8 @@ async function check(db, auth, tx, r, now) {
   if (r.undoUntil <= now) M.fail(409, 'A merge can be undone for 30 days only.');
   if (!['none', 'done'].includes(r.accountStep))
     M.fail(409, 'Finish closing the account before undoing this merge.');
+  if (r.fees?.returned)
+    M.fail(409, 'The Treasurer has recorded that the extra payment was returned.');
   const h = (await tx.get(db.doc('_communityMergeHistory/' + r.mergeId))).data();
   if (h?.kind !== 'account') M.fail(409, 'The history of this merge needs technical help.');
   const [rows, S] = await Promise.all([
@@ -151,11 +155,18 @@ async function check(db, auth, tx, r, now) {
     again();
   if (C.standing(S) !== h.standing)
     M.fail(409, 'There has been a payment, bill, application or change of standing since.');
+  if (h.memberships) {
+    const O = await C.side(db, tx, h.sourceId);
+    for (const s of [S, O]) await C.refuseOpen(db, tx, s, C.fullName(s));
+  }
   for (const [i, x] of h.writes.entries()) {
     const current = rows[i].data() || null,
       same = hash(current) === hash(x.after);
     let after = x.before;
-    if (x.kind === 'target') after = backToTarget(x, current, now);
+    if (Two.KINDS.includes(x.kind)) {
+      after = Two.restore(x, same, now);
+      if (after === undefined) continue;
+    } else if (x.kind === 'target') after = backToTarget(x, current, now);
     else if (x.kind === 'kept-link') {
       if (
         current?.status !== 'active' ||

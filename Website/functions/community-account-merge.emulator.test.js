@@ -359,70 +359,75 @@ test(
     })
 );
 
-test('open applications, payments, reviews, admins and two memberships are refused', { skip }, () =>
-  world(async (w) => {
-    const { db, auth } = w,
-      a = await w.accountHolder('refuse'),
-      m = await w.member(),
-      pair = { personA: a.personId, personB: m.personId },
-      refused = (reason) => assert.rejects(A.preview(db, auth, secretary, pair), reason);
-    const during = async (path, value, reason) => {
-      await db.doc(path).set(value);
-      await refused(reason);
-      await db.doc(path).delete();
-    };
-    await during(
-      'membershipApplications/ap-' + a.uid,
-      { applicantPersonId: a.personId, state: 'pending_approval' },
-      /open application/
-    );
-    await during(
-      'membershipApplications/ap2-' + a.uid,
-      { applicantPersonId: a.personId, state: 'approved' },
-      /open application/
-    );
-    const period = 'pd-' + a.uid;
-    await db.doc('membershipPeriods/' + period).set({ personId: m.personId });
-    await during(
-      '_membershipStripeCheckouts/rn_' + period,
-      { status: 'checkout-ready' },
-      /payment on hold or in progress/
-    );
-    await during(
-      '_membershipPaymentExceptions/ex-' + a.uid,
-      { applicationId: 'rn_' + period, status: 'needs-review' },
-      /payment on hold or in progress/
-    );
-    await during(
-      '_communityClaimReviews/' + a.uid + '-membership-claim',
-      { uid: a.uid, personId: a.personId, status: 'pending' },
-      /open identity request/
-    );
-    await during('users/' + a.uid, { role: 'admin' }, /Admin Team/);
-    await during('adminAllowlist/' + m.email, { uid: 'someone' }, /Admin Team/);
-    const shared = '_communityContactIndex/' + M.hash(['email', m.email]);
-    await db.doc(shared).set({ personIds: [m.personId, 'third-person'] });
-    await refused(/another person's record/);
-    await db.doc(shared).set({ personIds: [m.personId] });
-    await during(
-      'memberships/second-' + a.uid,
-      { personId: a.personId, status: 'ceased' },
-      /Both records/
-    );
-    const plain = 'plain-' + randomUUID(),
-      other = 'plain-' + randomUUID();
-    for (const personId of [plain, other])
-      await db
-        .doc('communityPeople/' + personId)
-        .set({ personId, revision: 1, profile: { firstName: 'Plain', lastName: 'Person' } });
-    await assert.rejects(
-      A.preview(db, auth, secretary, { personA: plain, personB: other }),
-      /simple merge/
-    );
-    assert.equal((await A.preview(db, auth, secretary, pair)).survivorId, m.personId);
-    // Switched off by default.
-    await assert.rejects(w.send(a.personId, m.personId, null, {}, { on: false }), { status: 503 });
-  })
+test(
+  'open applications, payments, reviews, admins and unconfirmed memberships are refused',
+  { skip },
+  () =>
+    world(async (w) => {
+      const { db, auth } = w,
+        a = await w.accountHolder('refuse'),
+        m = await w.member(),
+        pair = { personA: a.personId, personB: m.personId },
+        refused = (reason) => assert.rejects(A.preview(db, auth, secretary, pair), reason);
+      const during = async (path, value, reason) => {
+        await db.doc(path).set(value);
+        await refused(reason);
+        await db.doc(path).delete();
+      };
+      await during(
+        'membershipApplications/ap-' + a.uid,
+        { applicantPersonId: a.personId, state: 'pending_approval' },
+        /open application/
+      );
+      await during(
+        'membershipApplications/ap2-' + a.uid,
+        { applicantPersonId: a.personId, state: 'approved' },
+        /open application/
+      );
+      const period = 'pd-' + a.uid;
+      await db.doc('membershipPeriods/' + period).set({ personId: m.personId });
+      await during(
+        '_membershipStripeCheckouts/rn_' + period,
+        { status: 'checkout-ready' },
+        /payment on hold or in progress/
+      );
+      await during(
+        '_membershipPaymentExceptions/ex-' + a.uid,
+        { applicationId: 'rn_' + period, status: 'needs-review' },
+        /payment on hold or in progress/
+      );
+      await during(
+        '_communityClaimReviews/' + a.uid + '-membership-claim',
+        { uid: a.uid, personId: a.personId, status: 'pending' },
+        /open identity request/
+      );
+      await during('users/' + a.uid, { role: 'admin' }, /Admin Team/);
+      await during('adminAllowlist/' + m.email, { uid: 'someone' }, /Admin Team/);
+      const shared = '_communityContactIndex/' + M.hash(['email', m.email]);
+      await db.doc(shared).set({ personIds: [m.personId, 'third-person'] });
+      await refused(/another person's record/);
+      await db.doc(shared).set({ personIds: [m.personId] });
+      await during(
+        'memberships/second-' + a.uid,
+        { personId: a.personId, status: 'ceased' },
+        /no confirmed membership number/
+      );
+      const plain = 'plain-' + randomUUID(),
+        other = 'plain-' + randomUUID();
+      for (const personId of [plain, other])
+        await db
+          .doc('communityPeople/' + personId)
+          .set({ personId, revision: 1, profile: { firstName: 'Plain', lastName: 'Person' } });
+      await assert.rejects(
+        A.preview(db, auth, secretary, { personA: plain, personB: other }),
+        /simple merge/
+      );
+      assert.equal((await A.preview(db, auth, secretary, pair)).survivorId, m.personId);
+      // Switched off by default.
+      await assert.rejects(w.send(a.personId, m.personId, null, {}, { on: false }), {
+        status: 503
+      });
+    })
 );
 
 test('changed, rejected, withdrawn and expired requests change nothing', { skip }, () =>

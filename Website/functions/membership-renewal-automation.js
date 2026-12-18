@@ -119,9 +119,14 @@ async function member(
     if (!raw) return { skipped: true };
     if (
       raw.category === 'honorary' ||
-      ['approved_pending_payment', 'draft', 'pending_approval', 'rejected', 'withdrawn'].includes(
-        raw.status
-      )
+      [
+        'approved_pending_payment',
+        'draft',
+        'pending_approval',
+        'rejected',
+        'withdrawn',
+        'duplicate'
+      ].includes(raw.status)
     )
       return { skipped: true };
     const reviewRef = B.reviewRef(db, membershipId, targetYear),
@@ -311,4 +316,4 @@ async function reviews(db, actor, after) {
   });
   return { items, next: rows.size > 50 ? rows.docs[49].id : null, automationEnabled: enabled() };
 }
-module.exports = { run, reviews };
+module.exports = { run, reviews, member };
