@@ -1,11 +1,5 @@
 'use strict';
-const M = require('./community-identity'),
-  Store = require('./community-store'),
-  Fee = require('./membership-fees-model'),
-  Member = require('./my-mwa-model');
-function increment(counts, k) {
-  counts[k || 'review-required'] = (counts[k || 'review-required'] || 0) + 1;
-}
+const M = require('./community-identity');
 function money(rows, allocations, references, today) {
   const byRef = new Map(),
     out = {
@@ -97,83 +91,4 @@ function money(rows, allocations, references, today) {
     M.fail(422, 'Financial totals need source review.');
   return out;
 }
-async function report(db, actor, scope = 'membership', { now = Date.now() } = {}) {
-  const grant = { membership: 'membership-admin', finance: 'membership-finance' }[scope];
-  if (!grant) M.fail(400, 'Choose a supported report.');
-  await Store.requireAccess(db, actor, [grant]);
-  return db.runTransaction(async (tx) => {
-    await Store.requireAccess(db, actor, [grant], tx);
-    async function read(name) {
-      const rows = await tx.get(db.collection(name).orderBy('__name__').limit(5001));
-      if (rows.size > 5000)
-        M.fail(422, 'A paginated reporting job is required; no partial totals were returned.');
-      return rows.docs.map((d) => ({ ...d.data(), id: d.id }));
-    }
-    let result;
-    if (scope === 'membership') {
-      const recorded = await read('memberships'),
-        members = recorded.filter((m) => m.status !== 'duplicate'),
-        people = await read('communityPeople'),
-        apps = await read('membershipApplications'),
-        byPerson = new Map(),
-        statuses = Object.create(null),
-        categories = Object.create(null),
-        applications = Object.create(null);
-      for (const m of members) {
-        increment(statuses, m.status);
-        increment(categories, m.category);
-        byPerson.set(m.personId, (byPerson.get(m.personId) || 0) + 1);
-      }
-      for (const a of apps) increment(applications, a.state);
-      const canonical = new Set(people.filter((p) => !p.mergedInto).map((p) => p.id));
-      let verifiedAdmissions = 0,
-        admissionReviewCount = 0;
-      for (const m of members) {
-        if (!['active', 'approved', 'suspended'].includes(m.status)) continue;
-        const decision = M.validId(m.admissionDecisionId)
-          ? (await tx.get(db.doc('_membershipDecisions/' + m.admissionDecisionId))).data()
-          : null;
-        if (
-          canonical.has(m.personId) &&
-          byPerson.get(m.personId) === 1 &&
-          Member.admissionVerified({ ...m, status: 'active' }, decision, m.personId)
-        )
-          verifiedAdmissions++;
-        else admissionReviewCount++;
-      }
-      result = {
-        membershipRecordCount: members.length,
-        canonicalCommunityPeople: canonical.size,
-        uniqueLinkedPeople: [...byPerson.keys()].filter((p) => canonical.has(p)).length,
-        duplicateMembershipIdentityCount: [...byPerson.values()].filter((n) => n > 1).length,
-        verifiedAdmissions,
-        admissionReviewCount,
-        statuses,
-        categories,
-        applications,
-        denominator:
-          'Membership records for status/category counts; unique canonical people reported separately. Recorded status alone does not certify financial or election eligibility.'
-      };
-    } else
-      result = {
-        currency: 'AUD',
-        ...money(
-          await read('membershipPeriods'),
-          await read('_membershipPaymentAllocations'),
-          await read('_membershipPaymentReferences'),
-          Fee.sydneyDate(now)
-        ),
-        denominator:
-          'Recorded due membership periods and source-reconciled receipt allocations. Outstanding ledger balances require source review before billing; unused receipt funds and donations are excluded.'
-      };
-    tx.create(db.collection('auditLog').doc(), {
-      module: 'membership',
-      action: 'membership.report_viewed',
-      userId: actor.uid,
-      scope,
-      timestamp: new Date(now).toISOString()
-    });
-    return { scope, asOf: new Date(now).toISOString(), ...result };
-  });
-}
-module.exports = { money, report };
+module.exports = { money };

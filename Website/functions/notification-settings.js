@@ -27,6 +27,8 @@ function state(def, extra) {
     return 'Requires issued renewal bills and verified payment/contact checks; delivery release is disabled by default.';
   if (def.adapter === 'membership-applicant')
     return 'Sent to the applicant’s verified email at that step; delivery release is disabled by default.';
+  if (def.adapter === 'membership-standing')
+    return 'Sent once when unpaid fees suspend or end a membership; it has its own switch, off until the Secretary approves the wording.';
   if (def.adapter === 'calendar-scheduled')
     return def.kind === 'recurring'
       ? 'Starts on the chosen future date; pending source records are rechecked before each digest.'

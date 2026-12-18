@@ -1,246 +1,182 @@
 const test = require('node:test'),
   assert = require('node:assert/strict'),
-  { randomUUID } = require('node:crypto');
-const { initializeApp, deleteApp } = require('firebase-admin/app'),
+  { randomUUID } = require('node:crypto'),
+  { initializeApp, deleteApp } = require('firebase-admin/app'),
   { getFirestore } = require('firebase-admin/firestore'),
-  S = require('./community-source-review'),
+  Mapping = require('./insights-mapping'),
+  Source = require('./community-source-review'),
   Activity = require('./my-mwa-activity');
+const FORM = '11111111-1111-4111-8111-111111111111';
 test(
-  'own activity requires sealed independently reviewed sources and current verified ownership; private native fields never escape',
+  'own activity shows only records whose name and verified contact match, and never private details',
   { timeout: 120000, skip: !process.env.FIRESTORE_EMULATOR_HOST },
   async () => {
     const app = initializeApp({ projectId: 'demo-mwa-own-activity' }, 'activity-' + randomUUID()),
       db = getFirestore(app),
+      personId = 'own-person',
       who = { uid: 'owned-account', email: 'own@example.invalid', passwordAuthenticated: true },
-      personId = 'own-person';
-    const actor = {
-        uid: 'reviewer',
-        token: {
-          email: 'reviewer@example.invalid',
-          email_verified: true,
-          firebase: { sign_in_provider: 'google.com' }
-        }
-      },
-      options = { enabled: true };
-    const list = (v) => Activity.list(db, who, { accountUid: who.uid, ...v }, options);
+      options = { enabled: true },
+      name = 'Synthetic Person',
+      list = (v) => Activity.list(db, who, { accountUid: who.uid, ...v }, options),
+      find = async (id) => (await list()).items.find((x) => x.id === id),
+      link = (id, sourceType, sourceId, extra = {}) =>
+        db.doc('_communitySourceLinks/' + id).set({
+          personId,
+          status: 'reviewed',
+          origin: 'automatic',
+          sourceType,
+          sourceId,
+          module: Source.kinds[sourceType].module,
+          role: Source.kinds[sourceType].role,
+          ...extra
+        });
     try {
-      await db.doc('users/' + actor.uid).set({ role: 'admin', email: actor.token.email });
-      await db.doc('adminAllowlist/' + actor.token.email).set({
-        uid: actor.uid,
-        membershipOffice: 'secretary',
-        modules: [
-          'membership-community',
-          'niaz',
-          'events-bookings',
-          'donations',
-          'membership-finance'
-        ]
-      });
       await db.doc('communityPeople/' + personId).set({
         personId,
-        revision: 1,
-        profile: { firstName: 'Synthetic', lastName: 'Person', email: who.email }
+        profile: {
+          firstName: 'Synthetic',
+          lastName: 'Person',
+          email: who.email,
+          mobile: '0412345999'
+        }
       });
       await db
         .doc('_communityAccountLinks/' + who.uid)
         .set({ status: 'active', personId, verifiedContacts: { email: who.email } });
       await db.doc('_communityPersonAccounts/' + personId).set({ uid: who.uid });
       await db.doc('niazSponsors/sponsor').set({
-        name: 'Synthetic Person',
+        name,
         email: who.email,
         phone: '0412345000',
         notes: 'PRIVATE SPONSOR',
-        manageToken: 'PRIVATE TOKEN'
+        manageToken: 'PRIVATE TOKEN',
+        createdAt: '2027-01-05T01:00:00Z'
       });
       await db.doc('niazEOIs/eoi').set({
         sponsorId: 'sponsor',
-        applicantName: 'Synthetic Person',
-        status: 'pending',
-        notes: 'PRIVATE EOI'
+        applicantName: name,
+        notes: 'PRIVATE EOI',
+        createdAt: '2027-01-04T01:00:00Z'
       });
       await db.doc('events/event').set({
-        createdByUid: who.uid,
-        contactName: 'Synthetic Person',
+        contactName: name,
         contactEmail: who.email,
-        contactPhone: '0412345000',
-        title: 'PRIVATE EVENT TITLE',
-        healthData: 'PRIVATE HEALTH'
+        title: 'Family gathering',
+        healthData: 'PRIVATE HEALTH',
+        createdAt: '2027-02-01T01:00:00Z'
       });
-      await db.doc('_stripeSandboxDonations/donation').set({
-        name: 'Synthetic Person',
-        originalEmail: who.email,
-        email: 'other-sandbox-recipient@example.invalid',
-        mobile: '0412345000',
-        amount: 14000,
-        notes: 'PRIVATE DONATION',
-        customerId: 'PRIVATE CUSTOMER',
-        url: 'https://private.example.invalid',
-        status: 'awaiting_payment'
+      await db.doc('enquiries/tutoring').set({
+        name,
+        email: who.email,
+        topic: 'Tutoring',
+        body: 'PRIVATE MESSAGE',
+        notes: 'PRIVATE OFFICER NOTE',
+        // 12 March in Sydney, still 11 March in UTC.
+        createdAt: '2027-03-11T20:00:00Z'
       });
-      const saved = {};
-      for (const [kind, sourceId] of [
-        ['niaz-sponsor', 'sponsor'],
-        ['niaz-eoi', 'eoi'],
-        ['event-contact', 'event'],
-        ['sandbox-donation', 'donation']
-      ]) {
-        const input = { kind, sourceId, personId },
-          preview = await S.preview(db, actor, input);
-        assert.equal(preview.canLink, true);
-        const result = await S.save(
-          db,
-          actor,
-          {
-            ...input,
-            reviewToken: preview.reviewToken,
-            operationId: randomUUID(),
-            action: 'link',
-            confirmed: true,
-            identityVerified: true,
-            notes: 'PRIVATE independent identity evidence',
-            sourceReference: 'PRIVATE reference'
-          },
-          options
-        );
-        saved[kind] = result.sourceLinkId;
-      }
-      const first = await list();
-      assert.equal(first.items.length, 4);
-      assert.equal(
-        first.items.find((x) => x.kind === 'sandbox-donation').requestedAmountCents,
-        14000
-      );
-      assert.equal(first.items.find((x) => x.kind === 'sandbox-donation').status, 'sandbox-record');
-      const raw = JSON.stringify(first);
-      for (const secret of [
-        'PRIVATE',
-        '@example.invalid',
-        'customerId',
-        'manageToken',
-        'paymentVerifiedAt',
-        'https://private'
+      await db.doc('enquiries/general').set({
+        name,
+        email: who.email,
+        topic: 'General enquiry',
+        createdAt: '2027-01-01T01:00:00Z'
+      });
+      const fields = [
+        { id: 'name', type: 'text', label: 'Name', required: true },
+        { id: 'email', type: 'email', label: 'Email', required: true }
+      ];
+      await db.doc('registrationForms/' + FORM).set({ title: 'Summer camp', fields });
+      await db.doc(`registrationForms/${FORM}/responses/r1`).set({
+        revision: 1,
+        fields,
+        answers: { name, email: who.email, more: 'PRIVATE ANSWER' },
+        createdAt: '2027-04-01T01:00:00Z'
+      });
+      await db.doc(`_insightsState/fieldMappings/forms/${FORM}/revisions/1`).set({
+        status: 'reviewed',
+        schemaHash: Mapping.hashSchema(Mapping.schema(fields)),
+        version: 1,
+        entries: [
+          { fieldId: 'name', role: 'respondent-name' },
+          { fieldId: 'email', role: 'respondent-email' }
+        ]
+      });
+      for (const [id, kind, sourceId] of [
+        ['l-sponsor', 'niaz-sponsor', 'sponsor'],
+        ['l-eoi', 'niaz-eoi', 'eoi'],
+        ['l-event', 'event-contact', 'event'],
+        ['l-tutoring', 'education-enquiry', 'tutoring'],
+        ['l-general', 'enquiry', 'general'],
+        ['l-form', 'registration-response', FORM + '__r1']
       ])
-        assert.equal(raw.includes(secret), false, secret);
-      const identity = require('./community-identity'),
-        contactKey = identity.hash(['email', who.email]);
-      for (const [path, value] of [
+        await link(id, kind, sourceId);
+      const first = await list();
+      assert.deepEqual(
+        first.items.map(({ label, title, date }) => [label, title, date]),
         [
-          '_communityContactIndex/' + contactKey,
-          { personIds: [personId, 'another-family-person'] }
-        ],
-        [
-          '_communityLoginIdentifiers/' + contactKey,
-          { personId: 'another-person', uid: 'another-account' }
-        ],
-        ['adminAllowlist/' + who.email, { uid: 'another-account' }]
-      ]) {
-        await db.doc(path).set(value);
-        assert.equal(
-          (await list()).items.every((row) => row.status === 'requires-review'),
-          true,
-          'new shared/protected contacts hold original details'
-        );
-        await db.doc(path).delete();
-      }
-      const donationRoot = (
-        await db.doc('_communitySourceLinks/' + saved['sandbox-donation']).get()
-      ).data();
-      const proofRef = db.doc('_communityRequests/' + donationRoot.reviewId),
-        proof = (await proofRef.get()).data();
-      await proofRef.update({ after: null });
-      assert.equal(
-        (await list()).items.find((row) => row.id === saved['sandbox-donation']).status,
-        'requires-review'
+          ['Registration form', 'Summer camp', '2027-04-01'],
+          ['Tutoring enquiry', '', '2027-03-12'],
+          ['Venue booking request', 'Family gathering', '2027-02-01'],
+          ['Niaz sponsorship', '', '2027-01-05'],
+          ['Niaz application', '', '2027-01-04'],
+          ['General enquiry', '', '2027-01-01']
+        ]
       );
-      await proofRef.set(proof);
-      await db.doc('events/event').update({ status: 'updated' });
+      assert.equal(first.incomplete, false);
+      assert.doesNotMatch(JSON.stringify(first), /PRIVATE|@example|0412345|sourceId|manageToken/);
+      // Each record is checked again every time the page opens.
+      const event = db.doc('events/event');
+      await event.update({ contactName: 'Another Relative' });
+      assert.equal(await find('l-event'), undefined, 'another name is hidden');
+      await event.update({ contactName: 'person, synthetic', contactEmail: 'x@example.invalid' });
+      assert.equal(await find('l-event'), undefined, 'an unverified email is hidden');
+      await event.update({ contactName: '  synthetic  PERSON ', contactPhone: '0412 345 999' });
       assert.equal(
-        (await list()).items.find((x) => x.kind === 'event-contact').status,
-        'reviewed-source',
-        'non-identity status updates retain source identity proof'
+        await find('l-event'),
+        undefined,
+        'a mobile that is only on the profile is not verified'
       );
-      await db.doc('_stripeSandboxDonations/donation').update({ amount: 15000, status: 'paid' });
-      assert.equal(
-        (await list()).items.find((x) => x.kind === 'sandbox-donation').requestedAmountCents,
-        15000
-      );
-      await db.doc('events/event').update({ contactEmail: 'foreign@example.invalid' });
-      let held = (await list()).items.find((x) => x.id === saved['event-contact']);
-      assert.equal(held.status, 'requires-review');
-      assert.equal(held.sourceId, undefined);
-      await db
-        .doc('events/event')
-        .update({ contactEmail: who.email, createdByUid: 'another-account' });
-      held = (await list()).items.find((x) => x.id === saved['event-contact']);
-      assert.equal(held.status, 'requires-review');
-      await db
-        .doc('_communitySourceLinks/' + saved['niaz-sponsor'])
-        .update({ reviewedBy: 'tampered-reviewer' });
-      held = (await list()).items.find((x) => x.id === saved['niaz-sponsor']);
-      assert.equal(held.sourceId, undefined);
-      await db.doc('_communitySourceLinks/' + saved['niaz-eoi']).update({ status: 'revoked' });
-      held = (await list()).items.find((x) => x.id === saved['niaz-eoi']);
-      assert.equal(held.status, 'revoked');
-      assert.equal(held.sourceId, undefined);
-      await db.doc('_communitySourceLinks/other-person').set({
-        personId: 'other-person',
-        sourceType: 'sandbox-donation',
-        sourceId: 'PRIVATE FOREIGN'
+      await db.doc('_communityAccountLinks/' + who.uid).update({
+        'verifiedContacts.mobile': '+61412345999'
       });
-      assert.equal(
-        JSON.stringify(await list({ personId: 'other-person' })).includes('PRIVATE FOREIGN'),
-        false
+      assert.ok(await find('l-event'), 'a verified mobile is enough');
+      await event.update({ title: 'Bad\u0007title' });
+      assert.equal((await find('l-event')).title, '');
+      await db.doc('enquiries/tutoring').update({ status: 'spam' });
+      assert.equal(await find('l-tutoring'), undefined);
+      await db.doc('_communitySourceLinks/l-eoi').update({ status: 'revoked' });
+      assert.equal(await find('l-eoi'), undefined, 'a removed link is hidden');
+      await db.doc('niazSponsors/sponsor').delete();
+      assert.equal(await find('l-sponsor'), undefined, 'a deleted record is hidden');
+      await db.doc('_communitySourceLinks/l-general').update({ role: 'forged' });
+      assert.equal(await find('l-general'), undefined);
+      await link('foreign', 'enquiry', 'general', { personId: 'other-person' });
+      await link('odd', 'enquiry', 'general', { sourceType: 'constructor' });
+      const after = await list({ personId: 'other-person' });
+      assert.deepEqual(
+        after.items.map((x) => x.id),
+        ['l-form', 'l-event']
       );
       const fill = db.batch();
-      for (let i = 0; i < 21; i++)
-        fill.set(db.doc('_communitySourceLinks/zz-' + String(i).padStart(2, '0')), {
-          personId,
-          status: 'reviewed',
-          sourceType: 'form-insights-respondent',
-          sourceId: 'PRIVATE UNTRUSTED'
-        });
+      for (let i = 0; i < 201; i++)
+        fill.set(db.doc('_communitySourceLinks/zz-' + i), { personId, status: 'revoked' });
       await fill.commit();
-      const page = await list();
-      assert.equal(page.items.length, 20);
-      assert.ok(page.next);
-      const next = await list({ after: page.next });
-      assert.equal(next.items.length, 5);
-      assert.equal(next.next, null);
-      assert.equal(JSON.stringify(next).includes('PRIVATE'), false);
+      assert.equal((await list()).incomplete, true);
       await assert.rejects(Activity.list(db, who, { accountUid: who.uid }), { status: 503 });
       await assert.rejects(list({ accountUid: 'another' }), { status: 409 });
-      await assert.rejects(
-        Activity.list(
-          db,
-          { ...who, passwordAuthenticated: false },
-          { accountUid: who.uid },
-          options
-        ),
-        { status: 403 }
-      );
-      await assert.rejects(
-        Activity.list(
-          db,
-          { ...who, email: 'stale@example.invalid' },
-          { accountUid: who.uid },
-          options
-        ),
-        { status: 403 }
-      );
+      for (const change of [{ passwordAuthenticated: false }, { email: 'stale@example.invalid' }])
+        await assert.rejects(
+          Activity.list(db, { ...who, ...change }, { accountUid: who.uid }, options),
+          { status: 403 }
+        );
       await db.doc('_communityAccountLinks/' + who.uid).update({ identityAssistancePending: true });
       await assert.rejects(list(), { status: 403 });
-      assert.equal(
-        (await db.doc('niazSponsors/sponsor').get()).data().manageToken,
-        'PRIVATE TOKEN'
-      );
       const audits = await db
         .collection('auditLog')
         .where('action', '==', 'membership.own_activity_viewed')
         .get();
       assert.ok(audits.size > 0);
-      assert.equal(JSON.stringify(audits.docs.map((d) => d.data())).includes('PRIVATE'), false);
+      assert.doesNotMatch(JSON.stringify(audits.docs.map((d) => d.data())), /Family|@example/);
     } finally {
-      await db.terminate();
       await deleteApp(app);
     }
   }

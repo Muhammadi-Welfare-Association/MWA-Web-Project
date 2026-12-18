@@ -257,7 +257,7 @@ Every community interaction is recorded against the right person. Code: `functio
   - The Community Database shows how many items are waiting.
 - **Catch up.** Per source: a preview of counts (recorded, created, queued, skipped, already done), then an explicit confirmation. Up to 200 records are recorded per call; the screen repeats until done. Bounded at 5,000 records per source.
 - **Logging.** `membership.community_activity_recorded`, `community_person_auto_created`, `community_review_queued`, `community_review_<action>`, `community_review_viewed`, `community_catch_up_previewed`, `community_catch_up_run`. Source type and ids only, never contact details or message text.
-- **Links.** Automatic and queue links are `_communitySourceLinks` with `origin: 'automatic'` or `'review-queue'`. Their kinds are marked `manual: false`, so manual source review cannot use them. My MWA's own-activity list still shows only officer-reviewed sources.
+- **Links.** Automatic and queue links are `_communitySourceLinks` with `origin: 'automatic'` or `'review-queue'`. Their kinds are marked `manual: false`, so manual source review cannot use them. My MWA checks each linked record itself before showing it (see "My MWA activity").
 
 ## Public Membership page (decided 18 December 2026, #270, B9)
 
@@ -284,6 +284,44 @@ The Reports tab (`MembershipReportLists.jsx`; `POST /reports/view`, `POST /repor
 - **Access:** viewing needs Membership Admin. The receipt register and every amount need Membership Finance (with an office); email and mobile in arrears need Membership Community. Columns the officer may not see are removed on the server. Access is checked again after reading.
 - **Downloads:** Excel and CSV for all, PDF also for the EC summary and the receipt register. Needs Membership Export, a reason of up to 300 characters and a tick, and the exports switch `MWA_MEMBERSHIP_EXPORT_ENABLED`. Made in memory, never stored; CSV text that starts like a formula is prefixed with an apostrophe. Every view (`membership.report_viewed`) and download (`membership.report_downloaded`, with reason and format) is logged.
 - **Limits:** up to 5,000 records per collection read; beyond that the report refuses rather than showing part of it. Not included: bank reconciliation, donation totals and charts.
+
+## Dashboard (agreed 19 December 2026, #294)
+
+`GET /dashboard`, `membership-dashboard.js`, `MembershipDashboard.jsx`. The first page for anyone with Community, Membership Admin, Approval or Finance access. It replaces the membership and money parts of "Summary counts"; recruitment results stay under Reports.
+
+- **Needs action:** one line per queue, with a number, opening its page: applications that need referees, wait for the Secretary's checks or are ready for the EC; approved applicants who have not paid; unpaid yearly fees; members to phone about a suspension or ending; payments on hold; identity requests; Community review items; merges waiting for the Treasurer or the Super Admin. An officer gets only the lines for pages they can open. An application counts once, and "needs referees" comes first.
+- **Membership today:** total members = paid for this year + not paid + suspended + honorary (no fee). Ended memberships, and records with another status, are shown apart. "Paid" is the same rule as My MWA. Needs Membership Admin.
+- **Money** (Finance only): verified fees received since 1 July, and yearly fees current members still owe and that are due. Test payments are left out, and late fees still owing are not added. Refunded payments and payments that need checking are left out and their number is shown.
+- **Accuracy:** counted when the page opens, with the time shown. If a count fails or passes 5,000 records, that line says it could not be counted; no partial number is sent. Views are logged (`membership.dashboard_viewed`).
+- Donations by fund wait for live donations.
+
+## Suspension and ending emails (agreed 19 December 2026, #294)
+
+`membership-standing-emails.js`. One email when unpaid fees suspend a membership (1 August) and one when they end it (1 October).
+
+- **Switch:** `MWA_MEMBERSHIP_STANDING_EMAILS_ENABLED`, default off. **Keep it off until the Membership Secretary approves the wording below.** While off nothing is queued, so changes made during that time are never emailed later. Officers can also turn each email off in Notification Settings (`membership.standing-suspended`, `membership.standing-ended`).
+- **Sent once:** queued in the same transaction as the change, one job per decision, in the private collection `_membershipStandingEmails`. A membership that ends without an earlier suspension gets only the ending email. The membership, rule and address are read again before sending, so someone who has paid is not emailed. Test members are never emailed. Retries, uncertain sends and returned mail work as for applicant emails.
+- **Payment:** the suspension email has a private payment link only when the bill can be paid online at that moment; otherwise it names the Membership Secretary.
+- **Phone list:** Fee follow-up, "Tell them about a suspension or ending": members with no email, a shared or returned email, or an email that may not have been sent. Only the Secretary marks them as told (`POST /fee-follow-up/standing-handled`). Someone whose membership has since changed drops off.
+
+Draft wording, to be approved (`compose()` must match the approved text):
+
+> **Your MWA membership is suspended.** Assalamu Alaikum [first name], Your MWA membership was suspended on 1 August 2027 because the annual membership fee for 2027-2028 has not been paid. Member benefits are not available while it is suspended. / Amount owing on 1 August 2027: Annual fee for 2027-2028: $140.00. [Late fee: $0.00.] Total: $140.00. / You can pay here. You do not need to sign in: [link]. To pay another way, please contact the Membership Secretary. / Your membership becomes active again once the annual fee is paid. If it is not paid before 1 October 2027, your membership will end. / If you have already paid, or paying is difficult at the moment, please reply to this email so we can help. / Membership Secretary, Muhammadi Welfare Association
+
+> **Your MWA membership has ended.** Assalamu Alaikum [first name], Your MWA membership ended on 1 October 2027 because the annual membership fee for 2027-2028 was not paid. / Amount owing on 1 October 2027: [as above]. / You are welcome to return. Sign in to My MWA to ask, and we will confirm the amount to pay: [My MWA link]. [Without an account: Please contact the Membership Secretary, who will confirm the amount to pay.] / If you have already paid, please reply to this email. You are still welcome at our programs. / Membership Secretary, Muhammadi Welfare Association
+
+## My MWA activity (agreed 19 December 2026, #294)
+
+`my-mwa-activity.js`, `MembershipOwnActivity.jsx`. Shows the type of record, its date, and the form or event title where there is one: Niaz sponsorship or application, registration form, enquiry (by topic), venue booking request, test donation.
+
+- **Shown only when** the record is linked to the person, the name on it matches their profile, and its email or mobile is one they have verified in My MWA. A contact that is only on their profile is not enough. This is read from the original record every time the page opens, whether the link was automatic or made by an officer.
+- **Otherwise hidden**, with no "needs review" row. Officers still see it in the Community Database.
+- **Never sent:** answers, message text, officer notes, contact details, record ids or amounts.
+- Newest first. Up to 200 links are read; beyond that the page says older activity is not listed.
+
+## Issued receipts in the complete export (agreed 19 December 2026, #294)
+
+The complete export has an "Issued Receipts" sheet: receipt number, member, membership number and id, membership year, amount, date paid, cancelled, test. Receipts without a number yet are left out. No email addresses, payer details or PDF copies. Permissions and other sheets are unchanged.
 
 ## Applicant emails (#236)
 
@@ -376,7 +414,7 @@ Decided with the Membership owner on 18 December 2026.
 
 **Unsubscribe.** Each email has its own private link (`/api/membership-unsubscribe`) and the mail-app unsubscribe header. Opening it completes the unsubscribe without signing in. The page submits itself, so link checkers that only fetch it change nothing. It sets Do not contact at once, works while the switches are off, and follows merged records. Only a fingerprint of the link is stored.
 
-**Results** (Reports › Summary counts › Recruitment). Counts only. Rates are of invitations sent and not returned. An application is credited to the latest email the person received in the 180 days before applying. Also shown: people at each stage, and consent by form with how many later joined.
+**Results** (Reports › Recruitment results). Counts only. Rates are of invitations sent and not returned. An application is credited to the latest email the person received in the 180 days before applying. Also shown: people at each stage, and consent by form with how many later joined.
 
 Collections (no client access): `membershipCampaigns`, `_membershipDriveSends`, `_membershipUnsubscribe`.
 
@@ -527,7 +565,7 @@ Remaining implementation includes further source adapters and live donation/rece
 
 Source discovery in Community Database browses 25 original records per page, limited to currently assigned native scopes plus Community (and protected Finance for sandbox donations). It reuses the reviewed adapters and displays conservative contact-based candidates; name alone never proposes identity. It refuses incomplete canonical inventories above5,000 and hides candidate lists above20 with an assisted-review hold. Staff explicitly select an existing canonical person, then perform the fresh sealed independent source review. No automatic account/person creation, reassignment, import, financial verification or consent. Original source records remain untouched.
 
-Own reviewed activity: default-off `MWA_MEMBERSHIP_OWN_ACTIVITY_ENABLED` / `VITE_MWA_OWN_ACTIVITY_ENABLED`. Twenty source links per page, managed-password current account/person/contact ownership and immutable independent review proof. Fresh reviews record an identity-only seal so original status changes do not require relinking, while contact/name/native-owner/parent changes, revoked links and shared/foreign identity indexes withhold native details. Current Niaz sponsor/EOI and event/booking contact views link to public original modules. Donation records are explicitly sandbox-only requested one-off cents, with no live financial or receipt claim. Original notes, contact details, private event titles/health fields, management URLs and provider IDs are omitted. Unsupported or pre-seal sources require assisted rereview. No email-only ownership search, automatic historical claiming, benefit grant or outgoing message. Live donation/receipt integration and further source adapters remain unfinished.
+Own activity in My MWA: default-off `MWA_MEMBERSHIP_OWN_ACTIVITY_ENABLED` / `VITE_MWA_OWN_ACTIVITY_ENABLED`. The rules are under "My MWA activity" below (#294).
 
 Narrow owned community target assistance is separately gated by default-off `MWA_COMMUNITY_OWNED_TARGET_MERGE_ENABLED`, in addition to the merge gate. The duplicate must have no account/member/application/claim. A retained community-only account requires exactly one current owner, verified managed-password setup, matching profile/contact/login indexes, no protected administrator and no membership/period/application/claim history. Existing source contacts must match retained values; no extra identifier or blank profile fill. UID/Auth/password/account/login/member/financial/consent records are untouched. Private binding snapshots and exact before/after evidence block recovery after changes or later membership/application. Native source scopes still apply; moved sources need person-bound rereview before private portal details. Member-bound and multiple-account identities remain assisted holds.
 

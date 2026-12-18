@@ -35,11 +35,14 @@ async function record(db, gmail, now = Date.now()) {
       applicant = n.applicantEmail
         ? db.doc('_membershipApplicantEmails/' + n.applicantEmail)
         : null,
-      a = applicant ? (await tx.get(applicant)).data() : null;
+      a = applicant ? (await tx.get(applicant)).data() : null,
+      standing = n.standingEmail ? db.doc('_membershipStandingEmails/' + n.standingEmail) : null,
+      s = standing ? (await tx.get(standing)).data() : null;
     if (n.undeliverableAt) return;
     tx.update(notice.ref, { undeliverableAt: at });
     tx.set(FollowUp.problemRef(db, found.email), { at });
     if (a) tx.update(applicant, { state: 'not-sent', reason: 'undeliverable' });
+    if (s) tx.update(standing, { state: 'not-sent', reason: 'undeliverable', phone: 'waiting' });
     if (r)
       tx.update(receipt, {
         ['copies.' + n.receipt.copy]: { state: 'not-sent', reason: 'undeliverable' },

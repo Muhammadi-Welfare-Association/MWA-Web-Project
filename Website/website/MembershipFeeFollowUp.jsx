@@ -39,6 +39,18 @@ const RESULTS = {
     phoned: 'Told by phone',
     checked: 'Checked: it was delivered'
   },
+  TOLD = {
+    phoned: 'Told by phone',
+    posted: 'Sent by post',
+    'in-person': 'Told in person',
+    checked: 'Checked: the email was delivered',
+    'not-reached': 'Could not be reached'
+  },
+  NOT_EMAILED = {
+    ...EMAIL,
+    attention: 'Not certain the email was sent. Check the sent mail first',
+    'too-late': 'The email was held too long to send'
+  },
   HOW = { 'in-person': 'In person', phone: 'By phone', writing: 'In writing' },
   RETURN_STATE = {
     awaiting_dues_assessment: 'Waiting for the Treasurer to confirm the amount',
@@ -223,6 +235,58 @@ function ReturnForm({ request, today, onSaved, onCancel }) {
     </article>
   );
 }
+export function StandingNotices({ items, canUpdate, busy, onHandled }) {
+  return (
+    <>
+      <h3>Tell them about a suspension or ending ({items.length})</h3>
+      <p>Members who could not be emailed when their membership was suspended or ended.</p>
+      {!items.length && <p>Nobody is waiting to be told.</p>}
+      {items.map((i) => (
+        <article key={i.noticeId}>
+          <h4>
+            {i.name} · {i.membershipNumber}
+          </h4>
+          <p>
+            <span className="membership-badge">
+              {i.kind === 'ended' ? 'Ended' : 'Suspended'} {day(i.effectiveDate)}
+            </span>{' '}
+            {money(i.totalCents)} was owing for {i.period} on {day(i.asOf)}.{' '}
+            {NOT_EMAILED[i.reason] || 'Not emailed'}.
+          </p>
+          <p>
+            {i.mobile ? (
+              <a href={'tel:' + i.mobile.replace(/[^\d+]/g, '')}>{i.mobile}</a>
+            ) : (
+              'No phone number on record'
+            )}
+          </p>
+          {canUpdate && (
+            <form
+              className="membership-follow-up-form"
+              onSubmit={(e) => {
+                e.preventDefault();
+                onHandled(i, new FormData(e.currentTarget).get('how'));
+              }}
+            >
+              <label>
+                How were they told?
+                <select name="how" required defaultValue="">
+                  <option value="">Choose one</option>
+                  {Object.entries(TOLD).map(([id, label]) => (
+                    <option key={id} value={id}>
+                      {label}
+                    </option>
+                  ))}
+                </select>
+              </label>
+              <button disabled={busy}>Mark as done</button>
+            </form>
+          )}
+        </article>
+      ))}
+    </>
+  );
+}
 function Receipt({ item, canUpdate, busy, onPrint, onPdf, onHandled }) {
   const [how, setHow] = useState('');
   return (
@@ -396,6 +460,17 @@ export default function MembershipFeeFollowUp({ request }) {
                 ))}
             </article>
           ))}
+          <StandingNotices
+            items={data.standing || []}
+            canUpdate={data.canUpdate}
+            busy={busy}
+            onHandled={(item, how) =>
+              act(
+                () => request('/fee-follow-up/standing-handled', { noticeId: item.noticeId, how }),
+                'Marked as done.'
+              )
+            }
+          />
           <h3>Returning members ({data.returns.length})</h3>
           <p>
             For a member whose membership ended over unpaid fees and who has no My MWA account. The

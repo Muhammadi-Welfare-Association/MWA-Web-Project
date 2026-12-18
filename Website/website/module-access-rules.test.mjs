@@ -143,6 +143,7 @@ test(
           '_membershipPrivacyNotices/private',
           '_membershipPaymentBaselines/private',
           '_membershipApplicantEmails/private',
+          '_membershipStandingEmails/private',
           '_membershipReceiptState/private',
           '_membershipFeeCalls/private',
           '_membershipInvitationEmails/private',

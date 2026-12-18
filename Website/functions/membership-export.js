@@ -5,6 +5,7 @@ const M = require('./community-identity'),
   Dates = require('./membership-eligibility-model'),
   { randomUUID } = require('node:crypto');
 const schema = 'mwa-membership-export-v1';
+const RECEIPTS = 'Issued Receipts';
 const tables = [
   [
     'Community People',
@@ -65,6 +66,21 @@ const tables = [
       'principalPaidOn',
       'reinstatementStatementId',
       'createdAt'
+    ]
+  ],
+  [
+    RECEIPTS,
+    '_membershipReceipts',
+    [
+      'receiptNumber',
+      'memberName',
+      'membershipNumber',
+      'membershipId',
+      'membershipYear',
+      'amountCents',
+      'paidOn',
+      'cancelled',
+      'test'
     ]
   ],
   [
@@ -312,6 +328,29 @@ function input(v) {
     purpose: v.purpose.trim()
   };
 }
+/** Issued receipts as a plain list: no addresses, payer details or PDF copies. */
+function receiptRows(rows, people, memberships) {
+  return rows
+    .filter((r) => r.data.number)
+    .map(({ id, data: r }) => {
+      const p = people.get(r.personId)?.profile,
+        start = Number(String(r.period?.startDate || '').slice(0, 4));
+      return {
+        id,
+        data: {
+          receiptNumber: r.number,
+          memberName: [p?.firstName, p?.lastName].filter(Boolean).join(' '),
+          membershipNumber: memberships.get(r.membershipId)?.membershipNumber || '',
+          membershipId: r.membershipId,
+          membershipYear: start ? `${start}-${start + 1}` : '',
+          amountCents: r.amountCents,
+          paidOn: r.paidOn,
+          cancelled: r.voidedAt ? 'Yes' : 'No',
+          test: r.test ? 'Yes' : 'No'
+        }
+      };
+    });
+}
 function permissions(scope) {
   if (scope === 'outreach') return ['membership-export', 'membership-drive'];
   return [
@@ -377,6 +416,10 @@ async function collect(db, actor, v, { now = Date.now() } = {}) {
         if (page.size < 500) break;
         q = q.startAfter(page.docs.at(-1));
       }
+      if (name === RECEIPTS) {
+        const byId = (sheet) => new Map(result[sheet].rows.map((r) => [r.id, r.data]));
+        rows = receiptRows(rows, byId('Community People'), byId('Memberships'));
+      }
       result[name] = { fields, rows };
       counts[name] = rows.length;
     }
@@ -429,6 +472,10 @@ async function workbook(snapshot, v, { now = Date.now(), exportId = randomUUID()
     [
       'Donation scope',
       'Existing Stripe sandbox donation records only; no live donation ledger is implied.'
+    ],
+    [
+      'Issued receipts',
+      'One row per issued membership fee receipt. No email addresses or PDF copies.'
     ],
     ['Pricing', 'Stored benefit rules do not apply venue prices.']
   ];

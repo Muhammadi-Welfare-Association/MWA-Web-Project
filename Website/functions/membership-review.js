@@ -642,4 +642,15 @@ async function claims(db, actor, after = '') {
     next: snap.size > 50 ? snap.docs[49].id : null
   };
 }
-module.exports = { list, referral, decide, nextState, claims, meeting, findReferees };
+// Identity requests an officer must act on. `awaiting-member` waits for the person instead.
+const CLAIMS_WAITING = ['pending', 'recovery-required', 'awaiting-approval'];
+module.exports = {
+  list,
+  referral,
+  decide,
+  nextState,
+  claims,
+  CLAIMS_WAITING,
+  meeting,
+  findReferees
+};

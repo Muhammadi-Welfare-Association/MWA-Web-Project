@@ -620,7 +620,18 @@ async function run(db) {
 }
 async function sendServiceNotice(
   db,
-  { to, subject, body, html, key, receipt, applicantEmail, unsubscribeUrl, service = 'niaz' }
+  {
+    to,
+    subject,
+    body,
+    html,
+    key,
+    receipt,
+    applicantEmail,
+    standingEmail,
+    unsubscribeUrl,
+    service = 'niaz'
+  }
 ) {
   if (!['niaz', 'membership'].includes(service))
     throw C.fault(400, 'Choose a supported notice service.');
@@ -647,7 +658,8 @@ async function sendServiceNotice(
             messageId,
             recipientHash: require('./community-identity').hash(['email', C.email(to)]),
             ...(receipt ? { receipt } : {}),
-            ...(applicantEmail ? { applicantEmail } : {})
+            ...(applicantEmail ? { applicantEmail } : {}),
+            ...(standingEmail ? { standingEmail } : {})
           }
         : {})
     });

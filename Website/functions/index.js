@@ -669,12 +669,16 @@ exports.membershipNotificationWorker = require('firebase-functions/v2/scheduler'
     const applicants = await attempt('applicant-emails', () =>
       require('./membership-applicant-emails').run(db)
     );
+    const standing = await attempt('standing-emails', () =>
+      require('./membership-standing-emails').run(db)
+    );
     return {
       receipts,
       returnLinks,
       invitations,
       driveInvitations,
       applicants,
+      standing,
       reminders: await track(db, 'reminders', () => require('./membership-notifications').run(db))
     };
   }

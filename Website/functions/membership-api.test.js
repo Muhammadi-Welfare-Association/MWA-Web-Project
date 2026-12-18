@@ -254,28 +254,21 @@ test('exports are isolated from CMS; benefits and sensitive exports never inheri
     }
 });
 
-test('report scopes require the corresponding grant and never inherit Tools or other membership scopes', async () => {
-  for (const [scope, allowed] of [
-    ['membership', 'membership-admin'],
-    ['finance', 'membership-finance'],
-    ['drive', 'membership-drive']
-  ])
-    for (const modules of [
-      [],
-      ['members'],
-      ['tools-automation'],
-      ['membership-community'],
-      ['membership-export'],
-      ...[['membership-admin'], ['membership-drive'], ['membership-finance']].filter(
-        (v) => !v.includes(allowed)
-      )
-    ]) {
-      const e = env(modules);
-      e.req.path = '/api/membership/reports';
-      e.req.query = { scope };
-      await handle(e.req, e.res, e.options);
-      assert.equal(e.res.code, 403);
-    }
+test('recruitment results need the Membership Drive grant, and the older report scopes are gone', async () => {
+  const call = async (path, scope, modules) => {
+    const e = env(modules);
+    e.req.path = '/api/membership' + path;
+    e.req.query = scope ? { scope } : {};
+    await handle(e.req, e.res, e.options);
+    return e.res.code;
+  };
+  for (const modules of [[], ['members'], ['tools-automation'], ['membership-admin']])
+    assert.equal(await call('/reports', 'drive', modules), 403);
+  for (const scope of ['membership', 'finance', undefined])
+    assert.equal(await call('/reports', scope, ['membership-admin', 'membership-finance']), 400);
+  // The dashboard needs a membership grant that has something to count.
+  for (const modules of [[], ['members'], ['tools-automation'], ['membership-export']])
+    assert.equal(await call('/dashboard', null, modules), 403);
 });
 
 test('CMS cannot broker staged review XLSX downloads', async () => {

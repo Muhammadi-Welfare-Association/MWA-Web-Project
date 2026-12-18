@@ -18,6 +18,7 @@ import {
   Gift,
   History,
   Inbox,
+  LayoutDashboard,
   LifeBuoy,
   Mail,
   Megaphone,
@@ -49,6 +50,7 @@ import MembershipDrive from './MembershipDrive.jsx';
 import MembershipBenefits from './MembershipBenefits.jsx';
 import MembershipExport from './MembershipExport.jsx';
 import MembershipRegister from './MembershipRegister.jsx';
+import MembershipDashboard from './MembershipDashboard.jsx';
 import MembershipReports from './MembershipReports.jsx';
 import MembershipReportLists from './MembershipReportLists.jsx';
 import MembershipProfileCorrection from './MembershipProfileCorrection.jsx';
@@ -102,7 +104,7 @@ export const canFollowUp = (session) =>
   session.isAdmin &&
   session.canAccess('membership-admin') &&
   (session.isOwner === true || !!session.membershipOffice);
-export default function MembershipAdmin() {
+export default function MembershipAdmin({ initialTab = '' } = {}) {
   const session = useAuth(),
     community = session.isAdmin && session.canAccess('membership-community'),
     register = session.isAdmin && session.canAccess('membership-admin'),
@@ -118,21 +120,11 @@ export default function MembershipAdmin() {
     ...(session.canAccess('events-bookings') ? ['event-contact'] : [])
   ];
   const [mergePair, setMergePair] = useState(null);
+  const dashboard = community || register || approval || finance;
   const [tab, setTab] = useState(
-      community
-        ? 'community'
-        : register
-          ? 'register'
-          : approval
-            ? 'applications'
-            : finance
-              ? 'fees'
-              : drive
-                ? 'drive'
-                : exporter
-                  ? 'exports'
-                  : 'election'
+      initialTab || (dashboard ? 'dashboard' : drive ? 'drive' : exporter ? 'exports' : 'election')
     ),
+    [line, setLine] = useState(''),
     [items, setItems] = useState([]),
     [next, setNext] = useState(null),
     [q, setQ] = useState(''),
@@ -299,6 +291,12 @@ export default function MembershipAdmin() {
   }
   const groups = [
     {
+      id: 'dashboard',
+      label: 'Dashboard',
+      Icon: LayoutDashboard,
+      items: [[dashboard, 'dashboard', 'Dashboard', LayoutDashboard]]
+    },
+    {
       id: 'people',
       label: 'People',
       Icon: Users,
@@ -359,7 +357,7 @@ export default function MembershipAdmin() {
       label: 'Reports',
       Icon: BarChart3,
       items: [
-        [register || finance || drive, 'reports', 'Reports', BarChart3],
+        [register || drive, 'reports', 'Reports', BarChart3],
         [exporter, 'exports', 'Exports', Download]
       ]
     }
@@ -372,8 +370,10 @@ export default function MembershipAdmin() {
     }))
     .filter((group) => group.items.length);
   const activeGroup = groups.find((group) => group.items.some((item) => item.id === tab));
-  function open(id) {
+  // `from` is the dashboard line that was pressed, so the page can open on the right list.
+  function open(id, from = '') {
     generation.current++;
+    setLine(from);
     request.current?.abort();
     setBusy(false);
     setTab(id);
@@ -398,7 +398,7 @@ export default function MembershipAdmin() {
                 type="button"
                 key={id}
                 aria-pressed={activeGroup?.id === id}
-                aria-controls="membership-section-menu"
+                aria-controls={id === 'dashboard' ? undefined : 'membership-section-menu'}
                 onClick={() => open(options[0].id)}
               >
                 <Icon size={17} aria-hidden="true" />
@@ -406,7 +406,10 @@ export default function MembershipAdmin() {
               </button>
             ))}
           </nav>
-          {activeGroup && (
+          {tab === 'dashboard' && dashboard && (
+            <MembershipDashboard key={session.user?.uid} request={api} onOpen={open} />
+          )}
+          {activeGroup && activeGroup.id !== 'dashboard' && (
             <nav
               id="membership-section-menu"
               className="mwa-module-menu membership-sections"
@@ -442,16 +445,8 @@ export default function MembershipAdmin() {
               exporter={exporter}
             />
           )}
-          {tab === 'reports' && (register || finance || drive) && (
-            <MembershipReports
-              key={[session.user?.uid, register, finance, drive].join(':')}
-              request={api}
-              scopes={[
-                ...(register ? ['membership'] : []),
-                ...(finance ? ['finance'] : []),
-                ...(drive ? ['drive'] : [])
-              ]}
-            />
+          {tab === 'reports' && drive && (
+            <MembershipReports key={session.user?.uid} request={api} />
           )}
           {tab === 'exports' && exporter && (
             <MembershipExport key={session.user?.uid} request={api} />
@@ -537,6 +532,7 @@ export default function MembershipAdmin() {
               key={[session.user?.uid, register, approval].join(':')}
               request={api}
               session={session}
+              initialShow={line === 'needs-referees' ? line : ''}
             />
           )}
           {error && <p role="alert">{error}</p>}

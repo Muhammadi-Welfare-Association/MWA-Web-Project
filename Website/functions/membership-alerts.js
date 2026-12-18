@@ -25,6 +25,7 @@ const COLLECTION = '_membershipAlerts',
     invitations: { label: 'Invitation emails' },
     'drive-invitations': { label: 'Membership Drive invitation emails' },
     'applicant-emails': { label: 'Applicant emails' },
+    'standing-emails': { label: 'Suspension and ending emails' },
     'import-cleanup': { label: 'Deleting old import files' },
     'application-cleanup': { label: 'Deleting old withdrawn applications' }
   },
@@ -34,7 +35,8 @@ const COLLECTION = '_membershipAlerts',
     _membershipNotificationOutbox: false,
     _membershipInvitationEmails: false,
     _membershipDriveSends: false,
-    _membershipApplicantEmails: false
+    _membershipApplicantEmails: false,
+    _membershipStandingEmails: false
   },
   enabled = () => process.env.MWA_MEMBERSHIP_ALERTS_ENABLED === 'true',
   iso = (now) => new Date(now).toISOString(),

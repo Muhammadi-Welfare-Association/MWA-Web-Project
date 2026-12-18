@@ -205,6 +205,38 @@
       "defaultEnabled": true
     },
     {
+      "id": "membership.standing-suspended",
+      "module": "membership",
+      "moduleName": "Membership Management",
+      "name": "Standing \u00b7 membership suspended for unpaid fees",
+      "viewScopes": [
+        "membership-admin"
+      ],
+      "manageScopes": [
+        "membership-admin"
+      ],
+      "kind": "event",
+      "adapter": "membership-standing",
+      "editable": true,
+      "defaultEnabled": true
+    },
+    {
+      "id": "membership.standing-ended",
+      "module": "membership",
+      "moduleName": "Membership Management",
+      "name": "Standing \u00b7 membership ended for unpaid fees",
+      "viewScopes": [
+        "membership-admin"
+      ],
+      "manageScopes": [
+        "membership-admin"
+      ],
+      "kind": "event",
+      "adapter": "membership-standing",
+      "editable": true,
+      "defaultEnabled": true
+    },
+    {
       "id": "niaz.approval",
       "module": "niaz",
       "moduleName": "Niaz Administration",

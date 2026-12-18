@@ -786,6 +786,30 @@ User-approved `/learn` proposal updating the MWA workspace governance rules (doc
   - Rules agreed: PDF made fresh on each download, not stored; members see only receipts for their own membership; payer copies stay email-only; test receipts only for synthetic test members; voided receipts cannot be downloaded; not attached to emails. Same switch as own payment history.
   - Checks: PDF unit tests 3/3 and existing receipt tests passed; emulator tests (new own-receipts test, guest payments with the officer PDF) passed; render tests passed; project tests 21/176/100/428/208 passed; format, syntax, lint (0 errors), build passed; a sample PDF was checked by eye. Full emulator suites left to CI.
   - Known: names in non-Latin scripts are left out of the PDF (standard font), though the emailed copy keeps them.
+### 19 December 2026 — Four fixes from the final check against the brief (Issue #294)
+
+- Branch `feature/294-membership-final-gaps`. Built as agreed with the project owner: the Membership dashboard, suspension and ending emails with a phone list, My MWA activity by name, and an "Issued Receipts" sheet in the complete export. Rules and the draft email wording are in `Website/MEMBERSHIP.md`.
+- New files: `membership-dashboard.js`, `membership-standing-emails.js`, their two emulator tests, `MembershipDashboard.jsx`, `membership-final-gaps-render.test.mjs`. Rewritten: `my-mwa-activity.js`, `MembershipOwnActivity.jsx`, `MembershipReports.jsx` (recruitment results only). `GET /reports` now accepts only `scope=drive`.
+- Also changed: standing automation, returned-mail matching, alerts, fee follow-up, member record, notification catalog (both copies), Firestore rules (new private collection `_membershipStandingEmails`), and the notification worker in `index.js`.
+- The dashboard is now the first page in Membership Management. One line was added to the agreed list: members to phone about a suspension or ending.
+- Verified locally: the changed emulator suites, root unit tests, Admin Team checks, format, lint (0 errors) and build. Screens checked at 375 px and 1280 px with made-up data; the signed-in My MWA activity page was checked by its render test and a styled sample, not through a real sign-in. The full emulator suite is left to CI.
+- **Off by default:** `MWA_MEMBERSHIP_STANDING_EMAILS_ENABLED`. Keep it off until the Membership Secretary approves the wording. No email was sent.
+- Not deployed. When approved: deploy the Firestore rules, then the functions that share the changed modules (the website API that serves `/api/membership` and `/api/my-mwa`, `membershipExportApi`, `membershipStandingPreparation`, `membershipNotificationWorker`, `membershipAlertCheck`, `enquiriesMailWorker` and the Calendar functions that read the notification catalog). Confirm names in `index.js` first.
+- Pull request #296: the first CI run failed in `community-source-alias.emulator.test.js`, which still expected the old "needs review" rows in My MWA activity. Only the test was updated, to the agreed name and verified-contact rule; the merge-proof checks for officers are unchanged. It passes locally, as does `my-mwa-auth`, which that run skipped.
+- For after launch, now in Issue #295: retention periods as settings (D29, committee) and imports above 500 rows (D10).
+- Next: CI on the pull request, then the project owner's approval to merge.
+
+### 19 December 2026 — B8 finished; final check of Membership against the brief (Issue #294)
+
+- PR #293 (B8 part 2) was merged to `main` as `19c5464` after all five checks passed, with the project owner's approval. Issue #292 is closed. Not deployed.
+- The module's code was compared with Master Brief v2.1 and the decisions of 14 to 18 December 2026. This was a reading of the code and documents. No new hosted test was run.
+- Finished from the brief's lists: A1 to A4 and B1 to B9. A4 follows the 17 December decision (#248), which replaced D20's assigned officer and due dates.
+- Gaps to build before launch (#294): a Membership dashboard in plain words; emails when a membership is suspended or ends (D28); automatically linked records shown by name in My MWA; issued receipt numbers in the complete export.
+- Can follow launch: retention settings (D29, waiting for the committee), imports above 500 rows (D10), and unusual payment cases (B12), which stay on hold for technical help.
+- Waiting for other modules: bank statement import, live donations and statements, venue member rates.
+- Release steps still to do: deployment and hosted tests, confirm the daily backup schedule and do a restore test, 2-Step Verification, light/dark and text-size checks on every screen, trial and real imports.
+- No product code changed in this step. Next: agree each #294 item with the project owner, then build.
+
 ### 18 December 2026 — B8 part 2: two memberships for one person, with the Treasurer's step (Issue #292)
 
 - PR #290 (B8 part 1) was merged to `main` as `7c6a522` after all five checks passed, with the project owner's approval. Issue #289 is closed. Not deployed.

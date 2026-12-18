@@ -5,7 +5,8 @@ const { randomUUID } = require('node:crypto'),
   Fee = require('./membership-fees-model'),
   R = require('./membership-renewal-payments'),
   Ledger = require('./membership-daily-ledger'),
-  Holds = require('./membership-payment-holds');
+  Holds = require('./membership-payment-holds'),
+  Emails = require('./membership-standing-emails');
 const flag = () => process.env.MWA_MEMBERSHIP_STANDING_AUTOMATION_ENABLED === 'true';
 function boundary(year) {
   Fee.period(year);
@@ -154,6 +155,18 @@ async function member(db, membershipId, { now = Date.now() } = {}) {
         periodId,
         decisionId: ceased ? cessationId : suspensionId,
         timestamp: at
+      });
+      // One email for this change. A membership that ends in the same run gets only the ending one.
+      Emails.queue(db, tx, {
+        kind: ceased ? 'ended' : 'suspended',
+        decisionId: ceased ? cessationId : suspensionId,
+        membershipId,
+        member: m,
+        period: { ...c.period, periodId },
+        yearLabel: Fee.period(year).label,
+        ledger: l.before,
+        effectiveDate: ceased ? dates.ceaseOn : dates.suspendOn,
+        now
       });
     }
     return ceased ? { ceased: true } : c.suspension ? { existing: true } : { suspended: true };

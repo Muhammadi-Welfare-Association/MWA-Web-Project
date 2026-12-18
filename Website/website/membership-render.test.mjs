@@ -60,14 +60,22 @@ test('community and register scopes render independently in the existing admin s
     globalThis.__membershipSession = { isAdmin: true, canAccess: (id) => grants.includes(id) };
     const html = renderToStaticMarkup(React.createElement(module.exports.default));
     assert.match(html, /Membership Management/);
-    assert.equal(html.includes('Save person'), grants.includes('membership-community'));
-    // Grouped navigation: People is the default area; Admissions appears only with register access.
-    assert.equal(html.includes('Duplicates</button>'), grants.length === 2);
-    assert.equal(html.includes('Admissions</button>'), grants.includes('membership-admin'));
+    const people = renderToStaticMarkup(
+      React.createElement(module.exports.default, {
+        initialTab: grants.includes('membership-community') ? 'community' : 'register'
+      })
+    );
+    assert.equal(people.includes('Save person'), grants.includes('membership-community'));
+    assert.equal(people.includes('Duplicates</button>'), grants.length === 2);
     assert.equal(
-      html.includes('Community Database</button>'),
+      people.includes('Community Database</button>'),
       grants.includes('membership-community')
     );
+    // The dashboard opens first. Other areas appear only with their own access.
+    assert.match(html, /<h2>Dashboard<\/h2>/);
+    assert.doesNotMatch(html, /Save person/);
+    assert.match(html, /People<\/button>/);
+    assert.equal(html.includes('Admissions</button>'), grants.includes('membership-admin'));
     assert.match(html, /aria-label="Membership areas"/);
   }
   delete globalThis.__membershipSession;
@@ -78,7 +86,9 @@ test('an authorised financial scope exposes fee settings without community direc
     isAdmin: true,
     canAccess: (id) => id === 'membership-finance'
   };
-  const html = renderToStaticMarkup(React.createElement(module.exports.default));
+  const html = renderToStaticMarkup(
+    React.createElement(module.exports.default, { initialTab: 'fees' })
+  );
   assert.match(html, /Membership fees/);
   assert.doesNotMatch(html, /Save person|Community people|Identity assistance requests/);
   delete globalThis.__membershipSession;
@@ -91,7 +101,9 @@ test('historical admission queue requires the independent approval grant', () =>
     ['membership-finance']
   ]) {
     globalThis.__membershipSession = { isAdmin: true, canAccess: (id) => grants.includes(id) };
-    const html = renderToStaticMarkup(React.createElement(module.exports.default));
+    const html = renderToStaticMarkup(
+      React.createElement(module.exports.default, { initialTab: 'applications' })
+    );
     assert.equal(html.includes('Historical admissions'), grants.includes('membership-approval'));
   }
   delete globalThis.__membershipSession;
@@ -143,7 +155,9 @@ test('fee follow-up appears only for register access held with an office, or the
       canAccess: (id) => ['membership-admin', 'membership-finance'].includes(id),
       ...session
     };
-    const html = renderToStaticMarkup(React.createElement(module.exports.default));
+    const html = renderToStaticMarkup(
+      React.createElement(module.exports.default, { initialTab: 'register' })
+    );
     assert.equal(html.includes('Finance</button>'), true);
     assert.equal(module.exports.canFollowUp(globalThis.__membershipSession), shown);
     // Invitations sit in the first group, so the button itself is visible here.

@@ -95,12 +95,15 @@ test(
         rootRef = db.doc('communityPeople/' + sourceId),
         tombstone = (await rootRef.get()).data(),
         recoveryRef = db.doc('_communityMergeRecoveries/' + merged.mergeId);
-      // Moved immutable person-bound source evidence alone cannot reveal private history.
-      await db
-        .doc('_communityAccountLinks/' + who.uid)
-        .set({ status: 'active', personId: targetId, verifiedContacts: { email } });
+      // My MWA shows a moved record only for a matching name and verified contact (#294). The merge
+      // proof below still decides whether an officer may link it.
+      const accountRef = db.doc('_communityAccountLinks/' + who.uid),
+        labels = async () => (await activity()).items.map((i) => i.label).sort();
+      await accountRef.set({ status: 'active', personId: targetId, verifiedContacts: {} });
       await db.doc('_communityPersonAccounts/' + targetId).set({ uid: who.uid });
-      assert.equal((await activity()).items[0].status, 'requires-review');
+      await assert.rejects(activity(), /Refresh your verified linked account/);
+      await accountRef.update({ verifiedContacts: { email } });
+      assert.deepEqual(await labels(), ['Niaz sponsorship']);
       const fresh = await preview();
       assert.equal(fresh.canLink, true);
       await rootRef.update({ 'profile.suburb': 'Unexpected tombstone edit' });
@@ -122,7 +125,7 @@ test(
         { ...input, personId: targetId, ...confirm(p) },
         { enabled: true }
       );
-      assert.equal((await activity()).items[0].status, 'reviewed-source');
+      assert.deepEqual(await labels(), ['Niaz sponsorship']);
       assert.deepEqual((await db.doc('niazSponsors/sponsor').get()).data(), original);
       // Parent and applicant native bindings may independently preserve the same old person ID.
       await db
@@ -132,10 +135,8 @@ test(
         ep = await Source.preview(db, actor, eoi);
       assert.equal(ep.canLink, true);
       await Source.save(db, actor, { ...eoi, ...confirm(ep) }, { enabled: true });
-      assert.equal(
-        (await activity()).items.filter((i) => i.status === 'reviewed-source').length,
-        2
-      );
+      assert.deepEqual(await labels(), ['Niaz application', 'Niaz sponsorship']);
+      assert.doesNotMatch(JSON.stringify(await activity()), /PRIVATE|example\.invalid/);
       for (const path of [
         '_communityPersonAccounts/' + sourceId,
         '_communityMembershipIndex/' + sourceId,
@@ -162,10 +163,6 @@ test(
         );
         assert.equal(await resolve(), null, path);
         assert.equal((await preview()).canLink, false, path);
-        assert.ok(
-          (await activity()).items.every((i) => i.status === 'requires-review'),
-          path
-        );
         await ref.delete();
       }
       for (const edit of [
@@ -182,7 +179,6 @@ test(
       await db.doc('_communityAliases/' + targetId).delete();
       await recoveryRef.set({ mergeId: merged.mergeId });
       assert.equal(await resolve(), null);
-      assert.ok((await activity()).items.every((i) => i.status === 'requires-review'));
       await recoveryRef.delete();
       const historyRef = db.doc('_communityMergeHistory/' + merged.mergeId),
         history = (await historyRef.get()).data();

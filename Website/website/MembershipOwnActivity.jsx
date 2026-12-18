@@ -1,132 +1,74 @@
-import React, { useEffect, useRef, useState } from 'react';
+import React, { useEffect, useState } from 'react';
 import { communityAuth, portalApi } from './community-auth.js';
+const day = (value) =>
+  new Intl.DateTimeFormat('en-AU', { dateStyle: 'long', timeZone: 'UTC' }).format(
+    new Date(value + 'T00:00:00Z')
+  );
+export function OwnActivityList({ data }) {
+  return (
+    <>
+      {!data.items.length ? (
+        <p>There is no activity to show yet.</p>
+      ) : (
+        <ul className="membership-activity-list">
+          {data.items.map((row) => (
+            <li key={row.id}>
+              <strong>{row.title || row.label}</strong>
+              <span>
+                {row.title && row.label + ', '}
+                {row.date ? day(row.date) : 'date not recorded'}
+              </span>
+            </li>
+          ))}
+        </ul>
+      )}
+      {data.incomplete && <p>Some older activity is not listed here.</p>}
+    </>
+  );
+}
 export default function MembershipOwnActivity({
   uid,
   enabled = import.meta.env?.VITE_MWA_OWN_ACTIVITY_ENABLED === 'true',
   embedded
 }) {
   const [data, setData] = useState(null),
-    [busy, setBusy] = useState(false),
     [error, setError] = useState(''),
-    live = useRef(true),
-    current = useRef(null);
+    [reload, setReload] = useState(0);
+  // Checked again each time the page opens.
   useEffect(() => {
-    live.current = true;
-    const request = current;
-    return () => {
-      live.current = false;
-      request.current?.abort();
-    };
-  }, [uid]);
-  if (!enabled) return null;
-  async function load(after = '') {
-    current.current?.abort();
-    const control = new AbortController();
-    current.current = control;
+    if (!enabled) return undefined;
+    const control = new AbortController(),
+      live = () => !control.signal.aborted && communityAuth.currentUser?.uid === uid;
     setData(null);
-    setBusy(true);
     setError('');
-    try {
-      if (communityAuth.currentUser?.uid !== uid)
-        throw Error('Your session changed. Sign in again.');
-      const value = await portalApi(
-        '/activity?accountUid=' +
-          encodeURIComponent(uid) +
-          (after ? '&after=' + encodeURIComponent(after) : ''),
-        null,
-        control.signal
-      );
-      if (
-        live.current &&
-        !control.signal.aborted &&
-        communityAuth.currentUser?.uid === uid &&
-        value.accountUid === uid
-      )
-        setData(value);
-    } catch (e) {
-      if (live.current && !control.signal.aborted)
-        setError(e.message || 'Activity is unavailable.');
-    } finally {
-      if (live.current && !control.signal.aborted) setBusy(false);
-    }
-  }
-  const money = (n) =>
-    Number.isSafeInteger(n)
-      ? new Intl.NumberFormat('en-AU', { style: 'currency', currency: 'AUD' }).format(n / 100)
-      : 'Needs source review';
+    portalApi('/activity?accountUid=' + encodeURIComponent(uid), null, control.signal)
+      .then((value) => {
+        if (live() && value.accountUid === uid) setData(value);
+      })
+      .catch((e) => {
+        if (live()) setError(e.message || 'Activity is unavailable.');
+      });
+    return () => control.abort();
+  }, [uid, enabled, reload]);
+  if (!enabled) return null;
   return (
-    <details
-      open={embedded || undefined}
-      className={'membership-own-activity' + (embedded ? ' membership-embedded' : '')}
-    >
-      <summary>Your linked MWA activity</summary>
+    <section className={'membership-own-activity' + (embedded ? ' membership-embedded' : '')}>
+      <h2>Your activity with MWA</h2>
       <p>
-        Only activity independently reviewed for your own account is shown. Other family members’
-        records, private notes and management links remain private. Activity does not grant
-        membership benefits or outreach consent.
+        Forms, enquiries and bookings made in your name with an email or mobile you have verified in
+        My MWA.
       </p>
-      <button type="button" disabled={busy} onClick={() => load()}>
-        Load my activity
-      </button>
-      {busy && <p role="status">Loading your activity…</p>}
-      {error && <p role="alert">{error}</p>}
-      {data && (
+      {error && (
         <>
-          <p>
-            Checked{' '}
-            {new Date(data.checkedAt).toLocaleString('en-AU', { timeZone: 'Australia/Sydney' })}
-          </p>
-          {!data.items.length ? (
-            <p>No reviewed source activity is linked to your account yet.</p>
-          ) : (
-            <ul>
-              {data.items.map((row) => (
-                <li key={row.id}>
-                  <h4>{row.label}</h4>
-                  {row.status === 'requires-review' || row.status === 'revoked' ? (
-                    <p>
-                      {row.status === 'revoked'
-                        ? 'The association was revoked.'
-                        : 'This association needs fresh identity review.'}{' '}
-                      Contact the Membership Secretary; source details are withheld.
-                    </p>
-                  ) : (
-                    <>
-                      <p>Source reference: {row.sourceId}</p>
-                      {row.status === 'sandbox-record' ? (
-                        <p>
-                          Sandbox test record only. One-off requested amount:{' '}
-                          {money(row.requestedAmountCents)}. This is not a live donation, payment
-                          verification or receipt.
-                        </p>
-                      ) : (
-                        <p>
-                          Identity association reviewed. Current requests and eligibility remain
-                          governed by the original module.
-                        </p>
-                      )}
-                      {['/niaz', '/calendar/', '/'].includes(row.href) && (
-                        <a href={row.href}>
-                          {row.href === '/niaz'
-                            ? 'Open Niaz'
-                            : row.href === '/calendar/'
-                              ? 'Open calendar / booking'
-                              : 'Open MWA website'}
-                        </a>
-                      )}
-                    </>
-                  )}
-                </li>
-              ))}
-            </ul>
-          )}
-          {data.next && (
-            <button type="button" disabled={busy} onClick={() => load(data.next)}>
-              Next activity page
-            </button>
-          )}
+          <p role="alert">{error}</p>
+          <button type="button" onClick={() => setReload((n) => n + 1)}>
+            Try again
+          </button>
         </>
       )}
-    </details>
+      {!data && !error && <p role="status">Loading your activity…</p>}
+      {data && <OwnActivityList data={data} />}
+      <p>If something is missing or wrong, please contact the Membership Secretary.</p>
+    </section>
   );
 }
