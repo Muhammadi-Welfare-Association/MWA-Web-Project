@@ -2,6 +2,7 @@ import './cms-media.js';
 import HeaderIdentity from './HeaderIdentity.jsx';
 import './service-pages.js';
 import './learning-pages.js';
+import './membership-page.js';
 import './mwa-assistant-mount.jsx';
 import { normaliseTextSize, applyTextSize } from '../shared/text-size.js';
 import { recordActivity } from '@calendar/services/auditService.js';

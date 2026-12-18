@@ -683,6 +683,32 @@ User-approved `/learn` proposal updating the MWA workspace governance rules (doc
   - Rules agreed: PDF made fresh on each download, not stored; members see only receipts for their own membership; payer copies stay email-only; test receipts only for synthetic test members; voided receipts cannot be downloaded; not attached to emails. Same switch as own payment history.
   - Checks: PDF unit tests 3/3 and existing receipt tests passed; emulator tests (new own-receipts test, guest payments with the officer PDF) passed; render tests passed; project tests 21/176/100/428/208 passed; format, syntax, lint (0 errors), build passed; a sample PDF was checked by eye. Full emulator suites left to CI.
   - Known: names in non-Latin scripts are left out of the PDF (standard font), though the emailed copy keeps them.
+### 2026-12-18 — PR #266 merged; B9 public Membership page (#270) (Claude Code)
+
+- PR #266 (#265 membership reports) merged to main as `eca915c` after all five checks passed and user approval; issue #265 closed and assigned to its creator under the new rule from #267/#268. No parent issue lists #265 as a checkbox. Not deployed.
+- B9 decisions agreed with the user:
+  - Only enabled, promoted benefits are public, as title and description; discounts stay in My MWA.
+  - New public page `/membership` with a welcome, benefits, who can join, fees, four steps and Apply. "Become a member" buttons repointed to it.
+  - Fees are read live: the annual fee, the joining fee only above $0, and the 1 July to 30 June year line, with a fallback sentence.
+  - Who can join uses the application's own clause 3.1 declarations from one shared list.
+  - The wording is fixed in code and approved in the PR.
+  - One public read-only address, cached about 5 minutes.
+- Issue #270 created (assigned to its creator); branch `feature/b9-membership-page`.
+- New code:
+  - `functions/membership-public.js` (`GET /api/membership-info` via `websiteCmsApi`; returns only promoted benefit titles and descriptions and Ordinary annual and joining fees; 5-minute cache; no audit of anonymous readers).
+  - `membership-benefits.js` now exports `sealed`.
+  - `website/membership-page.js` and `.css` (imported from `firebase-bridge.jsx`; route name added to the index bootstrap map).
+  - `website/membership-join-rules.js`, now used by `MembershipApplication.jsx` DECLARATIONS.
+  - The `action('membership')` button now goes to `/membership`.
+- No new collections, rules, indexes, hosting rewrites or environment settings. Benefits on the page still follow `MWA_MEMBERSHIP_BENEFITS_ENABLED`, which stays off.
+- Docs: `MEMBERSHIP.md` section "Public Membership page (#270, B9)".
+- Verified locally:
+  - New unit tests 3/3; new emulator test passes (only promoted titles and descriptions, no private fields, switch off gives no benefits, bad fee evidence gives fees null, a tampered benefit configuration gives no benefits, no audit) along with the benefits emulator test; page tests 4/4; application form tests pass.
+  - Project tests 21/188/100/445/208 passing, 0 failures; format, syntax, lint (0 errors, 152 warnings) and build pass.
+  - Vite dev at 375px: the home "Become a member" button opens `/membership`; the fallback fee text shows when no API is available; sample benefits and fees display correctly; no horizontal scroll; no new console errors (only the existing local CORS error for public events).
+  - Seen in local dev only: the footer shows white text on white on both `/membership` and the existing `/tutoring`. This is not caused by this change and is likely the local appearance settings not loading.
+- Next: PR, CI, review/approval; then B5, B7, B8.
+
 ### 2026-12-17 — PR #263 merged; B2 membership reports (#265) (Claude Code)
 
 - PR #263 (#262 member profile, notes, register search and sorting) merged to main as `9cbe777` after all five checks passed and user approval; issue #262 closed. Not deployed.

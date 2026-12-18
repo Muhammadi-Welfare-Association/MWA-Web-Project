@@ -1,12 +1,10 @@
 import React, { useEffect, useRef, useState } from 'react';
 import { portalApi } from './community-auth.js';
 import MembershipPrivacyText from './MembershipPrivacyText.jsx';
+import { JOIN_RULES } from './membership-join-rules.js';
 const DECLARATIONS = [
   ['informationCorrect', 'The information in this form is correct to the best of my knowledge.'],
-  ['adult', 'I am 18 years of age or over.'],
-  ['nswResident', 'I have been a permanent resident of New South Wales for at least 6 months.'],
-  ['faith', 'I am a follower of Ithna Ashari Islam.'],
-  ['constitution', 'I will abide by the whole MWA Constitution and the adopted code of conduct.'],
+  ...JOIN_RULES.map((rule) => [rule.key, rule.declaration]),
   ['keepInformed', 'I will tell MWA about any change to the information in this form.'],
   [
     'feeAfterApproval',

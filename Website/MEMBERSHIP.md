@@ -168,6 +168,18 @@ Opening a member in the register (`membership-register.js` `detail`, sections fr
 
 Register search covers the whole register. Officers with membership-community access can also find someone by exact email or mobile (normalised); results never include contact details. Filters add a joining year; sort is by name (default), membership number, joined newest or oldest first, or standing.
 
+## Public Membership page (decided 18 December 2026, #270, B9)
+
+`/membership` (`website/membership-page.js`, `membership-page.css`) is a public page with no sign-in. The "Become a member" buttons on the home page and footer open it. It shows:
+
+- a welcome and an Apply button to `/my-mwa?view=application`;
+- **What members receive**: only benefits that are enabled, marked for promotion and in effect today, as title and short description. Discounts and links stay in My MWA. The section is left out when there are none or when `MWA_MEMBERSHIP_BENEFITS_ENABLED` is off;
+- **Who can join**: the four clause 3.1 rules from `website/membership-join-rules.js`, the same list the application form uses for its declarations;
+- **Fees**: the current Ordinary annual fee, and the joining fee only when above $0, read live from the fee settings, plus "The membership year runs from 1 July to 30 June". If the fees cannot be read: "Fees are confirmed when your application is approved";
+- **How to join** in four steps.
+
+The page wording is fixed in code and approved through review. Its information comes from `GET /api/membership-info` (`functions/membership-public.js`, served by `websiteCmsApi`). That read returns only `{benefits:[{title,description}], fees:{annualFeeCents, joiningFeeCents, yearStart, yearEnd} | null}`. It never returns discount rules, links, approval references, eligibility settings or member data. It is cached for 5 minutes (in the function and in browsers) and records nothing about the reader. A benefit configuration that fails its history check, or fee settings that do not match their evidence, leave that part out rather than failing the page.
+
 ## Reports (decided 17 December 2026, #265, B2)
 
 The Reports tab (`MembershipReportLists.jsx`; `POST /reports/view`, `POST /reports/download`; `membership-report-lists.js`, `membership-reports-model.js`, `membership-report-files.js`) has five reports. Test receipts and synthetic members are always left out.
