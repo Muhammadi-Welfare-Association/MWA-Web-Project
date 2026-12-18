@@ -205,12 +205,34 @@ The Community tab now loads through `POST /people/directory` (`functions/communi
   - A tag an officer cannot see is left out of their rows, activity dates, filter choices and counts. Asking for it is refused. Access is checked again after reading.
 - **Counts.** The summary shows people matching, with the time. Membership counts add up to that total. Engagement counts can overlap.
 - **Logging and limits.** Each view is logged as `membership.community_directory_viewed` with the filters used, but never the search words. Reads are bounded at 5,000 records of each kind, with a clear message above that.
-- **What comes next.** Automatic recording of new activity, and more sources, is B6, built next. The agreed rule (18 December 2026):
-  - An exact name and email-or-mobile match to exactly one person is recorded against them, whether or not they are a member.
-  - No match creates a new community person.
-  - A partial or unclear match goes to the Secretary's review queue.
-  - Anonymous activity stays anonymous.
-  - Test records never count.
+- **What comes next.** Automatic recording of new activity is B6 (below).
+
+## Automatic community recording and review queue (decided 18 December 2026, #280, B6)
+
+Every community interaction is recorded against the right person. Code: `functions/community-recording-model.js` (rules), `community-recording.js` (processing and Catch up), `community-review-queue.js` (queue), `website/MembershipCommunityReview.jsx` (People › Community review).
+
+- **Switch.** `MWA_COMMUNITY_RECORDING_ENABLED` (off unless `'true'`). While off, the triggers do nothing and Catch up is refused. Turning it on, and the first Catch up, on the live site each need separate approval.
+- **Recorded automatically** (`communityRecord*` Firestore triggers, on create):
+  - Niaz EOIs (Niaz Applicant). Contact comes from the EOI's sponsor record.
+  - Niaz sponsors added by a coordinator (`verification: 'coordinator-recorded'`) (Niaz Sponsor). Sponsor records an EOI creates are left to the EOI.
+  - Registration form responses (Form Respondent), only when the form's fields have a reviewed Form Insights mapping; otherwise skipped and picked up later by Catch up.
+  - Enquiries about Tutoring or Saturday School (Education Enquirer).
+  - Real donations (Donor): the rule and tag exist; there is no live donation record to connect yet. Test (sandbox) and anonymous donations never count.
+- **Always sent to the review queue:** all other enquiry topics (Enquirer once confirmed) and venue/event bookings (Event Contact once confirmed; a repeating booking is one item).
+- **Not connected yet:** tutor fees, Madrasa fees and volunteer call responses. They use the same rule when their modules exist.
+- **Matching rule.**
+  - Same name (ignoring case, spacing and punctuation) plus same email or mobile, fitting exactly one person: recorded against them. The profile is never changed; different contact details are put in the queue as a suggestion.
+  - Email and mobile pointing to different people, a shared contact, a different name, an officer's email, a merged record or another person's My MWA sign-in: queued.
+  - No match: a new person with name, email, mobile and suburb only, contacts unverified, `createdBy: system:community-recording`, no consent assumed. Same name as an existing person: created and flagged "possible duplicate". A single-word name is queued.
+  - Each record is processed once (`_communityRecording/{key}`); a retried trigger changes nothing. A source already linked by hand is left alone.
+- **Review queue** (`_communityReviewQueue`).
+  - Viewing needs `membership-community`; each item also needs its source's module (`enquiries`, `events-bookings`, `niaz`, `form-insights-people`).
+  - Acting needs `membership-community` and `membership-admin`: add as new person, link to a person, merge (opens Duplicates with the pair filled in; needs `MWA_COMMUNITY_MERGE_ENABLED`), keep, or dismiss with a reason. Dismissed items can be reopened.
+  - Shows name, email, mobile, suburb, source, date and enquiry topic. Never message text or donation amounts.
+  - The Community Database shows how many items are waiting.
+- **Catch up.** Per source: a preview of counts (recorded, created, queued, skipped, already done), then an explicit confirmation. Up to 200 records are recorded per call; the screen repeats until done. Bounded at 5,000 records per source.
+- **Logging.** `membership.community_activity_recorded`, `community_person_auto_created`, `community_review_queued`, `community_review_<action>`, `community_review_viewed`, `community_catch_up_previewed`, `community_catch_up_run`. Source type and ids only, never contact details or message text.
+- **Links.** Automatic and queue links are `_communitySourceLinks` with `origin: 'automatic'` or `'review-queue'`. Their kinds are marked `manual: false`, so manual source review cannot use them. My MWA's own-activity list still shows only officer-reviewed sources.
 
 ## Public Membership page (decided 18 December 2026, #270, B9)
 

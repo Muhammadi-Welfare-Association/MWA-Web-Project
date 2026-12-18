@@ -10,6 +10,9 @@ const ENGAGEMENT = {
   'niaz-applicant': { label: 'Niaz Applicant', grant: 'niaz' },
   'event-contact': { label: 'Event Contact', grant: 'events-bookings' },
   'form-respondent': { label: 'Form Respondent', grant: 'form-insights-people' },
+  'education-enquirer': { label: 'Education Enquirer', grant: 'enquiries' },
+  enquirer: { label: 'Enquirer', grant: 'enquiries' },
+  donor: { label: 'Donor', grant: 'donations' },
   'website-user': { label: 'Registered Website User', grant: null }
 };
 const MEMBERSHIP = {
@@ -25,7 +28,11 @@ const SOURCE_TAG = {
   'niaz-sponsor': 'niaz-sponsor',
   'niaz-eoi': 'niaz-applicant',
   'event-contact': 'event-contact',
-  'form-insights-respondent': 'form-respondent'
+  'form-insights-respondent': 'form-respondent',
+  'registration-response': 'form-respondent',
+  'education-enquiry': 'education-enquirer',
+  enquiry: 'enquirer',
+  donation: 'donor'
 };
 const ACTIVITY = ['12-months', '2-years', 'none-2-years', 'none'];
 const CLOSED = ['approved', 'rejected', 'withdrawn'];

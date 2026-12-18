@@ -1,9 +1,9 @@
 > **MANDATORY MAINTENANCE INSTRUCTION — CODEX AND CODE**
 > Read this handover before changing the MWA project. After every code, configuration, database-rule, deployment, integration or documentation change, update this same file before handing work back to the user. Record what changed, why, affected files, checks and results, deployment/Git status, outstanding work and the next action. Update it even when work is incomplete or blocked, so another assistant can resume without this chat. Never mark planned work as implemented or an attempted deployment as successful. Keep credentials, donor/customer records and private email contents out of this file. Commit the handover with the associated changes when committing is authorised. Both assistants must preserve these instructions and maintain a single authoritative handover rather than separate competing copies.
 
-## Expenses VS-11 — Bank Reconciliation Part 1: CBA CSV/XLSX Upload Wizard, Mapping Presets & Canonical Bank Register UI (Issue #184, branch `feat/184-expenses-vs11-bank-reconciliation-import`) — 18 December 2026 (Antigravity)
+## Expenses VS-11 — Bank Reconciliation Part 1: CBA CSV/XLSX Upload Wizard, Mapping Presets & Canonical Bank Register UI (Issue #184 / PR #279) — 18 December 2026 (Antigravity)
 
-**State: implemented and locally verified across unit, SSR, Firestore Emulator, ESLint, and integrated production build; PR opened against `main` for CI/CodeQL verification and review. Not merged and not deployed.** First slice of Milestone 4 Epic `#170` (`VS-11`..`VS-14`).
+**State: implemented, verified (5/5 CI & CodeQL green on PR #279), reconciled with `origin/main` (`79bfdf2`), and approved for squash merge into `main`. Not deployed.** First slice of Milestone 4 Epic `#170` (`VS-11`..`VS-14`).
 
 - **GitHub Issue:** `#184` (*[P0][Expenses VS-11] Bank Reconciliation Part 1 — CBA CSV/XLSX upload wizard, mapping presets & canonical Bank Register UI*, assigned to `abulhasanlakhani`, labels `task`, `area:website`, `area:functions`, `area:design-system`, `priority:p0-active-release`, `area:finance`, Milestone `#3`).
 - **`/grill-me` Decisions Confirmed:**
@@ -26,8 +26,9 @@
   - `npm --prefix Website/functions test`: 460 passed, 109 skipped, 0 failed.
   - `firebase emulators:exec --only firestore --project demo-mwa "node --test ../Website/functions/expensesSchema.emulator.test.js ../Website/functions/expensesPayments.emulator.test.js ../Website/functions/expensesBankImports.emulator.test.js"`: 3/3 passed against real Firestore Emulator.
   - `VITE_MWA_AI_ENABLED=false npm --prefix Website run build`: built both Website and embedded Calendar bundles cleanly.
-- **Git / Deployment status:** Branch `feat/184-expenses-vs11-bank-reconciliation-import` cut from `origin/main` (`ffc5caa`); PR opened against `main` referencing `#184`. Not merged; zero live Firebase/production deployments executed.
-- **Next action:** Confirm all CI & CodeQL checks pass on the PR and await review/approval before merging into `main` (and ticking off `#184` in `#170` & `#166` upon closure), then proceed to `#185` (`VS-12` Multi-factor auto-matching & Suggested / Unmatched debit queues UI).
+  - PR #279 CI & CodeQL: all 5 checks green (Hygiene & Production Build, Frontend Unit & SSR Render Tests, Cloud Functions & Firestore Emulator Tests, CodeQL, CodeQL JavaScript).
+- **Git / Deployment status:** Reconciled with `origin/main` (`79bfdf2`) and approved for squash merge into `main` (PR `#279`, closes `#184`). Zero live Firebase/production deployments executed.
+- **Next action:** Proceed to `#185` (`VS-12` Bank Reconciliation Part 2: Multi-factor auto-matching & Suggested / Unmatched debit queues UI). Deploy to Firebase only when separately authorised.
 
 ## Expenses VS-10 — Payments Workspace UI, Manual Payment Initiation & Multi-Claim Allocation Safeguards (Issue #183 / PR #269) — 18 December 2026 (Antigravity)
 
@@ -767,6 +768,33 @@ User-approved `/learn` proposal updating the MWA workspace governance rules (doc
   - Rules agreed: PDF made fresh on each download, not stored; members see only receipts for their own membership; payer copies stay email-only; test receipts only for synthetic test members; voided receipts cannot be downloaded; not attached to emails. Same switch as own payment history.
   - Checks: PDF unit tests 3/3 and existing receipt tests passed; emulator tests (new own-receipts test, guest payments with the officer PDF) passed; render tests passed; project tests 21/176/100/428/208 passed; format, syntax, lint (0 errors), build passed; a sample PDF was checked by eye. Full emulator suites left to CI.
   - Known: names in non-Latin scripts are left out of the PDF (standard font), though the emailed copy keeps them.
+### 2026-12-18 — PR #278 merged; B6 automatic community recording and review queue (#280) (Claude Code)
+
+- PR #278 (#277 B5 tags and filters) merged to main as `ffc5caa` (auto-merge after user approval and passing checks); #277 closed. No parent issue lists #277 as a checkbox. Not deployed.
+- B6 decisions agreed with the user (18 December 2026):
+  - Recorded automatically: Niaz EOIs, coordinator-added Niaz sponsors, registration form responses, Tutoring and Saturday School enquiries, and real donations (General, Niaz, Fitra, Khums) once live payments exist. Tutor fees, Madrasa fees and volunteer responses connect later, when those modules exist.
+  - Sent to the Secretary's queue: general and other-topic enquiries (Volunteering, Membership, Community feedback) and venue/event bookings; added only after an officer confirms.
+  - New tags: Donor, Education Enquirer, Enquirer.
+  - Matching: same name plus email or mobile fitting exactly one person is recorded; conflicting, shared, staff or sign-in-bound contacts are queued; no match creates a person (name, email, mobile, suburb; unverified; no consent); same name only creates a person flagged as a possible duplicate. Existing profiles are never changed; new details become queue suggestions.
+  - A switch, off by default; new submissions processed within seconds once on; per-source Catch up with preview and confirmation; live switch-on and first live Catch up each need separate approval.
+  - Queue access: Community access to view, plus each source's module; acting needs Community and Membership register access. No message text; donation amounts never shown (there is no separate donations finance access).
+- Issue #280 created (assigned to its creator); branch `feature/b6-community-recording`.
+- New code:
+  - `functions/community-recording-model.js` (sources, matching rule, contact extraction, queue view), `community-recording.js` (transactional processing with `_communityRecording` markers, Catch up preview/run), `community-review-queue.js` (list and actions).
+  - Five Firestore create triggers in `functions/index.js`: `communityRecordNiazSponsor`, `communityRecordNiazEoi`, `communityRecordEnquiry`, `communityRecordBooking`, `communityRecordRegistration`. They return early unless `MWA_COMMUNITY_RECORDING_ENABLED === 'true'`.
+  - Routes: `GET /people/review`, `POST /people/review/action`, `POST /people/recording/catch-up-preview`, `POST /people/recording/catch-up`. The directory answer now includes `reviewWaiting`.
+  - New source kinds `education-enquiry`, `enquiry`, `registration-response` in `community-source-review.js` with `manual: false` (manual review and inventory refuse them; My MWA own activity ignores them). Directory tags and activity dates extended for the new kinds.
+  - `website/MembershipCommunityReview.jsx` (People › Community review, with Catch up); `MembershipDuplicates.jsx` accepts a pre-filled pair; `MembershipAdmin.jsx` adds the section and a waiting count on the Community Database; `membership.css` review styles; fixture sample queue.
+  - Firestore rules: explicit client deny for `_communityRecording` and `_communityReviewQueue`.
+- New environment setting (not set anywhere): `MWA_COMMUNITY_RECORDING_ENABLED`. No new indexes or hosting rewrites. Deploying adds five new functions.
+- Docs: `MEMBERSHIP.md` section "Automatic community recording and review queue (#280, B6)".
+- Verified locally:
+  - Model tests 5/5; new emulator test passes (off by default; create, record, queue, possible duplicate, conflicts; repeat processing changes nothing; EOI-created sponsor skipped; queue access by module; viewer cannot act; confirm, link, dismiss, reopen, keep; stale revision refused; Catch up preview and run; directory shows the new tags; no contact data or message text in logs), with directory, source inventory, merge authority and My MWA emulator tests.
+  - Review render tests 3/3; membership render tests pass; Admin Team owner/read-only checks 2/2.
+  - Project tests 21/194/107/460/212 passing, 0 failures; format, syntax, lint (0 errors, 153 warnings; the new one is the same ref-cleanup pattern used across admin screens) and build pass.
+  - Fixture at 375px: Community review shows, no sideways overflow, Merge opens Duplicates with both ids filled, Add as new person sends the expected request, no console errors.
+- Next: PR for #280 and review; then B7 (Membership Drive) and B8. Live switch-on and first live Catch up need explicit approval, after deploy coordination.
+
 ### 2026-12-18 — PR #271 merged; B5 Community Database tags and filters (#277) (Claude Code)
 
 - PR #271 (#270 public Membership page) merged to main as `83fe404` after all five checks passed and user approval; issue #270 closed. No parent issue lists #270 as a checkbox. Not deployed.

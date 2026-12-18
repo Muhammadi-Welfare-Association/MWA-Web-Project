@@ -17,6 +17,7 @@ import {
   FileText,
   Gift,
   History,
+  Inbox,
   LifeBuoy,
   Mail,
   Megaphone,
@@ -36,6 +37,7 @@ import './membership.css';
 import MembershipApplications from './MembershipApplications.jsx';
 import MembershipClaims from './MembershipClaims.jsx';
 import MembershipDuplicates from './MembershipDuplicates.jsx';
+import MembershipCommunityReview from './MembershipCommunityReview.jsx';
 import MembershipImportStaging from './MembershipImportStaging.jsx';
 import { downloadProfileCorrectionTemplate } from './profile-correction-template.js';
 import MembershipHistoricalAdmissions from './MembershipHistoricalAdmissions.jsx';
@@ -113,6 +115,7 @@ export default function MembershipAdmin() {
     ...(finance && session.canAccess('donations') ? ['sandbox-donation'] : []),
     ...(session.canAccess('events-bookings') ? ['event-contact'] : [])
   ];
+  const [mergePair, setMergePair] = useState(null);
   const [tab, setTab] = useState(
       community
         ? 'community'
@@ -299,6 +302,7 @@ export default function MembershipAdmin() {
       Icon: Users,
       items: [
         [community, 'community', 'Community Database', Database],
+        [community, 'review', 'Community review', Inbox],
         [register, 'register', 'Membership Register', BookUser],
         [community && sourceKinds.length > 0, 'sources', 'Sources', Search],
         [community && register, 'duplicates', 'Duplicates', Copy],
@@ -370,6 +374,7 @@ export default function MembershipAdmin() {
     request.current?.abort();
     setBusy(false);
     setTab(id);
+    setMergePair(null);
     setError('');
     setNotice('');
   }
@@ -455,9 +460,22 @@ export default function MembershipAdmin() {
           {tab === 'historical' && approval && (
             <MembershipHistoricalAdmissions key={session.user?.uid} request={api} />
           )}
+          {tab === 'review' && community && (
+            <MembershipCommunityReview
+              key={session.user?.uid}
+              request={api}
+              onMerge={(sourceId, targetId) => {
+                if (!register) return;
+                open('duplicates');
+                setMergePair({ sourceId, targetId });
+              }}
+            />
+          )}
           {tab === 'duplicates' && community && register && (
             <MembershipDuplicates
+              initialPair={mergePair}
               key={[
+                mergePair?.sourceId,
                 session.user?.uid,
                 ...sourceKinds,
                 session.canAccess('form-insights-people')
@@ -549,6 +567,17 @@ export default function MembershipAdmin() {
                 }}
               />
               <DirectorySummary data={directory} />
+              {directory?.reviewWaiting > 0 && (
+                <p role="status">
+                  {directory.reviewWaiting === 1
+                    ? '1 submission is'
+                    : directory.reviewWaiting + ' submissions are'}{' '}
+                  waiting in Community review.{' '}
+                  <button type="button" onClick={() => open('review')}>
+                    Open Community review
+                  </button>
+                </p>
+              )}
               <p>
                 Contacts shown here are not proof of account ownership. Tags and activity come from
                 linked records you have access to.

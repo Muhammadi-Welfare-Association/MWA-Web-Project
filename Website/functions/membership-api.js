@@ -373,6 +373,17 @@ async function handle(
       'POST /invitations/call': (I) => I.recordCall(db, actor, req.body || {})
     }[req.method + ' ' + path];
     if (invitations) return res.json(await invitations(require('./membership-invitations')));
+    const review = {
+      'GET /people/review': () =>
+        require('./community-review-queue').list(db, actor, { status: req.query.status }),
+      'POST /people/review/action': () =>
+        require('./community-review-queue').act(db, actor, req.body || {}),
+      'POST /people/recording/catch-up-preview': () =>
+        require('./community-recording').catchUpPreview(db, actor, req.body || {}),
+      'POST /people/recording/catch-up': () =>
+        require('./community-recording').catchUp(db, actor, req.body || {})
+    }[req.method + ' ' + path];
+    if (review) return res.json(await review());
     // Filters and searches are sent in the body so names never reach request logs.
     if (path === '/people/directory' && req.method === 'POST')
       return res.json(await require('./community-directory').list(db, actor, req.body || {}));

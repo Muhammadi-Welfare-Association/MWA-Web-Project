@@ -7,7 +7,8 @@ const M = require('./community-identity'),
   S = require('./community-source-review'),
   Model = require('./community-directory-model'),
   Portal = require('./my-mwa-model'),
-  Fees = require('./membership-fees-model');
+  Fees = require('./membership-fees-model'),
+  Recording = require('./community-recording-model');
 const LIMIT = 5000;
 async function bounded(query) {
   const snap = await query.limit(LIMIT + 1).get();
@@ -67,21 +68,32 @@ async function load(db, { now }) {
   // Dates come from each linked record itself, not from when it was linked.
   const collection = {
     'niaz-sponsor': ['niazSponsors', 'createdAt'],
-    'niaz-applicant': ['niazEOIs', 'createdAt'],
-    'event-contact': ['events', 'startAt']
+    'niaz-eoi': ['niazEOIs', 'createdAt'],
+    'event-contact': ['events', 'startAt'],
+    'education-enquiry': ['enquiries', 'createdAt'],
+    enquiry: ['enquiries', 'createdAt']
   };
-  const direct = reviewed.filter((l) => collection[l.tag]),
+  const path = (l) => {
+    if (l.sourceType === 'registration-response') {
+      const r = Recording.splitResponse(l.sourceId);
+      return r ? `registrationForms/${r.formId}/responses/${r.id}` : null;
+    }
+    return collection[l.sourceType] ? collection[l.sourceType][0] + '/' + l.sourceId : null;
+  };
+  const direct = reviewed.filter((l) => path(l)),
     records = await many(
       db,
-      direct.map((l) => collection[l.tag][0] + '/' + l.sourceId)
+      direct.map((l) => path(l))
     ),
     sources = direct.map((l) => ({
       personId: l.personId,
       tag: l.tag,
-      date: Model.when(records.get(collection[l.tag][0] + '/' + l.sourceId)?.[collection[l.tag][1]])
+      date: Model.when(records.get(path(l))?.[collection[l.sourceType]?.[1] || 'createdAt'])
     }));
   // A form respondent's activity is each registration response linked to them.
-  const respondents = reviewed.filter((l) => l.tag === 'form-respondent');
+  const respondents = reviewed.filter(
+    (l) => l.tag === 'form-respondent' && l.sourceType !== 'registration-response'
+  );
   if (respondents.length) {
     const wanted = new Set(respondents.map((l) => l.sourceId)),
       responseLinks = (
@@ -182,6 +194,16 @@ async function list(db, actor, input = {}, { now = Date.now() } = {}) {
     },
     timestamp: new Date(now).toISOString()
   });
-  return { ...result, asOf: new Date(now).toISOString() };
+  // How many review items this officer could act on or see.
+  const waiting = await db
+    .collection('_communityReviewQueue')
+    .where('status', '==', 'open')
+    .limit(LIMIT + 1)
+    .get();
+  const reviewWaiting = waiting.docs.filter((d) => {
+    const g = d.data().grants;
+    return Array.isArray(g) && g.every((x) => again.modules.includes(x));
+  }).length;
+  return { ...result, reviewWaiting, asOf: new Date(now).toISOString() };
 }
 module.exports = { list, linkTag };
