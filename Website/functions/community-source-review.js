@@ -16,6 +16,28 @@ const kinds = {
     module: 'events-bookings',
     role: 'contact',
     grants: ['events-bookings']
+  },
+  // Recorded automatically or through the review queue (B6); never through manual source review.
+  'education-enquiry': {
+    collection: 'enquiries',
+    module: 'enquiries',
+    role: 'education-enquirer',
+    grants: ['enquiries'],
+    manual: false
+  },
+  enquiry: {
+    collection: 'enquiries',
+    module: 'enquiries',
+    role: 'enquirer',
+    grants: ['enquiries'],
+    manual: false
+  },
+  'registration-response': {
+    collection: 'registrationForms',
+    module: 'form-insights',
+    role: 'registrant',
+    grants: ['form-insights-people'],
+    manual: false
   }
 };
 const version = (s) => (s.exists ? `${s.updateTime.seconds}:${s.updateTime.nanoseconds}` : ''),
@@ -24,6 +46,7 @@ function input(v) {
   if (
     typeof v?.kind !== 'string' ||
     !Object.hasOwn(kinds, v.kind) ||
+    kinds[v.kind].manual === false ||
     !M.validId(v.sourceId) ||
     !M.validId(v.personId)
   )

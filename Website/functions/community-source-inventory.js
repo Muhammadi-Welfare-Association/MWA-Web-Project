@@ -13,6 +13,7 @@ async function list(
   if (
     typeof v?.kind !== 'string' ||
     !Object.hasOwn(S.kinds, v.kind) ||
+    S.kinds[v.kind].manual === false ||
     (v.after && !M.validId(v.after))
   )
     M.fail(400, 'Choose a supported source type and valid page cursor.');

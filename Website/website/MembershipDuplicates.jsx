@@ -1,7 +1,8 @@
 import React, { useEffect, useRef, useState } from 'react';
-export default function MembershipDuplicates({ request }) {
-  const [sourceId, setSource] = useState(''),
-    [targetId, setTarget] = useState(''),
+export default function MembershipDuplicates({ request, initialPair = null }) {
+  // A pair chosen in Community review arrives filled in; the officer still previews and confirms.
+  const [sourceId, setSource] = useState(initialPair?.sourceId || ''),
+    [targetId, setTarget] = useState(initialPair?.targetId || ''),
     [mergeId, setMerge] = useState(''),
     [preview, setPreview] = useState(null),
     [recovery, setRecovery] = useState(null),
