@@ -4,7 +4,20 @@ if (
   typeof window !== 'undefined' &&
   window.top === window.self
 ) {
+  // The server also enforces the Tools & Automation switch; an unreachable status keeps the launcher.
+  const switchedOff = async () => {
+    try {
+      const response = await fetch('/api/khadim-status', {
+        cache: 'no-store',
+        signal: AbortSignal.timeout(5000)
+      });
+      return response.ok && (await response.json()).enabled === false;
+    } catch {
+      return false;
+    }
+  };
   const mountAssistant = async () => {
+    if (await switchedOff()) return;
     const [
       { default: React },
       { createRoot },
@@ -12,7 +25,7 @@ if (
       { onAuthStateChanged },
       { auth, functions, firebaseConfigured },
       { default: MwaAssistant },
-      { watchAssistantIdentity }
+      { createChatStore }
     ] = await Promise.all([
       import('react'),
       import('react-dom/client'),
@@ -36,14 +49,21 @@ if (
         throw error;
       }
     };
-    const subscribe = (clear) => {
-      const changed = watchAssistantIdentity(() => ({ uid: auth.currentUser?.uid }), clear);
-      return onAuthStateChanged(auth, changed);
-    };
+    // Anonymous Firebase sessions are still guests.
+    const owner = () =>
+      auth.currentUser && !auth.currentUser.isAnonymous ? auth.currentUser.uid : null;
+    const subscribe = (changed) => onAuthStateChanged(auth, () => changed(owner()));
+    let storage = null;
+    try {
+      storage = window.sessionStorage;
+    } catch {
+      // Storage is blocked: the chat simply stays in page memory.
+    }
+    const store = createChatStore(storage);
     const root = document.createElement('div');
     root.id = 'mwa-ai-root';
     document.body.append(root);
-    createRoot(root).render(React.createElement(MwaAssistant, { ask, subscribe }));
+    createRoot(root).render(React.createElement(MwaAssistant, { ask, subscribe, store }));
   };
   if ('requestIdleCallback' in window)
     window.requestIdleCallback(mountAssistant, { timeout: 2000 });

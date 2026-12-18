@@ -31,7 +31,7 @@
     "id": "niaz",
     "title": "Open Niaz sponsorship form",
     "href": "/niaz",
-    "description": "Offer one-time or permanent sponsorship or ask the coordinator to allocate it. Public offers require approval. Sponsor a majlis or event. User chooses the programme/date in the form; never invent an event selection.",
+    "description": "Offer to sponsor Niaz for a programme or ask the coordinator to allocate it. Public offers require approval. Sponsor a majlis or event. User chooses the programme/date in the form; never invent an event selection.",
     "public": true
   },
   {
@@ -99,9 +99,9 @@
   },
   {
     "id": "membership",
-    "title": "Membership enquiries",
-    "href": "/#contact",
-    "description": "Contact MWA for public membership information. No access to member accounts or records.",
+    "title": "MWA Membership",
+    "href": "/membership",
+    "description": "Open the public Membership page for who can join, fees, benefits and how to apply. No access to member accounts or records.",
     "public": true
   },
   {
@@ -130,13 +130,6 @@
     "title": "Colours, dark mode & text size",
     "href": "/?appearance=open",
     "description": "Open Appearance to choose a colour palette, light/dark/system mode and supported text size.",
-    "public": true
-  },
-  {
-    "id": "youtube",
-    "title": "YouTube & community updates",
-    "href": "/#community-news",
-    "description": "Watch recent MWA videos within the website, use fullscreen or open YouTube. See the panel for latest posts.",
     "public": true
   },
   {

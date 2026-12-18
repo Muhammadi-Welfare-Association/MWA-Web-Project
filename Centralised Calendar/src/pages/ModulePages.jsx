@@ -1,11 +1,12 @@
 import { useCallback, useState } from 'react';
-import { Users, Eye, ScrollText, CalendarRange, MoonStar } from 'lucide-react';
+import { Users, Eye, ScrollText, CalendarRange, MoonStar, MessageCircle } from 'lucide-react';
 import AdminBackButton from '../components/AdminBackButton.jsx';
 import { useAuth } from '../contexts/AuthContext.jsx';
 import TeamTab from '../components/AdminTeam.jsx';
 import HijriTab from '../components/HijriSettings.jsx';
 import AuditLog from '../components/AuditLog.jsx';
 import NotificationSettings from '../components/NotificationSettings.jsx';
+import KhadimSettings from '../components/KhadimSettings.jsx';
 import SharedDateCalendar from '../components/SharedDateCalendar.jsx';
 
 export function ModuleGate({ name, moduleId, children }) {
@@ -88,7 +89,7 @@ export function CalendarManagement({ hijriOverrides, onReloadSettings }) {
 export function ToolsAutomation() {
   const { user, profile, isOwner, canAccess } = useAuth();
   const [tab, setTab] = useState(() =>
-      ['team', 'notifications'].includes(new URLSearchParams(location.search).get('tab'))
+      ['team', 'notifications', 'khadim'].includes(new URLSearchParams(location.search).get('tab'))
         ? new URLSearchParams(location.search).get('tab')
         : 'audit'
     ),
@@ -115,7 +116,8 @@ export function ToolsAutomation() {
           {[
             ['audit', 'Audit log', ScrollText],
             ['team', 'Admin team', Users],
-            ['notifications', 'Notification Settings', ScrollText]
+            ['notifications', 'Notification Settings', ScrollText],
+            ['khadim', 'MWA Khadim', MessageCircle]
           ].map(([id, label, Icon]) => (
             <button
               key={id}
@@ -128,7 +130,9 @@ export function ToolsAutomation() {
             </button>
           ))}
         </div>
-        {tab === 'notifications' ? (
+        {tab === 'khadim' ? (
+          <KhadimSettings key={user?.uid} />
+        ) : tab === 'notifications' ? (
           <NotificationSettings
             key={[
               user?.uid,

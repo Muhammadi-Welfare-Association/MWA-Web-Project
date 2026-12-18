@@ -1,0 +1,104 @@
+'use strict';
+// Runs the public lookups Gemini asked for and checks its wording against the results (#286).
+// Gemini chooses from this fixed list; the server alone reads and formats every fact.
+const KINDS = [
+  'programme',
+  'programme-list',
+  'islamic-date',
+  'prayer',
+  'gregorian-to-hijri',
+  'hijri-to-gregorian',
+  'membership',
+  'school',
+  'tutoring',
+  'registrations'
+];
+const MAX = 3;
+const TITLES = {
+  programme: 'MWA programmes',
+  'programme-list': 'MWA programmes',
+  'islamic-date': 'Key Islamic dates',
+  prayer: 'Prayer times',
+  'gregorian-to-hijri': 'Calendar conversion',
+  'hijri-to-gregorian': 'Calendar conversion'
+};
+const PERIODS = ['today', 'this-week', 'next-week'];
+const PRAYERS = ['all', 'fajr', 'zohrain', 'maghreb', 'asr', 'isha', 'sunrise', 'sunset'];
+const text = (value, size) => (typeof value === 'string' ? value.trim().slice(0, size) : '');
+function clean(lookups) {
+  const seen = new Set();
+  return (Array.isArray(lookups) ? lookups : [])
+    .filter((item) => item && KINDS.includes(item.kind))
+    .map((item) => ({
+      kind: item.kind,
+      query: text(item.query, 160),
+      date: text(item.date, 20) || (item.kind === 'prayer' ? 'today' : ''),
+      year: Number.isInteger(item.year) ? item.year : 0,
+      prayerName: PRAYERS.includes(item.prayerName) ? item.prayerName : 'all',
+      period: PERIODS.includes(item.period) ? item.period : 'this-week'
+    }))
+    .filter((item) => {
+      const key = JSON.stringify(item);
+      return !seen.has(key) && seen.add(key);
+    })
+    .slice(0, MAX);
+}
+async function one(reader, item, content, now) {
+  if (item.kind === 'programme' || item.kind === 'islamic-date')
+    return require('./mwa-ai-events').eventAnswer(
+      reader,
+      {
+        eventKind: item.kind === 'programme' ? 'programme' : 'islamic',
+        eventQuery: item.query,
+        eventDate: item.date,
+        eventYear: item.year
+      },
+      now
+    );
+  if (item.kind === 'programme-list')
+    return require('./mwa-ai-programmes').programmeAnswer(reader, item.period, now);
+  if (['prayer', 'gregorian-to-hijri', 'hijri-to-gregorian'].includes(item.kind))
+    return require('./mwa-ai-calendar').calendarAnswer(
+      reader,
+      { calendarKind: item.kind, calendarDate: item.date, prayerName: item.prayerName },
+      now
+    );
+  return require('./mwa-ai-public-info').infoAnswer(reader, item.kind, content, now);
+}
+async function run(reader, lookups, content, now = new Date()) {
+  const results = await Promise.all(lookups.map((item) => one(reader, item, content, now)));
+  return results.map((result, i) => ({
+    title: result.title || TITLES[lookups[i].kind],
+    text: result.answer,
+    links: result.links || []
+  }));
+}
+// Urdu and Arabic digits count as the same numbers; 08, 8 and 1,300 / 1300 match.
+const ascii = (value) =>
+  String(value)
+    .replace(/[\u0660-\u0669]/g, (d) => String(d.charCodeAt(0) - 0x660))
+    .replace(/[\u06f0-\u06f9]/g, (d) => String(d.charCodeAt(0) - 0x6f0))
+    .replace(/(\d),(?=\d{3}\b)/g, '$1');
+const CLOCK = /(\d{1,2}):(\d{2})(?:\s*([ap])\.?\s?m\b)?/gi;
+function figures(value) {
+  const source = ascii(value),
+    clocks = [];
+  const rest = source.replace(CLOCK, (_, hour, minute, half) => {
+    clocks.push({ time: Number(hour) + ':' + minute, half: (half || '').toLowerCase() });
+    return ' ';
+  });
+  return { clocks, numbers: (rest.match(/\d+(?:\.\d+)?/g) || []).map((n) => String(Number(n))) };
+}
+// True only when every clock time and number in the reply appears in the server's facts. Plain
+// numbers (never clock times) may also repeat the visitor's own question.
+function grounded(reply, facts, question = '') {
+  const said = figures(reply),
+    known = figures(facts),
+    numbers = new Set([...known.numbers, ...figures(question).numbers]);
+  return (
+    said.clocks.every((c) =>
+      known.clocks.some((k) => k.time === c.time && (!c.half || !k.half || c.half === k.half))
+    ) && said.numbers.every((n) => numbers.has(n))
+  );
+}
+module.exports = { KINDS, PERIODS, PRAYERS, MAX, clean, run, grounded };

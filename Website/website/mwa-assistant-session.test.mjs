@@ -1,30 +1,56 @@
 import test from 'node:test';
 import assert from 'node:assert/strict';
-import { watchAssistantIdentity } from './mwa-assistant-session.mjs';
-test('guest startup notifications preserve chat; actual identity or grants changes clear it', () => {
-  let state = { uid: null, isAdmin: false, modules: [], loading: true },
-    cleared = 0;
-  const changed = watchAssistantIdentity(
-    () => state,
-    () => cleared++
-  );
-  changed();
-  state = { ...state, loading: false };
-  changed();
-  assert.equal(cleared, 0);
-  state = { uid: 'admin-a', isAdmin: true, modules: ['niaz', 'donations'] };
-  changed();
-  assert.equal(cleared, 1);
-  state = { ...state, modules: ['donations', 'niaz'] };
-  changed();
-  assert.equal(cleared, 1);
-  state = { ...state, modules: ['niaz'] };
-  changed();
-  assert.equal(cleared, 2);
-  state = { ...state, uid: 'admin-b' };
-  changed();
-  assert.equal(cleared, 3);
-  state = { uid: null, isAdmin: false, modules: [] };
-  changed();
-  assert.equal(cleared, 4);
+import { createChatStore, CHAT_IDLE_MS, CHAT_KEY } from './mwa-assistant-session.mjs';
+function setup() {
+  const data = new Map();
+  let time = 1000;
+  const storage = {
+    getItem: (key) => data.get(key) ?? null,
+    setItem: (key, value) => data.set(key, value),
+    removeItem: (key) => data.delete(key)
+  };
+  return { data, store: createChatStore(storage, () => time), wait: (ms) => (time += ms) };
+}
+const chat = [
+  { role: 'user', text: 'Hi' },
+  {
+    role: 'model',
+    text: 'Salaam',
+    links: [{ id: 'school', title: 'School', href: '/saturday-school/' }],
+    cards: [{ title: 'Prayer times', text: 'Maghrib: 8:23 pm' }]
+  }
+];
+test('a guest keeps the chat between pages until 30 minutes unused', () => {
+  const { store, wait, data } = setup();
+  store.save(null, chat);
+  assert.deepEqual(store.load(null), chat);
+  wait(CHAT_IDLE_MS - 1);
+  assert.equal(store.load(null).length, 2);
+  wait(1);
+  assert.deepEqual(store.load(null), []);
+  assert.equal(data.size, 0);
+});
+test('signing in, signing out or switching account never reveals an earlier chat', () => {
+  for (const [from, to] of [
+    [null, 'a'],
+    ['a', null],
+    ['a', 'b']
+  ]) {
+    const { store, data } = setup();
+    store.save(from, chat);
+    assert.deepEqual(store.load(to), []);
+    assert.equal(data.size, 0);
+  }
+});
+test('altered storage cannot add outside links or break the page', () => {
+  const { store, data } = setup();
+  const links = [{ id: 'x', title: 'x', href: 'https://evil.example/' }];
+  store.save(null, [
+    { role: 'model', text: 'x', links },
+    { role: 'system', text: 'x' }
+  ]);
+  assert.deepEqual(store.load(null), [{ role: 'model', text: 'x', links: [], cards: [] }]);
+  data.set(CHAT_KEY, '{broken');
+  assert.deepEqual(store.load(null), []);
+  assert.deepEqual(createChatStore(null).load(null), []);
 });

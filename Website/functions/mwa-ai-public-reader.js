@@ -2,13 +2,24 @@
 // document, field, unbounded query or mutation API is available to these tools.
 const fields = {
   events: ['title', 'startAt', 'startPrayer', 'status', 'departmentName', 'visibility', 'masked'],
-  keyIslamicEvents: ['name', 'month', 'day', 'category', 'enabled']
+  keyIslamicEvents: ['name', 'month', 'day', 'category', 'enabled'],
+  registrationListings: ['title', 'description', 'expiryDate', 'expiresAt']
+};
+// The only range filters each collection accepts.
+const ranges = {
+  events: ['startAt', ['>=', '<']],
+  registrationListings: ['expiresAt', ['>']]
 };
 const deny = () => {
   throw Error('MWA Khadim supports public information only');
 };
 function publicReader(db) {
   return Object.freeze({
+    // The same projection as the public /api/membership-info route: benefits and fees only.
+    async membershipInfo() {
+      const { benefits, fees } = await require('./membership-public').info(db);
+      return { benefits, fees };
+    },
     doc(path) {
       if (path !== 'calendarSettings/hijri') return deny();
       return Object.freeze({
@@ -30,9 +41,8 @@ function publicReader(db) {
       const chain = {
         where(field, op, value) {
           if (
-            name !== 'events' ||
-            field !== 'startAt' ||
-            !['>=', '<'].includes(op) ||
+            ranges[name]?.[0] !== field ||
+            !ranges[name][1].includes(op) ||
             typeof value !== 'string' ||
             !Number.isFinite(Date.parse(value))
           )
@@ -42,7 +52,7 @@ function publicReader(db) {
           return chain;
         },
         orderBy(field) {
-          if (field !== 'startAt' || name !== 'events') return deny();
+          if (ranges[name]?.[0] !== field) return deny();
           query = query.orderBy(field);
           return chain;
         },
@@ -62,7 +72,7 @@ function publicReader(db) {
           if (
             !selected ||
             !bounded ||
-            (name === 'events' && (!limits.has('>=') || !limits.has('<')))
+            (ranges[name] && ranges[name][1].some((op) => !limits.has(op)))
           )
             return deny();
           const snap = await query.get();
