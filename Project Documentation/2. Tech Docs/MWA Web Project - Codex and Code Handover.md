@@ -795,6 +795,7 @@ User-approved `/learn` proposal updating the MWA workspace governance rules (doc
 - Verified locally: the changed emulator suites, root unit tests, Admin Team checks, format, lint (0 errors) and build. Screens checked at 375 px and 1280 px with made-up data; the signed-in My MWA activity page was checked by its render test and a styled sample, not through a real sign-in. The full emulator suite is left to CI.
 - **Off by default:** `MWA_MEMBERSHIP_STANDING_EMAILS_ENABLED`. Keep it off until the Membership Secretary approves the wording. No email was sent.
 - Not deployed. When approved: deploy the Firestore rules, then the functions that share the changed modules (the website API that serves `/api/membership` and `/api/my-mwa`, `membershipExportApi`, `membershipStandingPreparation`, `membershipNotificationWorker`, `membershipAlertCheck`, `enquiriesMailWorker` and the Calendar functions that read the notification catalog). Confirm names in `index.js` first.
+- Pull request #296: the first CI run failed in `community-source-alias.emulator.test.js`, which still expected the old "needs review" rows in My MWA activity. Only the test was updated, to the agreed name and verified-contact rule; the merge-proof checks for officers are unchanged. It passes locally, as does `my-mwa-auth`, which that run skipped.
 - For after launch, now in Issue #295: retention periods as settings (D29, committee) and imports above 500 rows (D10).
 - Next: CI on the pull request, then the project owner's approval to merge.
 
