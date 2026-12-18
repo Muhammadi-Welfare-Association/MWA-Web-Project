@@ -10,7 +10,7 @@
   - Gemini now returns up to three lookups from a fixed list. The server runs them, then a second Gemini call words the reply in the visitor's language. New lookups: membership, Saturday School, tutoring and open registrations.
   - A reply containing a time or number that is not in the results is replaced by a fixed line above the same cards. This catches wrong figures, not every possible wording mistake; the card is authoritative.
   - Catalogue: duplicate YouTube entry removed, Membership opens `/membership`, permanent Niaz sponsorship wording removed.
-  - Usage resets at midnight Sydney time. Failed replies are given back; attempts are capped separately at 1,000 site-wide and 200 per network. The four-second gap per network is unchanged.
+  - Usage resets at midnight Sydney time. Failed replies are given back; attempts are capped separately at 1,000 site-wide and 200 per network. The gap between questions on one network is now one second (was four), with its own "wait a moment" message.
   - The chat is kept in `sessionStorage`, restored only for the same signed-in person or a guest, and cleared after 30 minutes unused. Guided form details are not saved.
   - Tools & Automation has an MWA Khadim tab with an audited on/off switch and today's count. Never saved means on; a malformed saved value means off.
 - **New routes:** public `GET /api/khadim-status` (one boolean) and admin `GET/POST /api/khadim-settings` (Tools & Automation access). **New record:** `_mwaAiSettings/main`, denied to browsers by the existing default rules. No rule, index, IAM or environment change.

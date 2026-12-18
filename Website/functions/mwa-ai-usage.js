@@ -4,7 +4,7 @@ const { createHash } = require('node:crypto');
 const { HttpsError } = require('firebase-functions/v2/https');
 const { dateKey } = require('./donation-records');
 // Failed replies are given back, so attempts are capped separately to stop retry abuse.
-const LIMITS = { site: 500, network: 100, siteAttempts: 1000, networkAttempts: 200, gapMs: 4000 };
+const LIMITS = { site: 500, network: 100, siteAttempts: 1000, networkAttempts: 200, gapMs: 1000 };
 const usageDay = (now) => dateKey(now);
 function refsFor(db, identity, day) {
   const hash = createHash('sha256')
@@ -28,12 +28,17 @@ async function reserve(db, identity, now = Date.now()) {
       site.count >= LIMITS.site ||
       network.count >= LIMITS.network ||
       site.attempts >= LIMITS.siteAttempts ||
-      network.attempts >= LIMITS.networkAttempts ||
-      now - network.lastAt < LIMITS.gapMs
+      network.attempts >= LIMITS.networkAttempts
     )
       throw new HttpsError(
         'resource-exhausted',
         'MWA Khadim has reached its usage limit. Please use the website menu or try later.'
+      );
+    // People sharing one Wi-Fi share this pause, so it is short and never called a usage limit.
+    if (now - network.lastAt < LIMITS.gapMs)
+      throw new HttpsError(
+        'resource-exhausted',
+        'MWA Khadim is busy. Please wait a moment and send your question again.'
       );
     [site, network].forEach((value, i) =>
       tx.set(refs[i], {

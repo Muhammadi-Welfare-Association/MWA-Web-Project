@@ -88,8 +88,8 @@ test('network limit is 100 a Sydney day and the address is never stored', async 
   const db = database(),
     time = Date.parse('2026-11-10T13:30:00Z'); // 12:30 am, 11 November, Sydney
   await A.reserve(db, 'synthetic-ip', time);
-  await assert.rejects(A.reserve(db, 'synthetic-ip', time + 1000), /usage limit/);
-  for (let i = 1; i < 100; i++) await A.reserve(db, 'synthetic-ip', time + i * 5000);
+  await assert.rejects(A.reserve(db, 'synthetic-ip', time + 999), /wait a moment/);
+  for (let i = 1; i < 100; i++) await A.reserve(db, 'synthetic-ip', time + i * 1000);
   await assert.rejects(A.reserve(db, 'synthetic-ip', time + 600000), /usage limit/);
   // UTC midnight passes without a reset; Sydney midnight resets.
   await assert.rejects(
