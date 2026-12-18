@@ -38,6 +38,7 @@ import MembershipApplications from './MembershipApplications.jsx';
 import MembershipClaims from './MembershipClaims.jsx';
 import MembershipDuplicates from './MembershipDuplicates.jsx';
 import MembershipAccountMerge from './MembershipAccountMerge.jsx';
+import MembershipMergeFees from './MembershipMergeFees.jsx';
 import MembershipCommunityReview from './MembershipCommunityReview.jsx';
 import MembershipImportStaging from './MembershipImportStaging.jsx';
 import { downloadProfileCorrectionTemplate } from './profile-correction-template.js';
@@ -331,6 +332,7 @@ export default function MembershipAdmin() {
         [finance, 'payments', 'Payments & activation', CreditCard],
         [finance || followUp, 'holds', 'Payments on hold', CirclePause],
         [followUp, 'follow-up', 'Fee follow-up', Phone],
+        [finance, 'merge-fees', 'Fees in merges', Copy],
         [finance, 'benefits', 'Benefits', Gift]
       ]
     },
@@ -512,6 +514,9 @@ export default function MembershipAdmin() {
           )}
           {tab === 'holds' && (finance || followUp) && (
             <MembershipPaymentHolds key={session.user?.uid} request={api} />
+          )}
+          {tab === 'merge-fees' && finance && (
+            <MembershipMergeFees key={session.user?.uid} request={api} />
           )}
           {tab === 'privacy' && canSeePrivacyNotice(session) && (
             <MembershipPrivacyNotice key={session.user?.uid} request={api} />

@@ -95,6 +95,39 @@ test('the request says which account closes and that the membership does not cha
   assert.match(html, /number, join date and standing do not change/);
 });
 
+const memberships = {
+  rule: 'earlier',
+  keptNumber: 'MWA-0001',
+  duplicateNumber: 'MWA-0009',
+  closedBills: ['2027–2028'],
+  lines: [
+    {
+      periodId: 'pd1',
+      year: '2026–2027',
+      paidCents: 14000,
+      receipts: ['MR-1'],
+      outcome: 'counted',
+      countedCents: 12000,
+      extraCents: 2000
+    }
+  ]
+};
+test('two memberships: the Super Admin waits for the Treasurer and sees what happens', () => {
+  const view = { ...item.view, both: false, memberships },
+    approve = (html) => html.match(/<button[^>]*>Approve merge/)[0],
+    waiting = render('super-admin', { view, fees: { status: 'waiting', choices: {} } });
+  assert.match(waiting, /Waiting for the Treasurer/);
+  assert.match(waiting, /Treasurer must confirm the fees/);
+  assert.match(approve(waiting), /disabled/);
+  assert.match(waiting, /MWA-0001 is kept because it has the earlier joining date/);
+  assert.match(waiting, /MWA-0009 is marked as a duplicate of MWA-0001/);
+  assert.match(waiting, /\$120\.00 counts once for MWA-0001, using the same receipt/);
+  const fees = { status: 'confirmed', by: 't@example.invalid', note: '', choices: { pd1: 'keep' } },
+    ready = render('super-admin', { view, fees });
+  assert.doesNotMatch(ready, /Treasurer must confirm/);
+  assert.match(ready, /Treasurer’s decision: mwa keeps it/i);
+});
+
 test('undo is offered to the Secretary, and an unfinished account step is shown', () => {
   const done = { status: 'approved', canUndo: true, undoUntil: '2027-01-16T00:00:00.000Z' };
   assert.match(render('secretary', done), /Undo this merge/);

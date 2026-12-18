@@ -77,7 +77,9 @@ function clean(input, today) {
 }
 const name = (p) =>
   [p?.firstName, p?.lastName].filter(Boolean).join(' ') || p?.preferredName || 'Name missing';
-const real = (m) => !!m && !m.syntheticTestActivation;
+const real = (m) => !!m && !m.syntheticTestActivation,
+  // A membership merged into another one (#292) is not a second member, but its receipts stand.
+  counted = (m) => real(m) && m.status !== 'duplicate';
 /**
  * Ordinary members, Active or Suspended, who still owe an annual fee or a late fee that is due.
  * A bill whose figures need checking is listed without amounts rather than guessed.
@@ -243,7 +245,7 @@ function newMembers({ members, people, from, to }) {
   const rows = [];
   for (const m of members.values()) {
     const joined = Dates.day(m.joinedAt);
-    if (!real(m) || !between(joined, from, to)) continue;
+    if (!counted(m) || !between(joined, from, to)) continue;
     rows.push({
       membershipNumber: m.membershipNumber || '',
       name: name(people.get(m.personId)),
@@ -354,7 +356,7 @@ function ecSummary({ members, decisions, receipts: list, apps, year: y, today })
     start = dayBefore(y.from);
   const c = { start: 0, end: 0, joined: 0, returned: 0, suspended: 0, ended: 0 };
   for (const [id, m] of members) {
-    if (!real(m)) continue;
+    if (!counted(m)) continue;
     const ev = events(byMember.get(id) || []);
     if (memberOn(m, ev, start)) c.start++;
     if (memberOn(m, ev, end)) c.end++;

@@ -17,7 +17,8 @@ async function context(db, tx, periodId, options = {}) {
     }),
     asOfDate = options.principalPaidOn || Fee.sydneyDate(now),
     incoming = (options.manualReceipts || []).map((r) => ({
-      allocationId: E.hash([r.referenceId, 'rn_' + periodId]),
+      // Set only when a merged duplicate's own payment record is kept (#292).
+      allocationId: r.allocationId || E.hash([r.referenceId, 'rn_' + periodId]),
       amountCents: r.allocationCents,
       receivedDate: r.receivedDate
     }));
@@ -80,7 +81,8 @@ async function paidEvidence(db, tx, c) {
   const received = c.dailyLedger.before.principalPaidOn;
   if (
     !Dates.validDate(received) ||
-    received < Fee.sydneyDate(Date.parse(c.billing.createdAt)) ||
+    // A payment moved from a merged duplicate (#292) may be older than this bill.
+    (!p.mergedPaymentId && received < Fee.sydneyDate(Date.parse(c.billing.createdAt))) ||
     (c.period.expectedCents > 0 &&
       !require('./membership-payment-holds').extended(c.period) &&
       received > c.billSnapshot.period.startYear + '-09-30') ||
@@ -147,7 +149,8 @@ function settle(db, tx, c, allocationIds, actorUid, now = Date.now()) {
       : { partialPaymentDecisionId: decisionId }),
     paymentRevision: revision
   });
-  require('./membership-receipts').recordRenewal(db, tx, c, { decisionId, allocationIds, now });
+  if (!c.originalReceiptKept)
+    require('./membership-receipts').recordRenewal(db, tx, c, { decisionId, allocationIds, now });
   const due = Fee.sydneyDate(now) >= c.period.startDate;
   if (q.fullyPaid && due) R().activate(db, tx, c, decisionId, actorUid, now);
   else if (!q.fullyPaid && q.principalDueCents === 0 && c.suspension) {

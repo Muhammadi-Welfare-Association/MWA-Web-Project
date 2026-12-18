@@ -379,6 +379,12 @@ async function handle(
         A.undoDecide(db, getAuth(), actor, req.body || {})
     }[req.method + ' ' + path];
     if (accountMerge) return res.json(await accountMerge(require('./community-account-merge')));
+    const mergeFees = {
+      'GET /duplicates/fees': (F) => F.list(db, actor),
+      'POST /duplicates/fees/decide': (F) => F.decide(db, actor, req.body || {}),
+      'POST /duplicates/fees/returned': (F) => F.returned(db, actor, req.body || {})
+    }[req.method + ' ' + path];
+    if (mergeFees) return res.json(await mergeFees(require('./community-membership-merge-fees')));
     const followUp = {
       'GET /fee-follow-up': (F) => F.list(db, actor),
       'POST /fee-follow-up/call': (F) => F.recordCall(db, actor, req.body || {}),

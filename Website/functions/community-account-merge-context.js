@@ -6,6 +6,7 @@ const M = require('./community-identity'),
   Change = require('./community-contact-change'),
   Dates = require('./membership-eligibility-model'),
   SourcePermissions = require('./community-source-permissions'),
+  Two = require('./community-membership-merge'),
   { OWNER_EMAIL } = require('./adminAccess');
 const DAY = 24 * 60 * 60000,
   SIGN_IN_DAYS = 30,
@@ -75,19 +76,32 @@ async function side(db, tx, id) {
     reviews
   };
 }
-/** Payments, bills, standing and applications: a change to any of these stops an undo. */
-function standing(s) {
+/**
+ * Payments, bills, standing and applications: a change to any of these stops an undo. `changed`
+ * holds writes the merge itself is about to make to this person's membership and bills.
+ */
+function standing(s, changed = []) {
+  const rows = (name, docs) => {
+    const found = new Map(docs.map((d) => [d.id, d.data()]));
+    for (const x of changed) {
+      const [collection, id] = x.path.split('/');
+      if (collection === name && x.after?.personId === s.id) found.set(id, x.after);
+    }
+    return [...found].sort(([a], [b]) => (a < b ? -1 : 1));
+  };
   return hash({
-    members: s.members.docs.map((d) => ({
-      id: d.id,
-      status: d.data().status || '',
-      period: d.data().currentPeriodId || ''
+    members: rows('memberships', s.members.docs).map(([id, d]) => ({
+      id,
+      status: d.status || '',
+      period: d.currentPeriodId || ''
     })),
-    periods: s.periods.docs.map((d) => ({
-      id: d.id,
-      status: d.data().status || '',
-      payment: d.data().paymentStatus || '',
-      expected: d.data().expectedCents ?? null
+    periods: rows('membershipPeriods', s.periods.docs).map(([id, d]) => ({
+      id,
+      status: d.status || '',
+      payment: d.paymentStatus || '',
+      expected: d.expectedCents ?? null,
+      paid: d.verifiedPaidCents ?? null,
+      lateFeePaid: d.verifiedLateFeePaidCents ?? null
     })),
     receipts: s.receipts.docs.map((d) => d.id),
     applications: s.applications.docs.map((d) => d.id),
@@ -221,7 +235,8 @@ function record(s, acc, users, choice) {
       ? {
           number: m.membershipNumber || '',
           standing: m.status || '',
-          joinedOn: Dates.day(m.joinedAt) || null
+          joinedOn: Dates.day(m.joinedAt) || null,
+          ...(choice?.two ? { kept: choice.i === choice.survivor } : {})
         }
       : null
   };
@@ -302,8 +317,6 @@ async function context(db, tx, actor, input, users, now, askedAt = now) {
     if (email === OWNER_EMAIL || (await tx.get(db.doc('adminAllowlist/' + email))).exists)
       M.fail(409, 'One of these records belongs to an Admin Team member, so it cannot be merged.');
   const member = pair.map((s) => s.members.size);
-  if (member[0] && member[1])
-    M.fail(409, 'Both records have a membership. Merging two memberships is not available yet.');
   if (member.some((n) => n > 1))
     M.fail(409, 'One record has more than one membership and needs assisted review.');
   if (!member.some(Boolean) && !accounts.some(Boolean))
@@ -315,6 +328,7 @@ async function context(db, tx, actor, input, users, now, askedAt = now) {
   if (pair[0].sources.size + pair[1].sources.size > MAX_LINKS)
     M.fail(422, `These records have more than ${MAX_LINKS} activities, so they cannot be merged.`);
   await sourceAccess(db, tx, actor, pair);
+  const two = member[0] && member[1] ? await Two.plan(db, tx, pair, now) : null;
   // Which account stays is the person's choice; which record stays follows from the membership.
   const both = accounts.every(Boolean);
   let keep = accounts.findIndex(Boolean);
@@ -325,7 +339,7 @@ async function context(db, tx, actor, input, users, now, askedAt = now) {
   }
   const kept = keep < 0 ? null : accounts[keep],
     closed = both ? accounts[1 - keep] : null,
-    survivor = member[0] ? 0 : member[1] ? 1 : keep,
+    survivor = two ? two.keep : member[0] ? 0 : member[1] ? 1 : keep,
     S = pair[survivor],
     O = pair[1 - survivor];
   if (kept) {
@@ -359,8 +373,9 @@ async function context(db, tx, actor, input, users, now, askedAt = now) {
       survivorId: S.id,
       otherId: O.id,
       keepPersonId: keep < 0 ? null : pair[keep].id,
-      records: pair.map((s, i) => record(s, accounts[i], users, { survivor, keep, i })),
-      activityMoving: O.sources.size
+      records: pair.map((s, i) => record(s, accounts[i], users, { survivor, keep, i, two })),
+      activityMoving: O.sources.size,
+      memberships: two?.view || null
     },
     S,
     O,
@@ -368,9 +383,11 @@ async function context(db, tx, actor, input, users, now, askedAt = now) {
     closed,
     moving: !!kept && pair[keep].id === O.id,
     rows,
+    two,
     // Ordinary new activity does not change this, so it never sends a request back.
     evidence: hash({
       survivorId: S.id,
+      memberships: two?.view || null,
       records: pair.map((s, i) => ({
         profile: M.cleanProfile(s.person.data().profile),
         uid: accounts[i]?.uid || null,
@@ -394,4 +411,16 @@ async function users(db, auth, ids) {
   }
   return found;
 }
-module.exports = { context, side, standing, users, personId, sameSet, iso, hash, DAY };
+module.exports = {
+  context,
+  side,
+  standing,
+  refuseOpen,
+  fullName,
+  users,
+  personId,
+  sameSet,
+  iso,
+  hash,
+  DAY
+};

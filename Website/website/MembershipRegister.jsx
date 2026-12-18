@@ -1,6 +1,6 @@
 import React, { useEffect, useRef, useState } from 'react';
 import { Ellipsis } from 'lucide-react';
-import MembershipMemberProfile from './MembershipMemberProfile.jsx';
+import MembershipMemberProfile, { Receipts } from './MembershipMemberProfile.jsx';
 const REVIEW = 'Needs review',
   STANDING = {
     active: 'Active',
@@ -86,6 +86,34 @@ export function MemberDetail({ item, request, onChanged }) {
           )}
         </>
       )}
+      {item.duplicates?.map((d) => (
+        <section key={d.membershipNumber} aria-label={'Merged membership ' + d.membershipNumber}>
+          <h3>Merged membership {d.membershipNumber}</h3>
+          <p>
+            A duplicate of this membership, merged on {day(d.mergedOn)}. It had joined on{' '}
+            {day(d.joinedOn)} and was {(STANDING[d.standing] || REVIEW).toLowerCase()}.
+          </p>
+          {d.years?.length > 0 && (
+            <ul>
+              {d.years.map((y) => (
+                <li key={y.period}>
+                  <strong>{y.period}</strong>: {money(y.paidCents)} paid
+                  {y.countedCents > 0 && `, ${money(y.countedCents)} counted on this membership`}
+                </li>
+              ))}
+            </ul>
+          )}
+          {d.receipts?.length > 0 && (
+            <Receipts
+              item={{
+                membershipId: item.membershipId,
+                receipts: d.receipts.map((r) => ({ ...r, valid: true }))
+              }}
+              request={request}
+            />
+          )}
+        </section>
+      ))}
       {item.timeline && (
         <MembershipMemberProfile item={item} request={request} onChanged={onChanged} />
       )}
@@ -132,7 +160,10 @@ function Row({ item, open, onToggle, request }) {
             {open ? 'Close' : 'Open'}
           </button>
         </td>
-        <td>{item.membershipNumber || REVIEW}</td>
+        <td>
+          {item.membershipNumber || REVIEW}
+          {item.mergedNumbers?.length > 0 && <small> (also {item.mergedNumbers.join(', ')})</small>}
+        </td>
         <td>{CATEGORY[item.category]}</td>
         <td>{STANDING[item.status]}</td>
         <td>{item.hasAccount ? 'Yes' : 'No'}</td>

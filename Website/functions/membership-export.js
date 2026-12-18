@@ -38,6 +38,7 @@ const tables = [
       'reinstatedAt',
       'currentPeriodId',
       'admissionDecisionId',
+      'duplicateOfMembershipId',
       'createdAt'
     ]
   ],
@@ -501,6 +502,7 @@ async function workbook(snapshot, v, { now = Date.now(), exportId = randomUUID()
   } else {
     const rows = snapshot.result.Memberships.rows.filter(
       (r) =>
+        r.data.status !== 'duplicate' &&
         (!v.status || r.data.status === v.status) &&
         (!v.from || String(r.data.joinedAt || '').slice(0, 10) >= v.from) &&
         (!v.to || String(r.data.joinedAt || '').slice(0, 10) <= v.to)

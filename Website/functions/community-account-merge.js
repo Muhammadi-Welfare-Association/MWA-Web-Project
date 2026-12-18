@@ -1,12 +1,14 @@
 'use strict';
 // Duplicates with a My MWA account or a membership (B8, #289). The Secretary prepares the request
 // and a Super Admin approves it. One account is kept unchanged; another is closed, never deleted.
+// When both people have a membership the Treasurer confirms any fees in between (#292).
 const { randomUUID } = require('node:crypto');
 const { FieldValue } = require('firebase-admin/firestore');
 const M = require('./community-identity'),
   Store = require('./community-store'),
   C = require('./community-account-merge-context'),
   Undo = require('./community-account-merge-undo'),
+  Two = require('./community-membership-merge'),
   { OWNER_EMAIL } = require('./adminAccess');
 const { hash, iso, DAY } = C;
 const APPROVAL_DAYS = 14,
@@ -120,7 +122,8 @@ async function request(db, auth, actor, input, { now = Date.now(), on = enabled(
     if (c.choose) M.fail(400, 'Choose which account the person wants to keep.');
     if (c.evidence !== input.reviewToken)
       M.fail(409, 'These records changed. Check them again before sending.');
-    const proof = identified(input, c);
+    const proof = identified(input, c),
+      money = c.two?.view.lines.length > 0;
     tx.create(ref, {
       status: 'waiting',
       personIds,
@@ -135,10 +138,11 @@ async function request(db, auth, actor, input, { now = Date.now(), on = enabled(
       requestedAt: iso(now),
       expiresAt: now + APPROVAL_DAYS * DAY,
       accountStep: 'none',
+      fees: money ? { status: 'waiting' } : null,
       revision: 1
     });
     audit(db, tx, actor, 'requested', { requestId: ref.id, personIds, method: proof.method }, now);
-    return { requestId: ref.id, status: 'waiting', replayed: false };
+    return { requestId: ref.id, status: 'waiting', treasurer: money, replayed: false };
   });
 }
 async function withdraw(db, actor, input, { now = Date.now() } = {}) {
@@ -211,7 +215,10 @@ async function decide(db, auth, actor, input, { now = Date.now(), on = enabled()
       r = await current(tx, ref, input);
     if (r.status !== 'waiting') M.fail(409, 'This request is no longer waiting.');
     if (r.expiresAt <= now) M.fail(409, 'This request expired. The Secretary can send it again.');
-    if (r.requestedBy.uid === who.uid) M.fail(403, 'A different person must approve this.');
+    if ([r.requestedBy.uid, r.fees?.by?.uid].includes(who.uid))
+      M.fail(403, 'A different person must approve this.');
+    if (!reason && r.fees && r.fees.status !== 'confirmed')
+      M.fail(409, 'The Treasurer must confirm the fees first.');
     const decision = { by: { uid: who.uid, email: who.email }, at: iso(now) },
       end = (status, why) => {
         tx.update(ref, {
@@ -233,7 +240,7 @@ async function decide(db, auth, actor, input, { now = Date.now(), on = enabled()
       return end('returned', e.message);
     }
     const at = iso(now),
-      { S, O, kept, closed } = c,
+      { S, O, kept, closed, two } = c,
       list = Undo.writes(c, { mergeId, at }),
       links = (s) => s.sources.docs.map((d) => ({ path: d.ref.path, data: d.data() }));
     const history = {
@@ -262,6 +269,17 @@ async function decide(db, auth, actor, input, { now = Date.now(), on = enabled()
     if (Buffer.byteLength(JSON.stringify(history)) > 700000)
       return end('returned', 'These records are too large to merge safely.');
     Undo.apply(db, tx, list);
+    if (two) {
+      const paid = Two.settle(db, tx, two, { mergeId, actorUid: who.uid, now });
+      history.writes = [...list, ...paid];
+      history.standing = C.standing(S, paid);
+      history.memberships = {
+        keptId: two.kept.id,
+        duplicateId: two.duplicate.id,
+        fees: r.fees,
+        ...two.view
+      };
+    }
     const before = S.person.data().profile;
     for (const field of c.moving ? ['email', 'mobile'] : [])
       if (kept.verified[field] && M[field](before[field]) !== kept.verified[field])
@@ -290,6 +308,9 @@ async function decide(db, auth, actor, input, { now = Date.now(), on = enabled()
       mergeId,
       accountStep: closed ? 'close-pending' : 'none',
       undoUntil: now + UNDO_DAYS * DAY,
+      ...(Object.values(r.fees?.choices || {}).includes('return')
+        ? { fees: { ...r.fees, returnDue: true } }
+        : {}),
       revision: r.revision + 1
     });
     audit(
@@ -297,7 +318,14 @@ async function decide(db, auth, actor, input, { now = Date.now(), on = enabled()
       tx,
       actor,
       'approved',
-      { requestId: ref.id, mergeId, sourceId: O.id, targetId: S.id, accountClosed: !!closed },
+      {
+        requestId: ref.id,
+        mergeId,
+        sourceId: O.id,
+        targetId: S.id,
+        accountClosed: !!closed,
+        ...(two ? { membershipId: two.kept.id, duplicateMembershipId: two.duplicate.id } : {})
+      },
       now
     );
     return { requestId: ref.id, status: 'approved', mergeId, pending: !!closed };
@@ -469,6 +497,14 @@ function item(d, now) {
     decidedBy: r.decision?.by.email || null,
     decidedAt: r.decision?.at || null,
     decisionReason: r.decision?.reason || null,
+    fees: r.fees
+      ? {
+          status: r.fees.status,
+          by: r.fees.by?.email || null,
+          note: r.fees.note || '',
+          choices: r.fees.choices || {}
+        }
+      : null,
     accountPending: ['close-pending', 'reopen-pending'].includes(r.accountStep),
     canUndo: r.status === 'approved' && r.undoUntil > now && undo?.status !== 'waiting',
     undoUntil: r.undoUntil ? iso(r.undoUntil) : null,

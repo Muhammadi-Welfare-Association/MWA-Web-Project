@@ -142,6 +142,7 @@
 .membership-directory-filters .membership-actions{flex:1 1 100%;margin:0}
 .membership-directory-summary p{margin:.3em 0;overflow-wrap:anywhere}
 .membership-people :is(th,td){white-space:nowrap;overflow-wrap:normal}
+.membership-people .membership-drawer>td{white-space:normal;overflow-wrap:anywhere}
 .membership-review-list{list-style:none;margin:0;padding:0;display:grid;gap:12px}
 .membership-review-item{border:1px solid var(--line);border-radius:12px;padding:12px 14px;background:var(--surface);min-width:0;overflow-wrap:anywhere}
 .membership-review-item p{margin:.35em 0}

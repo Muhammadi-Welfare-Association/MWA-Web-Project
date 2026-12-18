@@ -163,6 +163,84 @@ const accountMerges = [
     undoUntil: '2027-01-16T05:00:00.000Z'
   })
 ];
+const mergedMemberships = {
+  rule: 'earlier',
+  keptNumber: 'SYN-0042',
+  duplicateNumber: 'SYN-0107',
+  closedBills: ['2027–2028'],
+  lines: [
+    {
+      periodId: 'pd1',
+      year: '2025–2026',
+      paidCents: 12000,
+      receipts: [],
+      outcome: 'recorded',
+      countedCents: 0,
+      extraCents: 0
+    },
+    {
+      periodId: 'pd2',
+      year: '2026–2027',
+      paidCents: 14000,
+      receipts: ['MR-2026-000123'],
+      outcome: 'counted',
+      countedCents: 12000,
+      extraCents: 2000
+    }
+  ]
+};
+accountMerges.unshift(
+  mergeItem('r3', 'waiting', {
+    fees: { status: 'waiting', by: null, note: '', choices: {} },
+    view: {
+      ...mergeView,
+      both: false,
+      keepPersonId: null,
+      memberships: mergedMemberships,
+      records: mergeRecords.map((r, i) => ({
+        ...r,
+        account: null,
+        membership: {
+          number: i ? 'SYN-0107' : 'SYN-0042',
+          standing: 'active',
+          joinedOn: i ? '2026-09-01' : '2015-03-01',
+          kept: !i
+        }
+      }))
+    }
+  })
+);
+const mergeFee = (requestId, status, extra) => ({
+  requestId,
+  revision: 1,
+  status,
+  feesStatus: 'waiting',
+  names: ['Synthetic Person'],
+  memberships: mergedMemberships,
+  reason: 'Same person.',
+  requestedBy: 'secretary@example.invalid',
+  requestedAt: '2026-12-17T02:00:00.000Z',
+  expiresAt: '2026-12-31T02:00:00.000Z',
+  choices: {},
+  note: '',
+  confirmedBy: null,
+  returnDue: false,
+  returned: null,
+  ...extra
+});
+const mergeFees = {
+  canAct: true,
+  enabled: true,
+  items: [
+    mergeFee('r3', 'waiting'),
+    mergeFee('r4', 'approved', {
+      feesStatus: 'confirmed',
+      choices: { pd2: 'return' },
+      note: 'The joining fee was not needed.',
+      returnDue: true
+    })
+  ]
+};
 const directory = {
   asOf: '2026-12-18T01:00:00.000Z',
   summary: {
@@ -434,6 +512,18 @@ const registerDetail = {
     { period: '2026–27', state: 'paid', paidCents: 14000, dueCents: null }
   ],
   legacyIds: ['OLD-0012', 'OLD-0418'],
+  duplicates: [
+    {
+      membershipNumber: 'SYN-0107',
+      joinedOn: '2026-09-01',
+      standing: 'active',
+      mergedOn: '2026-12-18',
+      years: [{ period: '2026–2027', paidCents: 14000, countedCents: 12000 }],
+      receipts: [
+        { receiptId: 'r9', number: 'MR-2026-000123', paidOn: '2026-09-01', amountCents: 14000 }
+      ]
+    }
+  ],
   joining: {
     applicationDate: '2001-01-10',
     referees: ['Synthetic Referee One', 'Synthetic Referee Two'],
@@ -573,7 +663,7 @@ const privacy = {
 const entry = (page) =>
   page === 'admin'
     ? `import React from 'react';import {createRoot} from 'react-dom/client';import Admin from './website/MembershipAdmin.jsx';
-window.calls=[];window.fetch=async(url,o)=>({ok:!String(url).includes('/fee-settings'),json:async()=>(o?.body&&window.calls.push([String(url),JSON.parse(o.body)]),String(url).includes('/return-find')?{membershipId:'m1',membershipNumber:'SYN-011',name:'Synthetic Former',endedOn:'2026-10-01'}:String(url).endsWith('/memberships/search')?{items:${JSON.stringify(registerItems)}.filter(i=>(i.firstName+' '+i.lastName).includes(JSON.parse(o.body).q)),matched:JSON.parse(o.body).q?1:12,total:12,next:null}:String(url).endsWith('/memberships/detail')?${JSON.stringify(registerDetail)}:String(url).endsWith('/drive/campaigns/preview')?{matched:14,leftOut:{'no-consent':11},willReceive:3}:String(url).endsWith('/drive/campaigns')?${JSON.stringify(campaigns)}:String(url).includes('/reports?scope=drive')?${JSON.stringify(driveReport)}:String(url).endsWith('/invitations')?${JSON.stringify(invitations)}:String(url).includes('/privacy-notice')?${JSON.stringify(privacy)}:String(url).includes('/payments/hold')?${JSON.stringify(holds)}:String(url).includes('/fee-follow-up')?${JSON.stringify(followUp)}:String(url).endsWith('/api/membership/payments')?{manualEnabled:true,items:[{applicationId:'a1',name:'Synthetic Payer',revision:1,feeSnapshot:{totalCents:14000,annualFeeCents:12000,joiningFeeCents:2000,period:{label:'2027-2028'}}}],next:null}:/\\/applications(\\?|$)/.test(String(url))?{emailsOn:true,items:${JSON.stringify(applications)},next:null,secretaryActionsAllowed:true}:String(url).endsWith('/reports/view')?${JSON.stringify(reportView)}:String(url).endsWith('/duplicates/accounts')?{role:window.mergeRole||'secretary',enabled:true,items:${JSON.stringify(accountMerges)}}:String(url).endsWith('/duplicates/accounts/preview')?(JSON.parse(o.body).keepPersonId?{...${JSON.stringify(mergeView)},reviewToken:'t',enabled:true}:{choose:true,enabled:true,records:${JSON.stringify(mergeRecords.map(({ stays, ...r }) => ({ ...r, account: { ...r.account, kept: undefined } })))}}):String(url).endsWith('/undo-preview')?{requestId:'r2',newActivity:[{type:'event-contact',recordedAt:'2026-12-18T01:00:00.000Z'}]}:String(url).includes('/people/review')?${JSON.stringify(review)}:String(url).includes('/people')?{...${JSON.stringify(directory)},reviewWaiting:2,items:${JSON.stringify(people)},next:null}:{items:[],next:null})});
+window.calls=[];window.fetch=async(url,o)=>({ok:!String(url).includes('/fee-settings'),json:async()=>(o?.body&&window.calls.push([String(url),JSON.parse(o.body)]),String(url).includes('/return-find')?{membershipId:'m1',membershipNumber:'SYN-011',name:'Synthetic Former',endedOn:'2026-10-01'}:String(url).endsWith('/memberships/search')?{items:${JSON.stringify(registerItems)}.filter(i=>(i.firstName+' '+i.lastName).includes(JSON.parse(o.body).q)),matched:JSON.parse(o.body).q?1:12,total:12,next:null}:String(url).endsWith('/memberships/detail')?${JSON.stringify(registerDetail)}:String(url).endsWith('/drive/campaigns/preview')?{matched:14,leftOut:{'no-consent':11},willReceive:3}:String(url).endsWith('/drive/campaigns')?${JSON.stringify(campaigns)}:String(url).includes('/reports?scope=drive')?${JSON.stringify(driveReport)}:String(url).endsWith('/invitations')?${JSON.stringify(invitations)}:String(url).includes('/privacy-notice')?${JSON.stringify(privacy)}:String(url).includes('/payments/hold')?${JSON.stringify(holds)}:String(url).includes('/fee-follow-up')?${JSON.stringify(followUp)}:String(url).endsWith('/api/membership/payments')?{manualEnabled:true,items:[{applicationId:'a1',name:'Synthetic Payer',revision:1,feeSnapshot:{totalCents:14000,annualFeeCents:12000,joiningFeeCents:2000,period:{label:'2027-2028'}}}],next:null}:/\\/applications(\\?|$)/.test(String(url))?{emailsOn:true,items:${JSON.stringify(applications)},next:null,secretaryActionsAllowed:true}:String(url).endsWith('/reports/view')?${JSON.stringify(reportView)}:String(url).endsWith('/duplicates/fees')?${JSON.stringify(mergeFees)}:String(url).endsWith('/duplicates/accounts')?{role:window.mergeRole||'secretary',enabled:true,items:${JSON.stringify(accountMerges)}}:String(url).endsWith('/duplicates/accounts/preview')?(JSON.parse(o.body).keepPersonId?{...${JSON.stringify(mergeView)},reviewToken:'t',enabled:true}:{choose:true,enabled:true,records:${JSON.stringify(mergeRecords.map(({ stays, ...r }) => ({ ...r, account: { ...r.account, kept: undefined } })))}}):String(url).endsWith('/undo-preview')?{requestId:'r2',newActivity:[{type:'event-contact',recordedAt:'2026-12-18T01:00:00.000Z'}]}:String(url).includes('/people/review')?${JSON.stringify(review)}:String(url).includes('/people')?{...${JSON.stringify(directory)},reviewWaiting:2,items:${JSON.stringify(people)},next:null}:{items:[],next:null})});
 createRoot(document.getElementById('root')).render(<Admin/>);`
     : page === 'apply'
       ? `import React from 'react';import {createRoot} from 'react-dom/client';import Apply from './website/MembershipApplication.jsx';

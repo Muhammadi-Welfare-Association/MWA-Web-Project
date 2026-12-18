@@ -27,7 +27,8 @@ function change(d) {
           ? 'suspension-lifted'
           : 'fee-cleared',
         'ordinary-historical-register': 'imported',
-        'honorary-award': 'honorary-awarded'
+        'honorary-award': 'honorary-awarded',
+        'ordinary-merged-payment': 'merged-payment'
       }[t] || 'approved'
     );
   return (
@@ -199,7 +200,11 @@ async function receiptPdf(db, actor, input, { now = Date.now() } = {}) {
     receiptId = input?.receiptId;
   if (!M.validId(id) || !M.validId(receiptId)) M.fail(400, 'Choose a receipt.');
   const r = (await db.doc('_membershipReceipts/' + receiptId).get()).data();
-  if (!r || r.membershipId !== id || !r.number)
+  if (
+    !r?.number ||
+    (r.membershipId !== id &&
+      (await require('./community-membership-merge').resolve(db, r.membershipId)) !== id)
+  )
     M.fail(404, 'This receipt is not available for this member.');
   const result = await require('./membership-receipts').pdf(db, receiptId, 'member');
   await Store.requireAccess(db, actor, ['membership-admin', 'membership-finance']);
