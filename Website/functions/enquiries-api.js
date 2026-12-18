@@ -21,7 +21,8 @@ async function adminFor(req, db, getAuth) {
 }
 
 async function submit(db, input, ip) {
-  const clean = C.submission(input),
+  const consent = require('./membership-consent').capture(input),
+    clean = C.submission(input),
     id = C.hash('submission:' + clean.key).slice(0, 32),
     ref = db.doc('enquiries/' + id),
     timestamp = now(),
@@ -54,6 +55,8 @@ async function submit(db, input, ip) {
       lastMessagePreview: clean.body.slice(0, 180),
       assignee: null,
       submissionHash: C.hash(JSON.stringify(clean)),
+      // Optional membership consent box (#282); unticked stores nothing.
+      ...(consent ? { membershipConsent: consent } : {}),
       gmailThreadIds: []
     };
     tx.create(ref, thread);

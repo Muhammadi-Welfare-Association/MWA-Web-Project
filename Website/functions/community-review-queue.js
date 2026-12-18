@@ -5,7 +5,9 @@ const { randomUUID } = require('node:crypto');
 const M = require('./community-identity'),
   R = require('./community-recording-model'),
   Rec = require('./community-recording'),
-  Store = require('./community-store');
+  Store = require('./community-store'),
+  Consent = require('./membership-consent'),
+  Drive = require('./membership-drive');
 const ACT = ['membership-community', 'membership-admin'];
 const LIMIT = 5000;
 const visible = (item, modules) =>
@@ -148,12 +150,15 @@ async function act(db, actor, raw, { now = Date.now() } = {}) {
         if (link.exists) M.fail(409, 'This record is already linked to a person.');
         if (!source.exists) M.fail(409, 'The original record is no longer available.');
         let person = null,
-          profile = null;
+          profile = null,
+          pre = { record: null, member: false, sealed: true };
+        const consent = Consent.valid(item.consent) ? item.consent : null;
         if (v.action === 'link') {
           person = await tx.get(db.doc('communityPeople/' + v.personId));
           if (!person.exists || person.data().mergedInto)
             M.fail(409, 'Choose a current community person.');
           personId = v.personId;
+          if (consent) pre = await Drive.consentReads(db, tx, personId, now);
         } else {
           const names = R.splitName(item.contact?.name);
           if (!names) M.fail(409, 'Only one name was given. Link this item to a person instead.');
@@ -202,7 +207,23 @@ async function act(db, actor, raw, { now = Date.now() } = {}) {
         tx.set(db.doc('_communityState/identity'), {
           generation: (state.data()?.generation || 0) + 1
         });
-        patch = { ...closing, outcome: v.action === 'link' ? 'linked' : 'confirmed', personId };
+        // Consent ticked on the form waited for this confirmation.
+        const consentOutcome = consent
+          ? Drive.applyConsent(db, tx, personId, pre, {
+              profile: person ? person.data().profile : profile,
+              email: item.contact?.email,
+              kind,
+              sourceId: item.sourceId,
+              consent,
+              label: R.SOURCES[kind].label
+            })
+          : null;
+        patch = {
+          ...closing,
+          outcome: v.action === 'link' ? 'linked' : 'confirmed',
+          personId,
+          consentOutcome
+        };
       }
     }
     tx.update(ref, { ...patch, revision: (item.revision || 1) + 1, updatedAt: stamp });

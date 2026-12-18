@@ -5,7 +5,9 @@
 const { randomUUID } = require('node:crypto');
 const M = require('./community-identity'),
   R = require('./community-recording-model'),
-  Store = require('./community-store');
+  Store = require('./community-store'),
+  Consent = require('./membership-consent'),
+  Drive = require('./membership-drive');
 const SYSTEM = 'system:community-recording';
 const LIMIT = 5000,
   BATCH = 200;
@@ -212,12 +214,22 @@ async function record(db, kind, sourceId, { enabled = flag(), now = Date.now() }
       stamp = new Date(now).toISOString(),
       marker = { kind, sourceId, outcome: e.outcome, recordedAt: stamp };
     const touched = { personId: null, queued: false };
+    // Consent ticked on the form travels with the record (#282). Reads come before writes.
+    const consent = Consent.valid(e.read.source?.membershipConsent)
+      ? e.read.source.membershipConsent
+      : null;
+    let existing = null,
+      pre = { record: null, member: false, sealed: true };
+    if (e.outcome === 'recorded') {
+      existing = await tx.get(db.doc('communityPeople/' + e.decision.personId));
+      if (consent) pre = await Drive.consentReads(db, tx, e.decision.personId, now);
+    }
     if (e.outcome === 'queued') {
-      tx.set(queueRef, queueItem(kind, sourceId, e, stamp));
+      tx.set(queueRef, { ...queueItem(kind, sourceId, e, stamp), consent });
       touched.queued = true;
     } else if (e.outcome === 'recorded') {
       const personId = e.decision.personId,
-        person = await tx.get(db.doc('communityPeople/' + personId));
+        person = existing;
       tx.set(
         db.doc('_communitySourceLinks/' + R.linkKey(kind, sourceId)),
         linkRecord(kind, sourceId, personId, e.read.snap, SYSTEM, stamp, 'automatic', key)
@@ -270,11 +282,22 @@ async function record(db, kind, sourceId, { enabled = flag(), now = Date.now() }
     }
     if (touched.personId)
       tx.set(db.doc('_communityState/identity'), { generation: generation + 1 });
+    let consentOutcome = null;
+    if (consent && touched.personId)
+      consentOutcome = Drive.applyConsent(db, tx, touched.personId, pre, {
+        profile: e.outcome === 'recorded' ? existing.data().profile : e.decision.profile,
+        email: e.read.info.email,
+        kind,
+        sourceId,
+        consent,
+        label: R.SOURCES[kind].label
+      });
     tx.set(markerRef, {
       ...marker,
       ...(touched.personId ? { personId: touched.personId } : {}),
       ...(touched.queued ? { queueId: key } : {}),
-      reason: e.reason || null
+      reason: e.reason || null,
+      consent: consentOutcome || (consent && !touched.personId ? 'waiting' : null)
     });
     // The log says where it came from, never the message or contact details.
     audit(
@@ -295,7 +318,12 @@ async function record(db, kind, sourceId, { enabled = flag(), now = Date.now() }
       },
       stamp
     );
-    return { outcome: e.outcome, personId: touched.personId, queued: touched.queued };
+    return {
+      outcome: e.outcome,
+      personId: touched.personId,
+      queued: touched.queued,
+      ...(consent ? { consent: consentOutcome || 'waiting' } : {})
+    };
   });
 }
 // Ids of every record a source holds, bounded so an officer never sees a partial count.

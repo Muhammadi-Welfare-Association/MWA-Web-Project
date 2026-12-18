@@ -4,6 +4,13 @@ notice.className = 'tiny';
 notice.setAttribute('role', 'status');
 notice.setAttribute('aria-live', 'polite');
 form.append(notice);
+// Optional membership consent box (#282), shown only while switched on.
+let readConsent = () => ({});
+import('./membership-consent-prompt.js')
+  .then(({ addConsentBox }) => {
+    readConsent = addConsentBox(form.querySelector('button[type="submit"]'));
+  })
+  .catch(() => {});
 let requestId = null,
   lastPayload = null;
 form.onsubmit = async (event) => {
@@ -58,7 +65,8 @@ form.onsubmit = async (event) => {
           frequency: document.getElementById('recurring-frequency').value,
           firstDate: document.getElementById('recurring-first-date').value
         }
-      : null
+      : null,
+    ...readConsent()
   };
   const fingerprint = JSON.stringify(payload);
   if (lastPayload !== fingerprint) {

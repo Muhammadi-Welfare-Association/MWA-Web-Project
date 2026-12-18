@@ -25,7 +25,8 @@ function audit(db, tx, uid, action, details = {}) {
 }
 async function activate(db, who, input) {
   const profile = Model.registration(input, who),
-    personId = randomUUID();
+    personId = randomUUID(),
+    consent = require('./membership-consent').capture(input);
   return db.runTransaction(async (tx) => {
     const [link, review, limit, state] = await Promise.all([
       tx.get(linkRef(db, who.uid)),
@@ -68,6 +69,8 @@ async function activate(db, who, input) {
         uid: who.uid,
         status: 'pending',
         submittedProfile: profile,
+        // Kept for the officer; it is not applied until the identity is resolved.
+        ...(consent ? { membershipConsent: consent } : {}),
         verifiedContacts: { email: who.email, mobile: who.mobile },
         contactHashes: hashes,
         createdAt
@@ -123,6 +126,23 @@ async function activate(db, who, input) {
       });
     }
     tx.set(db.doc('_communityState/identity'), { generation: (state.data()?.generation || 0) + 1 });
+    // Optional membership consent box (#282): a new account is never a member yet, and its
+    // email has just been verified.
+    if (consent && who.email)
+      require('./membership-drive').applyConsent(
+        db,
+        tx,
+        personId,
+        { record: null, member: false, sealed: true },
+        {
+          profile,
+          email: who.email,
+          kind: 'my-mwa-sign-up',
+          sourceId: who.uid,
+          consent,
+          label: 'My MWA sign-up'
+        }
+      );
     audit(db, tx, who.uid, 'membership.community_account_activated', { personId });
     return { accountStatus: 'active' };
   });

@@ -1,4 +1,6 @@
 import AdminBackButton from '@calendar/components/AdminBackButton.jsx';
+import MembershipConsentBox from './MembershipConsentBox.jsx';
+import { consentFields } from './membership-consent-prompt.js';
 import React, { useEffect, useRef, useState } from 'react';
 import { registrationApi, expiryLabel, isFormOpen } from './registration-client.js';
 import { validateAnswers } from '../functions/registration-model.mjs';
@@ -100,7 +102,8 @@ export default function Registrations() {
     [loading, setLoading] = useState(!!id),
     [busy, setBusy] = useState(false),
     [reference, setReference] = useState(''),
-    [time, setTime] = useState(Date.now());
+    [time, setTime] = useState(Date.now()),
+    [membershipConsent, setMembershipConsent] = useState(false);
   const requestId = useRef(crypto.randomUUID()),
     honeypot = useRef(null);
   useEffect(() => {
@@ -146,11 +149,13 @@ export default function Registrations() {
           revision: form.revision,
           requestId: requestId.current,
           answers,
+          ...consentFields(membershipConsent),
           website: honeypot.current.value
         })
       });
       setReference(data.reference);
       setAnswers({});
+      setMembershipConsent(false);
     } catch (problem) {
       setError(problem.message);
     } finally {
@@ -258,6 +263,10 @@ export default function Registrations() {
                         onChange={(key, value) =>
                           setAnswers((current) => ({ ...current, [key]: value }))
                         }
+                      />
+                      <MembershipConsentBox
+                        checked={membershipConsent}
+                        onChange={setMembershipConsent}
                       />
                       <label className="registration-honeypot" aria-hidden="true">
                         Leave this blank

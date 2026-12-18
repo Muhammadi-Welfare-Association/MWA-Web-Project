@@ -354,7 +354,10 @@ async function submit(db, id, input, ip) {
         .map((field) => [field.id, input.answers[field.id]])
     );
     await bumpSourceVersionTx(tx, db, id);
+    // Optional membership consent box (#282); unticked stores nothing.
+    const membershipConsent = require('./membership-consent').capture(input);
     tx.create(ref, {
+      ...(membershipConsent ? { membershipConsent } : {}),
       reference,
       digest,
       answers,

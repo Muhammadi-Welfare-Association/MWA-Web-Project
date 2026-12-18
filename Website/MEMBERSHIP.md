@@ -315,6 +315,28 @@ The Reports tab (`MembershipReportLists.jsx`; `POST /reports/view`, `POST /repor
 4. Name it "MWA Membership alert check", choose the email channel, and save.
 5. Confirm it works by checking that an hourly run appears on the chart.
 
+## Drive stages and consent on every public form (#282, B7 part 1)
+
+Decided with the Membership owner on 18 December 2026.
+
+**Eight stages.** Not contacted, Invitation sent, Interested, Follow-up required, Application submitted, Approved / joined, Declined, Do not contact.
+
+- Officers set four: Not contacted, Interested, Follow-up required, Declined.
+- The rest follow the person: Application submitted while an application is open; Approved / joined once admitted; Do not contact once they opt out; Invitation sent when an invitation is sent (part 2).
+- Older records read as: prospect → Not contacted, contacted → Invitation sent, closed → Declined. Nothing is rewritten.
+- An officer cannot lift an opt-out. Only the person's own new tick on a website form does.
+
+**Consent box.** An optional, unticked box on the Contact/Enquiries form, Niaz application, Donate form, public booking form, My MWA sign-up and every registration form:
+
+> I am 18 or over and I'd like MWA to email me about becoming a member. I can unsubscribe at any time.
+
+- Wording and version live in `functions/membership-consent.json` (copy in `Centralised Calendar/functions/membership-consent.json`; a test keeps them equal). A change of wording needs a new version.
+- Shown and stored only while `MWA_MEMBERSHIP_CONSENT_ENABLED` is `true` (Website functions and Calendar functions). Off by default. `/api/membership-info` tells forms whether to show it.
+- Stored on the submission as `{ version, at }`. Unticked is never consent; taking part is never consent.
+- Applied through B6 recording: a non-member matched or created from the submission gets a Drive record at Not contacted with email consent (adult confirmed by the tick). Members are not added. Queued submissions keep the tick until an officer adds or links the person. The tick applies only when the submitted email equals the person's profile email. Email only, single opt-in.
+- My MWA sign-up applies the tick to the new account's person straight away. A sign-up that collides with an existing person keeps the tick on the claim review but does not apply it.
+- Donations are sandbox-only, so their tick is stored but never applied until live donations are recorded.
+
 ## Recruitment, reports and notifications
 
 Membership Drive is independently assigned. Track explicit adult outreach consent, methods, source evidence, outcomes and source-derived conversion; suppress revoked/stale/shared contacts and identity holds. Existing activity or membership is not recruitment consent. Current tracking/export does not send invitations/messages. Reports separate record counts from unique canonical people, use declared denominators and distinguish verified receipts/allocations from issued balances and held sources. Private cached finance is cleared on account/grant revocation. Gate `MWA_MEMBERSHIP_DRIVE_ENABLED`.
