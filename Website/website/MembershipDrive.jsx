@@ -1,4 +1,5 @@
 import React, { useEffect, useRef, useState } from 'react';
+import MembershipCampaigns from './MembershipCampaigns.jsx';
 import catalog from '../functions/membership-drive-catalog.json';
 // Stage names as officers read them; old names from before the eight stages still show correctly.
 export const stageLabel = (stage) =>
@@ -287,6 +288,8 @@ export default function MembershipDrive({ request }) {
         Track consenting adult prospects and follow-ups. Member conversions come from verified
         membership records. Recruitment grants do not provide financial access.
       </p>
+      <MembershipCampaigns request={request} />
+      <h3>People in the Drive</h3>
       {error && <p role="alert">{error}</p>}
       {!data && !error && <p>Loading recruitment cases…</p>}
       {data && (
@@ -295,7 +298,6 @@ export default function MembershipDrive({ request }) {
             Refresh recruitment
           </button>
           {!data.enabled && <p>Recruitment recording is not enabled yet.</p>}
-          <p>Automatic outreach sending is disabled.</p>
           <Consent
             key={'new:' + reload}
             request={request}

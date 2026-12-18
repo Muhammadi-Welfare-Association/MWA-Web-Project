@@ -76,8 +76,15 @@ async function handle(
     if (path === '/reports' && req.method === 'GET')
       return res.json(
         req.query?.scope === 'drive'
-          ? await require('./membership-drive').report(db, actor)
+          ? await require('./membership-campaigns').report(db, actor)
           : await require('./membership-reports').report(db, actor, req.query?.scope)
+      );
+    if (path === '/drive/campaigns' && req.method === 'GET')
+      return res.json(await require('./membership-campaigns').list(db, actor));
+    const campaign = /^\/drive\/campaigns\/(preview|prepare|reminder|confirm|cancel)$/.exec(path);
+    if (campaign && req.method === 'POST')
+      return res.json(
+        await require('./membership-campaigns')[campaign[1]](db, actor, req.body || {})
       );
     if (path === '/drive/history' && req.method === 'GET')
       return res.json(await require('./membership-drive').history(db, actor, req.query || {}));

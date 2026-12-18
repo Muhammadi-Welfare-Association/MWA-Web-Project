@@ -8,7 +8,9 @@ const M = require('./community-identity'),
   { OWNER_EMAIL } = require('./adminAccess');
 const { officerStages, legacy } = require('./membership-drive-catalog.json');
 const CLOSED_APPLICATIONS = ['approved', 'rejected', 'withdrawn'];
-const SYSTEM_CONSENT = 'system-membership-consent';
+const SYSTEM_CONSENT = 'system-membership-consent',
+  SYSTEM_SEND = 'system-membership-invitation',
+  SYSTEM_UNSUBSCRIBE = 'system-membership-unsubscribe';
 // The stage shown for a case: automatic stages first, then what an officer or a send set.
 function stageOf(record, { converted = false, applying = false } = {}) {
   if (converted)
@@ -359,8 +361,7 @@ async function list(db, actor, after = '', { now = Date.now() } = {}) {
     return {
       items,
       next: rows.size > 50 ? rows.docs[49].id : null,
-      enabled: process.env.MWA_MEMBERSHIP_DRIVE_ENABLED === 'true',
-      sendingEnabled: false
+      enabled: process.env.MWA_MEMBERSHIP_DRIVE_ENABLED === 'true'
     };
   });
 }
@@ -421,7 +422,8 @@ async function report(db, actor, { now = Date.now() } = {}) {
       converted = 0,
       contactAllowedCount = 0,
       reviewRequired = 0;
-    const stages = {};
+    const stages = {},
+      sources = {};
     for (const d of rows.docs) {
       const v = d.data();
       let state;
@@ -439,6 +441,11 @@ async function report(db, actor, { now = Date.now() } = {}) {
       if (v.startedAsNonMember === true && v.everConsented === true) {
         consentedProspects++;
         if (state.converted) converted++;
+        // Which form the consent came from; an officer's own record has no form.
+        const source = v.consentSource?.kind || 'officer';
+        sources[source] ??= { consented: 0, joined: 0 };
+        sources[source].consented++;
+        if (state.converted) sources[source].joined++;
       }
       if (contactAllowed(v, state.person, state)) contactAllowedCount++;
       const stage = stageOf(v, state);
@@ -459,8 +466,8 @@ async function report(db, actor, { now = Date.now() } = {}) {
       contactAllowedCount,
       reviewRequired,
       stages,
+      consentSources: sources,
       conversionRate: consentedProspects ? converted / consentedProspects : null,
-      sendingEnabled: false,
       denominator:
         'Conversions divided by distinct source-verified cases that began as nonmembers with recorded adult recruitment consent. Existing members and unverified cases are excluded.'
     };
@@ -589,6 +596,96 @@ function applyConsent(db, tx, personId, pre, { profile, email, kind, sourceId, c
   });
   return before.consentStatus === 'opted-out' ? 'opt-in-again' : 'recorded';
 }
+// One automatic change to a case, sealed the same way as an officer's own record.
+function systemEvent(db, tx, personId, before, change, { actorUid, action, key, now }) {
+  const at = new Date(now).toISOString(),
+    ref = db.doc('membershipRecruitment/' + personId),
+    event = ref.collection('history').doc(E.hash([actorUid, ...key, before.revision || 0])),
+    after = {
+      ...before,
+      personId,
+      lastEventId: event.id,
+      createdAt: before.createdAt || at,
+      revision: (before.revision || 0) + 1,
+      updatedAt: at,
+      updatedBy: actorUid,
+      ...change
+    };
+  tx.set(ref, after);
+  tx.create(event, {
+    action,
+    fingerprint: E.hash([actorUid, ...key]),
+    before,
+    after,
+    result: { personId, revision: after.revision },
+    actorUid,
+    recordedAt: at
+  });
+}
+/** Moves a case to Invitation sent, unless an officer has already taken it further. */
+function applyInvited(db, tx, personId, pre, { sendId, now }) {
+  if (!pre.record || !pre.sealed) return false;
+  const stage = legacy[pre.record.stage] || pre.record.stage || 'not-contacted';
+  if (stage !== 'not-contacted') return false;
+  systemEvent(
+    db,
+    tx,
+    personId,
+    pre.record,
+    { stage: 'invitation-sent' },
+    { actorUid: SYSTEM_SEND, action: 'invited', key: [sendId], now }
+  );
+  return true;
+}
+/** Unsubscribing always works, also for a case that needs review or was never recorded. */
+function applyUnsubscribe(db, tx, personId, record, { key, now }) {
+  if (record?.consentStatus === 'opted-out') return false;
+  const before = record || { revision: 0, stage: 'not-contacted' };
+  systemEvent(
+    db,
+    tx,
+    personId,
+    before,
+    {
+      consentStatus: 'opted-out',
+      consentOn: Fee.sydneyDate(now),
+      sourceReference: 'Unsubscribed using the link in an email',
+      channels: [],
+      contactEvidence: [],
+      consentRecordedAt: new Date(now).toISOString()
+    },
+    { actorUid: SYSTEM_UNSUBSCRIBE, action: 'unsubscribed', key: [key], now }
+  );
+  return true;
+}
+/**
+ * Whether one person may be emailed now: { email, stage } or { reason }. `contacts` is the
+ * complete contact view from canonicalContacts.
+ */
+async function emailable(db, reader, personId, { contacts, now = Date.now() }) {
+  const record = (await reader.get(db.doc('membershipRecruitment/' + personId))).data();
+  if (record?.consentStatus === 'opted-out') return { reason: 'do-not-contact' };
+  if (record?.consentStatus !== 'consented') return { reason: 'no-consent' };
+  if (record.adultVerified !== true) return { reason: 'not-adult' };
+  if (!record.channels?.includes('email')) return { reason: 'no-consent' };
+  let state;
+  try {
+    state = await identity(db, reader, personId, contacts);
+  } catch (e) {
+    if (e.status !== 409) throw e;
+    return { reason: 'review-required' };
+  }
+  const email = M.email(state.person.profile?.email),
+    stage = stageOf(record, state);
+  if (state.converted) return { reason: 'member' };
+  if (state.applying) return { reason: 'applying' };
+  if (stage === 'declined') return { reason: 'declined' };
+  if (email && contacts.get('email:' + email)?.size > 1) return { reason: 'shared-email' };
+  if (state.identityHold || !(await sealed(db, reader, personId, record, now)))
+    return { reason: 'review-required' };
+  if (!contactAllowed(record, state.person, state)) return { reason: 'contact-changed' };
+  return { email, stage, profile: state.person.profile };
+}
 async function outreach(db, actor, options = {}) {
   return db.runTransaction((tx) => outreachInTransaction(db, tx, actor, options));
 }
@@ -600,6 +697,10 @@ module.exports = {
   stageOf,
   consentReads,
   applyConsent,
+  applyInvited,
+  applyUnsubscribe,
+  emailable,
+  canonicalContacts,
   officerStages,
   SYSTEM_CONSENT,
   clean,

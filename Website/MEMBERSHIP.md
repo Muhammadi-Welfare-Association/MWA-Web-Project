@@ -337,9 +337,27 @@ Decided with the Membership owner on 18 December 2026.
 - My MWA sign-up applies the tick to the new account's person straight away. A sign-up that collides with an existing person keeps the tick on the claim review but does not apply it.
 - Donations are sandbox-only, so their tick is stored but never applied until live donations are recorded.
 
+## Drive campaigns, invitations, unsubscribe and results (#284, B7 part 2)
+
+Decided with the Membership owner on 18 December 2026.
+
+**Who does what.** The Secretary prepares a named campaign with Community Database filters and sees how many match, how many are left out and why, and how many will receive it. The Secretary or President confirms that exact list. Others with Membership Drive access can view campaigns and results, without names.
+
+**Who can be emailed.** People who are not members, with current email consent and confirmed 18 or over. Left out: Do not contact, Declined, members, open applications, shared emails, changed contact details, records needing review, and addresses that returned an earlier email. Everyone is checked again just before their email goes.
+
+**Limits.** One invitation every 90 days across all campaigns; one reminder per campaign, at least 14 days after the invitation, only while the stage is still Invitation sent. Up to 400 people per campaign. A prepared list expires after 7 days.
+
+**Sending.** `MWA_MEMBERSHIP_DRIVE_SENDING_ENABLED` (with `MWA_MEMBERSHIP_DRIVE_ENABLED`), off by default. The existing `membershipNotificationWorker` sends up to 20 every 5 minutes. An email that may or may not have gone is never repeated; it shows as Unconfirmed and in the daily alert email. The wording is in `functions/membership-campaign-model.js`.
+
+**Unsubscribe.** Each email has its own private link (`/api/membership-unsubscribe`) and the mail-app unsubscribe header. Opening it completes the unsubscribe without signing in. The page submits itself, so link checkers that only fetch it change nothing. It sets Do not contact at once, works while the switches are off, and follows merged records. Only a fingerprint of the link is stored.
+
+**Results** (Reports › Summary counts › Recruitment). Counts only. Rates are of invitations sent and not returned. An application is credited to the latest email the person received in the 180 days before applying. Also shown: people at each stage, and consent by form with how many later joined.
+
+Collections (no client access): `membershipCampaigns`, `_membershipDriveSends`, `_membershipUnsubscribe`.
+
 ## Recruitment, reports and notifications
 
-Membership Drive is independently assigned. Track explicit adult outreach consent, methods, source evidence, outcomes and source-derived conversion; suppress revoked/stale/shared contacts and identity holds. Existing activity or membership is not recruitment consent. Current tracking/export does not send invitations/messages. Reports separate record counts from unique canonical people, use declared denominators and distinguish verified receipts/allocations from issued balances and held sources. Private cached finance is cleared on account/grant revocation. Gate `MWA_MEMBERSHIP_DRIVE_ENABLED`.
+Membership Drive is independently assigned. Track explicit adult outreach consent, methods, source evidence, outcomes and source-derived conversion; suppress revoked/stale/shared contacts and identity holds. Existing activity or membership is not recruitment consent. Invitation emails are described in the campaigns section above and have their own switch. Reports separate record counts from unique canonical people, use declared denominators and distinguish verified receipts/allocations from issued balances and held sources. Private cached finance is cleared on account/grant revocation. Gate `MWA_MEMBERSHIP_DRIVE_ENABLED`.
 
 Tools & Automation has one Notification Settings tab with module sections. Enabling a rule reveals Edit; Edit expands scheduling/channel controls. Save/Cancel collapse; clearing a field does not. Current email channels and future SMS/WhatsApp configuration are distinct from live provider delivery. Renewal milestones: 90/60/30/7 days before 30 June and seven days before 31 July grace ends; schedule/frequency/channel/enabled state are configurable and paid obligations stop reminders. Central editing requires Tools plus respective module permission, with finance restrictions preserved. No real sending is authorised by enabling a source-code feature.
 

@@ -1,4 +1,5 @@
 import React, { useEffect, useState } from 'react';
+import MembershipDriveReport from './MembershipDriveReport.jsx';
 const money = (v) =>
   new Intl.NumberFormat('en-AU', { style: 'currency', currency: 'AUD' }).format(v / 100);
 export default function MembershipReports({ request, scopes }) {
@@ -45,7 +46,8 @@ export default function MembershipReports({ request, scopes }) {
       </button>
       {error && <p role="alert">{error}</p>}
       {!data && !error && <p>Loading report…</p>}
-      {data && (
+      {data?.scope === 'drive' && <MembershipDriveReport data={data} />}
+      {data && data.scope !== 'drive' && (
         <>
           <p>As of {data.asOf}</p>
           <p>{data.denominator}</p>
