@@ -290,6 +290,10 @@ exports.websiteCmsApi = onRequest(
       }
       if (req.path.replace(/\/$/, '') === '/api/notification-settings')
         return require('./notification-settings').handle(req, res, { db, getAuth, origins });
+      if (req.path.replace(/\/$/, '') === '/api/khadim-status' && req.method === 'GET')
+        return require('./mwa-ai-settings').status(db, res);
+      if (req.path.replace(/\/$/, '') === '/api/khadim-settings')
+        return require('./mwa-ai-settings').handle(req, res, { db, getAuth, origins });
       if (/^\/api\/my-mwa(?:\/|$)/.test(req.path))
         return require('./my-mwa-api').handle(req, res, { db, getAuth, origins });
       if (req.path.replace(/\/$/, '') === '/api/membership-info')

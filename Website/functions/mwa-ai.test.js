@@ -1,6 +1,8 @@
 const test = require('node:test'),
   assert = require('node:assert/strict');
 const A = require('./mwa-ai');
+const { LIMITS, usageDay } = require('./mwa-ai-usage');
+const { clean, grounded } = require('./mwa-ai-lookups');
 function database() {
   const data = new Map(),
     reads = [];
@@ -82,24 +84,152 @@ test('only selected public CMS text is included', () => {
   assert.equal(result.photo_home, undefined);
   assert(result.service_cemetery_services_section_body);
 });
-test('rate limiter enforces network daily cap and resets next day', async () => {
+test('network limit is 100 a Sydney day and the address is never stored', async () => {
   const db = database(),
-    time = Date.parse('2026-11-11T01:00:00Z');
+    time = Date.parse('2026-11-10T13:30:00Z'); // 12:30 am, 11 November, Sydney
   await A.reserve(db, 'synthetic-ip', time);
-  await assert.rejects(A.reserve(db, 'synthetic-ip', time + 1000), /usage limit/);
-  for (let i = 1; i < 30; i++) await A.reserve(db, 'synthetic-ip', time + i * 5000);
-  await assert.rejects(A.reserve(db, 'synthetic-ip', time + 155000), /usage limit/);
-  await A.reserve(db, 'synthetic-ip', time + 86400000);
+  await assert.rejects(A.reserve(db, 'synthetic-ip', time + 999), /wait a moment/);
+  for (let i = 1; i < 100; i++) await A.reserve(db, 'synthetic-ip', time + i * 1000);
+  await assert.rejects(A.reserve(db, 'synthetic-ip', time + 600000), /usage limit/);
+  // UTC midnight passes without a reset; Sydney midnight resets.
+  await assert.rejects(
+    A.reserve(db, 'synthetic-ip', Date.parse('2026-11-11T01:00:00Z')),
+    /usage limit/
+  );
+  await A.reserve(db, 'synthetic-ip', Date.parse('2026-11-11T13:00:01Z'));
   assert(!JSON.stringify([...db.data]).includes('synthetic-ip'));
 });
-test('project cap blocks a different visitor too', async () => {
-  const db = database();
-  db.data.set('_mwaAiUsage/global', {
-    day: new Date().toISOString().slice(0, 10),
-    count: 500,
-    lastAt: 0
-  });
-  await assert.rejects(A.reserve(db, 'other-ip'), /usage limit/);
+test('site limit of 500 blocks a different visitor too', async () => {
+  const db = database(),
+    now = Date.now();
+  db.data.set('_mwaAiUsage/global', { day: usageDay(now), count: 500, lastAt: 0 });
+  await assert.rejects(A.reserve(db, 'other-ip', now), /usage limit/);
+});
+test('failed replies are given back, but repeated failures still stop at the attempt cap', async () => {
+  const db = database(),
+    ask = () =>
+      A.handle(
+        { app: {}, data: { message: 'hi' }, rawRequest: { ip: 'synthetic' } },
+        {
+          db,
+          env: { MWA_AI_ENABLED: 'true' },
+          generateAnswer: async () => {
+            throw Error('provider down');
+          }
+        }
+      );
+  await assert.rejects(ask(), /provider down/);
+  const site = db.data.get('_mwaAiUsage/global');
+  assert.deepEqual([site.count, site.attempts], [0, 1]);
+  for (const [path, value] of db.data)
+    db.data.set(path, { ...value, attempts: LIMITS.networkAttempts, lastAt: 0 });
+  await assert.rejects(ask(), /usage limit/);
+});
+test('the admin switch stops Khadim before any usage, content read or Gemini call', async () => {
+  for (const saved of [{ enabled: false, revision: 1 }, { revision: 1 }]) {
+    const db = database();
+    db.data.set('_mwaAiSettings/main', saved);
+    await assert.rejects(
+      A.handle(
+        { app: {}, data: { message: 'hi' }, rawRequest: { ip: 'synthetic' } },
+        { db, env: { MWA_AI_ENABLED: 'true' }, generateAnswer: () => assert.fail('called') }
+      ),
+      /turned off/
+    );
+    assert.deepEqual(db.reads, ['_mwaAiSettings/main']);
+  }
+});
+const lookup = (kind, extra = {}) => ({
+  kind,
+  query: '',
+  date: '',
+  year: 0,
+  prayerName: 'all',
+  period: 'this-week',
+  ...extra
+});
+async function converse(reply, lookups, language = 'en') {
+  const calls = [];
+  const result = await A.handle(
+    {
+      app: {},
+      data: { message: 'When is Maghrib on 18 December and what are the school times?' },
+      rawRequest: { ip: 'synthetic' }
+    },
+    {
+      db: database(),
+      env: { MWA_AI_ENABLED: 'true' },
+      now: () => new Date('2026-12-18T02:00:00Z'),
+      generateAnswer: async (request) => {
+        calls.push(request);
+        if (calls.length === 1)
+          return JSON.stringify({ answer: '', language, lookups, destinationIds: ['school'] });
+        if (reply instanceof Error) throw reply;
+        return JSON.stringify({ answer: reply });
+      }
+    }
+  );
+  return { result, calls };
+}
+const two = [
+  lookup('prayer', { date: '2026-12-18', prayerName: 'maghreb' }),
+  lookup('school'),
+  lookup('school')
+];
+test('one question can use two lookups, with server-built cards beneath the reply', async () => {
+  const { result, calls } = await converse('Maghrib is at 8:23 pm. School is every Saturday.', two);
+  assert.equal(calls.length, 2);
+  assert.equal(result.answer, 'Maghrib is at 8:23 pm. School is every Saturday.');
+  assert.deepEqual(
+    result.cards.map((c) => c.title),
+    ['Prayer times', 'MWA Saturday School']
+  );
+  assert.match(result.cards[0].text, /Maghrib: 8:23 pm/);
+  assert.match(result.cards[1].text, /\$50 per child/);
+  assert.equal(new Set(result.links.map((l) => l.href)).size, result.links.length);
+});
+test('wrong figures or a failed second step never reach the visitor', async () => {
+  for (const bad of [
+    'Maghrib is at 8:32 pm.',
+    'Maghrib is at 8:23 am.',
+    'The fee is $75.',
+    Error('timeout')
+  ]) {
+    const { result } = await converse(bad, two);
+    assert.equal(result.answer, 'Here is the current MWA information.');
+    assert.equal(result.cards.length, 2);
+  }
+  const urdu = await converse(Error('timeout'), two, 'ur');
+  assert.match(urdu.result.answer, /[\u0600-\u06ff]/);
+});
+test('figure check reads Urdu digits and refuses a time taken only from the question', () => {
+  const facts = 'Maghrib: 8:23 pm\n2026-12-18\nFee $1,300';
+  assert(grounded('مغرب ۸:۲۳ بجے ہے، ۱۸ دسمبر', facts));
+  assert(grounded('Fee is $1300 on 18 December 2026', facts));
+  assert(!grounded('مغرب ۸:۳۲ بجے ہے', facts));
+  assert(!grounded('Yes, at 9:00', facts, 'Is it at 9:00?'));
+});
+test('lookup requests are limited to the fixed public list', () => {
+  const cleaned = clean([
+    lookup('donations'),
+    lookup('adminTeam'),
+    null,
+    lookup('prayer', { prayerName: 'x' }),
+    lookup('membership'),
+    lookup('tutoring'),
+    lookup('school')
+  ]);
+  assert.deepEqual(
+    cleaned.map((l) => l.kind),
+    ['prayer', 'membership', 'tutoring']
+  );
+  assert.deepEqual([cleaned[0].date, cleaned[0].prayerName], ['today', 'all']);
+});
+test('catalogue has no duplicate entries and no retired sponsorship wording', () => {
+  const entries = A.available();
+  assert.equal(new Set(entries.map((e) => e.id)).size, entries.length);
+  assert.equal(entries.find((e) => e.id === 'membership').href, '/membership');
+  assert.doesNotMatch(entries.find((e) => e.id === 'niaz').description, /permanent/i);
 });
 test('App Check and activation fail closed before reading content or calling Gemini', async () => {
   const db = database();
@@ -146,7 +276,7 @@ test('sign-in never reads admin team/grants or injects private module knowledge 
         }
       }
     );
-    assert.deepEqual(db.reads, ['websiteContent/main']);
+    assert.deepEqual(db.reads, ['_mwaAiSettings/main', 'websiteContent/main']);
     assert.deepEqual(result.links, []);
     assert.match(system, /restriction is identical/);
     assert.doesNotMatch(system, /returnTo|Sponsorship Requests|\/admin-login|Form Insights/);

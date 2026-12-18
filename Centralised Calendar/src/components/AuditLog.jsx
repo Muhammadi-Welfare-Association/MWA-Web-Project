@@ -26,7 +26,9 @@ const activityLabel = (action) =>
   ({
     events_merged: 'Programmes merged',
     'admin.signin': 'Admin signed in',
-    'module.opened': 'Module opened'
+    'module.opened': 'Module opened',
+    'khadim.enabled': 'MWA Khadim turned on',
+    'khadim.disabled': 'MWA Khadim turned off'
   })[action] || action;
 const activityNote = (row) =>
   row.note ||

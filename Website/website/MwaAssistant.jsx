@@ -6,6 +6,7 @@ import { safeAssistantHref } from './mwa-assistant-links.mjs';
 import KhadimPublicWorkflow from './KhadimPublicWorkflow.jsx';
 import KhadimExtraWorkflows from './KhadimExtraWorkflows.jsx';
 import { publicAction } from './mwa-assistant-actions.mjs';
+import { CHAT_IDLE_MS } from './mwa-assistant-session.mjs';
 function AssistantName() {
   return (
     <span className="mwa-khadim-name">
@@ -27,7 +28,8 @@ const quickActions = [
   ['forms', 'Register'],
   ['contact', 'Contact MWA']
 ];
-export default function MwaAssistant({ ask, subscribe = () => () => {} }) {
+const noStore = { load: () => [], save() {}, clear() {} };
+export default function MwaAssistant({ ask, subscribe = () => () => {}, store = noStore }) {
   const [preference, setPreference] = useState(readLauncherPreference);
   const [open, setOpen] = useState(false),
     [messages, setMessages] = useState([]),
@@ -40,8 +42,10 @@ export default function MwaAssistant({ ask, subscribe = () => () => {} }) {
     field = useRef(null),
     log = useRef(null),
     generation = useRef(0),
-    pending = useRef(false);
+    pending = useRef(false),
+    owner = useRef(undefined);
   function clear() {
+    store.clear();
     generation.current++;
     pending.current = false;
     setMessages([]);
@@ -50,7 +54,30 @@ export default function MwaAssistant({ ask, subscribe = () => () => {} }) {
     setBusy(false);
     setWorkflow('');
   }
-  useEffect(() => subscribe(clear), [subscribe]);
+  useEffect(
+    () =>
+      subscribe((uid) => {
+        // Until sign-in state is known nothing is restored, so one person never sees another's chat.
+        if (owner.current === undefined) {
+          const saved = store.load(uid);
+          setMessages((current) => (current.length ? current : saved));
+        } else if (owner.current !== uid) clear();
+        owner.current = uid;
+      }),
+    [subscribe, store]
+  );
+  useEffect(() => {
+    if (owner.current !== undefined && messages.length && !busy)
+      store.save(owner.current, messages);
+  }, [messages, busy, store]);
+  useEffect(() => {
+    if (!messages.length) return undefined;
+    const idle = setTimeout(() => {
+      store.clear();
+      setMessages([]);
+    }, CHAT_IDLE_MS);
+    return () => clearTimeout(idle);
+  }, [messages, store]);
   useEffect(() => {
     if (open) {
       dialog.current?.showModal();
@@ -79,7 +106,7 @@ export default function MwaAssistant({ ask, subscribe = () => () => {} }) {
       if (current !== generation.current) return;
       setMessages((prev) => [
         ...prev,
-        { role: 'model', text: reply.answer, links: reply.links || [] }
+        { role: 'model', text: reply.answer, links: reply.links || [], cards: reply.cards || [] }
       ]);
     } catch (problem) {
       if (current === generation.current) {
@@ -196,6 +223,13 @@ export default function MwaAssistant({ ask, subscribe = () => () => {} }) {
                 <div key={index} className={'mwa-ai-message ' + message.role}>
                   <small>{message.role === 'user' ? 'You' : 'MWA Khadim'}</small>
                   <p dir="auto">{message.text}</p>
+                  {message.cards?.map((card, i) => (
+                    <section key={i} className="mwa-ai-card" aria-label={'From MWA: ' + card.title}>
+                      <small>From MWA</small>
+                      <strong>{card.title}</strong>
+                      <p dir="auto">{card.text}</p>
+                    </section>
+                  ))}
                   {message.links?.map((link) =>
                     typeof link.href === 'string' &&
                     /^\/(?!\/)/.test(link.href) &&
@@ -278,8 +312,8 @@ export default function MwaAssistant({ ask, subscribe = () => () => {} }) {
             </button>
             <p>
               Public information only. AI guidance may be imperfect. Questions are sent to Google
-              Cloud Gemini; enter personal details only in a guided form panel. Chat clears when you
-              leave this page.
+              Cloud Gemini; enter personal details only in a guided form panel. Your chat stays in
+              this browser tab until you close it, clear it or leave it unused for 30 minutes.
             </p>
           </form>
         )}
