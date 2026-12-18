@@ -166,3 +166,27 @@ test('programme descriptions include start, audience, speaker and public details
   assert.equal(annual.months[10].programmes[0].programDetails, 'Welcome\nProgramme details');
   assert.equal(annual.months[10].programmes[0].gregorianDate, model.rows[0].gregorianDate);
 });
+
+test('pdfMonthEvents lists only the month, in order, with date, time and title', async () => {
+  const { pdfMonthEvents } = await import('../services/pdfModel.js');
+  const list = pdfMonthEvents({
+    events: [
+      ev('b', '2026-12-18T09:00:00Z', '2026-12-18T10:00:00Z', { title: 'Jummah' }),
+      ev('a', '2026-12-01T08:30:00Z', '2026-12-01T09:30:00Z', { title: 'Dua e Kumail' }),
+      ev('x', '2027-01-02T08:00:00Z', '2027-01-02T09:00:00Z'),
+      ev('m', '2026-12-05T08:00:00Z', '2026-12-05T09:00:00Z', { masked: true }),
+      ev('p', '2026-12-20T08:00:00Z', '2026-12-20T09:00:00Z', { status: 'pending', title: ' ' })
+    ],
+    basis: 'gregorian',
+    year: 2026,
+    month: 11
+  });
+  assert.deepEqual(
+    list.map((e) => [e.id, e.date, e.time, e.title, e.pending]),
+    [
+      ['a', 'Tue 1 Dec', '7:30 pm', 'Dua e Kumail', false],
+      ['b', 'Fri 18 Dec', '8:00 pm', 'Jummah', false],
+      ['p', 'Sun 20 Dec', '7:00 pm', 'Untitled event', true]
+    ]
+  );
+});

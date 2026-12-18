@@ -57,6 +57,12 @@ import { NiazCardSponsorEditor } from './NiazCardSponsors.jsx';
 import NiazPublicSponsors from './NiazPublicSponsors.jsx';
 import { useOptionalAuth } from '../contexts/AuthContext.jsx';
 import SeriesDeletePrompt from './SeriesDeletePrompt.jsx';
+import {
+  applyToAll,
+  clashDecision,
+  clashKind,
+  clashOptions
+} from '../utils/seriesClashChoices.mjs';
 import { availableBookingTypes } from '../utils/bookingTypes.js';
 
 // Speaker / program details / prayer-time (variable) scheduling apply to this booking type only.
@@ -91,6 +97,8 @@ function fmtHijri(h) {
 
 const fmtRange = (s, e) =>
   `${formatInOrgTz(s, { weekday: 'short', day: 'numeric', month: 'short', year: 'numeric', hour: '2-digit', minute: '2-digit', hour12: false })} – ${formatInOrgTz(e, { hour: '2-digit', minute: '2-digit', hour12: false })}`;
+
+const fmtTime = (iso) => formatInOrgTz(iso, { hour: '2-digit', minute: '2-digit', hour12: false });
 
 const DEFAULT_REPEAT = {
   on: false,
@@ -953,6 +961,16 @@ export function BookingModalInner({
         setConflictChoices({});
         return;
       }
+      const replacing = new Set(
+        Object.values(conflictChoices).flatMap((choice) => choice.conflictIds || [])
+      ).size;
+      if (
+        replacing &&
+        !window.confirm(
+          `This permanently deletes ${replacing} existing event(s) and replaces them with the new series. Continue?`
+        )
+      )
+        return;
       const conflictDecisions = Object.entries(conflictChoices).map(([index, choice]) => ({
         index: Number(index),
         ...choice
@@ -960,12 +978,14 @@ export function BookingModalInner({
       const res = await createRecurringBooking({ ...seriesPayload(), conflictDecisions });
       setOk(
         `Created ${res.created} occurrence(s).` +
-          (res.skipped ? ` ${res.skipped} date(s) kept their existing programme.` : '') +
+          (res.skipped ? ` ${res.skipped} date(s) skipped.` : '') +
+          (res.replaced ? ` ${res.replaced} existing event(s) replaced.` : '') +
+          (res.keptBoth ? ` ${res.keptBoth} kept alongside a buffer clash.` : '') +
           (res.pendingMerges
             ? ` ${res.pendingMerges} occurrence(s) are private and pending merge review.`
             : '') +
           (res.pendingReviews
-            ? ` ${res.pendingReviews} occurrence(s) are private and pending scheduling review.`
+            ? ` ${res.pendingReviews} occurrence(s) overlap another event and are pending admin review.`
             : '')
       );
       setPreview(null);
@@ -1875,76 +1895,117 @@ export function BookingModalInner({
                   : 'Gregorian-anchored: Hijri dates are derived from each Gregorian date.'}
               </div>
               {preview.conflicts > 0 && (
-                <p>
-                  Choose what to do on each conflicting date. Nothing is merged or deleted until you
-                  review and confirm that merge separately.
-                </p>
+                <div className="series-clash-intro">
+                  <p>
+                    Choose what happens on each clashing date. Dates without a clash are created
+                    approved.
+                  </p>
+                  <div
+                    className="series-clash-bulk"
+                    role="group"
+                    aria-label="Apply to all clashing dates"
+                  >
+                    <span className="muted">Apply to all clashing dates:</span>
+                    {[
+                      ['keep', 'Keep both'],
+                      ['skip', 'Skip'],
+                      ['replace', 'Replace'],
+                      ['merge', 'Merge']
+                    ].map(([action, label]) => (
+                      <button
+                        key={action}
+                        type="button"
+                        className="btn"
+                        disabled={busy || locked}
+                        onClick={() =>
+                          setConflictChoices(
+                            (current) => applyToAll(preview.occurrences, action, current).choices
+                          )
+                        }
+                      >
+                        {label}
+                      </button>
+                    ))}
+                  </div>
+                </div>
               )}
-              <ol className="preview-list">
+              <ol className="preview-list series-dates">
                 {preview.occurrences.map((o) => (
                   <li key={o.index} className={o.hasConflict ? 'has-conflict' : ''}>
-                    {fmtRange(o.startAt, o.endAt)}
-                    {o.hijri ? ` · ${fmtHijri(o.hijri)}` : ''}
+                    <div className="series-date-head">
+                      <span className="series-date-when">{fmtRange(o.startAt, o.endAt)}</span>
+                      {o.hijri && <span className="muted">{fmtHijri(o.hijri)}</span>}
+                      {o.hasConflict && (
+                        <span
+                          className={`series-clash-kind is-${clashKind(o)}`}
+                          title={
+                            clashKind(o) === 'buffer'
+                              ? 'Only the set-up/clean-up buffer between bookings clashes.'
+                              : 'The event times overlap.'
+                          }
+                        >
+                          {clashKind(o) === 'buffer' ? 'Buffer clash' : 'Time clash'}
+                        </span>
+                      )}
+                    </div>
                     {o.hasConflict && (
-                      <fieldset className="recurring-conflict-choices">
-                        <legend>Clashes with {o.conflicts.map((x) => x.title).join(', ')}</legend>
-                        <label>
-                          <input
-                            type="radio"
-                            name={`conflict-${o.index}`}
-                            checked={conflictChoices[o.index]?.action === 'skip'}
-                            onChange={() =>
-                              setConflictChoices((current) => ({
-                                ...current,
-                                [o.index]: { action: 'skip' }
-                              }))
-                            }
-                            disabled={busy}
-                          />{' '}
-                          Keep existing programme; omit the new Iftar booking on this date
-                        </label>
-                        {o.conflicts.length === 1 && o.conflicts[0].canMerge ? (
-                          <label>
-                            <input
-                              type="radio"
-                              name={`conflict-${o.index}`}
-                              checked={conflictChoices[o.index]?.action === 'merge'}
-                              onChange={() =>
-                                setConflictChoices((current) => ({
-                                  ...current,
-                                  [o.index]: { action: 'merge', conflictId: o.conflicts[0].id }
-                                }))
-                              }
-                              disabled={busy}
-                            />{' '}
-                            Create this date as private and pending, then review a merge with{' '}
-                            {o.conflicts[0].title}
-                          </label>
-                        ) : (
-                          <p className="muted">
-                            A merge needs one overlapping MWA programme in the same venue.
-                          </p>
-                        )}
-                        <label>
-                          <input
-                            type="radio"
-                            name={`conflict-${o.index}`}
-                            checked={conflictChoices[o.index]?.action === 'review'}
-                            onChange={() =>
-                              setConflictChoices((current) => ({
-                                ...current,
-                                [o.index]: { action: 'review' }
-                              }))
-                            }
-                            disabled={busy}
-                          />{' '}
-                          Create this date as private and pending for scheduling review
-                        </label>
+                      <fieldset className="series-clash">
+                        <legend className="sr-only">
+                          What to do on {fmtRange(o.startAt, o.endAt)}
+                        </legend>
+                        <ul className="series-clash-with">
+                          {o.conflicts.map((c) => (
+                            <li key={c.id}>
+                              <span className="muted">Clashes with</span>{' '}
+                              <b>{c.title || 'Untitled'}</b>
+                              <span className="muted">
+                                {' · '}
+                                {fmtTime(c.startAt)} – {fmtTime(c.endAt)}
+                                {c.venueName ? ` · ${c.venueName}` : ''}
+                                {c.status
+                                  ? ` · ${c.status === 'confirmed' ? 'Approved' : 'Pending'}`
+                                  : ''}
+                                {c.overlap === 'buffer' ? ' · buffer only' : ' · times overlap'}
+                              </span>
+                            </li>
+                          ))}
+                        </ul>
+                        <div className="series-clash-options">
+                          {clashOptions(o).map((option) => (
+                            <label
+                              key={option.action}
+                              className={`series-option${option.disabled ? ' is-disabled' : ''}`}
+                            >
+                              <input
+                                type="radio"
+                                name={`conflict-${o.index}`}
+                                value={option.action}
+                                checked={conflictChoices[o.index]?.action === option.action}
+                                disabled={busy || locked || option.disabled}
+                                onChange={() =>
+                                  setConflictChoices((current) => ({
+                                    ...current,
+                                    [o.index]: clashDecision(o, option.action)
+                                  }))
+                                }
+                              />
+                              <span>
+                                <b>{option.label}</b>
+                                <small>{option.disabled ? option.reason : option.detail}</small>
+                              </span>
+                            </label>
+                          ))}
+                        </div>
                       </fieldset>
                     )}
                   </li>
                 ))}
               </ol>
+              {unresolvedSeriesConflicts > 0 && (
+                <p className="muted" role="status">
+                  {unresolvedSeriesConflicts} clashing date(s) still need a choice.
+                </p>
+              )}
               <div style={{ display: 'flex', gap: 8, marginTop: 10 }}>
                 <button
                   type="button"

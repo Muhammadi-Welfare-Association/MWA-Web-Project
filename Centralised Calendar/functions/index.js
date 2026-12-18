@@ -59,7 +59,12 @@ const { canSubmitBookingType } = require('./bookingTypePolicy');
 const { buildConflictResponse } = require('./conflictResponse');
 const { resolveBookingDates } = require('./hijriRecompute');
 const { sourceDateUpdate } = require('./bookingDateEdit');
-const { canMergeOccurrence, planRecurringConflicts } = require('./recurringConflictPlan');
+const {
+  canMergeOccurrence,
+  overlapsInTime,
+  replaceBlocker,
+  planRecurringConflicts
+} = require('./recurringConflictPlan');
 const { projectPublicEvent } = require('./publicProjection');
 const { generateOccurrences, RecurrenceError } = require('./recurrence');
 const { normalizeScope, selectSeriesTargets, retimeOccurrence } = require('./seriesScope');
@@ -355,7 +360,9 @@ async function bulkOverlaps(venueId, items, excludeIds, bufferHours) {
         startAt: o.startAt,
         endAt: o.endAt,
         venueId: o.venueId,
+        venueName: o.venueName || '',
         departmentName: o.departmentName,
+        hasMergeHistory: Array.isArray(o.mergedFrom) && o.mergedFrom.length > 0,
         reason: venueConflictReason(
           { ...item, venueId },
           o,
@@ -1275,17 +1282,23 @@ exports.previewRecurringBooking = onCall(async (request) => {
   const { occurrences, refs, overlapMap, venue, department } = await expandSeries(
     request.data || {}
   );
+  const nowIso = new Date().toISOString();
   const items = occurrences.map((o, i) => {
-    const conflicts = (overlapMap.details.get(refs[i].id) || []).map((conflict) => ({
-      ...conflict,
-      canMerge: canMergeOccurrence(o, conflict, venue.id, department.name)
-    }));
+    const conflicts = (overlapMap.details.get(refs[i].id) || []).map(
+      ({ hasMergeHistory, ...conflict }) => ({
+        ...conflict,
+        overlap: overlapsInTime(o, conflict) ? 'time' : 'buffer',
+        canMerge: canMergeOccurrence(o, conflict, venue.id, department.name),
+        replaceBlocker: replaceBlocker({ ...conflict, hasMergeHistory }, nowIso)
+      })
+    );
     return {
       index: o.index,
       startAt: o.startAt,
       endAt: o.endAt,
       hijri: o.hijriDisplay || o.hijriDate || null,
       hasConflict: conflicts.length > 0,
+      bufferOnly: conflicts.length > 0 && conflicts.every((c) => c.overlap === 'buffer'),
       conflicts
     };
   });
@@ -1316,9 +1329,43 @@ exports.createRecurringBooking = onCall({ secrets: emailSecrets }, async (reques
   }
   const createdPlan = plan.filter((item) => item.action !== 'skip');
   const pendingMerges = createdPlan.filter((item) => item.action === 'merge').length;
-  const pendingReviews = createdPlan.filter((item) => item.action === 'review').length;
+  const pendingReviews = createdPlan.filter(
+    (item) => item.action === 'keep' && item.status === 'pending'
+  ).length;
+  const keptBoth = createdPlan.filter(
+    (item) => item.action === 'keep' && item.status === 'confirmed'
+  ).length;
   const skipped = plan.length - createdPlan.length;
   const status = pendingMerges || pendingReviews ? 'pending' : 'confirmed';
+
+  // "Replace" deletes the clashing events exactly like the Delete action (single occurrence).
+  const removeIds = [...new Set(createdPlan.flatMap((item) => item.removeIds || []))];
+  let replacedEvents = [];
+  if (removeIds.length) {
+    const snaps = await db.getAll(...removeIds.map((id) => db.collection('events').doc(id)));
+    const nowIso = new Date().toISOString();
+    replacedEvents = snaps.map((snap) => {
+      if (!snap.exists)
+        throw new HttpsError(
+          'failed-precondition',
+          'An event chosen for replacement no longer exists. Preview the series again.'
+        );
+      const value = { id: snap.id, ...snap.data() };
+      const blocker = replaceBlocker(
+        {
+          ...value,
+          hasMergeHistory: Array.isArray(value.mergedFrom) && value.mergedFrom.length > 0
+        },
+        nowIso
+      );
+      if (blocker)
+        throw new HttpsError(
+          'failed-precondition',
+          `"${value.title || 'An existing event'}" can't be replaced: ${blocker}.`
+        );
+      return value;
+    });
+  }
   const visibility = sanitizeVisibility(data.visibility) || 'public';
   const rule = data.recurrence;
   const seriesId = db.collection('events').doc().id;
@@ -1336,9 +1383,26 @@ exports.createRecurringBooking = onCall({ secrets: emailSecrets }, async (reques
   };
 
   let conflicts = 0;
-  const writes = createdPlan.map(({ occurrence: o, position: i, action, existingId }) => {
-    const ids = overlapMap.get(refs[i].id) || [];
+  const removed = new Set(removeIds);
+  const writes = replacedEvents.flatMap((t) => [
+    (batch) => batch.delete(db.collection('events').doc(t.id)),
+    (batch) =>
+      batch.set(db.collection('auditLog').doc(), {
+        entityType: 'event',
+        entityId: t.id,
+        action: 'deleted',
+        userId: admin.uid,
+        userEmail: admin.email,
+        note: `Deleted "${String(t.title || '').slice(0, 80)}" (${t.startAt}, was ${t.status}) to replace it with an occurrence of new series ${seriesId}.`,
+        diff: null,
+        timestamp: new Date().toISOString()
+      })
+  ]);
+  const createWrites = createdPlan.map((item) => {
+    const { occurrence: o, position: i, action, existingId } = item;
+    const ids = (overlapMap.get(refs[i].id) || []).filter((id) => !removed.has(id));
     if (ids.length) conflicts += 1;
+    const pending = item.status === 'pending';
     return (batch) =>
       batch.set(refs[i], {
         title: String(data.title).slice(0, 200),
@@ -1348,8 +1412,8 @@ exports.createRecurringBooking = onCall({ secrets: emailSecrets }, async (reques
         venueName: venue.name,
         startAt: o.startAt,
         endAt: o.endAt,
-        status: action === 'merge' || action === 'review' ? 'pending' : 'confirmed',
-        visibility: action === 'merge' || action === 'review' ? 'private' : visibility,
+        status: pending ? 'pending' : 'confirmed',
+        visibility: pending ? 'private' : visibility,
         requestedVisibility: visibility,
         dateBasis: recurrence.basis,
         hijriDate: o.hijriDate,
@@ -1366,23 +1430,30 @@ exports.createRecurringBooking = onCall({ secrets: emailSecrets }, async (reques
         seriesCount: occurrences.length,
         recurrence,
         ...(action === 'merge' ? { mergeCandidateId: existingId } : {}),
+        ...(item.waivedConflictIds?.length
+          ? { bufferWaived: true, waivedConflictIds: item.waivedConflictIds }
+          : {}),
         createdByUid: admin.uid,
         createdAt: FieldValue.serverTimestamp(),
         updatedAt: FieldValue.serverTimestamp()
       });
   });
+  writes.push(...createWrites);
   await commitInChunks(writes);
-  const conflictChanges = createdPlan.map(({ occurrence, position, action }) => ({
-    id: refs[position].id,
-    after: {
-      venueId: data.venueId,
-      audience: normalizeAudience(data.audience),
-      startAt: occurrence.startAt,
-      endAt: occurrence.endAt,
-      status: action === 'merge' || action === 'review' ? 'pending' : 'confirmed',
-      conflictWith: []
-    }
-  }));
+  const conflictChanges = [
+    ...replacedEvents.map((target) => ({ id: target.id, before: target })),
+    ...createdPlan.map(({ occurrence, position, status: itemStatus }) => ({
+      id: refs[position].id,
+      after: {
+        venueId: data.venueId,
+        audience: normalizeAudience(data.audience),
+        startAt: occurrence.startAt,
+        endAt: occurrence.endAt,
+        status: itemStatus,
+        conflictWith: []
+      }
+    }))
+  ];
   for (let offset = 0; offset < conflictChanges.length; offset += CONFLICT_REFRESH_BATCH_SIZE) {
     await refreshConflictNeighborhood(
       conflictChanges.slice(offset, offset + CONFLICT_REFRESH_BATCH_SIZE)
@@ -1397,8 +1468,15 @@ exports.createRecurringBooking = onCall({ secrets: emailSecrets }, async (reques
     action: 'series_created',
     userId: admin.uid,
     userEmail: admin.email,
-    note: `Created ${createdPlan.length} recurring occurrence(s); ${skipped} existing programme date(s) kept, ${pendingMerges} awaiting merge review, ${pendingReviews} awaiting schedule review.`,
-    diff: { recurrence, skipped, pendingMerges, pendingReviews }
+    note: `Created ${createdPlan.length} recurring occurrence(s); ${skipped} date(s) skipped, ${keptBoth} kept alongside a buffer clash, ${replacedEvents.length} existing event(s) replaced, ${pendingMerges} awaiting merge review, ${pendingReviews} awaiting schedule review.`,
+    diff: {
+      recurrence,
+      skipped,
+      keptBoth,
+      replaced: replacedEvents.map((t) => t.id),
+      pendingMerges,
+      pendingReviews
+    }
   });
   // Row 8: one summary email per series (not per occurrence), only when a contact email was entered.
   if (createdPlan.length) {
@@ -1424,10 +1502,22 @@ exports.createRecurringBooking = onCall({ secrets: emailSecrets }, async (reques
       })
     ]);
   }
+  // Replaced events: same email as the Delete action, only for those that were confirmed.
+  const confirmedGone = replacedEvents.filter((t) => t.status === 'confirmed');
+  if (confirmedGone.length) {
+    const hijriOverrides = await getHijriOverrides();
+    await sendAll(
+      confirmedGone.map((t) =>
+        notify.deletionRequester(t, hijriInfoFor(dateKeyOf(t.startAt), hijriOverrides), 1)
+      )
+    );
+  }
   return {
     seriesId,
     created: createdPlan.length,
     skipped,
+    keptBoth,
+    replaced: replacedEvents.length,
     pendingMerges,
     pendingReviews,
     conflicts,

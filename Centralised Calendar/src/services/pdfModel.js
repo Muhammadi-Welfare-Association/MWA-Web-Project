@@ -108,6 +108,30 @@ export function programmeDates(key, overrides = []) {
  * @param {number} [p.year] [p.month] Gregorian year and 0-based month (basis=gregorian)
  * @param {number} [p.hYear] [p.hMonth] Hijri year and 1-based month (basis=hijri)
  */
+// The events one monthly PDF would list, in date order, for the admin's pick list (#272).
+export function pdfMonthEvents({ events, basis, year, month, hYear, hMonth, overrides = [] }) {
+  const grid =
+    basis === 'hijri'
+      ? buildHijriMonthGrid(hYear, hMonth, overrides)
+      : buildGregorianMonthGrid(year, month, overrides);
+  const keys = new Set(grid.cells.filter((c) => c.inMonth).map((c) => c.key));
+  return events
+    .filter((e) => !e.masked && keys.has(dateKeyInOrgTz(e.startAt)))
+    .sort((a, b) => a.startAt.localeCompare(b.startAt) || String(a.title).localeCompare(b.title))
+    .map((e) => {
+      const key = dateKeyInOrgTz(e.startAt);
+      const d = keyToDate(key);
+      return {
+        id: e.id,
+        key,
+        date: `${DOW3[d.getDay()].slice(0, 3)} ${d.getDate()} ${G_MONTHS[d.getMonth()].slice(0, 3)}`,
+        time: to12h(timeKeyInOrgTz(e.startAt)),
+        title: String(e.title || '').trim() || 'Untitled event',
+        pending: e.status === 'pending'
+      };
+    });
+}
+
 export function buildPdfModel({ events, basis, year, month, hYear, hMonth, overrides = [] }) {
   const grid =
     basis === 'hijri'
