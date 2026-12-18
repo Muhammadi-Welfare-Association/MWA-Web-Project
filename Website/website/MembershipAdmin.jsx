@@ -37,6 +37,7 @@ import './membership.css';
 import MembershipApplications from './MembershipApplications.jsx';
 import MembershipClaims from './MembershipClaims.jsx';
 import MembershipDuplicates from './MembershipDuplicates.jsx';
+import MembershipAccountMerge from './MembershipAccountMerge.jsx';
 import MembershipCommunityReview from './MembershipCommunityReview.jsx';
 import MembershipImportStaging from './MembershipImportStaging.jsx';
 import { downloadProfileCorrectionTemplate } from './profile-correction-template.js';
@@ -480,6 +481,13 @@ export default function MembershipAdmin() {
                 ...sourceKinds,
                 session.canAccess('form-insights-people')
               ].join(':')}
+              request={api}
+            />
+          )}
+          {tab === 'duplicates' && community && register && (
+            <MembershipAccountMerge
+              initialPair={mergePair}
+              key={['accounts', mergePair?.sourceId, session.user?.uid].join(':')}
               request={api}
             />
           )}

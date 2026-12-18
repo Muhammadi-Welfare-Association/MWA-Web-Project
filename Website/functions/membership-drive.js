@@ -10,7 +10,8 @@ const { officerStages, legacy } = require('./membership-drive-catalog.json');
 const CLOSED_APPLICATIONS = ['approved', 'rejected', 'withdrawn'];
 const SYSTEM_CONSENT = 'system-membership-consent',
   SYSTEM_SEND = 'system-membership-invitation',
-  SYSTEM_UNSUBSCRIBE = 'system-membership-unsubscribe';
+  SYSTEM_UNSUBSCRIBE = 'system-membership-unsubscribe',
+  SYSTEM_MERGE = 'system-membership-merge';
 // The stage shown for a case: automatic stages first, then what an officer or a send set.
 function stageOf(record, { converted = false, applying = false } = {}) {
   if (converted)
@@ -658,6 +659,26 @@ function applyUnsubscribe(db, tx, personId, record, { key, now }) {
   );
   return true;
 }
+/** A merged record's opt-out carries over to the record that stays (B8). It is never lifted here. */
+function applyMergedOptOut(db, tx, personId, record, { mergeId, now }) {
+  if (record?.consentStatus === 'opted-out') return false;
+  systemEvent(
+    db,
+    tx,
+    personId,
+    record || { revision: 0, stage: 'not-contacted' },
+    {
+      consentStatus: 'opted-out',
+      consentOn: Fee.sydneyDate(now),
+      sourceReference: 'Opted out on a duplicate record that was merged into this one',
+      channels: [],
+      contactEvidence: [],
+      consentRecordedAt: new Date(now).toISOString()
+    },
+    { actorUid: SYSTEM_MERGE, action: 'merged-opt-out', key: [mergeId], now }
+  );
+  return true;
+}
 /**
  * Whether one person may be emailed now: { email, stage } or { reason }. `contacts` is the
  * complete contact view from canonicalContacts.
@@ -699,6 +720,7 @@ module.exports = {
   applyConsent,
   applyInvited,
   applyUnsubscribe,
+  applyMergedOptOut,
   emailable,
   canonicalContacts,
   officerStages,

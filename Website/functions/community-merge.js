@@ -363,6 +363,8 @@ async function recoveryPreview(db, actor, input) {
     await Store.requireAccess(db, actor, grants, tx);
     const h = (await tx.get(db.doc('_communityMergeHistory/' + input.mergeId))).data();
     if (!h) M.fail(404, 'Merge history not found.');
+    if (h.kind === 'account')
+      M.fail(409, 'This merge involved an account or membership. Undo it from its own request.');
     await historicalSourceAccess(db, tx, actor, h);
     const r = await tx.get(db.doc('_communityMergeRecoveries/' + input.mergeId));
     if (r.exists) return { mergeId: input.mergeId, recovered: true };
@@ -424,6 +426,8 @@ async function recover(
     await Store.requireAccess(db, actor, grants, tx);
     const h = (await tx.get(db.doc('_communityMergeHistory/' + input.mergeId))).data();
     if (!h) M.fail(404, 'Merge history not found.');
+    if (h.kind === 'account')
+      M.fail(409, 'This merge involved an account or membership. Undo it from its own request.');
     await historicalSourceAccess(db, tx, actor, h);
     const recoveryRef = db.doc('_communityMergeRecoveries/' + input.mergeId),
       previous = await tx.get(recoveryRef);
