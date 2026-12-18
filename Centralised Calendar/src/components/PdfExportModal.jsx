@@ -7,7 +7,8 @@ import {
   buildPdfModel,
   buildYearPdfModel,
   GREGORIAN_MONTH_NAMES,
-  PDF_HIJRI_MONTH_OPTIONS
+  PDF_HIJRI_MONTH_OPTIONS,
+  pdfMonthEvents
 } from '../services/pdfModel.js';
 
 const PUBLIC_DEPARTMENT_NAME = 'MWA Programs';
@@ -42,6 +43,8 @@ export default function PdfExportModal({
   const [template, setTemplate] = useState('classic');
   const [paperSize, setPaperSize] = useState('a4');
   const [notes, setNotes] = useState('');
+  // Events the admin unticked in the pick list; kept by id so filter changes don't undo them.
+  const [excluded, setExcluded] = useState(() => new Set());
   const [busy, setBusy] = useState(false);
   const [err, setErr] = useState('');
 
@@ -77,13 +80,51 @@ export default function PdfExportModal({
     [events, publicDept]
   );
 
+  // Admin pick list (#272): every event the monthly PDF would list, before any are unticked.
+  const monthList = useMemo(() => {
+    if (!isAdmin || isYear || !yearOk) return [];
+    try {
+      return pdfMonthEvents({
+        events: filtered,
+        basis,
+        year: gYear,
+        month: gMonth,
+        hYear,
+        hMonth,
+        overrides
+      });
+    } catch {
+      return [];
+    }
+  }, [isAdmin, isYear, yearOk, filtered, basis, gYear, gMonth, hYear, hMonth, overrides]);
+  const selectedCount = monthList.filter((item) => !excluded.has(item.id)).length;
+  const printable = useMemo(
+    () => (isAdmin ? filtered.filter((e) => !excluded.has(e.id)) : filtered),
+    [filtered, excluded, isAdmin]
+  );
+
+  function toggleEvent(id, on) {
+    setExcluded((prev) => {
+      const next = new Set(prev);
+      on ? next.delete(id) : next.add(id);
+      return next;
+    });
+  }
+  function setAllEvents(on) {
+    setExcluded((prev) => {
+      const next = new Set(prev);
+      for (const item of monthList) on ? next.delete(item.id) : next.add(item.id);
+      return next;
+    });
+  }
+
   const model = useMemo(() => {
     if (!yearOk) return null;
     try {
       if (isYear)
         return buildYearPdfModel({ events: yearEvents, basis, year: gYear, hYear, overrides });
       return buildPdfModel({
-        events: filtered,
+        events: printable,
         basis,
         year: gYear,
         month: gMonth,
@@ -94,7 +135,8 @@ export default function PdfExportModal({
     } catch {
       return null;
     }
-  }, [filtered, yearEvents, isYear, basis, gYear, gMonth, hYear, hMonth, overrides, yearOk]);
+  }, [printable, yearEvents, isYear, basis, gYear, gMonth, hYear, hMonth, overrides, yearOk]);
+  const noneSelected = isAdmin && !isYear && monthList.length > 0 && selectedCount === 0;
 
   function toggleDept(id) {
     setDeptIds((prev) => {
@@ -445,11 +487,56 @@ export default function PdfExportModal({
               </>
             )}
 
-            <p className="muted" style={{ marginTop: 12 }}>
-              {model
-                ? `${model.eventCount} event(s) in ${model.footerLabel}. Only confirmed events are listed.`
-                : 'Choose a month.'}
-            </p>
+            {isAdmin && model ? (
+              <fieldset className="pdf-pick" aria-describedby="pdf-pick-count">
+                <legend>Events in this PDF</legend>
+                <div className="pdf-pick-head">
+                  <span id="pdf-pick-count" className="muted" aria-live="polite">
+                    {monthList.length
+                      ? `${selectedCount} of ${monthList.length} selected · ${model.footerLabel}`
+                      : `No events match these filters in ${model.footerLabel}.`}
+                  </span>
+                  {monthList.length > 0 && (
+                    <span className="pdf-pick-actions">
+                      <button type="button" className="btn" onClick={() => setAllEvents(true)}>
+                        All
+                      </button>
+                      <button type="button" className="btn" onClick={() => setAllEvents(false)}>
+                        None
+                      </button>
+                    </span>
+                  )}
+                </div>
+                {monthList.length > 0 && (
+                  <ul className="pdf-pick-list">
+                    {monthList.map((item) => (
+                      <li key={item.id}>
+                        <label>
+                          <input
+                            type="checkbox"
+                            checked={!excluded.has(item.id)}
+                            onChange={(e) => toggleEvent(item.id, e.target.checked)}
+                          />
+                          <span className="pdf-pick-date">{item.date}</span>
+                          <span className="pdf-pick-time">{item.time}</span>
+                          <span className="pdf-pick-title">
+                            {item.title}
+                            {item.pending && <span className="pdf-pick-tag">Pending</span>}
+                          </span>
+                        </label>
+                      </li>
+                    ))}
+                  </ul>
+                )}
+                <p className="muted pdf-pick-hint">Untick an event to leave it off the PDF.</p>
+              </fieldset>
+            ) : (
+              <p className="muted" style={{ marginTop: 12 }}>
+                {model
+                  ? `${model.eventCount} event(s) in ${model.footerLabel}. Only confirmed events are listed.`
+                  : 'Choose a month.'}
+              </p>
+            )}
           </>
         )}
         {isYear && model && (
@@ -487,13 +574,23 @@ export default function PdfExportModal({
         <p className="muted">
           Uses the website logo and your selected colour palette on a light background for printing.
         </p>
+        {noneSelected && (
+          <p className="muted" role="status">
+            Tick at least one event to download the PDF.
+          </p>
+        )}
         {err && (
           <div className="err" role="alert">
             {err}
           </div>
         )}
         <div style={{ display: 'flex', gap: 8, marginTop: 8 }}>
-          <button type="button" className="btn pri" disabled={busy || !model} onClick={download}>
+          <button
+            type="button"
+            className="btn pri"
+            disabled={busy || !model || noneSelected}
+            onClick={download}
+          >
             {busy ? 'Creating PDF…' : 'Download PDF'}
           </button>
           <button type="button" className="btn" onClick={onClose}>

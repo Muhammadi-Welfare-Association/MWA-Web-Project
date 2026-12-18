@@ -1,6 +1,32 @@
 > **MANDATORY MAINTENANCE INSTRUCTION — CODEX AND CODE**
 > Read this handover before changing the MWA project. After every code, configuration, database-rule, deployment, integration or documentation change, update this same file before handing work back to the user. Record what changed, why, affected files, checks and results, deployment/Git status, outstanding work and the next action. Update it even when work is incomplete or blocked, so another assistant can resume without this chat. Never mark planned work as implemented or an attempted deployment as successful. Keep credentials, donor/customer records and private email contents out of this file. Commit the handover with the associated changes when committing is authorised. Both assistants must preserve these instructions and maintain a single authoritative handover rather than separate competing copies.
 
+## Events & Bookings: PDF event pick list and repeat-series clash choices (Issues #272, #273, branch `feature/272-273-calendar-pdf-list-and-series-clashes`) — 18 December 2026 (Claude Code cloud session)
+
+**Status:** built and tested on the branch, PR open for the owner's review. Not merged, not deployed. The owner asked for it to ship with the Membership deployment.
+
+**#272 — Download calendar (PDF), monthly, admin only**
+- The count line ("15 event(s) in December … Only confirmed events are listed.") is replaced by an **Events in this PDF** list: date, start time and title, each with a tick box (all ticked by default), All/None buttons and "N of M selected".
+- Unticked events are left out of the PDF (table and month sheet). Unticks are kept by event id, so changing a filter doesn't undo them. Download is disabled when every listed event is unticked.
+- Pending events (when "Include pending requests" is ticked) show a "Pending" tag.
+- Public (signed-out) export and the annual export are unchanged.
+- Code: `pdfMonthEvents()` in `Centralised Calendar/src/services/pdfModel.js`; UI in `src/components/PdfExportModal.jsx`; styles `.pdf-pick*` in `src/styles.css`.
+
+**#273 — Review N planned dates (admin repeat series)**
+- Layout fixed: radios were stretched to full width by the global input style, squeezing the option text into a narrow column. Each clashing date now shows its time, Hijri date, a **Time clash** or **Buffer clash** tag, what it clashes with (title, times, venue, status, overlap or buffer only), then four option cards.
+- Choices (owner decisions 18 Dec 2026):
+  1. **Merge with the existing event** — only for one overlapping MWA Programs event in the same venue (unchanged rule). The date is created pending/private and the merge review opens; the merged programme is confirmed and public.
+  2. **Keep both events** — confirmed (with `bufferWaived: true` and `waivedConflictIds`) when only the venue buffer clashes; pending and private when the times overlap, for an admin to resolve later.
+  3. **Replace the existing event** — deletes every clashing event on that date exactly like the Delete action (audit entry, cancellation email to its contact if it was confirmed) and creates the date confirmed. Not offered for events with merge history or that have already started. The admin gets a confirm prompt before anything is deleted.
+  4. **Skip this date** — kept at the owner's request.
+- "Apply to all clashing dates" buttons set one choice on every date where it is allowed.
+- Server: `Centralised Calendar/functions/recurringConflictPlan.js` validates each choice again (stale conflict lists, merge eligibility, replace blockers, an event can't be both merged and replaced). The old `review` action from older clients is still accepted and treated as keep-both-pending. `previewRecurringBooking` now returns `overlap` ('time' | 'buffer'), `replaceBlocker` and `venueName` per conflict.
+- Note: a keep-both on a buffer-only clash is confirmed even where the clashing booking is in a related venue area. The single-booking approval flow still blocks that case; flagged to the owner to confirm whether series should follow the same rule.
+
+**Checks:** Calendar app tests 106/106, Calendar functions tests 211/211 (emulator suites run in CI), Prettier clean, ESLint 0 errors (no new warnings), Calendar build passes. Screens were checked in a local preview with sample data (desktop and mobile).
+
+**Deploy order (with Membership):** Calendar functions first (`firebase deploy --only functions` in `Centralised Calendar` — at least `previewRecurringBooking` and `createRecurringBooking`), then hosting. The new UI needs the new preview fields, so hosting must not go out before these functions.
+
 ## Workspace Rule Update (`/learn` GitHub Issue Assignee & Checklist Tick-Off, Issue #267) — 18 December 2026 (Antigravity)
 
 User-approved `/learn` proposal updating the MWA workspace governance rules (documentation/rules only; zero application code or Firebase deployment changes).
