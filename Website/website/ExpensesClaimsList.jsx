@@ -2,6 +2,7 @@ import React, { useCallback, useEffect, useMemo, useState } from 'react';
 import {
   Bell,
   Clock,
+  CreditCard,
   Download,
   Eye,
   FileText,
@@ -428,7 +429,63 @@ export default function ExpensesClaimsList({
                     <span>Total GST</span>
                     <strong>{formatAudCents(detail.claim.totalGstCents)}</strong>
                   </div>
+                  {Number(detail.claim.paidAmountCents || 0) > 0 && (
+                    <div className="expenses-stat">
+                      <span>Paid / Allocated</span>
+                      <strong>{formatAudCents(detail.claim.paidAmountCents)}</strong>
+                      <span style={{ marginTop: '4px', marginBottom: 0 }}>
+                        Remaining{' '}
+                        {formatAudCents(
+                          Math.max(
+                            0,
+                            Number(detail.claim.totalAmountCents || 0) -
+                              Number(detail.claim.paidAmountCents || 0)
+                          )
+                        )}
+                      </span>
+                    </div>
+                  )}
                 </div>
+
+                {(detail.paymentAllocations || []).length > 0 && (
+                  <div>
+                    <h3 style={{ margin: '0 0 8px', fontSize: '1rem' }}>
+                      <CreditCard size={15} aria-hidden="true" /> Payment Allocations
+                    </h3>
+                    <div className="expenses-activity-list">
+                      {detail.paymentAllocations.map((pa) => (
+                        <div key={pa.id} className="expenses-activity-card">
+                          <div className="expenses-activity-head">
+                            <div className="expenses-pill-row" style={{ margin: 0 }}>
+                              <span
+                                className={`expenses-badge is-${pa.status === 'reversed' ? 'suspended' : 'active'}`}
+                              >
+                                {pa.status === 'reversed' ? 'Reversed' : 'Allocated'}{' '}
+                                {formatAudCents(pa.amountCents)}
+                              </span>
+                              {pa.paymentNumber && (
+                                <span className="expenses-badge">{pa.paymentNumber}</span>
+                              )}
+                              {pa.paymentReference && (
+                                <span className="expenses-badge is-inactive">
+                                  Ref: {pa.paymentReference}
+                                </span>
+                              )}
+                            </div>
+                            <span className="expenses-activity-time">
+                              {pa.paymentDate || formatSydneyDateTime(pa.createdAt)}
+                            </span>
+                          </div>
+                          {pa.reversalReason && (
+                            <div className="expenses-activity-note">
+                              Reversed: {pa.reversalReason}
+                            </div>
+                          )}
+                        </div>
+                      ))}
+                    </div>
+                  </div>
+                )}
 
                 {detail.policyGate && (
                   <div className="expenses-activity-card">

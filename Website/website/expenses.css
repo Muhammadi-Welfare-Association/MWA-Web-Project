@@ -395,6 +395,10 @@
   gap: 16px;
 }
 
+.expenses-drawer.is-wide {
+  width: min(640px, 100vw);
+}
+
 .expenses-drawer-head {
   display: flex;
   align-items: flex-start;
@@ -972,4 +976,49 @@
   background: color-mix(in srgb, var(--primary) 4%, var(--paper));
   display: grid;
   gap: 12px;
+}
+
+/* VS-10: Record Manual Payment allocation editor & totals bar */
+.expenses-alloc-list {
+  display: grid;
+  gap: 10px;
+}
+
+.expenses-alloc-card {
+  border: 1px solid var(--line);
+  border-radius: 12px;
+  padding: 12px 14px;
+  background: var(--paper);
+  display: grid;
+  gap: 10px;
+}
+
+.expenses-alloc-row {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  justify-content: space-between;
+  gap: 10px;
+}
+
+.expenses-alloc-amount-box {
+  display: flex;
+  align-items: center;
+  gap: 8px;
+  flex-wrap: wrap;
+}
+
+.expenses-alloc-amount-box input {
+  width: 132px;
+  text-align: right;
+  font-variant-numeric: tabular-nums;
+}
+
+.expenses-payment-summary-box {
+  border: 1.5px solid color-mix(in srgb, var(--primary) 38%, var(--line));
+  border-radius: 12px;
+  padding: 14px;
+  background: color-mix(in srgb, var(--primary) 6%, var(--paper));
+  display: grid;
+  gap: 10px;
 }
