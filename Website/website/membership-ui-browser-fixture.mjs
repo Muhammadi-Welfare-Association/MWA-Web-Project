@@ -126,6 +126,46 @@ const registerItems = Array.from({ length: 12 }, (_, n) => ({
   status: n === 10 ? 'suspended' : 'active',
   hasAccount: n % 2 === 0
 }));
+// Reports (#265): an arrears report with every column, to check wide tables on a phone.
+const reportView = {
+  report: 'arrears',
+  title: 'Renewal arrears',
+  today: '2026-12-17',
+  standing: '',
+  formats: ['xlsx', 'csv'],
+  columns: [
+    ['membershipNumber', 'Member number'],
+    ['name', 'Name'],
+    ['standing', 'Standing'],
+    ['feeOwedCents', 'Fee owed', 'money'],
+    ['lateFeeOwedCents', 'Late fee owed', 'money'],
+    ['daysOverdue', 'Days overdue'],
+    ['dueSince', 'Due since'],
+    ['lastCall', 'Last call'],
+    ['reminderEmailed', 'Reminder emailed'],
+    ['needsChecking', 'Amounts need checking'],
+    ['email', 'Email', 'contact'],
+    ['mobile', 'Mobile', 'contact']
+  ].map(([key, label, kind]) => ({ key, label, ...(kind ? { kind } : {}) })),
+  rows: [1, 2, 3].map((n) => ({
+    membershipNumber: 'MWA-000' + n,
+    name: 'Synthetic Member ' + n,
+    standing: n === 1 ? 'Suspended' : 'Active',
+    feeOwedCents: 14000,
+    lateFeeOwedCents: n === 1 ? 1500 : 0,
+    daysOverdue: 200 - n,
+    dueSince: '2026-07-01',
+    lastCall: '2026-09-01 no answer',
+    reminderEmailed: '2026-11-03',
+    needsChecking: 'No',
+    email: 'member' + n + '@example.invalid',
+    mobile: '+6140000000' + n
+  })),
+  summary: [
+    { label: 'Members in arrears', value: 3 },
+    { label: 'Fee owed', value: 42000, kind: 'money' }
+  ]
+};
 const registerDetail = {
   ...registerItems[0],
   name: 'Synthetic Member 1',
@@ -276,7 +316,7 @@ const privacy = {
 const entry = (page) =>
   page === 'admin'
     ? `import React from 'react';import {createRoot} from 'react-dom/client';import Admin from './website/MembershipAdmin.jsx';
-window.calls=[];window.fetch=async(url,o)=>({ok:!String(url).includes('/fee-settings'),json:async()=>(o?.body&&window.calls.push([String(url),JSON.parse(o.body)]),String(url).includes('/return-find')?{membershipId:'m1',membershipNumber:'SYN-011',name:'Synthetic Former',endedOn:'2026-10-01'}:String(url).endsWith('/memberships/search')?{items:${JSON.stringify(registerItems)}.filter(i=>(i.firstName+' '+i.lastName).includes(JSON.parse(o.body).q)),matched:JSON.parse(o.body).q?1:12,total:12,next:null}:String(url).endsWith('/memberships/detail')?${JSON.stringify(registerDetail)}:String(url).endsWith('/invitations')?${JSON.stringify(invitations)}:String(url).includes('/privacy-notice')?${JSON.stringify(privacy)}:String(url).includes('/payments/hold')?${JSON.stringify(holds)}:String(url).includes('/fee-follow-up')?${JSON.stringify(followUp)}:String(url).endsWith('/api/membership/payments')?{manualEnabled:true,items:[{applicationId:'a1',name:'Synthetic Payer',revision:1,feeSnapshot:{totalCents:14000,annualFeeCents:12000,joiningFeeCents:2000,period:{label:'2027-2028'}}}],next:null}:/\\/applications(\\?|$)/.test(String(url))?{emailsOn:true,items:${JSON.stringify(applications)},next:null,secretaryActionsAllowed:true}:String(url).includes('/people')?{items:${JSON.stringify(people)},next:null}:{items:[],next:null})});
+window.calls=[];window.fetch=async(url,o)=>({ok:!String(url).includes('/fee-settings'),json:async()=>(o?.body&&window.calls.push([String(url),JSON.parse(o.body)]),String(url).includes('/return-find')?{membershipId:'m1',membershipNumber:'SYN-011',name:'Synthetic Former',endedOn:'2026-10-01'}:String(url).endsWith('/memberships/search')?{items:${JSON.stringify(registerItems)}.filter(i=>(i.firstName+' '+i.lastName).includes(JSON.parse(o.body).q)),matched:JSON.parse(o.body).q?1:12,total:12,next:null}:String(url).endsWith('/memberships/detail')?${JSON.stringify(registerDetail)}:String(url).endsWith('/invitations')?${JSON.stringify(invitations)}:String(url).includes('/privacy-notice')?${JSON.stringify(privacy)}:String(url).includes('/payments/hold')?${JSON.stringify(holds)}:String(url).includes('/fee-follow-up')?${JSON.stringify(followUp)}:String(url).endsWith('/api/membership/payments')?{manualEnabled:true,items:[{applicationId:'a1',name:'Synthetic Payer',revision:1,feeSnapshot:{totalCents:14000,annualFeeCents:12000,joiningFeeCents:2000,period:{label:'2027-2028'}}}],next:null}:/\\/applications(\\?|$)/.test(String(url))?{emailsOn:true,items:${JSON.stringify(applications)},next:null,secretaryActionsAllowed:true}:String(url).endsWith('/reports/view')?${JSON.stringify(reportView)}:String(url).includes('/people')?{items:${JSON.stringify(people)},next:null}:{items:[],next:null})});
 createRoot(document.getElementById('root')).render(<Admin/>);`
     : page === 'apply'
       ? `import React from 'react';import {createRoot} from 'react-dom/client';import Apply from './website/MembershipApplication.jsx';

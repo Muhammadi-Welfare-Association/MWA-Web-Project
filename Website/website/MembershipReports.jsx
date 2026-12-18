@@ -25,7 +25,7 @@ export default function MembershipReports({ request, scopes }) {
   }, [scope, request, revision]);
   return (
     <section>
-      <h2>Membership reports</h2>
+      <h2>Summary counts</h2>
       <label>
         Report scope
         <select value={scope} onChange={(e) => setScope(e.target.value)}>

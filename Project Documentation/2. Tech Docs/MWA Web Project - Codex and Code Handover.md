@@ -1,9 +1,9 @@
 > **MANDATORY MAINTENANCE INSTRUCTION — CODEX AND CODE**
 > Read this handover before changing the MWA project. After every code, configuration, database-rule, deployment, integration or documentation change, update this same file before handing work back to the user. Record what changed, why, affected files, checks and results, deployment/Git status, outstanding work and the next action. Update it even when work is incomplete or blocked, so another assistant can resume without this chat. Never mark planned work as implemented or an attempted deployment as successful. Keep credentials, donor/customer records and private email contents out of this file. Commit the handover with the associated changes when committing is authorised. Both assistants must preserve these instructions and maintain a single authoritative handover rather than separate competing copies.
 
-## Expenses VS-10 — Payments Workspace UI, Manual Payment Initiation & Multi-Claim Allocation Safeguards (Issue #183) — 18 December 2026 (Antigravity)
+## Expenses VS-10 — Payments Workspace UI, Manual Payment Initiation & Multi-Claim Allocation Safeguards (Issue #183 / PR #269) — 18 December 2026 (Antigravity)
 
-**State: implemented and verified locally on `feature/183-expenses-payments-workspace`; PR opened for review. Not merged and not deployed.** Completes Milestone 3 Epic `#169` (`VS-7`..`VS-10`).
+**State: implemented, verified (5/5 CI & CodeQL green on PR #269), reconciled with `origin/main` (`01335e0`), and approved for squash merge into `main`. Not deployed.** Completes Milestone 3 Epic `#169` (`VS-7`..`VS-10`).
 
 - **GitHub Issue:** `#183` (*[P0][Expenses VS-10] Payments workspace UI, manual payment initiation & multi-claim allocation safeguards*, assigned to creator `abulhasanlakhani`, labels `task`, `area:website`, `area:functions`, `area:design-system`, `priority:p0-active-release`, `area:finance`, Milestone `#3`).
 - **`/grill-me` Decisions Confirmed:**
@@ -27,8 +27,35 @@
   - `npm --prefix Website/functions test`: 438 passed, 105 skipped, 0 failed (`expenses*.test.js`: 54 passed, 0 failed).
   - `firebase emulators:exec --only firestore --project demo-mwa "node --test ../Website/functions/expensesSchema.emulator.test.js ../Website/functions/expensesPayments.emulator.test.js"`: 2/2 passed against real Firestore Emulator.
   - `VITE_MWA_AI_ENABLED=false npm --prefix Website run build`: built both Website and Calendar bundles cleanly.
-- **Git / Deployment status:** Branch `feature/183-expenses-payments-workspace` pushed and PR opened against `main` referencing `#183`. Zero live Firebase/production deployments executed.
-- **Next action:** Wait for CI & CodeQL checks to pass and obtain user review/approval before merging PR into `main` (and upon closure of `#183`, tick off `- [x] #183` in parent Epics `#169` and `#166`). Then proceed to Milestone 4 Epic `#170` (`#184` — `VS-11` Bank Reconciliation Part 1: CBA CSV/XLSX upload wizard & canonical Bank Register UI).
+  - PR #269 CI & CodeQL: all 5 checks green (Hygiene & Production Build, Frontend Unit & SSR Render Tests, Cloud Functions & Firestore Emulator Tests, CodeQL, CodeQL JavaScript).
+- **Git / Deployment status:** Reconciled with `origin/main` (`01335e0`) and approved for squash merge into `main` (PR `#269`, closes `#183`). Zero live Firebase/production deployments executed.
+- **Next action:** Proceed to Milestone 4 Epic `#170` (`#184` — `VS-11` Bank Reconciliation Part 1: CBA CSV/XLSX upload wizard & canonical Bank Register UI). Deploy to Firebase only when separately authorised.
+
+## Events & Bookings: PDF event pick list and repeat-series clash choices (Issues #272, #273, branch `feature/272-273-calendar-pdf-list-and-series-clashes`) — 18 December 2026 (Claude Code cloud session)
+
+**Status:** built and tested on the branch, PR open for the owner's review. Not merged, not deployed. The owner asked for it to ship with the Membership deployment.
+
+**#272 — Download calendar (PDF), monthly, admin only**
+- The count line ("15 event(s) in December … Only confirmed events are listed.") is replaced by an **Events in this PDF** list: date, start time and title, each with a tick box (all ticked by default), All/None buttons and "N of M selected".
+- Unticked events are left out of the PDF (table and month sheet). Unticks are kept by event id, so changing a filter doesn't undo them. Download is disabled when every listed event is unticked.
+- Pending events (when "Include pending requests" is ticked) show a "Pending" tag.
+- Public (signed-out) export and the annual export are unchanged.
+- Code: `pdfMonthEvents()` in `Centralised Calendar/src/services/pdfModel.js`; UI in `src/components/PdfExportModal.jsx`; styles `.pdf-pick*` in `src/styles.css`.
+
+**#273 — Review N planned dates (admin repeat series)**
+- Layout fixed: radios were stretched to full width by the global input style, squeezing the option text into a narrow column. Each clashing date now shows its time, Hijri date, a **Time clash** or **Buffer clash** tag, what it clashes with (title, times, venue, status, overlap or buffer only), then four option cards.
+- Choices (owner decisions 18 Dec 2026):
+  1. **Merge with the existing event** — only for one overlapping MWA Programs event in the same venue (unchanged rule). The date is created pending/private and the merge review opens; the merged programme is confirmed and public.
+  2. **Keep both events** — confirmed (with `bufferWaived: true` and `waivedConflictIds`) when only the venue buffer clashes; pending and private when the times overlap, for an admin to resolve later.
+  3. **Replace the existing event** — deletes every clashing event on that date exactly like the Delete action (audit entry, cancellation email to its contact if it was confirmed) and creates the date confirmed. Not offered for events with merge history or that have already started. The admin gets a confirm prompt before anything is deleted.
+  4. **Skip this date** — kept at the owner's request.
+- "Apply to all clashing dates" buttons set one choice on every date where it is allowed.
+- Server: `Centralised Calendar/functions/recurringConflictPlan.js` validates each choice again (stale conflict lists, merge eligibility, replace blockers, an event can't be both merged and replaced). The old `review` action from older clients is still accepted and treated as keep-both-pending. `previewRecurringBooking` now returns `overlap` ('time' | 'buffer'), `replaceBlocker` and `venueName` per conflict.
+- Note: a keep-both on a buffer-only clash is confirmed even where the clashing booking is in a related venue area. The single-booking approval flow still blocks that case; flagged to the owner to confirm whether series should follow the same rule.
+
+**Checks:** Calendar app tests 106/106, Calendar functions tests 211/211 (emulator suites run in CI), Prettier clean, ESLint 0 errors (no new warnings), Calendar build passes. Screens were checked in a local preview with sample data (desktop and mobile).
+
+**Deploy order (with Membership):** Calendar functions first (`firebase deploy --only functions` in `Centralised Calendar` — at least `previewRecurringBooking` and `createRecurringBooking`), then hosting. The new UI needs the new preview fields, so hosting must not go out before these functions.
 
 ## Workspace Rule Update (`/learn` GitHub Issue Assignee & Checklist Tick-Off, Issue #267) — 18 December 2026 (Antigravity)
 
@@ -712,6 +739,43 @@ User-approved `/learn` proposal updating the MWA workspace governance rules (doc
   - Rules agreed: PDF made fresh on each download, not stored; members see only receipts for their own membership; payer copies stay email-only; test receipts only for synthetic test members; voided receipts cannot be downloaded; not attached to emails. Same switch as own payment history.
   - Checks: PDF unit tests 3/3 and existing receipt tests passed; emulator tests (new own-receipts test, guest payments with the officer PDF) passed; render tests passed; project tests 21/176/100/428/208 passed; format, syntax, lint (0 errors), build passed; a sample PDF was checked by eye. Full emulator suites left to CI.
   - Known: names in non-Latin scripts are left out of the PDF (standard font), though the emailed copy keeps them.
+### 2026-12-18 — PR #266 merged; B9 public Membership page (#270) (Claude Code)
+
+- PR #266 (#265 membership reports) merged to main as `eca915c` after all five checks passed and user approval; issue #265 closed and assigned to its creator under the new rule from #267/#268. No parent issue lists #265 as a checkbox. Not deployed.
+- B9 decisions agreed with the user:
+  - Only enabled, promoted benefits are public, as title and description; discounts stay in My MWA.
+  - New public page `/membership` with a welcome, benefits, who can join, fees, four steps and Apply. "Become a member" buttons repointed to it.
+  - Fees are read live: the annual fee, the joining fee only above $0, and the 1 July to 30 June year line, with a fallback sentence.
+  - Who can join uses the application's own clause 3.1 declarations from one shared list.
+  - The wording is fixed in code and approved in the PR.
+  - One public read-only address, cached about 5 minutes.
+- Issue #270 created (assigned to its creator); branch `feature/b9-membership-page`.
+- New code:
+  - `functions/membership-public.js` (`GET /api/membership-info` via `websiteCmsApi`; returns only promoted benefit titles and descriptions and Ordinary annual and joining fees; 5-minute cache; no audit of anonymous readers).
+  - `membership-benefits.js` now exports `sealed`.
+  - `website/membership-page.js` and `.css` (imported from `firebase-bridge.jsx`; route name added to the index bootstrap map).
+  - `website/membership-join-rules.js`, now used by `MembershipApplication.jsx` DECLARATIONS.
+  - The `action('membership')` button now goes to `/membership`.
+- No new collections, rules, indexes, hosting rewrites or environment settings. Benefits on the page still follow `MWA_MEMBERSHIP_BENEFITS_ENABLED`, which stays off.
+- Docs: `MEMBERSHIP.md` section "Public Membership page (#270, B9)".
+- Verified locally:
+  - New unit tests 3/3; new emulator test passes (only promoted titles and descriptions, no private fields, switch off gives no benefits, bad fee evidence gives fees null, a tampered benefit configuration gives no benefits, no audit) along with the benefits emulator test; page tests 4/4; application form tests pass.
+  - Project tests 21/188/100/445/208 passing, 0 failures; format, syntax, lint (0 errors, 152 warnings) and build pass.
+  - Vite dev at 375px: the home "Become a member" button opens `/membership`; the fallback fee text shows when no API is available; sample benefits and fees display correctly; no horizontal scroll; no new console errors (only the existing local CORS error for public events).
+  - Seen in local dev only: the footer shows white text on white on both `/membership` and the existing `/tutoring`. This is not caused by this change and is likely the local appearance settings not loading.
+- Next: PR, CI, review/approval; then B5, B7, B8.
+
+### 2026-12-17 — PR #263 merged; B2 membership reports (#265) (Claude Code)
+
+- PR #263 (#262 member profile, notes, register search and sorting) merged to main as `9cbe777` after all five checks passed and user approval; issue #262 closed. Not deployed.
+- B2 decisions agreed with the user: five reports and their contents; access (view = membership-admin, amounts and receipt register = membership-finance, contact = membership-community; downloads add membership-export, a reason and a tick, all logged); arrears = Ordinary Active/Suspended owing fee or late fee, honorary and ceased/lapsed excluded; dates default to the current membership year, custom up to 5 years, EC summary defaults to the last completed year.
+- Issue #265 created; branch `feature/b2-membership-reports`.
+- New `membership-reports-model.js` (pure report logic), `membership-report-lists.js` (reads, access, audit `membership.report_viewed` / `membership.report_downloaded`), `membership-report-files.js` (XLSX, CSV with formula guard, PDF via pdf-lib). Downloads use the existing `MWA_MEMBERSHIP_EXPORT_ENABLED` switch. Routes POST `/reports/view`, `/reports/download`. No new collections, rules or composite indexes (single-field queries only).
+- Screens: new `MembershipReportLists.jsx` at the top of the Reports tab (Membership Admin); existing counts panel renamed "Summary counts"; `.membership-report` keeps cells on one line; fixture sample added.
+- Docs: `MEMBERSHIP.md` section "Reports (#265, B2)".
+- Verified locally: model tests 8/8; new emulator test (access, hidden columns, downloads, switch, reason, PDF only where allowed, audit) plus register and export emulator tests pass; render tests 3/3; project tests 21/184/100/442/208; format, syntax, lint (0 errors) and build pass; fixture checked at 375px, no console errors. Finding: finance and export access apply only to officers holding President, Secretary or Treasurer office, as before.
+- Next: PR, CI, review/approval; then B9, B5, B7, B8.
+
 ### 2026-12-17 — PR #261 merged; B3 member profile and register search (#262) (Claude Code)
 
 - PR #261 (#260 old-records import, permanent numbers, legacy IDs) merged to main as `3260d27` after all five checks passed and user approval; issue #260 closed. Not deployed.

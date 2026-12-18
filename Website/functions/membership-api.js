@@ -67,6 +67,12 @@ async function handle(
       return res.json(await require('./membership-benefits').list(db, actor));
     if (path === '/benefits' && req.method === 'POST')
       return res.json(await require('./membership-benefits').save(db, actor, req.body || {}));
+    if (path === '/reports/view' && req.method === 'POST')
+      return res.json(await require('./membership-report-lists').view(db, actor, req.body || {}));
+    if (path === '/reports/download' && req.method === 'POST')
+      return res.json(
+        await require('./membership-report-lists').download(db, actor, req.body || {})
+      );
     if (path === '/reports' && req.method === 'GET')
       return res.json(
         req.query?.scope === 'drive'

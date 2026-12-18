@@ -330,3 +330,37 @@ td.dt-cell { font-weight: 400; }
 .extras-row .btn { margin-top: 8px; }
 .extras-overlay { z-index: 10; }
 .niaz-card-editor{max-width:540px}.niaz-card-editor h3{padding-right:38px}.niaz-card-existing{border:1px solid var(--bd);border-radius:10px;padding:12px;margin:14px 0}.niaz-card-existing>div{display:flex;align-items:center;justify-content:space-between;gap:10px;padding:8px 0;border-top:1px solid var(--bd)}.niaz-card-existing>p{margin:8px 0 0;color:var(--mut)}.niaz-card-matches{list-style:none;padding:0;margin:6px 0;max-height:220px;overflow:auto;border:1px solid var(--bd);border-radius:9px}.niaz-card-matches li+li{border-top:1px solid var(--bd)}.niaz-card-matches button{display:grid;gap:2px;text-align:left;width:100%;padding:10px;border:0;background:var(--card);color:var(--fg);cursor:pointer}.niaz-card-matches button:hover,.niaz-card-matches button:focus-visible{background:var(--bg)}.niaz-card-matches small{color:var(--mut)}.niaz-card-selected{margin:12px 0}.niaz-card-selected>div{margin-top:4px}.niaz-card-selected p{font-size:12px;color:var(--mut)}.niaz-card-actions{display:flex;flex-wrap:wrap;gap:8px;margin-top:16px}.niaz-card-actions .btn{flex:1 1 auto}
+/* PDF export: admin pick list of the events the monthly PDF will print (#272). */
+.pdf-pick{margin:14px 0 4px;padding:10px 12px 8px;border:1px solid var(--border,var(--bd));border-radius:10px;min-width:0}
+.pdf-pick legend{font-weight:700;padding:0 4px;color:var(--foreground,var(--fg))}
+.pdf-pick-head{display:flex;align-items:center;justify-content:space-between;gap:8px;flex-wrap:wrap;margin-bottom:6px}
+.pdf-pick-actions{display:flex;gap:6px}.pdf-pick-actions .btn{padding:4px 10px;font-size:12.5px}
+.pdf-pick-list{list-style:none;margin:0;padding:0;max-height:240px;overflow:auto;border-top:1px solid var(--border,var(--bd))}
+.pdf-pick-list li{border-bottom:1px solid var(--border,var(--bd))}
+.pdf-pick-list label{display:grid;grid-template-columns:auto 5.6em 4.9em minmax(0,1fr);align-items:center;gap:8px;margin:0;padding:6px 2px;font-weight:400;font-size:13px;cursor:pointer}
+.pdf-pick-list input[type=checkbox]{width:16px;height:16px;margin:0;accent-color:var(--primary,var(--accent))}
+.pdf-pick-date{font-weight:600;white-space:nowrap}.pdf-pick-time{color:var(--mut);white-space:nowrap;font-variant-numeric:tabular-nums}
+.pdf-pick-title{overflow-wrap:anywhere}
+.pdf-pick-tag{display:inline-block;margin-left:6px;padding:0 6px;border-radius:8px;font-size:11px;background:#fef3c7;color:#92400e}
+.pdf-pick-hint{margin:6px 0 0;font-size:12px}
+/* Repeat-series clash review (#273): readable choices for each clashing date. */
+.recurring-preview .series-dates{padding-left:26px}
+.recurring-preview .series-dates>li{padding:10px 0;border-bottom:1px solid var(--border,var(--bd))}
+.recurring-preview .series-dates>li:last-child{border-bottom:0}
+.series-date-head{display:flex;flex-wrap:wrap;align-items:baseline;gap:4px 10px}
+.series-date-when{font-weight:600;color:var(--foreground,var(--fg))}
+.series-clash-kind{font-size:11px;font-weight:700;padding:1px 8px;border-radius:999px;white-space:nowrap}
+.series-clash-kind.is-time{background:#fee2e2;color:#991b1b}.series-clash-kind.is-buffer{background:#fef3c7;color:#92400e}
+.series-clash{margin:8px 0 0;padding:0;border:0;min-width:0}
+.series-clash-with{list-style:none;margin:0 0 8px;padding:0;font-size:13px;line-height:1.45;color:var(--foreground,var(--fg))}
+.series-clash-options{display:grid;gap:6px}
+.series-option{display:grid!important;grid-template-columns:18px minmax(0,1fr);align-items:start;gap:10px;margin:0!important;padding:8px 10px;border:1px solid var(--border,var(--bd));border-radius:10px;background:var(--card);font-weight:400!important;cursor:pointer;text-align:left}
+.series-option input[type=radio]{width:16px!important;height:16px;min-width:0;margin:2px 0 0!important;padding:0;accent-color:var(--primary,var(--accent))}
+.series-option span{display:grid;gap:2px;min-width:0}
+.series-option b{font-size:13.5px;color:var(--foreground,var(--fg))}
+.series-option small{font-size:12.5px;line-height:1.4;color:var(--mut);overflow-wrap:anywhere}
+.series-option:has(input:checked){border-color:var(--primary,var(--accent));box-shadow:inset 0 0 0 1px var(--primary,var(--accent))}
+.series-option.is-disabled{cursor:not-allowed;opacity:.62}
+.series-clash-intro p{margin:8px 0}
+.series-clash-bulk{display:flex;flex-wrap:wrap;align-items:center;gap:6px;margin:0 0 6px}
+.series-clash-bulk .btn{padding:4px 10px;font-size:12.5px}

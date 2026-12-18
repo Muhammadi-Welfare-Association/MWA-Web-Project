@@ -46,6 +46,7 @@ import MembershipBenefits from './MembershipBenefits.jsx';
 import MembershipExport from './MembershipExport.jsx';
 import MembershipRegister from './MembershipRegister.jsx';
 import MembershipReports from './MembershipReports.jsx';
+import MembershipReportLists from './MembershipReportLists.jsx';
 import MembershipProfileCorrection from './MembershipProfileCorrection.jsx';
 import MembershipSourceReview from './MembershipSourceReview.jsx';
 import MembershipSourceInventory from './MembershipSourceInventory.jsx';
@@ -415,6 +416,14 @@ export default function MembershipAdmin() {
               kinds={sourceKinds}
               request={api}
               onSaved={() => setReload((n) => n + 1)}
+            />
+          )}
+          {tab === 'reports' && register && (
+            <MembershipReportLists
+              key={[session.user?.uid, finance, exporter].join(':')}
+              request={api}
+              finance={finance}
+              exporter={exporter}
             />
           )}
           {tab === 'reports' && (register || finance || drive) && (

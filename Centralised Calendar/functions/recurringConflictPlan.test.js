@@ -1,6 +1,11 @@
 const test = require('node:test');
 const assert = require('node:assert/strict');
-const { canMergeOccurrence, planRecurringConflicts } = require('./recurringConflictPlan');
+const {
+  canMergeOccurrence,
+  overlapsInTime,
+  replaceBlocker,
+  planRecurringConflicts
+} = require('./recurringConflictPlan');
 const event = { index: 2, startAt: '2027-03-10T08:00:00Z', endAt: '2027-03-10T10:00:00Z' };
 const other = {
   id: 'old',
@@ -78,7 +83,7 @@ test('merge choice requires one current, overlapping MWA programme in the same v
     false
   );
 });
-test('a clash that cannot merge can remain private and pending for scheduling review', () => {
+test('the older review choice keeps both dates, with the new one pending', () => {
   const differentVenue = { ...other, venueId: 'shed' };
   const scope = {
     details: new Map([
@@ -94,8 +99,11 @@ test('a clash that cannot merge can remain private and pending for scheduling re
       [{ index: 2, action: 'review' }],
       'main',
       'MWA Programs'
-    ).map((row) => row.action),
-    ['create', 'review']
+    ).map((row) => [row.action, row.status]),
+    [
+      ['create', 'confirmed'],
+      ['keep', 'pending']
+    ]
   );
 });
 test('rejects stale choices and a series that would create nothing', () => {
@@ -134,5 +142,98 @@ test('rejects stale choices and a series that would create nothing', () => {
         'MWA Programs'
       ),
     /at least one/
+  );
+});
+
+const NOW = '2027-01-01T00:00:00Z';
+const plan = (details, decisions) =>
+  planRecurringConflicts(
+    occurrences,
+    refs,
+    {
+      details: new Map([
+        ['new-1', []],
+        ['new-2', details]
+      ])
+    },
+    decisions,
+    'main',
+    'MWA Programs',
+    NOW
+  );
+
+test('keep both: confirmed for a buffer-only clash, pending when the times overlap', () => {
+  const buffer = { ...other, startAt: '2027-03-10T10:30:00Z', endAt: '2027-03-10T11:30:00Z' };
+  assert.equal(overlapsInTime(event, buffer), false);
+  assert.equal(overlapsInTime(event, other), true);
+  const [, kept] = plan([buffer], [{ index: 2, action: 'keep' }]);
+  assert.deepEqual(
+    [kept.action, kept.status, kept.waivedConflictIds],
+    ['keep', 'confirmed', ['old']]
+  );
+  const [, clash] = plan([buffer, { ...other, id: 'old2' }], [{ index: 2, action: 'keep' }]);
+  assert.deepEqual([clash.status, clash.waivedConflictIds], ['pending', []]);
+});
+
+test('replace removes every clashing event and creates the date confirmed', () => {
+  const second = { ...other, id: 'old2' };
+  const [, row] = plan(
+    [other, second],
+    [{ index: 2, action: 'replace', conflictIds: ['old2', 'old'] }]
+  );
+  assert.deepEqual(
+    [row.action, row.status, row.removeIds],
+    ['replace', 'confirmed', ['old', 'old2']]
+  );
+  assert.throws(
+    () => plan([other, second], [{ index: 2, action: 'replace', conflictIds: ['old'] }]),
+    /changed/
+  );
+  assert.throws(
+    () =>
+      plan(
+        [{ ...other, hasMergeHistory: true }],
+        [{ index: 2, action: 'replace', conflictIds: ['old'] }]
+      ),
+    /merge history/
+  );
+  assert.throws(
+    () =>
+      plan(
+        [{ ...other, startAt: '2026-12-01T00:00:00Z' }],
+        [{ index: 2, action: 'replace', conflictIds: ['old'] }]
+      ),
+    /already started/
+  );
+  assert.equal(replaceBlocker(other, NOW), '');
+});
+
+test('an event cannot be merged on one date and replaced on another', () => {
+  const both = {
+    details: new Map([
+      ['new-1', [other]],
+      ['new-2', [other]]
+    ])
+  };
+  const first = {
+    ...occurrences[0],
+    startAt: '2027-03-10T09:30:00Z',
+    endAt: '2027-03-10T10:30:00Z'
+  };
+  assert.throws(
+    () =>
+      planRecurringConflicts(
+        [first, event],
+        refs,
+        both,
+        [
+          { index: 1, action: 'merge', conflictId: 'old' },
+          { index: 2, action: 'replace', conflictIds: ['old'] }
+        ],
+        'main',
+        'MWA Programs',
+        NOW
+      ),
+    /both merged and replaced/
   );
 });

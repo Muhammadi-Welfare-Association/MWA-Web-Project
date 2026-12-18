@@ -1,3 +1,12 @@
+// How an admin-created repeating series handles each clashing date (#273).
+//   merge   - create the date pending, then finish it in the merge review (the result is confirmed)
+//   keep    - keep both events: confirmed when the clash is only the venue's scheduling buffer,
+//             unconfirmed (pending, private) when the times actually overlap
+//   replace - delete the existing event(s) on that date, like the Delete action, and create confirmed
+//   skip    - keep the existing event and leave the new one out on that date
+// 'review' is the older name for keeping both as pending; it is still accepted from old clients.
+const ACTIONS = ['skip', 'merge', 'keep', 'replace', 'review'];
+
 function canMergeOccurrence(occurrence, conflict, venueId, departmentName) {
   return (
     String(departmentName || '')
@@ -13,7 +22,39 @@ function canMergeOccurrence(occurrence, conflict, venueId, departmentName) {
   );
 }
 
-function planRecurringConflicts(occurrences, refs, overlapMap, decisions, venueId, departmentName) {
+// True when the two bookings' own times overlap (not just their buffers).
+function overlapsInTime(occurrence, conflict) {
+  const values = [occurrence.startAt, occurrence.endAt, conflict.startAt, conflict.endAt].map(
+    (value) => Date.parse(value)
+  );
+  if (!values.every(Number.isFinite)) return true;
+  return values[0] < values[3] && values[2] < values[1];
+}
+
+// Why an existing event can't be replaced, or '' when it can (mirrors deleteBooking's rules).
+function replaceBlocker(conflict, nowIso) {
+  if (conflict.hasMergeHistory)
+    return 'it is a combined programme with merge history (cancel it instead)';
+  if (!conflict.startAt || conflict.startAt <= nowIso)
+    return 'it has already started and is kept as a record';
+  return '';
+}
+
+function sameIds(a, b) {
+  const left = [...new Set(a || [])].sort(),
+    right = [...new Set(b || [])].sort();
+  return left.length === right.length && left.every((value, i) => value === right[i]);
+}
+
+function planRecurringConflicts(
+  occurrences,
+  refs,
+  overlapMap,
+  decisions,
+  venueId,
+  departmentName,
+  nowIso = new Date().toISOString()
+) {
   if (!Array.isArray(decisions) || decisions.length > occurrences.length)
     throw new Error('Review the choices for this recurring series again.');
   const choices = new Map();
@@ -21,7 +62,7 @@ function planRecurringConflicts(occurrences, refs, overlapMap, decisions, venueI
     if (
       !Number.isInteger(value?.index) ||
       choices.has(value.index) ||
-      !['skip', 'merge', 'review'].includes(value.action)
+      !ACTIONS.includes(value.action)
     )
       throw new Error('Choose one valid action for each conflicting date.');
     choices.set(value.index, value);
@@ -31,12 +72,35 @@ function planRecurringConflicts(occurrences, refs, overlapMap, decisions, venueI
     const choice = choices.get(occurrence.index);
     if (!conflicts.length) {
       if (choice) throw new Error('The series conflicts changed. Preview it again.');
-      return { occurrence, position, action: 'create' };
+      return { occurrence, position, action: 'create', status: 'confirmed' };
     }
     if (!choice)
       throw new Error('Choose how to handle every conflicting date before creating the series.');
     if (choice.action === 'skip') return { occurrence, position, action: 'skip' };
-    if (choice.action === 'review') return { occurrence, position, action: 'review' };
+    if (choice.action === 'keep' || choice.action === 'review') {
+      const actual = conflicts.filter((conflict) => overlapsInTime(occurrence, conflict));
+      const bufferOnly = choice.action === 'keep' && actual.length === 0;
+      return {
+        occurrence,
+        position,
+        action: 'keep',
+        status: bufferOnly ? 'confirmed' : 'pending',
+        waivedConflictIds: bufferOnly ? conflicts.map((conflict) => conflict.id) : []
+      };
+    }
+    if (choice.action === 'replace') {
+      const ids = conflicts.map((conflict) => conflict.id);
+      if (!sameIds(choice.conflictIds, ids))
+        throw new Error('The events clashing with this series changed. Preview it again.');
+      for (const conflict of conflicts) {
+        const blocker = replaceBlocker(conflict, nowIso);
+        if (blocker)
+          throw new Error(
+            `"${conflict.title || 'An existing event'}" can't be replaced: ${blocker}.`
+          );
+      }
+      return { occurrence, position, action: 'replace', status: 'confirmed', removeIds: ids };
+    }
     if (
       conflicts.length !== 1 ||
       conflicts[0].id !== choice.conflictId ||
@@ -46,13 +110,22 @@ function planRecurringConflicts(occurrences, refs, overlapMap, decisions, venueI
         'This clash cannot be merged, or the conflict changed. Preview the series again.'
       );
     }
-    return { occurrence, position, action: 'merge', existingId: choice.conflictId };
+    return {
+      occurrence,
+      position,
+      action: 'merge',
+      status: 'pending',
+      existingId: choice.conflictId
+    };
   });
   if (choices.size !== plan.filter((item) => item.action !== 'create').length)
     throw new Error('The series choices changed. Preview it again.');
+  const replaced = new Set(plan.flatMap((item) => item.removeIds || []));
+  if (plan.some((item) => item.action === 'merge' && replaced.has(item.existingId)))
+    throw new Error("An event can't be both merged and replaced. Choose again.");
   if (plan.every((item) => item.action === 'skip'))
     throw new Error('Choose at least one date to create.');
   return plan;
 }
 
-module.exports = { canMergeOccurrence, planRecurringConflicts };
+module.exports = { canMergeOccurrence, overlapsInTime, replaceBlocker, planRecurringConflicts };
