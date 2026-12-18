@@ -192,7 +192,18 @@ function escapeHtml(value) {
     (c) => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;', "'": '&#39;' })[c]
   );
 }
-function rawEmail({ to, subject, body, messageId, inReplyTo, references, buttonUrl, from, html }) {
+function rawEmail({
+  to,
+  subject,
+  body,
+  messageId,
+  inReplyTo,
+  references,
+  buttonUrl,
+  from,
+  html,
+  unsubscribeUrl
+}) {
   const safe = (s) => String(s || '').replace(/[\r\n]/g, '');
   const senderAddress = from ? email(from) : mailboxAddress();
   const lines = [
@@ -203,6 +214,19 @@ function rawEmail({ to, subject, body, messageId, inReplyTo, references, buttonU
     `Message-ID: ${safe(messageId)}`,
     'MIME-Version: 1.0'
   ];
+  // Lets mail apps show their own one-click unsubscribe button (RFC 8058).
+  if (unsubscribeUrl) {
+    if (
+      !/^https:\/\/refreshed\.muhammadiwelfare\.org\.au\/api\/membership-unsubscribe\?t=[A-Za-z0-9_-]{20,100}$/.test(
+        unsubscribeUrl
+      )
+    )
+      throw fault(400, 'Unsupported unsubscribe link.');
+    lines.push(
+      `List-Unsubscribe: <${unsubscribeUrl}>`,
+      'List-Unsubscribe-Post: List-Unsubscribe=One-Click'
+    );
+  }
   if (inReplyTo) lines.push('In-Reply-To: ' + safe(inReplyTo));
   if (references) lines.push('References: ' + safe(references));
   const encode = (value) =>

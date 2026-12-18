@@ -222,5 +222,6 @@ module.exports = {
   facts,
   project,
   clean,
+  matches,
   view
 };

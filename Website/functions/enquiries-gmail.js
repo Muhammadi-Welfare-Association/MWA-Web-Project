@@ -620,7 +620,7 @@ async function run(db) {
 }
 async function sendServiceNotice(
   db,
-  { to, subject, body, html, key, receipt, applicantEmail, service = 'niaz' }
+  { to, subject, body, html, key, receipt, applicantEmail, unsubscribeUrl, service = 'niaz' }
 ) {
   if (!['niaz', 'membership'].includes(service))
     throw C.fault(400, 'Choose a supported notice service.');
@@ -631,7 +631,7 @@ async function sendServiceNotice(
     'messages?' + new URLSearchParams({ q: 'rfc822msgid:' + messageId, maxResults: '1' })
   );
   if (found.messages?.length) return { gmailId: found.messages[0].id, reconciled: true };
-  const raw = C.rawEmail({ to, subject, body, html, messageId });
+  const raw = C.rawEmail({ to, subject, body, html, messageId, unsubscribeUrl });
   const intent = db.doc(
     (service === 'membership' ? '_membershipServiceNotices/' : '_niazServiceNotices/') + C.hash(key)
   );

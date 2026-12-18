@@ -206,4 +206,4 @@ async function list(db, actor, input = {}, { now = Date.now() } = {}) {
   }).length;
   return { ...result, reviewWaiting, asOf: new Date(now).toISOString() };
 }
-module.exports = { list, linkTag };
+module.exports = { list, load, linkTag };

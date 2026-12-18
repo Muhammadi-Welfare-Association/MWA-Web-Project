@@ -294,6 +294,8 @@ exports.websiteCmsApi = onRequest(
         return require('./my-mwa-api').handle(req, res, { db, getAuth, origins });
       if (req.path.replace(/\/$/, '') === '/api/membership-info')
         return require('./membership-public').serve(db, req, res);
+      if (req.path.replace(/\/$/, '') === '/api/membership-unsubscribe')
+        return require('./membership-unsubscribe').serve(db, req, res);
       if (/^\/api\/membership(?:\/|$)/.test(req.path))
         return require('./membership-api').handle(req, res, { db, getAuth, origins });
       if (/^\/api\/form-insights(?:\/|$)/.test(req.path))
@@ -657,6 +659,9 @@ exports.membershipNotificationWorker = require('firebase-functions/v2/scheduler'
     const invitations = await attempt('invitations', () =>
       require('./membership-invitations').run(db)
     );
+    const driveInvitations = await attempt('drive-invitations', () =>
+      require('./membership-campaigns').run(db)
+    );
     const applicants = await attempt('applicant-emails', () =>
       require('./membership-applicant-emails').run(db)
     );
@@ -664,6 +669,7 @@ exports.membershipNotificationWorker = require('firebase-functions/v2/scheduler'
       receipts,
       returnLinks,
       invitations,
+      driveInvitations,
       applicants,
       reminders: await track(db, 'reminders', () => require('./membership-notifications').run(db))
     };

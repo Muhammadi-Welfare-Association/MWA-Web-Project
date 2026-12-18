@@ -208,6 +208,86 @@ const invitee = (n, extra) => ({
   calls: [],
   ...extra
 });
+const campaigns = {
+  sendingEnabled: true,
+  canPrepare: true,
+  canSend: true,
+  max: 400,
+  reasons: { 'no-consent': 'No email consent', 'sent-recently': 'Invited in the last 90 days' },
+  options: {
+    suburbs: ['Austral', 'Kemps Creek'],
+    engagement: [{ id: 'niaz-applicant', label: 'Niaz Applicant' }],
+    membership: [{ id: 'never', label: 'Never Member' }]
+  },
+  items: [
+    {
+      id: 'c2',
+      name: 'Synthetic Muharram invitations',
+      filters: { suburb: 'austral', tags: ['niaz-applicant'], membership: 'never', activity: '' },
+      createdAt: '2026-12-18T01:00:00.000Z',
+      invite: {
+        state: 'prepared',
+        matched: 14,
+        leftOut: { 'no-consent': 9, 'sent-recently': 2 },
+        willReceive: 3,
+        preparedAt: '2026-12-18T01:00:00.000Z',
+        confirmedAt: null,
+        expired: false,
+        names: ['Synthetic One', 'Synthetic Two', 'Synthetic Three']
+      },
+      reminder: null
+    },
+    {
+      id: 'c1',
+      name: 'Synthetic earlier campaign',
+      filters: { suburb: '', tags: [], membership: '', activity: '' },
+      createdAt: '2026-11-18T01:00:00.000Z',
+      invite: {
+        state: 'confirmed',
+        matched: 20,
+        leftOut: { 'no-consent': 8 },
+        willReceive: 12,
+        preparedAt: '2026-11-18T01:00:00.000Z',
+        confirmedAt: '2026-11-18T02:00:00.000Z',
+        expired: false
+      },
+      reminder: null
+    }
+  ]
+};
+const driveReport = {
+  scope: 'drive',
+  asOf: '2026-12-18T01:00:00.000Z',
+  consentedProspects: 20,
+  converted: 2,
+  contactAllowedCount: 15,
+  reviewRequired: 1,
+  conversionRate: 0.1,
+  stages: { 'not-contacted': 5, 'invitation-sent': 10, joined: 2 },
+  consentSources: {
+    'niaz-eoi': { consented: 12, joined: 2 },
+    officer: { consented: 8, joined: 0 }
+  },
+  campaigns: [
+    {
+      id: 'c1',
+      name: 'Synthetic earlier campaign',
+      sent: 12,
+      failed: 1,
+      uncertain: 0,
+      skipped: 1,
+      waiting: 0,
+      reminders: 4,
+      unsubscribed: 1,
+      applied: 3,
+      admitted: 2,
+      unsubscribeRate: 1 / 12,
+      appliedRate: 0.25,
+      admittedRate: 2 / 12
+    }
+  ],
+  notFromCampaign: { applied: 6, admitted: 5 }
+};
 const invitations = {
   enabled: true,
   canSend: true,
@@ -428,7 +508,7 @@ const privacy = {
 const entry = (page) =>
   page === 'admin'
     ? `import React from 'react';import {createRoot} from 'react-dom/client';import Admin from './website/MembershipAdmin.jsx';
-window.calls=[];window.fetch=async(url,o)=>({ok:!String(url).includes('/fee-settings'),json:async()=>(o?.body&&window.calls.push([String(url),JSON.parse(o.body)]),String(url).includes('/return-find')?{membershipId:'m1',membershipNumber:'SYN-011',name:'Synthetic Former',endedOn:'2026-10-01'}:String(url).endsWith('/memberships/search')?{items:${JSON.stringify(registerItems)}.filter(i=>(i.firstName+' '+i.lastName).includes(JSON.parse(o.body).q)),matched:JSON.parse(o.body).q?1:12,total:12,next:null}:String(url).endsWith('/memberships/detail')?${JSON.stringify(registerDetail)}:String(url).endsWith('/invitations')?${JSON.stringify(invitations)}:String(url).includes('/privacy-notice')?${JSON.stringify(privacy)}:String(url).includes('/payments/hold')?${JSON.stringify(holds)}:String(url).includes('/fee-follow-up')?${JSON.stringify(followUp)}:String(url).endsWith('/api/membership/payments')?{manualEnabled:true,items:[{applicationId:'a1',name:'Synthetic Payer',revision:1,feeSnapshot:{totalCents:14000,annualFeeCents:12000,joiningFeeCents:2000,period:{label:'2027-2028'}}}],next:null}:/\\/applications(\\?|$)/.test(String(url))?{emailsOn:true,items:${JSON.stringify(applications)},next:null,secretaryActionsAllowed:true}:String(url).endsWith('/reports/view')?${JSON.stringify(reportView)}:String(url).includes('/people/review')?${JSON.stringify(review)}:String(url).includes('/people')?{...${JSON.stringify(directory)},reviewWaiting:2,items:${JSON.stringify(people)},next:null}:{items:[],next:null})});
+window.calls=[];window.fetch=async(url,o)=>({ok:!String(url).includes('/fee-settings'),json:async()=>(o?.body&&window.calls.push([String(url),JSON.parse(o.body)]),String(url).includes('/return-find')?{membershipId:'m1',membershipNumber:'SYN-011',name:'Synthetic Former',endedOn:'2026-10-01'}:String(url).endsWith('/memberships/search')?{items:${JSON.stringify(registerItems)}.filter(i=>(i.firstName+' '+i.lastName).includes(JSON.parse(o.body).q)),matched:JSON.parse(o.body).q?1:12,total:12,next:null}:String(url).endsWith('/memberships/detail')?${JSON.stringify(registerDetail)}:String(url).endsWith('/drive/campaigns/preview')?{matched:14,leftOut:{'no-consent':11},willReceive:3}:String(url).endsWith('/drive/campaigns')?${JSON.stringify(campaigns)}:String(url).includes('/reports?scope=drive')?${JSON.stringify(driveReport)}:String(url).endsWith('/invitations')?${JSON.stringify(invitations)}:String(url).includes('/privacy-notice')?${JSON.stringify(privacy)}:String(url).includes('/payments/hold')?${JSON.stringify(holds)}:String(url).includes('/fee-follow-up')?${JSON.stringify(followUp)}:String(url).endsWith('/api/membership/payments')?{manualEnabled:true,items:[{applicationId:'a1',name:'Synthetic Payer',revision:1,feeSnapshot:{totalCents:14000,annualFeeCents:12000,joiningFeeCents:2000,period:{label:'2027-2028'}}}],next:null}:/\\/applications(\\?|$)/.test(String(url))?{emailsOn:true,items:${JSON.stringify(applications)},next:null,secretaryActionsAllowed:true}:String(url).endsWith('/reports/view')?${JSON.stringify(reportView)}:String(url).includes('/people/review')?${JSON.stringify(review)}:String(url).includes('/people')?{...${JSON.stringify(directory)},reviewWaiting:2,items:${JSON.stringify(people)},next:null}:{items:[],next:null})});
 createRoot(document.getElementById('root')).render(<Admin/>);`
     : page === 'apply'
       ? `import React from 'react';import {createRoot} from 'react-dom/client';import Apply from './website/MembershipApplication.jsx';
