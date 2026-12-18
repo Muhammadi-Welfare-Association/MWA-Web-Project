@@ -786,6 +786,17 @@ User-approved `/learn` proposal updating the MWA workspace governance rules (doc
   - Rules agreed: PDF made fresh on each download, not stored; members see only receipts for their own membership; payer copies stay email-only; test receipts only for synthetic test members; voided receipts cannot be downloaded; not attached to emails. Same switch as own payment history.
   - Checks: PDF unit tests 3/3 and existing receipt tests passed; emulator tests (new own-receipts test, guest payments with the officer PDF) passed; render tests passed; project tests 21/176/100/428/208 passed; format, syntax, lint (0 errors), build passed; a sample PDF was checked by eye. Full emulator suites left to CI.
   - Known: names in non-Latin scripts are left out of the PDF (standard font), though the emailed copy keeps them.
+### 19 December 2026 — B8 finished; final check of Membership against the brief (Issue #294)
+
+- PR #293 (B8 part 2) was merged to `main` as `19c5464` after all five checks passed, with the project owner's approval. Issue #292 is closed. Not deployed.
+- The module's code was compared with Master Brief v2.1 and the decisions of 14 to 18 December 2026. This was a reading of the code and documents. No new hosted test was run.
+- Finished from the brief's lists: A1 to A4 and B1 to B9. A4 follows the 17 December decision (#248), which replaced D20's assigned officer and due dates.
+- Gaps to build before launch (#294): a Membership dashboard in plain words; emails when a membership is suspended or ends (D28); automatically linked records shown by name in My MWA; issued receipt numbers in the complete export.
+- Can follow launch: retention settings (D29, waiting for the committee), imports above 500 rows (D10), and unusual payment cases (B12), which stay on hold for technical help.
+- Waiting for other modules: bank statement import, live donations and statements, venue member rates.
+- Release steps still to do: deployment and hosted tests, confirm the daily backup schedule and do a restore test, 2-Step Verification, light/dark and text-size checks on every screen, trial and real imports.
+- No product code changed in this step. Next: agree each #294 item with the project owner, then build.
+
 ### 18 December 2026 — B8 part 2: two memberships for one person, with the Treasurer's step (Issue #292)
 
 - PR #290 (B8 part 1) was merged to `main` as `7c6a522` after all five checks passed, with the project owner's approval. Issue #289 is closed. Not deployed.
