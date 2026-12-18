@@ -38,6 +38,7 @@ const {
   serializeApprovalAction,
   serializeApprovalSummary
 } = require('./expensesApprovals');
+const { getBankRegisterSummaryForOverview } = require('./expensesBankImports');
 
 const EXPENSE_CATEGORIES = Object.freeze([
   'Catering & Hospitality',
@@ -1083,6 +1084,8 @@ async function getOverviewSummary(db, principal, { env = process.env } = {}) {
   } catch {
     // Non-fatal: keep KPI summary available if activity/outbox index is empty.
   }
+
+  summary.bankRegisterSummary = await getBankRegisterSummaryForOverview(db, principal, { env });
 
   return summary;
 }

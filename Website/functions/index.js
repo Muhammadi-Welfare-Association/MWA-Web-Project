@@ -208,6 +208,8 @@ const expensesPayeeKey = defineSecret('MWA_EXPENSES_PAYEE_KEY');
 exports.expensesApi = onRequest(
   {
     region: 'australia-southeast1',
+    memory: '512MiB',
+    timeoutSeconds: 120,
     maxInstances: 3,
     secrets: [expensesPayeeKey]
   },

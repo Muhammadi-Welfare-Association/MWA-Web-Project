@@ -78,7 +78,8 @@ test('Super Admin is server-blocked (403) from approvals, payments, and unmasked
   for (const lockedCap of [
     CAPABILITIES.CLAIMS_APPROVE,
     CAPABILITIES.PAYMENTS_INITIATE,
-    CAPABILITIES.TRANSFER_STATEMENTS_GENERATE_UNMASKED
+    CAPABILITIES.TRANSFER_STATEMENTS_GENERATE_UNMASKED,
+    CAPABILITIES.BANK_IMPORT_RECONCILE
   ]) {
     const res = canPerform(superOnly, lockedCap, {
       claim: { claimantUid: 'vol-1', claimantEmail: 'vol@example.org' }

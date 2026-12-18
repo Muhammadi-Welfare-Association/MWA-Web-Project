@@ -4,6 +4,7 @@ import {
   Bell,
   CheckSquare,
   CreditCard,
+  Landmark,
   PlusCircle,
   Receipt,
   RefreshCw,
@@ -61,6 +62,9 @@ export default function ExpensesOverview({ api, principal, portfolios = [], onNa
     principal?.capabilities?.some((c) =>
       ['payments.initiate', 'transfer_statements.generate_unmasked', 'claims.read_all'].includes(c)
     )
+  );
+  const canSeeBankReconciliation = Boolean(
+    principal?.capabilities?.some((c) => ['bank.import_reconcile', 'claims.read_all'].includes(c))
   );
   const canSeeSettings = Boolean(
     principal?.capabilities?.some((c) =>
@@ -206,6 +210,18 @@ export default function ExpensesOverview({ api, principal, portfolios = [], onNa
                     <strong>{summary.pendingPayeeVerifications}</strong>
                   </div>
                 )}
+                {summary.bankRegisterSummary &&
+                  (summary.bankRegisterSummary.activeTransactionCount ?? 0) > 0 && (
+                    <div className="expenses-stat">
+                      <span>Unmatched bank debits</span>
+                      <strong>{summary.bankRegisterSummary.unmatchedDebitCount ?? 0}</strong>
+                      <span style={{ marginTop: '4px', marginBottom: 0 }}>
+                        {formatAudCents(
+                          Math.abs(summary.bankRegisterSummary.unmatchedDebitCents ?? 0)
+                        )}
+                      </span>
+                    </div>
+                  )}
               </div>
 
               <div
@@ -239,6 +255,18 @@ export default function ExpensesOverview({ api, principal, portfolios = [], onNa
                   >
                     <CreditCard size={15} aria-hidden="true" /> Payments &amp; Transfer Statements
                     {(summary.payableCount ?? 0) > 0 ? ` (${summary.payableCount} payable)` : ''}
+                  </button>
+                )}
+                {canSeeBankReconciliation && onNavigateTab && (
+                  <button
+                    type="button"
+                    className="expenses-btn-sm"
+                    onClick={() => onNavigateTab('bank-reconciliation')}
+                  >
+                    <Landmark size={15} aria-hidden="true" /> Bank Reconciliation
+                    {(summary.bankRegisterSummary?.unmatchedDebitCount ?? 0) > 0
+                      ? ` (${summary.bankRegisterSummary.unmatchedDebitCount} unmatched)`
+                      : ''}
                   </button>
                 )}
                 {canSubmit && onNavigateTab && (

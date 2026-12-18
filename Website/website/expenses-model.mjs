@@ -127,10 +127,10 @@ export const WORKSPACE_TABS = Object.freeze([
     id: 'bank-reconciliation',
     label: 'Bank Reconciliation',
     liveInSlice: 'VS-11',
-    live: false,
+    live: true,
     summary:
       'CBA NetBank & CommBiz CSV/XLSX upload wizard, multi-factor auto-matching, partial/grouped/split debit allocations, and reversals.',
-    requiredAnyCapabilities: ['bank.import_reconcile', 'audit.read']
+    requiredAnyCapabilities: ['bank.import_reconcile', 'claims.read_all']
   },
   {
     id: 'suppliers',
@@ -209,6 +209,19 @@ export function canInitiatePayments(principal) {
   const roles = Array.isArray(principal.roles) ? principal.roles : [];
   const caps = Array.isArray(principal.capabilities) ? principal.capabilities : [];
   return roles.includes('treasurer') && caps.includes('payments.initiate');
+}
+
+export function canManageBankReconciliation(principal) {
+  if (!principal) return false;
+  const roles = Array.isArray(principal.roles) ? principal.roles : [];
+  const caps = Array.isArray(principal.capabilities) ? principal.capabilities : [];
+  return roles.includes('treasurer') && caps.includes('bank.import_reconcile');
+}
+
+export function canViewBankReconciliation(principal) {
+  if (!principal) return false;
+  const caps = Array.isArray(principal.capabilities) ? principal.capabilities : [];
+  return caps.includes('bank.import_reconcile') || caps.includes('claims.read_all');
 }
 
 export function todaySydneyIsoDate(now = new Date()) {
@@ -557,8 +570,94 @@ export const ACTIVITY_ACTION_LABELS = Object.freeze({
   'payment.initiated': 'Manual payment initiated',
   'payment.allocated': 'Manual payment recorded (paid)',
   'payment.marked_paid': 'Payment marked as disbursed',
-  'payment.reversed': 'Manual payment reversed'
+  'payment.reversed': 'Manual payment reversed',
+  'bankImport.completed': 'Bank statement imported',
+  'bankImport.voided': 'Bank statement import voided',
+  'bankAccount.created': 'MWA bank account configured',
+  'bankAccount.updated': 'MWA bank account mapping updated'
 });
+
+export const BANK_PRESET_META = Object.freeze({
+  cba_netbank_csv: {
+    label: 'Commonwealth Bank — NetBank CSV (4-column headerless)',
+    shortLabel: 'CBA NetBank CSV',
+    institution: 'CBA',
+    primary: true,
+    supportsXlsx: false
+  },
+  cba_commbiz: {
+    label: 'Commonwealth Bank — CommBiz CSV / XLSX',
+    shortLabel: 'CBA CommBiz',
+    institution: 'CBA',
+    primary: true,
+    supportsXlsx: true
+  },
+  westpac: {
+    label: 'Westpac — Live / Corporate CSV & XLSX',
+    shortLabel: 'Westpac',
+    institution: 'Westpac',
+    primary: false,
+    supportsXlsx: true
+  },
+  nab: {
+    label: 'NAB — Internet Banking / NAB Connect CSV & XLSX',
+    shortLabel: 'NAB',
+    institution: 'NAB',
+    primary: false,
+    supportsXlsx: true
+  },
+  anz: {
+    label: 'ANZ — Internet Banking / Transactive CSV & XLSX',
+    shortLabel: 'ANZ',
+    institution: 'ANZ',
+    primary: false,
+    supportsXlsx: true
+  },
+  stgeorge: {
+    label: 'St.George — Internet Banking CSV & XLSX',
+    shortLabel: 'St.George',
+    institution: 'St.George',
+    primary: false,
+    supportsXlsx: true
+  },
+  custom: {
+    label: 'Custom Column Mapping (Saveable per Account)',
+    shortLabel: 'Custom Mapping',
+    institution: 'Custom',
+    primary: false,
+    supportsXlsx: true
+  }
+});
+
+export const BANK_RECONCILIATION_STATUS_META = Object.freeze({
+  unmatched: { label: 'Unmatched Debit', shortLabel: 'Unmatched', tone: 'uat' },
+  suggested: { label: 'Suggested Match', shortLabel: 'Suggested', tone: 'uat' },
+  partially_matched: { label: 'Partially Matched', shortLabel: 'Partial', tone: 'uat' },
+  reconciled: { label: 'Reconciled', shortLabel: 'Reconciled', tone: 'active' },
+  excluded: { label: 'Excluded (Non-Expense)', shortLabel: 'Excluded', tone: 'inactive' },
+  reversed: { label: 'Voided / Reversed', shortLabel: 'Voided', tone: 'suspended' }
+});
+
+export const BANK_IMPORT_STATUS_META = Object.freeze({
+  staged: { label: 'Staged', tone: 'uat' },
+  completed: { label: 'Completed', tone: 'active' },
+  voided: { label: 'Voided', tone: 'suspended' }
+});
+
+export const BANK_RECONCILIATION_SUBVIEWS = Object.freeze([
+  {
+    id: 'transactions',
+    label: 'Bank Transactions'
+  },
+  {
+    id: 'upload_wizard',
+    label: 'Upload Statement Wizard'
+  },
+  {
+    id: 'imports_accounts',
+    label: 'Import History & Accounts'
+  }
+]);
 
 export const PAYMENT_STATUS_META = Object.freeze({
   initiated: { label: 'Payment Initiated', shortLabel: 'Initiated', tone: 'uat' },

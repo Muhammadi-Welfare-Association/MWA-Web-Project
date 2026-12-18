@@ -1022,3 +1022,39 @@
   display: grid;
   gap: 10px;
 }
+
+/* VS-11: Bank Reconciliation statement upload wizard & canonical Bank Register */
+.expenses-bank-wizard {
+  display: grid;
+  gap: 14px;
+}
+
+.expenses-bank-wizard input:not([type='checkbox']):not([type='radio']):not([type='file']),
+.expenses-bank-wizard select {
+  font: inherit;
+  font-size: 14px;
+  color: var(--ink);
+  background: var(--surface);
+  border: 1px solid var(--line);
+  border-radius: 9px;
+  padding: 10px 12px;
+  min-height: 42px;
+  width: 100%;
+  box-sizing: border-box;
+}
+
+.expenses-bank-grid-2 {
+  display: grid;
+  grid-template-columns: repeat(auto-fit, minmax(min(260px, 100%), 1fr));
+  gap: 14px;
+}
+
+.expenses-bank-grid-3 {
+  display: grid;
+  grid-template-columns: repeat(auto-fit, minmax(min(210px, 100%), 1fr));
+  gap: 12px;
+}
+
+.expenses-bank-row-dup {
+  opacity: 0.62;
+}
