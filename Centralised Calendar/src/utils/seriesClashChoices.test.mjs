@@ -61,3 +61,13 @@ test('apply to all skips dates where the action is not allowed', () => {
   assert.equal(applied, 1);
   assert.deepEqual(choices, { 2: { action: 'merge', conflictId: 'old' }, 3: { action: 'skip' } });
 });
+
+test('a buffer clash in a linked venue area keeps the new event pending (#275)', () => {
+  const d = date(1, [clash({ overlap: 'area' })]);
+  assert.equal(clashKind(d), 'area');
+  assert.match(clashOptions(d)[1].detail, /linked venue area.*pending/);
+  assert.equal(
+    clashKind(date(2, [clash({ overlap: 'area' }), clash({ overlap: 'time' })])),
+    'time'
+  );
+});

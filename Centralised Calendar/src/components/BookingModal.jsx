@@ -59,6 +59,7 @@ import { useOptionalAuth } from '../contexts/AuthContext.jsx';
 import SeriesDeletePrompt from './SeriesDeletePrompt.jsx';
 import {
   applyToAll,
+  CLASH_LABELS,
   clashDecision,
   clashKind,
   clashOptions
@@ -1939,12 +1940,14 @@ export function BookingModalInner({
                         <span
                           className={`series-clash-kind is-${clashKind(o)}`}
                           title={
-                            clashKind(o) === 'buffer'
-                              ? 'Only the set-up/clean-up buffer between bookings clashes.'
-                              : 'The event times overlap.'
+                            {
+                              buffer: 'Only the set-up/clean-up buffer between bookings clashes.',
+                              area: 'Only the buffer clashes, but with a booking in a linked venue area.',
+                              time: 'The event times overlap.'
+                            }[clashKind(o)]
                           }
                         >
-                          {clashKind(o) === 'buffer' ? 'Buffer clash' : 'Time clash'}
+                          {CLASH_LABELS[clashKind(o)]}
                         </span>
                       )}
                     </div>
@@ -1965,7 +1968,11 @@ export function BookingModalInner({
                                 {c.status
                                   ? ` · ${c.status === 'confirmed' ? 'Approved' : 'Pending'}`
                                   : ''}
-                                {c.overlap === 'buffer' ? ' · buffer only' : ' · times overlap'}
+                                {{
+                                  buffer: ' · buffer only',
+                                  area: ' · buffer only, linked area',
+                                  time: ' · times overlap'
+                                }[c.overlap] || ' · times overlap'}
                               </span>
                             </li>
                           ))}

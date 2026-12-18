@@ -364,3 +364,4 @@ td.dt-cell { font-weight: 400; }
 .series-clash-intro p{margin:8px 0}
 .series-clash-bulk{display:flex;flex-wrap:wrap;align-items:center;gap:6px;margin:0 0 6px}
 .series-clash-bulk .btn{padding:4px 10px;font-size:12.5px}
+.series-clash-kind.is-area{background:#ffedd5;color:#9a3412}
