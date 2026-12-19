@@ -22,7 +22,7 @@ export const savedMessage = (change, settings) =>
   'voiceEnabled' in change
     ? settings.voiceEnabled
       ? settings.enabled
-        ? 'Saved. Voice is on. Refresh the website to see the microphone.'
+        ? 'Saved. Voice is on. Open Khadim on the website to see the microphone.'
         : 'Saved. Voice is on, but stays unavailable while MWA Khadim is off.'
       : 'Saved. Voice is off.'
     : 'Saved. MWA Khadim is ' + (settings.enabled ? 'on.' : 'off.');
