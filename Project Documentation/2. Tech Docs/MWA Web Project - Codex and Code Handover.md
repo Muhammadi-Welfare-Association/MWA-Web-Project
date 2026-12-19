@@ -3,11 +3,23 @@
 
 ## Khadim switches show saving straight away (Issue #300) — 19 December 2026
 
-**State: fixed and tested on `fix/300-khadim-switch-feedback`; PR open. Not deployed (needs `hosting:website` only).** The owner's Voice switch was saved on and then off one second later (audit log), because the switch did not move until the save finished. `KhadimSettings.jsx` now moves at once, shows "Saving…", ignores taps until saved, confirms the result, and returns to the saved state if saving fails. No server, rule or setting change.
+**State: fixed and tested on `fix/300-khadim-switch-feedback`; merge and a `hosting:website`-only deployment approved by the owner; the deployment result is recorded on issue #300.** The owner's Voice switch was saved on and then off one second later (audit log), because the switch did not move until the save finished. `KhadimSettings.jsx` now moves at once, shows "Saving…", ignores taps until saved, confirms the result, and returns to the saved state if saving fails. No server, rule or setting change.
+
+## Full release of `main` `538ccf9` to the refreshed site (Issue #298) — 19 December 2026
+
+**State: deployed with the owner's approval to `project-7a4fb531-414f-4ade-88e`. Every "Not deployed" note below for work merged up to `538ccf9` is superseded by this entry.** All Membership, community and notification switches are absent (off). Khadim is on; Khadim Voice is off. The Calendar redirect hosting target was not deployed.
+
+- **Order:** Firestore rules and indexes; 34 website functions; the 6 retrying functions (`communityContactNotice`, `communityRecord*`) by name with `--force`, only to confirm their retry setting; 41 Calendar functions; `hosting:website`. All exited 0. 81 functions are active and 90 indexes are ready.
+- **Deploy note:** a plain `functions:mwa-website` deploy stops for new functions that retry. Deploy those by name; do not use `--force` on the whole codebase. The release ran from a worktree using the existing ignored environment files, whose values matched the live ones.
+- **Rollback references:** Hosting version `8e1f3866ce605d25` (release `1797383707288000`), ruleset `e555178f-61bf-4078-aaf9-b3a175d83d34`, database backup of 18 December 2026 20:48 UTC. Container images older than one day are cleaned up automatically, so roll functions back by deploying the earlier source.
+- **Verified live:** public pages load, private routes return 401, the Membership payment webhook is closed (503), no unexpected server errors, and Khadim answered in English and Urdu with correct cards and no microphone while Voice is off.
+- **Seen:** one Khadim reply told the visitor to check the prayer schedule instead of giving the time; the card beneath had the correct time.
+- **Not verified:** signed-in admin, officer and Expenses screens; submitting bookings, donations or Niaz; Khadim voice on real phones.
+- **Next action:** owner signs in and checks the admin modules; turn on Voice and test on iPhone and Android; agree a staged plan for opening Membership sign-up and applications. "Apply for membership" is already visible but mobile sign-up is off.
 
 ## MWA Khadim Phase 1B — voice in English and Urdu (Issue #287) — 19 December 2026
 
-**State: implemented and tested on `feature/287-khadim-voice`; PR open for review. Not merged. Not deployed. Voice starts switched off.**
+**State: merged through PR `#297` and deployed on 19 December 2026. Voice is switched off until tested on real phones.**
 
 - **Owner's decisions:** Gemini voice **Puck** on every device; light Australian accent in English, Lucknow style Urdu; spoken wording differs naturally from the screen text; quick, natural response; spoken words shown, then sent automatically after 2 seconds unless the visitor taps them to correct them (owner, 19 December 2026); Voice switch in Tools & Automation; 100 spoken replies a day; released only with Membership.
 - **Flow:** microphone (up to 20 seconds, stops after a 1.5 second pause) → 16 kHz WAV → `mwaAiChat` with `mode: listen` → Gemini writes it down → the words show and send after 2 seconds (tapping the box holds them until Send is pressed) → written reply streams first, then Puck's sound in pieces. Typed questions are never spoken. Stop, Mute and English / اردو buttons. Guided forms stay typed.
@@ -22,7 +34,7 @@
 
 ## MWA Khadim Phase 1 — fuller public answers, fact cards, fairer limits and admin switch (Issue #286) — 18 December 2026
 
-**State: merged to `main` through PR `#288`. Not deployed.** Voice is a separate follow-up, Issue `#287`.
+**State: merged to `main` through PR `#288` and deployed on 19 December 2026.** Voice is a separate follow-up, Issue `#287`.
 
 - **Decisions confirmed by the owner:** Gemini words the reply and the server shows exact facts in a "From MWA" card; stay with Google models for now; 500 questions a day site-wide and 100 per network; keep the chat in the browser tab; two admin switches (Khadim now, Voice with `#287`). The public-only rule is unchanged.
 - **What changed:**
