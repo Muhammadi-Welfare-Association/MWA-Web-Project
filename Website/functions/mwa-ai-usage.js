@@ -63,4 +63,23 @@ async function release(db, identity, day) {
     });
   });
 }
-module.exports = { LIMITS, usageDay, reserve, release };
+// Spoken replies have their own daily limit inside the site-wide one. Recordings may be repeated
+// after a mishearing, so they are capped separately.
+const VOICE_LIMITS = { replies: 100, recordings: 200 };
+const voiceRef = (db) => db.doc('_mwaAiUsage/voice');
+async function reserveVoice(db, kind, now = Date.now()) {
+  const day = usageDay(now);
+  await db.runTransaction(async (tx) => {
+    const snap = await tx.get(voiceRef(db)),
+      saved = snap.exists && snap.data().day === day ? snap.data() : {},
+      used = { replies: saved.replies || 0, recordings: saved.recordings || 0 };
+    if (used.replies >= VOICE_LIMITS.replies || used[kind] >= VOICE_LIMITS[kind])
+      throw new HttpsError(
+        'resource-exhausted',
+        'Voice has reached its limit for today. You can still type your question.'
+      );
+    used[kind]++;
+    tx.set(voiceRef(db), { day, ...used, expiresAt: new Date(now + 2 * 86400000) });
+  });
+}
+module.exports = { LIMITS, VOICE_LIMITS, usageDay, reserve, release, reserveVoice };

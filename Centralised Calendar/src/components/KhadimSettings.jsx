@@ -30,7 +30,7 @@ export function KhadimSwitch({ settings, busy, onChange }) {
             aria-describedby="khadim-switch-help"
             checked={settings.enabled}
             disabled={busy}
-            onChange={(e) => onChange(e.target.checked)}
+            onChange={(e) => onChange({ enabled: e.target.checked })}
           />{' '}
           {settings.enabled ? 'On' : 'Off'}
         </label>
@@ -42,6 +42,32 @@ export function KhadimSwitch({ settings, busy, onChange }) {
       <p>
         Questions answered today: {settings.usage.today} of {settings.usage.limit}. The count resets
         at midnight Sydney time. Conversations are not stored.
+      </p>
+      <div className="notification-row">
+        <h3>Voice</h3>
+        <label className="notification-check">
+          <input
+            type="checkbox"
+            role="switch"
+            aria-label="MWA Khadim voice on the public website"
+            aria-describedby="khadim-voice-help"
+            checked={settings.voiceEnabled}
+            disabled={busy}
+            onChange={(e) => onChange({ voiceEnabled: e.target.checked })}
+          />{' '}
+          {settings.voiceEnabled ? 'On' : 'Off'}
+        </label>
+      </div>
+      <p id="khadim-voice-help">
+        Lets visitors ask by microphone and hear the reply in English or Urdu. Typed questions keep
+        working when voice is off.
+        {settings.voiceEnabled && !settings.enabled
+          ? ' Voice is not available while MWA Khadim is off.'
+          : ''}
+      </p>
+      <p>
+        Spoken replies today: {settings.voiceUsage.today} of {settings.voiceUsage.limit}. Recordings
+        are sent to Google to be written down and are not stored by MWA.
       </p>
       {settings.updatedAt && (
         <p>
@@ -90,7 +116,14 @@ export default function KhadimSettings({ request = api }) {
         <KhadimSwitch
           settings={settings}
           busy={busy}
-          onChange={(enabled) => run({ enabled, revision: settings.revision })}
+          onChange={(change) =>
+            run({
+              enabled: settings.enabled,
+              voiceEnabled: settings.voiceEnabled,
+              revision: settings.revision,
+              ...change
+            })
+          }
         />
       ) : (
         busy && <p role="status">Loading…</p>

@@ -1,5 +1,5 @@
 import React, { useEffect, useRef, useState } from 'react';
-import { ArrowUpRight, Send, X, RotateCcw } from 'lucide-react';
+import { ArrowUpRight, Mic, Send, Square, Volume2, VolumeX, X, RotateCcw } from 'lucide-react';
 import './mwa-assistant.css';
 import FloatingLauncher, { readLauncherPreference } from './FloatingLauncher.jsx';
 import { safeAssistantHref } from './mwa-assistant-links.mjs';
@@ -28,24 +28,64 @@ const quickActions = [
   ['forms', 'Register'],
   ['contact', 'Contact MWA']
 ];
+const voiceStatus = {
+  starting: 'Allow the microphone when your browser asks…',
+  recording: 'Listening… just stop talking when you have finished.',
+  writing: 'Writing down what you said…',
+  check: 'Check your words below, then press Send.',
+  preparing: 'Preparing the spoken reply…',
+  speaking: 'Speaking…'
+};
+const microphoneProblem = (problem) =>
+  ({
+    NotAllowedError:
+      'The microphone is blocked. Allow it in your browser settings, or type your question.',
+    NotFoundError: 'No microphone was found. Please type your question.'
+  })[problem.name] ||
+  problem.message ||
+  'The microphone could not be used. Please type your question.';
 const noStore = { load: () => [], save() {}, clear() {} };
-export default function MwaAssistant({ ask, subscribe = () => () => {}, store = noStore }) {
+export default function MwaAssistant({
+  ask,
+  subscribe = () => () => {},
+  store = noStore,
+  voice = null
+}) {
   const [preference, setPreference] = useState(readLauncherPreference);
   const [open, setOpen] = useState(false),
     [messages, setMessages] = useState([]),
     [input, setInput] = useState(''),
     [busy, setBusy] = useState(false),
     [error, setError] = useState(''),
-    [workflow, setWorkflow] = useState('');
+    [workflow, setWorkflow] = useState(''),
+    [voiceState, setVoiceState] = useState(''),
+    [language, setLanguage] = useState('en'),
+    [muted, setMuted] = useState(false);
   const dialog = useRef(null),
     launcher = useRef(null),
     field = useRef(null),
     log = useRef(null),
     generation = useRef(0),
     pending = useRef(false),
-    owner = useRef(undefined);
+    owner = useRef(undefined),
+    // True while the question box holds words that were spoken.
+    spoken = useRef(false),
+    listening = useRef(0),
+    mute = useRef(false);
+  function quiet() {
+    listening.current++;
+    voice?.cancel();
+    voice?.stopSpeaking();
+    setVoiceState('');
+  }
+  function startWorkflow(action) {
+    quiet();
+    setWorkflow(action);
+  }
   function clear() {
     store.clear();
+    quiet();
+    spoken.current = false;
     generation.current++;
     pending.current = false;
     setMessages([]);
@@ -87,35 +127,123 @@ export default function MwaAssistant({ ask, subscribe = () => () => {}, store = 
   useEffect(() => {
     log.current?.scrollTo({ top: log.current.scrollHeight });
   }, [messages, busy, error]);
+  useEffect(
+    () => () => {
+      voice?.cancel();
+      voice?.stopSpeaking();
+    },
+    [voice]
+  );
+  async function stopListening() {
+    const current = listening.current;
+    setVoiceState('writing');
+    try {
+      const audio = await voice.finish();
+      const text = audio ? (await ask({ mode: 'listen', language, audio })).text : '';
+      if (current !== listening.current) return;
+      if (!text) {
+        setVoiceState('');
+        setError('I did not hear any words. Please try again or type your question.');
+        return;
+      }
+      spoken.current = true;
+      setInput(text);
+      setVoiceState('check');
+      field.current?.focus();
+    } catch (problem) {
+      if (current !== listening.current) return;
+      setVoiceState('');
+      setError(problem.message || 'That could not be written down. Please type your question.');
+    }
+  }
+  async function startListening() {
+    quiet();
+    const current = listening.current;
+    setError('');
+    setVoiceState('starting');
+    try {
+      const started = await voice.record(() => {
+        if (current === listening.current) stopListening();
+      });
+      if (started && current === listening.current) setVoiceState('recording');
+    } catch (problem) {
+      if (current !== listening.current) return;
+      setVoiceState('');
+      setError(microphoneProblem(problem));
+    }
+  }
+  function toggleMute() {
+    mute.current = !mute.current;
+    setMuted(mute.current);
+    if (mute.current && ['preparing', 'speaking'].includes(voiceState)) quiet();
+  }
   function close() {
+    quiet();
     setOpen(false);
     launcher.current?.focus();
   }
   async function send(text = input) {
     text = text.trim();
     if (!text || text.length > 1000 || pending.current) return;
-    const current = ++generation.current;
+    // Khadim speaks only when the question was spoken and the visitor has not muted it.
+    const aloud = Boolean(voice) && spoken.current && !mute.current;
+    spoken.current = false;
+    quiet();
+    if (aloud) voice.unlock();
+    const turn = listening.current,
+      current = ++generation.current;
     pending.current = true;
     setBusy(true);
     setError('');
     setInput('');
     const history = messages.slice(-8).map((m) => ({ role: m.role, text: m.text }));
     setMessages((prev) => [...prev, { role: 'user', text }]);
-    try {
-      const reply = await ask({ message: text, history });
-      if (current !== generation.current) return;
+    let shown = false,
+      player = null;
+    const show = (reply) => {
+      if (shown || current !== generation.current) return;
+      shown = true;
+      pending.current = false;
+      setBusy(false);
       setMessages((prev) => [
         ...prev,
         { role: 'model', text: reply.answer, links: reply.links || [], cards: reply.cards || [] }
       ]);
+      if (aloud && turn === listening.current) setVoiceState('preparing');
+    };
+    const quietEnd = () => {
+      if (turn === listening.current) setVoiceState('');
+    };
+    const onPart = (part) => {
+      if (part.reply) show(part.reply);
+      if (!part.audio || turn !== listening.current) return;
+      if (!player) {
+        player = voice.play(quietEnd);
+        setVoiceState('speaking');
+      }
+      player.add(part.audio);
+    };
+    try {
+      const reply = await ask(
+        { message: text, history, ...(aloud ? { spoken: true } : {}) },
+        onPart
+      );
+      show(reply);
+      if (player) player.end();
+      else if (aloud) quietEnd();
     } catch (problem) {
-      if (current === generation.current) {
+      // Once the written reply is showing, a voice problem leaves it as text only.
+      if (shown) {
+        if (player) player.end();
+        else quietEnd();
+      } else if (current === generation.current) {
+        spoken.current = aloud;
         setError(problem.message || 'Could not connect. Please try again.');
         setInput(text);
         setMessages((prev) => prev.slice(0, -1));
       }
     } finally {
-      if (current === generation.current) {
+      if (!shown && current === generation.current) {
         pending.current = false;
         setBusy(false);
         field.current?.focus();
@@ -203,7 +331,7 @@ export default function MwaAssistant({ ask, subscribe = () => () => {}, store = 
                 <p>I can help you find the right MWA form, service or resource.</p>
                 <div className="mwa-ai-quick-actions" aria-label="Start a public task">
                   {quickActions.map(([id, label]) => (
-                    <button key={id} type="button" onClick={() => setWorkflow(publicAction(id))}>
+                    <button key={id} type="button" onClick={() => startWorkflow(publicAction(id))}>
                       {label}
                     </button>
                   ))}
@@ -243,7 +371,7 @@ export default function MwaAssistant({ ask, subscribe = () => () => {}, store = 
                           <button
                             type="button"
                             className="mwa-ai-start-action"
-                            onClick={() => setWorkflow(publicAction(link.id))}
+                            onClick={() => startWorkflow(publicAction(link.id))}
                           >
                             {publicAction(link.id).label}
                           </button>
@@ -278,6 +406,46 @@ export default function MwaAssistant({ ask, subscribe = () => () => {}, store = 
               send();
             }}
           >
+            {voice && (
+              <div className="mwa-ai-voice">
+                <div role="group" aria-label="Language you will speak">
+                  {[
+                    ['en', 'English'],
+                    ['ur', 'اردو']
+                  ].map(([id, label]) => (
+                    <button
+                      key={id}
+                      type="button"
+                      lang={id}
+                      aria-pressed={language === id}
+                      disabled={['starting', 'recording', 'writing'].includes(voiceState)}
+                      onClick={() => setLanguage(id)}
+                    >
+                      {label}
+                    </button>
+                  ))}
+                </div>
+                <button type="button" aria-pressed={muted} onClick={toggleMute}>
+                  {muted ? (
+                    <VolumeX size={16} aria-hidden="true" />
+                  ) : (
+                    <Volume2 size={16} aria-hidden="true" />
+                  )}
+                  Mute voice
+                </button>
+                {['preparing', 'speaking'].includes(voiceState) && (
+                  <button type="button" onClick={quiet}>
+                    <Square size={14} aria-hidden="true" />
+                    Stop
+                  </button>
+                )}
+              </div>
+            )}
+            {voice && (
+              <p role="status" className="mwa-ai-voice-status">
+                {voiceStatus[voiceState] || ''}
+              </p>
+            )}
             <label htmlFor="mwa-ai-question" className="mwa-ai-sr">
               What would you like help with?
             </label>
@@ -285,8 +453,12 @@ export default function MwaAssistant({ ask, subscribe = () => () => {}, store = 
               <textarea
                 ref={field}
                 id="mwa-ai-question"
+                dir="auto"
                 value={input}
-                onChange={(e) => setInput(e.target.value)}
+                onChange={(e) => {
+                  setInput(e.target.value);
+                  if (!e.target.value) spoken.current = false;
+                }}
                 placeholder="Tell me what you’d like to do…"
                 maxLength={1000}
                 rows={2}
@@ -297,6 +469,17 @@ export default function MwaAssistant({ ask, subscribe = () => () => {}, store = 
                   }
                 }}
               />
+              {voice && (
+                <button
+                  type="button"
+                  className={voiceState === 'recording' ? 'is-recording' : undefined}
+                  aria-label={voiceState === 'recording' ? 'Finish speaking' : 'Ask by voice'}
+                  disabled={busy || ['starting', 'writing'].includes(voiceState)}
+                  onClick={voiceState === 'recording' ? stopListening : startListening}
+                >
+                  {voiceState === 'recording' ? <Square size={19} /> : <Mic size={19} />}
+                </button>
+              )}
               <button type="submit" disabled={busy || !input.trim()} aria-label="Send question">
                 <Send size={19} />
               </button>
@@ -314,6 +497,8 @@ export default function MwaAssistant({ ask, subscribe = () => () => {}, store = 
               Public information only. AI guidance may be imperfect. Questions are sent to Google
               Cloud Gemini; enter personal details only in a guided form panel. Your chat stays in
               this browser tab until you close it, clear it or leave it unused for 30 minutes.
+              {voice &&
+                ' If you use the microphone, your recording is sent to Google to be written down and MWA does not keep it. Spoken replies use a computer-generated voice.'}
             </p>
           </form>
         )}

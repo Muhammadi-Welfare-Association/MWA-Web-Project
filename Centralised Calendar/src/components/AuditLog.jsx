@@ -28,7 +28,9 @@ const activityLabel = (action) =>
     'admin.signin': 'Admin signed in',
     'module.opened': 'Module opened',
     'khadim.enabled': 'MWA Khadim turned on',
-    'khadim.disabled': 'MWA Khadim turned off'
+    'khadim.disabled': 'MWA Khadim turned off',
+    'khadim.voice_enabled': 'MWA Khadim voice turned on',
+    'khadim.voice_disabled': 'MWA Khadim voice turned off'
   })[action] || action;
 const activityNote = (row) =>
   row.note ||

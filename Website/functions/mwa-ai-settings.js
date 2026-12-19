@@ -1,17 +1,19 @@
 'use strict';
-// MWA Khadim on/off switch (#286). The public status route returns one boolean; changing the
-// switch needs Tools & Automation access and is audited. Usage is a count only, never chat text.
+// MWA Khadim and voice switches (#286, #287). The public status route returns two booleans; changing
+// a switch needs Tools & Automation access and is audited. Usage is a count only, never chat text.
 const Store = require('./community-store'),
   M = require('./community-identity');
-const { LIMITS, usageDay } = require('./mwa-ai-usage');
+const { LIMITS, VOICE_LIMITS, usageDay } = require('./mwa-ai-usage');
 const PATH = '_mwaAiSettings/main';
 const MODULE = ['tools-automation'];
-// Never saved means on, as before this switch existed. A malformed saved value means off.
+// Khadim: never saved means on, as before this switch existed. Voice starts off. A malformed saved
+// value means off for both, and voice is never available while Khadim is off.
 function parse(snap) {
-  if (!snap.exists) return { enabled: true, revision: 0, updatedAt: null };
+  if (!snap.exists) return { enabled: true, voiceEnabled: false, revision: 0, updatedAt: null };
   const data = snap.data();
   return {
     enabled: data.enabled === true,
+    voiceEnabled: data.voiceEnabled === true,
     revision: Number.isSafeInteger(data.revision) ? data.revision : 0,
     updatedAt: data.updatedAt || null
   };
@@ -20,20 +22,31 @@ const read = async (db) => parse(await db.doc(PATH).get());
 async function status(db, res) {
   res.set('Cache-Control', 'no-store');
   try {
-    return res.json({ enabled: (await read(db)).enabled });
+    const { enabled, voiceEnabled } = await read(db);
+    return res.json({ enabled, voice: enabled && voiceEnabled });
   } catch {
     return res.status(503).json({ error: 'MWA Khadim status is temporarily unavailable.' });
   }
 }
 async function view(db, actor, now = Date.now()) {
   await Store.requireAccess(db, actor, MODULE);
-  const [settings, usage] = await Promise.all([read(db), db.doc('_mwaAiUsage/global').get()]);
-  const today = usage.exists && usage.data().day === usageDay(now) ? usage.data().count : 0;
-  return { ...settings, usage: { today: Number(today) || 0, limit: LIMITS.site } };
+  const [settings, usage, voice] = await Promise.all([
+    read(db),
+    db.doc('_mwaAiUsage/global').get(),
+    db.doc('_mwaAiUsage/voice').get()
+  ]);
+  const today = (snap, key) =>
+    (snap.exists && snap.data().day === usageDay(now) && Number(snap.data()[key])) || 0;
+  return {
+    ...settings,
+    usage: { today: today(usage, 'count'), limit: LIMITS.site },
+    voiceUsage: { today: today(voice, 'replies'), limit: VOICE_LIMITS.replies }
+  };
 }
 async function save(db, actor, input, now = Date.now()) {
   if (
     typeof input?.enabled !== 'boolean' ||
+    typeof input.voiceEnabled !== 'boolean' ||
     !Number.isSafeInteger(input.revision) ||
     input.revision < 0
   )
@@ -44,18 +57,30 @@ async function save(db, actor, input, now = Date.now()) {
       before = parse(await tx.get(ref));
     if (before.revision !== input.revision)
       M.fail(409, 'These settings were changed by someone else. Reload and try again.');
+    const changed = ['enabled', 'voiceEnabled'].filter((key) => before[key] !== input[key]);
+    if (!changed.length) return;
     const at = new Date(now).toISOString(),
       revision = before.revision + 1;
-    tx.set(ref, { enabled: input.enabled, revision, updatedAt: at, updatedBy: actor.uid });
-    tx.create(db.collection('auditLog').doc(), {
-      module: 'tools-automation',
-      action: input.enabled ? 'khadim.enabled' : 'khadim.disabled',
-      userId: actor.uid,
-      userEmail: actor.token?.email || null,
-      note: 'MWA Khadim turned ' + (input.enabled ? 'on' : 'off'),
-      diff: { enabled: { before: before.enabled, after: input.enabled } },
-      timestamp: at
+    tx.set(ref, {
+      enabled: input.enabled,
+      voiceEnabled: input.voiceEnabled,
+      revision,
+      updatedAt: at,
+      updatedBy: actor.uid
     });
+    for (const key of changed) {
+      const voice = key === 'voiceEnabled',
+        on = input[key];
+      tx.create(db.collection('auditLog').doc(), {
+        module: 'tools-automation',
+        action: (voice ? 'khadim.voice_' : 'khadim.') + (on ? 'enabled' : 'disabled'),
+        userId: actor.uid,
+        userEmail: actor.token?.email || null,
+        note: (voice ? 'MWA Khadim voice turned ' : 'MWA Khadim turned ') + (on ? 'on' : 'off'),
+        diff: { [key]: { before: before[key], after: on } },
+        timestamp: at
+      });
+    }
   });
   return view(db, actor, now);
 }

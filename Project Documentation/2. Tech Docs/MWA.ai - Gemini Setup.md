@@ -125,3 +125,10 @@ Launcher now starts expanded on each page. A 550ms hold collapses to icon and ac
 Named programme search now reads confirmed public MWA Programs only, with selected title/startAt/startPrayer fields and privacy filters. Requested Gregorian date searches +/-7 days; no date searches upcoming 366 days. Bound is 501 records and at most five displayed matches. Birth/Wiladat/Milad aliases supported. Correct a requested date only for a unique nearby match and complete result set; multiple matches ask clarification, no match/truncation/read failure is stated. Saved offset-zero prayer starts are described as at the prayer, not after it; positive/negative offsets retain their wording and actual calendar startAt is displayed. Not a full fuzzy or multilingual semantic search engine; unclear names should be clarified.
 
 Key Islamic Dates comes from keyIslamicEvents (enabled entries only, selected public fields), using calendarSettings/hijri overrides and shared conversion algorithm. Supports next occurrence or specified Hijri/Gregorian year, includes moon-sighting uncertainty, and distinguishes observance dates from separately scheduled programmes. Search scope 501 rows. Gemini extracts intent/name/date/year; it does not see private data or generate event facts. The new schema requires normal-browser acceptance: direct provider smoke could not run because admin OAuth expired and developer lacks inference permission; no new IAM grants made. Existing runtime permission is unchanged.
+
+### Voice — 19 December 2026 (Issue #287, not deployed)
+
+- Speech uses `gemini-2.5-flash-tts` (voice Puck) and recordings are written down by the configured `MWA_AI_MODEL`, both through the already enabled `aiplatform.googleapis.com`, location `global`. The `mwaAiInference` role already covers them. Google Text-to-Speech and Speech-to-Text are not used.
+- Turn voice on or off in Tools & Automation → MWA Khadim. It starts off.
+- Limits: 100 spoken replies and 200 recordings a day, inside the 500 questions a day.
+- Wrong pronunciation: add the spelling to `Website/functions/mwa-ai-pronunciation.json`.
