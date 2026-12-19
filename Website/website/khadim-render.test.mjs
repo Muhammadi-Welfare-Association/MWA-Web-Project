@@ -70,6 +70,16 @@ test('Khadim switch shows its state, today’s usage and what turning it off doe
   assert.equal(render(true, true).match(/checked=""/g).length, 2);
   assert.match(render(false, true), /Voice is not available while MWA Khadim is off/);
 });
+test('saving a Khadim switch says clearly what was saved', async () => {
+  const { savedMessage } = await load(
+    '../../Centralised Calendar/src/components/KhadimSettings.jsx'
+  );
+  const say = (change, enabled, voiceEnabled) => savedMessage(change, { enabled, voiceEnabled });
+  assert.match(say({ voiceEnabled: true }, true, true), /Voice is on\. Refresh/);
+  assert.match(say({ voiceEnabled: true }, false, true), /unavailable while MWA Khadim is off/);
+  assert.match(say({ voiceEnabled: false }, true, false), /Voice is off/);
+  assert.match(say({ enabled: false }, false, true), /Khadim is off/);
+});
 test('the microphone, language buttons and voice notice appear only when voice is available', async () => {
   const { default: MwaAssistant } = await load('MwaAssistant.jsx');
   const render = (voice) =>
