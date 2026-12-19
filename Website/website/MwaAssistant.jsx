@@ -32,10 +32,13 @@ const voiceStatus = {
   starting: 'Allow the microphone when your browser asks…',
   recording: 'Listening… just stop talking when you have finished.',
   writing: 'Writing down what you said…',
+  sending: 'Sending in 2 seconds. Tap your words to change them.',
   check: 'Check your words below, then press Send.',
   preparing: 'Preparing the spoken reply…',
   speaking: 'Speaking…'
 };
+// Time to notice a mishearing before a spoken question sends itself.
+const AUTO_SEND_MS = 2000;
 const microphoneProblem = (problem) =>
   ({
     NotAllowedError:
@@ -148,14 +151,19 @@ export default function MwaAssistant({
       }
       spoken.current = true;
       setInput(text);
-      setVoiceState('check');
-      field.current?.focus();
+      setVoiceState('sending');
     } catch (problem) {
       if (current !== listening.current) return;
       setVoiceState('');
       setError(problem.message || 'That could not be written down. Please type your question.');
     }
   }
+  useEffect(() => {
+    if (voiceState !== 'sending') return undefined;
+    const timer = setTimeout(() => send(), AUTO_SEND_MS);
+    return () => clearTimeout(timer);
+  }, [voiceState]);
+  const holdSending = () => setVoiceState((state) => (state === 'sending' ? 'check' : state));
   async function startListening() {
     quiet();
     const current = listening.current;
@@ -455,7 +463,10 @@ export default function MwaAssistant({
                 id="mwa-ai-question"
                 dir="auto"
                 value={input}
+                onFocus={holdSending}
+                onPointerDown={holdSending}
                 onChange={(e) => {
+                  holdSending();
                   setInput(e.target.value);
                   if (!e.target.value) spoken.current = false;
                 }}
@@ -463,6 +474,7 @@ export default function MwaAssistant({
                 maxLength={1000}
                 rows={2}
                 onKeyDown={(e) => {
+                  holdSending();
                   if (e.key === 'Enter' && !e.shiftKey && !e.nativeEvent.isComposing) {
                     e.preventDefault();
                     send();
