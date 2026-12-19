@@ -3,7 +3,7 @@
 
 ## Khadim notices the Voice switch each time it opens (Issue #302) — 19 December 2026
 
-**State: built and tested on `feature/302-khadim-voice-on-open`; PR open. Not merged or deployed (needs `hosting:website` only, after approval).** The page read `/api/khadim-status` only at load, so an open page showed no microphone after Voice was turned on. `mwa-assistant-mount.jsx` now checks again whenever Khadim opens (`mwa-assistant-status.mjs`); a failed check keeps the last known setting, and turning Voice off stops any listening. If Khadim itself was off at page load, a refresh is still needed. The admin message now says to open Khadim. No server, rule or setting change.
+**State: live. PR #303 merged as `e59b289` and deployed to `hosting:website` with the owner's approval (version `9954b05d4569aeb4`; roll back to `2580478da6509c84`). Not yet confirmed on a real phone.** The page read `/api/khadim-status` only at load, so an open page showed no microphone after Voice was turned on. `mwa-assistant-mount.jsx` now checks again whenever Khadim opens (`mwa-assistant-status.mjs`); a failed check keeps the last known setting, and turning Voice off stops any listening. If Khadim itself was off at page load, a refresh is still needed. The admin message now says to open Khadim. No server, rule or setting change.
 
 Issue #300 is live: PR #301 merged as `de89434` and deployed to `hosting:website` (version `2580478da6509c84`; roll back to `387d166f0e70420f`). Voice was turned on by the owner that day, and one spoken question from a real phone was answered with sound. Android and Urdu on a phone are not yet confirmed.
 
