@@ -1,7 +1,7 @@
 const test = require('node:test'),
   assert = require('node:assert/strict');
 const S = require('./mwa-ai-settings');
-const { LIMITS, usageDay } = require('./mwa-ai-usage');
+const { LIMITS, VOICE_LIMITS, usageDay } = require('./mwa-ai-usage');
 const OWNER = 'admin@muhammadiwelfare.org.au';
 const token = { uid: 'owner', email: OWNER, email_verified: true };
 const actor = { uid: 'owner', token };
@@ -31,38 +31,55 @@ function response() {
   res.json = (body) => ((res.body = body), res);
   return res;
 }
-test('on until changed; a change is saved, audited and protected from stale saves', async () => {
+test('Khadim is on and voice off until changed; a change is saved, audited and protected from stale saves', async () => {
   const db = database(),
     now = Date.now();
   db.data.set('_mwaAiUsage/global', { day: usageDay(now), count: 12 });
+  db.data.set('_mwaAiUsage/voice', { day: usageDay(now), replies: 7, recordings: 9 });
   const first = await S.view(db, actor, now);
-  assert.deepEqual([first.enabled, first.revision], [true, 0]);
+  assert.deepEqual([first.enabled, first.voiceEnabled, first.revision], [true, false, 0]);
   assert.deepEqual(first.usage, { today: 12, limit: LIMITS.site });
-  const saved = await S.save(db, actor, { enabled: false, revision: 0 }, now);
+  assert.deepEqual(first.voiceUsage, { today: 7, limit: VOICE_LIMITS.replies });
+  const saved = await S.save(db, actor, { enabled: false, voiceEnabled: false, revision: 0 }, now);
   assert.deepEqual([saved.enabled, saved.revision], [false, 1]);
   assert.equal(db.audit.length, 1);
   assert.equal(db.audit[0].action, 'khadim.disabled');
   assert.equal(db.audit[0].userId, 'owner');
-  await assert.rejects(S.save(db, actor, { enabled: true, revision: 0 }, now), { status: 409 });
-  await assert.rejects(S.save(db, actor, { enabled: 'yes', revision: 1 }, now), { status: 400 });
+  await assert.rejects(
+    S.save(db, actor, { enabled: true, voiceEnabled: false, revision: 0 }, now),
+    {
+      status: 409
+    }
+  );
+  await assert.rejects(S.save(db, actor, { enabled: true, revision: 1 }, now), { status: 400 });
   assert.equal(db.audit.length, 1);
+  const voice = await S.save(db, actor, { enabled: false, voiceEnabled: true, revision: 1 }, now);
+  assert.deepEqual([voice.enabled, voice.voiceEnabled], [false, true]);
+  assert.deepEqual(
+    db.audit.map((entry) => entry.action),
+    ['khadim.disabled', 'khadim.voice_enabled']
+  );
 });
 test('people without Tools & Automation access can neither view nor change the switch', async () => {
   const db = database(),
     other = { uid: 'x', token: { uid: 'x', email: 'x@example.org', email_verified: true } };
   await assert.rejects(S.view(db, other), { status: 403 });
-  await assert.rejects(S.save(db, other, { enabled: false, revision: 0 }), { status: 403 });
+  await assert.rejects(S.save(db, other, { enabled: false, voiceEnabled: true, revision: 0 }), {
+    status: 403
+  });
   assert.equal(db.data.has(S.PATH), false);
 });
-test('public status returns one boolean; the admin route needs sign-in and the MWA origin', async () => {
+test('public status returns two booleans and no voice while Khadim is off; the admin route needs sign-in and the MWA origin', async () => {
   const db = database();
-  db.data.set(S.PATH, { enabled: false, revision: 3, updatedBy: 'owner' });
-  assert.deepEqual((await S.status(db, response())).body, { enabled: false });
+  db.data.set(S.PATH, { enabled: false, voiceEnabled: true, revision: 3, updatedBy: 'owner' });
+  assert.deepEqual((await S.status(db, response())).body, { enabled: false, voice: false });
+  db.data.set(S.PATH, { enabled: true, voiceEnabled: true, revision: 4 });
+  assert.deepEqual((await S.status(db, response())).body, { enabled: true, voice: true });
   const request = (method, headers = {}) => ({
     method,
     get: (name) => headers[name],
     is: () => true,
-    body: { enabled: true, revision: 3 }
+    body: { enabled: true, voiceEnabled: true, revision: 3 }
   });
   const deps = { db, origins: new Set(['https://mwa.test']), getAuth: () => assert.fail('auth') };
   assert.equal((await S.handle(request('GET'), response(), deps)).code, 401);

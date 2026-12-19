@@ -4,20 +4,23 @@ if (
   typeof window !== 'undefined' &&
   window.top === window.self
 ) {
-  // The server also enforces the Tools & Automation switch; an unreachable status keeps the launcher.
-  const switchedOff = async () => {
+  // The server also enforces the Tools & Automation switch; an unreachable status keeps the launcher
+  // but offers no voice.
+  const readStatus = async () => {
     try {
       const response = await fetch('/api/khadim-status', {
         cache: 'no-store',
         signal: AbortSignal.timeout(5000)
       });
-      return response.ok && (await response.json()).enabled === false;
+      const status = response.ok ? await response.json() : {};
+      return { off: status.enabled === false, voice: status.voice === true };
     } catch {
-      return false;
+      return { off: false, voice: false };
     }
   };
   const mountAssistant = async () => {
-    if (await switchedOff()) return;
+    const status = await readStatus();
+    if (status.off) return;
     const [
       { default: React },
       { createRoot },
@@ -25,7 +28,8 @@ if (
       { onAuthStateChanged },
       { auth, functions, firebaseConfigured },
       { default: MwaAssistant },
-      { createChatStore }
+      { createChatStore },
+      { createVoice, voiceSupported }
     ] = await Promise.all([
       import('react'),
       import('react-dom/client'),
@@ -33,12 +37,20 @@ if (
       import('firebase/auth'),
       import('@calendar/firebase/firebase.js'),
       import('./MwaAssistant.jsx'),
-      import('./mwa-assistant-session.mjs')
+      import('./mwa-assistant-session.mjs'),
+      import('./mwa-assistant-voice.mjs')
     ]);
     if (!firebaseConfigured || !functions) return;
     const call = httpsCallable(functions, 'mwaAiChat', { timeout: 35000 });
-    const ask = async (input) => {
+    // A spoken reply streams: the written reply first, then its sound in pieces.
+    const ask = async (input, onPart) => {
       try {
+        if (input.spoken) {
+          const { stream, data } = await call.stream(input, { signal: AbortSignal.timeout(85000) });
+          data.catch(() => {});
+          for await (const part of stream) onPart(part);
+          return await data;
+        }
         return (await call(input)).data;
       } catch (error) {
         if (error.code === 'functions/unauthenticated') {
@@ -63,7 +75,14 @@ if (
     const root = document.createElement('div');
     root.id = 'mwa-ai-root';
     document.body.append(root);
-    createRoot(root).render(React.createElement(MwaAssistant, { ask, subscribe, store }));
+    createRoot(root).render(
+      React.createElement(MwaAssistant, {
+        ask,
+        subscribe,
+        store,
+        voice: status.voice && voiceSupported() ? createVoice() : null
+      })
+    );
   };
   if ('requestIdleCallback' in window)
     window.requestIdleCallback(mountAssistant, { timeout: 2000 });

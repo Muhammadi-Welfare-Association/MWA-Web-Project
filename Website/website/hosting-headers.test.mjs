@@ -15,7 +15,7 @@ function wildcardHeaders(hostingEntry) {
   return Object.fromEntries(rule.headers.map((h) => [h.key, h.value]));
 }
 
-function assertBaselineSecurityHeaders(headers, label) {
+function assertBaselineSecurityHeaders(headers, label, microphone = '()') {
   assert.equal(headers['X-Frame-Options'], 'SAMEORIGIN', `${label}: X-Frame-Options`);
   assert.equal(
     headers['Strict-Transport-Security'],
@@ -30,7 +30,7 @@ function assertBaselineSecurityHeaders(headers, label) {
   );
   assert.equal(
     headers['Permissions-Policy'],
-    'camera=(), microphone=(), geolocation=(), payment=()',
+    `camera=(), microphone=${microphone}, geolocation=(), payment=()`,
     `${label}: Permissions-Policy`
   );
   const csp = headers['Content-Security-Policy'] || '';
@@ -44,7 +44,7 @@ test('Website hosting target emits baseline security headers and compatible CSP'
   const site = websiteFirebase.hosting.find((entry) => entry.target === 'website');
   assert.ok(site);
   const headers = wildcardHeaders(site);
-  assertBaselineSecurityHeaders(headers, 'Website/firebase.json [website]');
+  assertBaselineSecurityHeaders(headers, 'Website/firebase.json [website]', '(self)'); // Khadim voice
   const csp = headers['Content-Security-Policy'];
   assert.match(csp, /frame-src 'self'[^;]*https:\/\/www\.youtube-nocookie\.com/);
   assert.match(csp, /connect-src 'self'[^;]*https:\/\/\*\.googleapis\.com/);

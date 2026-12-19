@@ -17,6 +17,8 @@ async function load(file) {
     format: 'cjs',
     jsx: 'automatic',
     packages: 'external',
+    define: { 'import.meta.env': '{}' },
+    alias: { '@calendar': path.resolve(here, '../../Centralised Calendar/src') },
     loader: { '.css': 'empty' },
     plugins: [
       {
@@ -46,10 +48,17 @@ test('Khadim switch shows its state, today’s usage and what turning it off doe
   const { KhadimSwitch } = await load(
     '../../Centralised Calendar/src/components/KhadimSettings.jsx'
   );
-  const render = (enabled) =>
+  const render = (enabled, voiceEnabled = false) =>
     renderToStaticMarkup(
       React.createElement(KhadimSwitch, {
-        settings: { enabled, revision: 1, updatedAt: null, usage: { today: 34, limit: 500 } },
+        settings: {
+          enabled,
+          voiceEnabled,
+          revision: 1,
+          updatedAt: null,
+          usage: { today: 34, limit: 500 },
+          voiceUsage: { today: 6, limit: 100 }
+        },
         busy: false,
         onChange() {}
       })
@@ -57,6 +66,18 @@ test('Khadim switch shows its state, today’s usage and what turning it off doe
   assert.match(render(true), /role="switch"[^>]*checked/);
   assert.doesNotMatch(render(false), /checked/);
   assert.match(render(true), /34 of 500/);
+  assert.match(render(true), /6 of 100/);
+  assert.equal(render(true, true).match(/checked=""/g).length, 2);
+  assert.match(render(false, true), /Voice is not available while MWA Khadim is off/);
+});
+test('the microphone, language buttons and voice notice appear only when voice is available', async () => {
+  const { default: MwaAssistant } = await load('MwaAssistant.jsx');
+  const render = (voice) =>
+    renderToStaticMarkup(React.createElement(MwaAssistant, { ask() {}, voice }));
+  for (const part of [/Ask by voice/, /اردو/, /Mute voice/, /your recording is sent to Google/]) {
+    assert.match(render({}), part);
+    assert.doesNotMatch(render(null), part);
+  }
 });
 test('joining rules and steps given to Khadim match the public Membership page', async () => {
   const { JOIN_RULES } = await load('membership-join-rules.js'),

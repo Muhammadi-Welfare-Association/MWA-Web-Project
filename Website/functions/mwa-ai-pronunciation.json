@@ -1,0 +1,50 @@
+{
+  "urduWords": [
+    [
+      "السلام علیکم",
+      "assalamu alaikum",
+      "assalam o alaikum",
+      "assalam-o-alaikum",
+      "salaam alaikum"
+    ],
+    ["مغربین", "maghrebain", "maghribain", "maghrabain"],
+    ["مغرب", "maghrib", "maghreb"],
+    ["ظہرین", "zuhrain", "zohrain", "zuhrayn"],
+    ["ظہر", "zuhr", "zohr", "dhuhr"],
+    ["فجر", "fajr"],
+    ["عصر", "asr"],
+    ["عشاء", "isha"],
+    ["ولادت", "wiladat", "wiladah"],
+    ["شہادت", "shahadat", "shahadah"],
+    ["میلاد", "milad", "meelad"],
+    ["مجالس", "majalis"],
+    ["مجلس", "majlis"],
+    ["نیاز", "niaz"],
+    ["خمس", "khums"],
+    ["فطرہ", "fitra", "fitrah"],
+    ["محرم", "muharram"],
+    ["رمضان", "ramadan", "ramadhan", "ramzan"],
+    ["عاشورہ", "ashura"],
+    ["اربعین", "arbaeen", "arbain"],
+    ["ہجری", "hijri"],
+    ["خادم", "khadim"],
+    ["عالم", "aalim"],
+    ["محمدی", "muhammadi"],
+    ["مولانا", "maulana", "moulana"],
+    ["امام بارگاہ", "imambargah", "imam bargah"],
+    ["امام علی", "imam ali"],
+    ["امام حسین", "imam hussain", "imam husain"],
+    ["امام حسن", "imam hassan", "imam hasan"],
+    ["امام مہدی", "imam mahdi"],
+    ["بی بی فاطمہ زہرا", "bibi fatima zahra"],
+    ["اہل البیت", "ahlul bayt"],
+    ["ان شاء اللہ", "inshallah", "insha allah", "inshaallah"],
+    ["جزاک اللہ", "jazakallah", "jazak allah"]
+  ],
+  "englishWords": [
+    ["Kemps Creek", "کیمپس کریک"],
+    ["Saturday School", "سیٹرڈے اسکول", "سیٹر ڈے اسکول", "سیچرڈے اسکول", "سیچ ڈے اسکول"],
+    ["Media Hub", "میڈیا ہب"],
+    ["MWA", "ایم ڈبلیو اے"]
+  ]
+}

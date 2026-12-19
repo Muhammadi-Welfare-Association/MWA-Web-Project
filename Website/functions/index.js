@@ -781,12 +781,16 @@ exports.mwaAiChat = require('firebase-functions/v2/https').onCall(
     enforceAppCheck: true,
     maxInstances: 2,
     concurrency: 10,
-    timeoutSeconds: 40
+    // Room for several recordings and spoken replies at once.
+    memory: '512MiB',
+    // A written reply takes at most about 30 seconds; a spoken one adds its voice.
+    timeoutSeconds: 90
   },
-  async (request) => {
+  async (request, response) => {
     try {
       return await require('./mwa-ai').handle(request, {
         db,
+        send: request.acceptsStreaming ? (part) => response.sendChunk(part) : null,
         token: async () => {
           const credentials = require('firebase-admin/app').applicationDefault();
           return (await credentials.getAccessToken()).access_token;
