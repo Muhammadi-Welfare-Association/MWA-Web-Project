@@ -52,7 +52,8 @@ export default function MwaAssistant({
   ask,
   subscribe = () => () => {},
   store = noStore,
-  voice = null
+  voice = null,
+  onOpen = () => {}
 }) {
   const [preference, setPreference] = useState(readLauncherPreference);
   const [open, setOpen] = useState(false),
@@ -130,13 +131,17 @@ export default function MwaAssistant({
   useEffect(() => {
     log.current?.scrollTo({ top: log.current.scrollHeight });
   }, [messages, busy, error]);
-  useEffect(
-    () => () => {
+  useEffect(() => {
+    // Voice was switched off: drop any listening or speaking already under way.
+    if (!voice) {
+      listening.current++;
+      setVoiceState('');
+    }
+    return () => {
       voice?.cancel();
       voice?.stopSpeaking();
-    },
-    [voice]
-  );
+    };
+  }, [voice]);
   async function stopListening() {
     const current = listening.current;
     setVoiceState('writing');
@@ -263,7 +268,10 @@ export default function MwaAssistant({
       <FloatingLauncher
         buttonRef={launcher}
         open={open}
-        onOpen={() => setOpen(true)}
+        onOpen={() => {
+          setOpen(true);
+          onOpen();
+        }}
         preference={preference}
         onPreference={setPreference}
       >

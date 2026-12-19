@@ -1,3 +1,4 @@
+import { readStatus } from './mwa-assistant-status.mjs';
 // Lazy-load MWA Khadim assistant only when explicitly enabled via VITE_MWA_AI_ENABLED.
 if (
   import.meta.env.VITE_MWA_AI_ENABLED === 'true' &&
@@ -6,21 +7,9 @@ if (
 ) {
   // The server also enforces the Tools & Automation switch; an unreachable status keeps the launcher
   // but offers no voice.
-  const readStatus = async () => {
-    try {
-      const response = await fetch('/api/khadim-status', {
-        cache: 'no-store',
-        signal: AbortSignal.timeout(5000)
-      });
-      const status = response.ok ? await response.json() : {};
-      return { off: status.enabled === false, voice: status.voice === true };
-    } catch {
-      return { off: false, voice: false };
-    }
-  };
   const mountAssistant = async () => {
     const status = await readStatus();
-    if (status.off) return;
+    if (status?.off) return;
     const [
       { default: React },
       { createRoot },
@@ -75,14 +64,23 @@ if (
     const root = document.createElement('div');
     root.id = 'mwa-ai-root';
     document.body.append(root);
-    createRoot(root).render(
-      React.createElement(MwaAssistant, {
-        ask,
-        subscribe,
-        store,
-        voice: status.voice && voiceSupported() ? createVoice() : null
-      })
-    );
+    const view = createRoot(root),
+      voice = voiceSupported() ? createVoice() : null;
+    const render = (voiceOn) =>
+      view.render(
+        React.createElement(MwaAssistant, {
+          ask,
+          subscribe,
+          store,
+          voice: voiceOn ? voice : null,
+          // The Voice switch may have changed since the page loaded; a failed check changes nothing.
+          async onOpen() {
+            const latest = await readStatus();
+            if (latest) render(latest.voice);
+          }
+        })
+      );
+    render(Boolean(status?.voice));
   };
   if ('requestIdleCallback' in window)
     window.requestIdleCallback(mountAssistant, { timeout: 2000 });

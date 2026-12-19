@@ -1,9 +1,15 @@
 > **MANDATORY MAINTENANCE INSTRUCTION — CODEX AND CODE**
 > Read this handover before changing the MWA project. After every code, configuration, database-rule, deployment, integration or documentation change, update this same file before handing work back to the user. Record what changed, why, affected files, checks and results, deployment/Git status, outstanding work and the next action. Update it even when work is incomplete or blocked, so another assistant can resume without this chat. Never mark planned work as implemented or an attempted deployment as successful. Keep credentials, donor/customer records and private email contents out of this file. Commit the handover with the associated changes when committing is authorised. Both assistants must preserve these instructions and maintain a single authoritative handover rather than separate competing copies.
 
+## Khadim notices the Voice switch each time it opens (Issue #302) — 19 December 2026
+
+**State: built and tested on `feature/302-khadim-voice-on-open`; PR open. Not merged or deployed (needs `hosting:website` only, after approval).** The page read `/api/khadim-status` only at load, so an open page showed no microphone after Voice was turned on. `mwa-assistant-mount.jsx` now checks again whenever Khadim opens (`mwa-assistant-status.mjs`); a failed check keeps the last known setting, and turning Voice off stops any listening. If Khadim itself was off at page load, a refresh is still needed. The admin message now says to open Khadim. No server, rule or setting change.
+
+Issue #300 is live: PR #301 merged as `de89434` and deployed to `hosting:website` (version `2580478da6509c84`; roll back to `387d166f0e70420f`). Voice was turned on by the owner that day, and one spoken question from a real phone was answered with sound. Android and Urdu on a phone are not yet confirmed.
+
 ## Khadim switches show saving straight away (Issue #300) — 19 December 2026
 
-**State: fixed and tested on `fix/300-khadim-switch-feedback`; merge and a `hosting:website`-only deployment approved by the owner; the deployment result is recorded on issue #300.** The owner's Voice switch was saved on and then off one second later (audit log), because the switch did not move until the save finished. `KhadimSettings.jsx` now moves at once, shows "Saving…", ignores taps until saved, confirms the result, and returns to the saved state if saving fails. No server, rule or setting change.
+**State: fixed and tested on `fix/300-khadim-switch-feedback`; merged and deployed (see the entry above).** The owner's Voice switch was saved on and then off one second later (audit log), because the switch did not move until the save finished. `KhadimSettings.jsx` now moves at once, shows "Saving…", ignores taps until saved, confirms the result, and returns to the saved state if saving fails. No server, rule or setting change.
 
 ## Full release of `main` `538ccf9` to the refreshed site (Issue #298) — 19 December 2026
 

@@ -75,7 +75,7 @@ test('saving a Khadim switch says clearly what was saved', async () => {
     '../../Centralised Calendar/src/components/KhadimSettings.jsx'
   );
   const say = (change, enabled, voiceEnabled) => savedMessage(change, { enabled, voiceEnabled });
-  assert.match(say({ voiceEnabled: true }, true, true), /Voice is on\. Refresh/);
+  assert.match(say({ voiceEnabled: true }, true, true), /Voice is on\. Open Khadim/);
   assert.match(say({ voiceEnabled: true }, false, true), /unavailable while MWA Khadim is off/);
   assert.match(say({ voiceEnabled: false }, true, false), /Voice is off/);
   assert.match(say({ enabled: false }, false, true), /Khadim is off/);
