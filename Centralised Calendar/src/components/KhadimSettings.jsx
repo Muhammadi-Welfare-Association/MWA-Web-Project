@@ -17,6 +17,15 @@ async function api(body) {
   if (!response.ok) throw Error(result.error || 'MWA Khadim settings could not be loaded.');
   return result;
 }
+// Shown after a save, so nobody taps again wondering whether it worked.
+export const savedMessage = (change, settings) =>
+  'voiceEnabled' in change
+    ? settings.voiceEnabled
+      ? settings.enabled
+        ? 'Saved. Voice is on. Refresh the website to see the microphone.'
+        : 'Saved. Voice is on, but stays unavailable while MWA Khadim is off.'
+      : 'Saved. Voice is off.'
+    : 'Saved. MWA Khadim is ' + (settings.enabled ? 'on.' : 'off.');
 export function KhadimSwitch({ settings, busy, onChange }) {
   return (
     <article className="notification-rule">
@@ -82,16 +91,24 @@ export function KhadimSwitch({ settings, busy, onChange }) {
 export default function KhadimSettings({ request = api }) {
   const [settings, setSettings] = useState(null),
     [busy, setBusy] = useState(true),
-    [error, setError] = useState('');
+    [error, setError] = useState(''),
+    // The switch moves at once and returns to the saved state if saving fails.
+    [change, setChange] = useState(null),
+    [saved, setSaved] = useState('');
   const run = useCallback(
-    async (body) => {
+    async (body, requested = null) => {
       setBusy(true);
       setError('');
+      setSaved('');
+      setChange(requested);
       try {
-        setSettings(await request(body));
+        const next = await request(body);
+        setSettings(next);
+        if (requested) setSaved(savedMessage(requested, next));
       } catch (e) {
         setError(e.message || 'Please try again.');
       } finally {
+        setChange(null);
         setBusy(false);
       }
     },
@@ -112,17 +129,21 @@ export default function KhadimSettings({ request = api }) {
           </button>
         </p>
       )}
+      <p role="status">{change ? 'Saving…' : saved}</p>
       {settings ? (
         <KhadimSwitch
-          settings={settings}
+          settings={{ ...settings, ...change }}
           busy={busy}
-          onChange={(change) =>
-            run({
-              enabled: settings.enabled,
-              voiceEnabled: settings.voiceEnabled,
-              revision: settings.revision,
-              ...change
-            })
+          onChange={(requested) =>
+            run(
+              {
+                enabled: settings.enabled,
+                voiceEnabled: settings.voiceEnabled,
+                revision: settings.revision,
+                ...requested
+              },
+              requested
+            )
           }
         />
       ) : (

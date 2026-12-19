@@ -1,6 +1,10 @@
 > **MANDATORY MAINTENANCE INSTRUCTION — CODEX AND CODE**
 > Read this handover before changing the MWA project. After every code, configuration, database-rule, deployment, integration or documentation change, update this same file before handing work back to the user. Record what changed, why, affected files, checks and results, deployment/Git status, outstanding work and the next action. Update it even when work is incomplete or blocked, so another assistant can resume without this chat. Never mark planned work as implemented or an attempted deployment as successful. Keep credentials, donor/customer records and private email contents out of this file. Commit the handover with the associated changes when committing is authorised. Both assistants must preserve these instructions and maintain a single authoritative handover rather than separate competing copies.
 
+## Khadim switches show saving straight away (Issue #300) — 19 December 2026
+
+**State: fixed and tested on `fix/300-khadim-switch-feedback`; merge and a `hosting:website`-only deployment approved by the owner; the deployment result is recorded on issue #300.** The owner's Voice switch was saved on and then off one second later (audit log), because the switch did not move until the save finished. `KhadimSettings.jsx` now moves at once, shows "Saving…", ignores taps until saved, confirms the result, and returns to the saved state if saving fails. No server, rule or setting change.
+
 ## Full release of `main` `538ccf9` to the refreshed site (Issue #298) — 19 December 2026
 
 **State: deployed with the owner's approval to `project-7a4fb531-414f-4ade-88e`. Every "Not deployed" note below for work merged up to `538ccf9` is superseded by this entry.** All Membership, community and notification switches are absent (off). Khadim is on; Khadim Voice is off. The Calendar redirect hosting target was not deployed.
