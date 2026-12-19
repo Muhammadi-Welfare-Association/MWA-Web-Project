@@ -1,6 +1,18 @@
 > **MANDATORY MAINTENANCE INSTRUCTION — CODEX AND CODE**
 > Read this handover before changing the MWA project. After every code, configuration, database-rule, deployment, integration or documentation change, update this same file before handing work back to the user. Record what changed, why, affected files, checks and results, deployment/Git status, outstanding work and the next action. Update it even when work is incomplete or blocked, so another assistant can resume without this chat. Never mark planned work as implemented or an attempted deployment as successful. Keep credentials, donor/customer records and private email contents out of this file. Commit the handover with the associated changes when committing is authorised. Both assistants must preserve these instructions and maintain a single authoritative handover rather than separate competing copies.
 
+## Membership user guides with flowcharts (Issue #305) — 19 December 2026
+
+**State: written and checked on `docs/305-membership-user-guides`; awaiting the owner's review. Documentation only: nothing deployed or put on the website.**
+
+- **Owner's decisions:** two separate English guides, one for officers and one for members; describe the complete module with no "not switched on yet" marks; include screen pictures; hand out only after the owner's tests are finished.
+- **Files:** `Project Documentation/3. Modules/Membership Administration/` holds `MWA Membership - Officers Guide.pdf` (17 pages), `MWA Membership - Members Guide.pdf` (6 pages) and `source/`. Run `node build.mjs` in `source/` to rebuild both (needs Chrome; set `CHROME` if it is elsewhere). `.gitignore` covers this folder, so add new files with `git add -f`.
+- **Pictures:** the real React screens, run locally with made-up people. No live data was used. The picture-taking script is not in the repository.
+- **Checks:** every page viewed; no page overflows; button and page names compared with the code on `main`; links present; A4 size.
+- **Supersedes:** the Membership Management and My MWA drafts in open PR #264.
+- **Not verified:** the steps have not been followed on the live site, because the Membership switches are off.
+- **Next action:** owner reviews both PDFs. Rebuild if testing changes a screen or a rule, then hand them out.
+
 ## Khadim notices the Voice switch each time it opens (Issue #302) — 19 December 2026
 
 **State: live. PR #303 merged as `e59b289` and deployed to `hosting:website` with the owner's approval (version `9954b05d4569aeb4`; roll back to `2580478da6509c84`). Not yet confirmed on a real phone.** The page read `/api/khadim-status` only at load, so an open page showed no microphone after Voice was turned on. `mwa-assistant-mount.jsx` now checks again whenever Khadim opens (`mwa-assistant-status.mjs`); a failed check keeps the last known setting, and turning Voice off stops any listening. If Khadim itself was off at page load, a refresh is still needed. The admin message now says to open Khadim. No server, rule or setting change.
