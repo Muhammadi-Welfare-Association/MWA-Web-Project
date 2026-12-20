@@ -37,9 +37,32 @@ export const contactChangeAvailable =
   emailCodeAvailable && import.meta.env.VITE_MWA_CONTACT_CHANGE_ENABLED === 'true';
 export const membershipClaimAvailable =
   import.meta.env.VITE_MWA_MEMBERSHIP_CLAIM_ENABLED === 'true';
+// A Google sign-in made on this page in the last few minutes counts as the owner being present, so
+// adding a contact straight after signing in does not open Google again (#330). Kept in memory
+// only: a reload, another account or replacing a verified contact asks Google again.
+const RECENT_GOOGLE_MS = 5 * 60 * 1000;
+let recentGoogle = null;
+function rememberGoogle(result) {
+  const credential = GoogleAuthProvider.credentialFromResult(result);
+  recentGoogle = credential ? { uid: result.user.uid, credential, at: Date.now() } : null;
+  return credential;
+}
+function recentGoogleProof() {
+  const uid = communityAuth?.currentUser?.uid;
+  return recentGoogle &&
+    uid &&
+    recentGoogle.uid === uid &&
+    Date.now() - recentGoogle.at < RECENT_GOOGLE_MS
+    ? recentGoogle.credential
+    : null;
+}
+/** Whether adding a contact will open Google first. */
+export const googleConfirmNeeded = (replace = false) => replace || !recentGoogleProof();
 export async function googleSignIn() {
   await communityReady;
-  return signInWithPopup(communityAuth, new GoogleAuthProvider());
+  const result = await signInWithPopup(communityAuth, new GoogleAuthProvider());
+  rememberGoogle(result);
+  return result;
 }
 export async function passwordLogin(identifier, password) {
   await communityReady;
@@ -62,21 +85,21 @@ export async function sessionProvider() {
 }
 let googleProof = null;
 /** Prove the owner is present before changing a sign-in contact. Run directly from a click. */
-async function confirmOwner(identifier, password) {
+async function confirmOwner(identifier, password, replace = false) {
   const user = communityAuth.currentUser,
     uid = user.uid;
   googleProof = null;
   if ((await sessionProvider()) === 'google.com')
-    googleProof = GoogleAuthProvider.credentialFromResult(
-      await reauthenticateWithPopup(user, new GoogleAuthProvider())
-    );
+    googleProof =
+      (!replace && recentGoogleProof()) ||
+      rememberGoogle(await reauthenticateWithPopup(user, new GoogleAuthProvider()));
   else await passwordLogin(identifier, password);
   if (communityAuth.currentUser?.uid !== uid) throw Error('Your session changed.');
 }
 export async function sendEmailCode(email, password, replace = false) {
   // Replacing an email confirms the current sign-in. A mobile-first account confirms its password;
   // a new email sign-up has nothing to confirm yet.
-  if (replace) await confirmOwner(communityAuth.currentUser.email, password);
+  if (replace) await confirmOwner(communityAuth.currentUser.email, password, true);
   else if (password) await passwordLogin(communityAuth.currentUser.phoneNumber, password);
   return portalApi('/email-code/send', { email });
 }
@@ -127,7 +150,7 @@ export async function confirmMobileSignIn(verificationId, code) {
 }
 export async function sendMobileLinkCode(mobile, password, replace = false) {
   if (!communityAuth?.currentUser) throw Error('Sign in first.');
-  await confirmOwner(communityAuth.currentUser.email, password);
+  await confirmOwner(communityAuth.currentUser.email, password, replace);
   let number = String(mobile || '')
     .trim()
     .replace(/[\s().-]/g, '');

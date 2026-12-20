@@ -6,6 +6,7 @@ import {
   confirmMobileLink,
   emailCodeAvailable,
   enableExistingMobile,
+  googleConfirmNeeded,
   sendEmailCode,
   sendMobileLinkCode,
   sessionProvider
@@ -146,7 +147,15 @@ export function VerifyMobile({ linkedMobile, google, replace = false, onDone }) 
     [verification, setVerification] = useState(''),
     [code, setCode] = useState('');
   useEffect(() => () => clearMobileVerifier(), []);
-  const proof = google ? GOOGLE_PROOF : <OwnerPassword value={password} onChange={setPassword} />;
+  // Straight after a Google sign-in nothing more is asked; otherwise say Google will open.
+  const asksGoogle = google && googleConfirmNeeded(replace),
+    withGoogle = (text) =>
+      asksGoogle ? 'Confirm with Google and ' + text : text[0].toUpperCase() + text.slice(1),
+    proof = google ? (
+      asksGoogle && GOOGLE_PROOF
+    ) : (
+      <OwnerPassword value={password} onChange={setPassword} />
+    );
   if (linkedMobile && !verification)
     return (
       <form
@@ -161,7 +170,7 @@ export function VerifyMobile({ linkedMobile, google, replace = false, onDone }) 
         <p>{linkedMobile} has been verified by SMS. Confirm it is you to finish.</p>
         {proof}
         <div className="membership-actions">
-          <button disabled={busy}>Use this mobile</button>
+          <button disabled={busy}>{withGoogle('use this mobile')}</button>
         </div>
       </form>
     );
@@ -196,7 +205,9 @@ export function VerifyMobile({ linkedMobile, google, replace = false, onDone }) 
           {proof}
         </div>
         <div className="membership-actions">
-          <button disabled={busy}>{verification ? 'Send another code' : 'Text me a code'}</button>
+          <button disabled={busy}>
+            {verification ? 'Send another code' : withGoogle('text me a code')}
+          </button>
         </div>
       </form>
       <div id="my-mwa-mobile-recaptcha" />
