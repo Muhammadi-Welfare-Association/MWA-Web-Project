@@ -14,6 +14,7 @@ const {
   SCHEMA_VERSION,
   computeAustralianFinancialYear,
   computeStatutoryRetentionUntil,
+  extractSydneyCalendarDate,
   validateExpenseRecord,
   validateLineItemRecord
 } = require('./expensesSchema');
@@ -946,6 +947,8 @@ async function getOverviewSummary(db, principal, { env = process.env } = {}) {
     paymentInitiatedCount: 0,
     partiallyPaidCount: 0,
     paidCount: 0,
+    initiatedClaimCount: 0,
+    disbursedClaimCount: 0,
     rejectedCount: 0,
     withdrawnCount: 0,
     totalClaimedCents: 0,
@@ -1012,6 +1015,12 @@ async function getOverviewSummary(db, principal, { env = process.env } = {}) {
 
   // Separate initiated vs. disbursed amounts accurately using active paymentAllocations + payment status
   // (with claim-status fallback when legacy/minimal fixtures have paidAmountCents without allocation docs).
+  const initiatedClaimIds = new Set();
+  const disbursedClaimIds = new Set();
+  for (const c of claims) {
+    if (c.status === 'payment_initiated') initiatedClaimIds.add(c.id);
+    if (c.status === 'paid' || c.status === 'reconciled') disbursedClaimIds.add(c.id);
+  }
   const activeClaimsWithPaid = claims.filter(
     (c) =>
       c.status !== 'withdrawn' &&
@@ -1071,40 +1080,52 @@ async function getOverviewSummary(db, principal, { env = process.env } = {}) {
             const amt = Number(ad.amountCents ?? 0);
             if (pStatus === 'initiated') {
               summary.totalInitiatedCents += amt;
+              if (amt > 0) initiatedClaimIds.add(c.id);
             } else if (pStatus === 'allocated' || pStatus === 'reconciled') {
               summary.totalDisbursedCents += amt;
+              if (amt > 0) disbursedClaimIds.add(c.id);
             }
           }
         } else {
           const fallbackAmt = Number(c.paidAmountCents ?? 0);
           if (c.status === 'payment_initiated') {
             summary.totalInitiatedCents += fallbackAmt;
+            initiatedClaimIds.add(c.id);
           } else if (
             c.status === 'paid' ||
             c.status === 'reconciled' ||
             c.status === 'partially_paid'
           ) {
             summary.totalDisbursedCents += fallbackAmt;
+            disbursedClaimIds.add(c.id);
           }
         }
       }
-    } catch {
+    } catch (err) {
+      console.error(
+        '[expensesClaims] Failed to load paymentAllocations for Overview KPI split:',
+        err?.message || err
+      );
       // Fallback to claim-status split if allocation query is unavailable.
       for (const c of activeClaimsWithPaid) {
         const fallbackAmt = Number(c.paidAmountCents ?? 0);
         if (c.status === 'payment_initiated') {
           summary.totalInitiatedCents += fallbackAmt;
+          initiatedClaimIds.add(c.id);
         } else if (
           c.status === 'paid' ||
           c.status === 'reconciled' ||
           c.status === 'partially_paid'
         ) {
           summary.totalDisbursedCents += fallbackAmt;
+          disbursedClaimIds.add(c.id);
         }
       }
     }
   }
   summary.totalPaidCents = summary.totalDisbursedCents;
+  summary.initiatedClaimCount = initiatedClaimIds.size;
+  summary.disbursedClaimCount = disbursedClaimIds.size;
 
   if (
     canPerform(principal, CAPABILITIES.PAYEES_VERIFY).allowed ||
@@ -1189,6 +1210,7 @@ async function getOverviewSummary(db, principal, { env = process.env } = {}) {
 
 const ALWAYS_PUBLIC_CALENDAR_DEPARTMENT = 'mwa programs';
 const EVENT_PICKER_LOOKBACK_DAYS = 365;
+const EVENT_PICKER_HORIZON_DAYS = 90;
 const EVENT_PICKER_SCAN_LIMIT = 500;
 const EVENT_PICKER_MAX_RESULTS = 200;
 
@@ -1202,54 +1224,52 @@ function isAlwaysPublicCalendarDepartment(departmentName) {
 
 function formatSydneyDateOnly(rawValue) {
   if (!rawValue) return '';
-  if (typeof rawValue === 'string') {
-    const trimmed = rawValue.trim();
-    if (!trimmed) return '';
-    if (/^\d{4}-\d{2}-\d{2}$/.test(trimmed)) return trimmed;
-    const parsed = new Date(trimmed);
-    if (!Number.isNaN(parsed.getTime())) {
-      return new Intl.DateTimeFormat('en-CA', {
-        timeZone: 'Australia/Sydney',
-        year: 'numeric',
-        month: '2-digit',
-        day: '2-digit'
-      }).format(parsed);
-    }
+  try {
+    const { year, month, day } = extractSydneyCalendarDate(rawValue);
+    return `${String(year).padStart(4, '0')}-${String(month).padStart(2, '0')}-${String(day).padStart(2, '0')}`;
+  } catch {
     return '';
   }
-  const dateObj =
-    typeof rawValue.toDate === 'function'
-      ? rawValue.toDate()
-      : rawValue instanceof Date
-        ? rawValue
-        : null;
-  if (!dateObj || Number.isNaN(dateObj.getTime())) return '';
-  return new Intl.DateTimeFormat('en-CA', {
-    timeZone: 'Australia/Sydney',
-    year: 'numeric',
-    month: '2-digit',
-    day: '2-digit'
-  }).format(dateObj);
 }
 
 async function loadCalendarEvents(db, { now = new Date() } = {}) {
   try {
     const col = db.collection('events');
+    const cutoffDateObj = new Date(
+      now.getTime() - EVENT_PICKER_LOOKBACK_DAYS * 24 * 60 * 60 * 1000
+    );
+    const horizonDateObj = new Date(
+      now.getTime() + EVENT_PICKER_HORIZON_DAYS * 24 * 60 * 60 * 1000
+    );
+    // Pad ISO bounds by ±1 day to cover UTC vs Australia/Sydney (+10/+11) timezone boundaries.
+    const queryLowerIso = new Date(cutoffDateObj.getTime() - 24 * 60 * 60 * 1000).toISOString();
+    const queryUpperIso = new Date(horizonDateObj.getTime() + 24 * 60 * 60 * 1000).toISOString();
+    const cutoffIsoDate = formatSydneyDateOnly(cutoffDateObj);
+    const horizonIsoDate = formatSydneyDateOnly(horizonDateObj);
+
     let snap;
-    if (typeof col.orderBy === 'function') {
+    if (typeof col.where === 'function' && typeof col.orderBy === 'function') {
       try {
-        snap = await col.orderBy('startAt', 'desc').limit(EVENT_PICKER_SCAN_LIMIT).get();
-      } catch {
+        // Uses existing composite index on `events`: (status ASC, startAt ASC, ...).
+        // Bounding `startAt <= queryUpperIso` prevents far-future recurring series (1..5 years
+        // ahead) from crowding out recent/past events that expense claims are filed against.
+        snap = await col
+          .where('status', '==', 'confirmed')
+          .where('startAt', '>=', queryLowerIso)
+          .where('startAt', '<=', queryUpperIso)
+          .orderBy('startAt', 'asc')
+          .limit(EVENT_PICKER_SCAN_LIMIT)
+          .get();
+      } catch (queryErr) {
+        console.error(
+          '[expensesClaims] Bounded calendar events query failed, falling back to scan:',
+          queryErr?.message || queryErr
+        );
         snap = await col.limit(EVENT_PICKER_SCAN_LIMIT).get();
       }
     } else {
       snap = await col.limit(EVENT_PICKER_SCAN_LIMIT).get();
     }
-
-    const cutoffDateObj = new Date(
-      now.getTime() - EVENT_PICKER_LOOKBACK_DAYS * 24 * 60 * 60 * 1000
-    );
-    const cutoffIsoDate = formatSydneyDateOnly(cutoffDateObj);
 
     const items = [];
     snap.forEach((docSnap) => {
@@ -1267,7 +1287,13 @@ async function loadCalendarEvents(db, { now = new Date() } = {}) {
         formatSydneyDateOnly(d.startAt) ||
         formatSydneyDateOnly(d.startDate) ||
         formatSydneyDateOnly(d.date);
-      if (startDate && cutoffIsoDate && startDate < cutoffIsoDate) {
+      if (!startDate) {
+        return;
+      }
+      if (cutoffIsoDate && startDate < cutoffIsoDate) {
+        return;
+      }
+      if (horizonIsoDate && startDate > horizonIsoDate) {
         return;
       }
 
@@ -1290,7 +1316,8 @@ async function loadCalendarEvents(db, { now = new Date() } = {}) {
         (b.startDate || '').localeCompare(a.startDate || '') || a.title.localeCompare(b.title)
     );
     return items.slice(0, EVENT_PICKER_MAX_RESULTS);
-  } catch {
+  } catch (err) {
+    console.error('[expensesClaims] loadCalendarEvents failed:', err?.message || err);
     return [];
   }
 }

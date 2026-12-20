@@ -1129,4 +1129,155 @@ test('#291.4: custom mapping blocks full account numbers in narratives and masks
   assert.doesNotMatch(audReg.items[0].narrative, /12345678/);
   assert.match(audReg.items[0].narrative, /\*\*\*-\*\*\* \*\*\*\*5678/);
   assert.match(audReg.items[0].narrative, /INV-99/);
+
+  // 4. Sensitive AU headers ("Payee Account", "A/C Number", "BSBNumber") are rejected (400).
+  for (const sensitiveHeader of ['Payee Account', 'A/C Number', 'BSBNumber']) {
+    const csv = `Date,${sensitiveHeader},Amount\n14/12/2026,BUNNINGS,-25.00\n`;
+    await assert.rejects(
+      () =>
+        previewBankStatementImport(db, {
+          actor: treasurer,
+          bankAccountId: 'cba-operating',
+          preset: 'custom',
+          customMapping: {
+            hasHeaderRow: true,
+            dateColumn: 'Date',
+            amountMode: 'signed',
+            amountColumn: 'Amount',
+            narrativeColumn: sensitiveHeader
+          },
+          fileName: 'sens-header.csv',
+          contentBase64: b64(csv)
+        }),
+      (err) => err.status === 400 && err.code === 'plaintext-bank-secret-forbidden',
+      `Header "${sensitiveHeader}" must be rejected`
+    );
+  }
+
+  // 5. Space/hyphen-grouped account numbers & untagged 6-digit BSB pairs are blocked or masked.
+  for (const rawAcct of ['062-000 1234 5678', '12-3456-78', '062000 12345678']) {
+    const csv = `14/12/2026,-45.00,${rawAcct},+500.00\n`;
+    await assert.rejects(
+      () =>
+        previewBankStatementImport(db, {
+          actor: treasurer,
+          bankAccountId: 'cba-operating',
+          preset: 'custom',
+          customMapping: {
+            hasHeaderRow: false,
+            dateColumn: '1',
+            amountMode: 'signed',
+            amountColumn: '2',
+            narrativeColumn: '3'
+          },
+          fileName: 'grouped-acct.csv',
+          contentBase64: b64(csv)
+        }),
+      (err) => err.status === 400 && err.code === 'plaintext-bank-secret-forbidden',
+      `Standalone account "${rawAcct}" must be rejected`
+    );
+  }
+
+  const groupedEmbeddedCsv = [
+    '15/12/2026,-88.00,EFT BSB 062-000 Acc 1234 5678 INV-100,+792.00',
+    '16/12/2026,-77.00,OSKO 062000 98765432 RENT,+715.00'
+  ].join('\n');
+  await commitBankStatementImport(db, {
+    actor: treasurer,
+    bankAccountId: 'cba-operating',
+    preset: 'cba_netbank_csv',
+    fileName: 'grouped-embedded.csv',
+    contentBase64: b64(groupedEmbeddedCsv),
+    idempotencyKey: 'grouped-embedded-1'
+  });
+  const audReg2 = await listBankTransactions(db, auditor, { bankAccountId: 'cba-operating' });
+  const row100 = audReg2.items.find((r) => r.narrative.includes('INV-100'));
+  const rowRent = audReg2.items.find((r) => r.narrative.includes('RENT'));
+  assert.ok(row100, 'Expected INV-100 transaction');
+  assert.doesNotMatch(row100.narrative, /1234\s*5678/);
+  assert.match(row100.narrative, /\*\*\*-\*\*\* \*\*\*\*5678/);
+  assert.ok(rowRent, 'Expected RENT transaction');
+  assert.doesNotMatch(rowRent.narrative, /062000/);
+  assert.doesNotMatch(rowRent.narrative, /98765432/);
+  assert.match(rowRent.narrative, /\*\*\*-\*\*\* \*\*\*\*5432/);
+});
+
+test('#319 review: Path B completion aborts on superseded lock or voided staged import, and staged rows stay hidden even when includeVoided=true', async () => {
+  const db = createMockDb();
+  const { treasurer } = makeActors();
+  const csv = buildLargeNetbankCsv(500);
+  const contentBase64 = b64(csv);
+
+  // Intercept the closing completion tx (3rd runTransaction: 1=stage, 2=renewLock, 3=complete)
+  // to simulate another worker superseding the lock lease mid-import.
+  const origRunTx = db.runTransaction.bind(db);
+  let txCount = 0;
+  db.runTransaction = async (fn) => {
+    txCount += 1;
+    if (txCount === 3) {
+      const lockPath = '_expensesUat_settings/bankImportLock_cba-operating';
+      const curLock = db.store.get(lockPath);
+      db.store.set(lockPath, {
+        ...curLock,
+        lockToken: 'other_worker_token',
+        expiresAtMs: Date.now() + 60_000
+      });
+    }
+    return origRunTx(fn);
+  };
+
+  await assert.rejects(
+    () =>
+      commitBankStatementImport(db, {
+        actor: treasurer,
+        bankAccountId: 'cba-operating',
+        preset: 'cba_netbank_csv',
+        fileName: 'large-lock-lost.csv',
+        contentBase64,
+        idempotencyKey: 'large-lock-lost-1'
+      }),
+    (err) => err.status === 409 && err.code === 'bank-account-import-lock-lost'
+  );
+  db.runTransaction = origRunTx;
+
+  // Auto-rollback must leave 0 active rows in register.
+  const regActive = await listBankTransactions(db, treasurer, { bankAccountId: 'cba-operating' });
+  assert.equal(regActive.totalMatchedCount, 0);
+
+  // Voided-import rows MUST be reachable via direct reconciliationStatus: 'reversed' query.
+  const regReversed = await listBankTransactions(db, treasurer, {
+    bankAccountId: 'cba-operating',
+    reconciliationStatus: 'reversed',
+    limit: 500
+  });
+  assert.equal(regReversed.totalMatchedCount, 500);
+
+  // Seed a lingering staged import and assert includeVoided: true STILL hides staged rows!
+  await db.doc('_expensesUat_bankImports/bimp_staged_hidden').set({
+    id: 'bimp_staged_hidden',
+    bankAccountId: 'cba-operating',
+    status: 'staged',
+    version: 1
+  });
+  await db.doc('_expensesUat_bankTransactions/bimp_staged_hidden_0000').set({
+    id: 'bimp_staged_hidden_0000',
+    bankImportId: 'bimp_staged_hidden',
+    bankAccountId: 'cba-operating',
+    transactionDate: '2026-12-18',
+    statementSequence: 99999,
+    direction: 'debit',
+    amountCents: -1234,
+    narrative: 'STAGED SHOULD STAY HIDDEN',
+    reconciliationStatus: 'unmatched',
+    version: 1
+  });
+  const regIncludeVoided = await listBankTransactions(db, treasurer, {
+    bankAccountId: 'cba-operating',
+    includeVoided: true,
+    limit: 500
+  });
+  assert.ok(
+    !regIncludeVoided.items.some((r) => r.bankImportId === 'bimp_staged_hidden'),
+    'includeVoided=true must never leak staged import rows'
+  );
 });

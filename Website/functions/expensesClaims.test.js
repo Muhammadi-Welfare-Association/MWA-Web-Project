@@ -58,6 +58,10 @@ function createMockDb(initialDocs = {}) {
         }
         for (const f of filters) {
           if (f.op === '==') rows = rows.filter((r) => r.data[f.field] === f.value);
+          if (f.op === '>=')
+            rows = rows.filter((r) => String(r.data[f.field] ?? '') >= String(f.value));
+          if (f.op === '<=')
+            rows = rows.filter((r) => String(r.data[f.field] ?? '') <= String(f.value));
           if (f.op === 'in' && Array.isArray(f.value)) {
             rows = rows.filter((r) => f.value.includes(r.data[f.field]));
           }
@@ -255,7 +259,7 @@ test('3-mode claim lifecycle: draft, submit, idempotency, scoping (403), withdra
     },
     'events/evt-public': {
       title: 'Community Dinner',
-      startDate: '2026-12-20',
+      startAt: '2026-12-20T01:00:00.000Z',
       departmentId: 'dept-events',
       visibility: 'public',
       status: 'confirmed'
@@ -729,8 +733,29 @@ test('#291.8: loadCalendarEvents enforces Calendar public visibility rules, Sydn
       startAt: '2024-01-15T01:00:00.000Z',
       departmentId: 'dept-community',
       departmentName: 'Community'
+    },
+    'events/evt-blank-date': {
+      title: 'Confirmed Public Blank Date',
+      status: 'confirmed',
+      visibility: 'public',
+      departmentId: 'dept-community',
+      departmentName: 'Community'
     }
   });
+
+  // Seed 250 far-future confirmed public recurring occurrences (1..2 years ahead) to prove they
+  // cannot crowd out recent/past events that expense claims are actually filed against.
+  for (let i = 0; i < 250; i += 1) {
+    const dt = new Date(Date.UTC(2027, 4, 1 + i, 1, 0, 0)).toISOString();
+    await db.doc(`events/evt-future-${i}`).set({
+      title: `Future Recurring ${i}`,
+      status: 'confirmed',
+      visibility: 'public',
+      startAt: dt,
+      departmentId: 'dept-programs',
+      departmentName: 'MWA Programs'
+    });
+  }
 
   const items = await loadCalendarEvents(db, { now: new Date('2026-12-20T00:00:00.000Z') });
   assert.deepEqual(

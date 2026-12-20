@@ -540,13 +540,18 @@ async function handle(req, res, { db, getAuth, origins, payeeKey = null, env = p
         const paymentStatus =
           typeof req.query?.paymentStatus === 'string' ? req.query.paymentStatus.trim() : null;
         const cursor = typeof req.query?.cursor === 'string' ? req.query.cursor.trim() : null;
-        const limit = Number.parseInt(String(req.query?.limit ?? '50'), 10);
+        const historyOnly =
+          String(req.query?.historyOnly || '')
+            .trim()
+            .toLowerCase() === 'true';
+        const limit = Number.parseInt(String(req.query?.limit ?? '100'), 10);
         const workspace = await listPaymentsWorkspace(db, principal, {
           portfolioId: portfolioId || null,
           settlementMode: settlementMode || null,
           paymentStatus: paymentStatus || null,
           cursor: cursor || null,
-          limit: Number.isFinite(limit) ? limit : 50,
+          historyOnly,
+          limit: Number.isFinite(limit) ? limit : 100,
           env
         });
         return res.json({

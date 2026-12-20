@@ -12,7 +12,7 @@
 //   1-click `mark-paid`, and non-destructive audited reversals (`409` if already bank-reconciled).
 
 const { randomBytes } = require('node:crypto');
-const { FieldValue, Timestamp } = require('firebase-admin/firestore');
+const { FieldPath, FieldValue, Timestamp } = require('firebase-admin/firestore');
 const { normalizeEmail } = require('./adminAccess');
 const { expensesCollection } = require('./expensesNamespace');
 const { CAPABILITIES, canPerform } = require('./expensesRbac');
@@ -326,7 +326,7 @@ function computeNextClaimPaymentStatus({
   return hasAnyInitiatedAllocation ? 'payment_initiated' : 'paid';
 }
 
-const DEFAULT_PAYMENTS_PAGE_SIZE = 50;
+const DEFAULT_PAYMENTS_PAGE_SIZE = 100;
 const MAX_PAYMENTS_PAGE_SIZE = 200;
 const FIRESTORE_IN_CHUNK_SIZE = 30;
 
@@ -399,6 +399,7 @@ async function listPaymentsWorkspace(
     paymentStatus = null,
     limit = DEFAULT_PAYMENTS_PAGE_SIZE,
     cursor = null,
+    historyOnly = false,
     env = process.env
   } = {}
 ) {
@@ -415,30 +416,203 @@ async function listPaymentsWorkspace(
     MAX_PAYMENTS_PAGE_SIZE
   );
   const decodedCursor = decodePaymentCursor(cursor);
+  const isCursorPage = Boolean(decodedCursor || historyOnly);
+  const hasAllocationJoinFilter = Boolean(cleanPortfolioId || cleanSettlementMode);
 
   const paymentsCol = expensesCollection('payments', env);
   const allocationsCol = expensesCollection('paymentAllocations', env);
 
-  const allocationFilterPromise =
-    cleanPortfolioId || cleanSettlementMode
-      ? (async () => {
-          let q = db.collection(allocationsCol);
-          if (cleanPortfolioId) q = q.where('portfolioId', '==', cleanPortfolioId);
-          else if (cleanSettlementMode) q = q.where('settlementMode', '==', cleanSettlementMode);
-          return q.get();
-        })()
-      : Promise.resolve(null);
+  const departmentMap = await loadDepartmentMap(db);
+  const roles = Array.isArray(principal.roles) ? principal.roles : [];
+  const canInitiatePayments =
+    roles.includes('treasurer') && canPerform(principal, CAPABILITIES.PAYMENTS_INITIATE).allowed;
 
-  const [statementPreview, paymentsSnap, filteredAllocSnap, departmentMap] = await Promise.all([
-    previewTransferStatementQueue(db, principal, {
-      portfolioId: cleanPortfolioId,
-      settlementMode: cleanSettlementMode,
-      env
-    }),
-    db.collection(paymentsCol).orderBy('createdAt', 'desc').get(),
+  // Fast O(safeLimit) Firestore-native cursor pagination path when no portfolio/mode allocation join
+  // is active and the Firestore SDK supports `startAfter`.
+  const paymentsColRef = db.collection(paymentsCol);
+  const supportsNativePaging =
+    typeof paymentsColRef.orderBy === 'function' &&
+    typeof paymentsColRef.orderBy('createdAt', 'desc').startAfter === 'function';
+
+  if (isCursorPage && !hasAllocationJoinFilter && supportsNativePaging) {
+    let q = paymentsColRef;
+    if (cleanPaymentStatus) {
+      q = q.where('status', '==', cleanPaymentStatus);
+    }
+    q = q.orderBy('createdAt', 'desc').orderBy(FieldPath.documentId(), 'desc');
+    if (decodedCursor) {
+      const cursorSnap = await db.doc(`${paymentsCol}/${decodedCursor.id}`).get();
+      if (cursorSnap.exists) {
+        q = q.startAfter(cursorSnap);
+      } else {
+        return {
+          canInitiatePayments,
+          payments: [],
+          pagination: {
+            limit: safeLimit,
+            totalCount: null,
+            hasMore: false,
+            nextCursor: null
+          }
+        };
+      }
+    }
+    const pageSnap = await q.limit(safeLimit + 1).get();
+    const docs = [];
+    pageSnap.forEach((docSnap) => docs.push({ id: docSnap.id, ...docSnap.data() }));
+    const hasMore = docs.length > safeLimit;
+    const pageSlice = hasMore ? docs.slice(0, safeLimit) : docs;
+    const nextCursor =
+      hasMore && pageSlice.length > 0 ? encodePaymentCursor(pageSlice[pageSlice.length - 1]) : null;
+    const allocationsByPaymentId = await loadAllocationsForPaymentIds(
+      db,
+      allocationsCol,
+      pageSlice.map((p) => p.id),
+      departmentMap
+    );
+    return {
+      canInitiatePayments,
+      payments: pageSlice.map((pData) =>
+        serializePayment(pData, allocationsByPaymentId.get(pData.id) || [])
+      ),
+      pagination: {
+        limit: safeLimit,
+        totalCount: null,
+        hasMore,
+        nextCursor
+      }
+    };
+  }
+
+  const allocationFilterPromise = hasAllocationJoinFilter
+    ? (async () => {
+        let q = db.collection(allocationsCol);
+        if (cleanPortfolioId) q = q.where('portfolioId', '==', cleanPortfolioId);
+        else if (cleanSettlementMode) q = q.where('settlementMode', '==', cleanSettlementMode);
+        return q.get();
+      })()
+    : Promise.resolve(null);
+
+  const statementPreviewPromise = isCursorPage
+    ? Promise.resolve(null)
+    : previewTransferStatementQueue(db, principal, {
+        portfolioId: cleanPortfolioId,
+        settlementMode: cleanSettlementMode,
+        env
+      });
+
+  // On page 1 without allocation join filters, use Firestore-native query pagination for the page
+  // slice while computing full-history KPIs via a lightweight projection/read.
+  let pageSlice = [];
+  let hasMore = false;
+  let nextCursor = null;
+  let totalPaymentCount = 0;
+  let initiatedPaymentCount = 0;
+  let initiatedCents = 0;
+  let allocatedPaymentCount = 0;
+  let disbursedCents = 0;
+  let reversedPaymentCount = 0;
+
+  const [statementPreview, filteredAllocSnap, paymentsSnap] = await Promise.all([
+    statementPreviewPromise,
     allocationFilterPromise,
-    loadDepartmentMap(db)
+    db.collection(paymentsCol).orderBy('createdAt', 'desc').get()
   ]);
+
+  let matchingPaymentIds = null;
+  if (filteredAllocSnap) {
+    matchingPaymentIds = new Set();
+    filteredAllocSnap.forEach((docSnap) => {
+      const ad = docSnap.data() || {};
+      if (!ad.paymentId) return;
+      if (cleanPortfolioId && ad.portfolioId !== cleanPortfolioId) return;
+      if (cleanSettlementMode && ad.settlementMode !== cleanSettlementMode) return;
+      matchingPaymentIds.add(ad.paymentId);
+    });
+  }
+
+  let rawPayments = [];
+  paymentsSnap.forEach((docSnap) => {
+    rawPayments.push({ id: docSnap.id, ...docSnap.data() });
+  });
+
+  // Deterministic newest-first order (createdAt DESC, id DESC) so cursor pagination is stable.
+  rawPayments.sort((a, b) => {
+    const cmpDate = String(serializeTimestamp(b.createdAt) || '').localeCompare(
+      String(serializeTimestamp(a.createdAt) || '')
+    );
+    if (cmpDate !== 0) return cmpDate;
+    return String(b.id).localeCompare(String(a.id));
+  });
+
+  if (matchingPaymentIds) {
+    rawPayments = rawPayments.filter((p) => matchingPaymentIds.has(p.id));
+  }
+
+  for (const p of rawPayments) {
+    const amountCents = Number(p.totalAmountCents ?? 0);
+    if (p.status === 'initiated') {
+      initiatedPaymentCount += 1;
+      initiatedCents += amountCents;
+    } else if (p.status === 'allocated' || p.status === 'reconciled') {
+      allocatedPaymentCount += 1;
+      disbursedCents += amountCents;
+    } else if (p.status === 'reversed' || p.status === 'voided') {
+      reversedPaymentCount += 1;
+    }
+  }
+
+  if (cleanPaymentStatus) {
+    rawPayments = rawPayments.filter((p) => p.status === cleanPaymentStatus);
+  }
+
+  totalPaymentCount = rawPayments.length;
+  let startIndex = 0;
+  if (decodedCursor) {
+    const exactIdx = rawPayments.findIndex((p) => p.id === decodedCursor.id);
+    if (exactIdx !== -1) {
+      startIndex = exactIdx + 1;
+    } else if (decodedCursor.createdAt) {
+      const afterIdx = rawPayments.findIndex((p) => {
+        const ts = serializeTimestamp(p.createdAt) || '';
+        const cmpDate = ts.localeCompare(decodedCursor.createdAt);
+        if (cmpDate < 0) return true;
+        if (cmpDate === 0 && String(p.id).localeCompare(decodedCursor.id) < 0) return true;
+        return false;
+      });
+      startIndex = afterIdx === -1 ? rawPayments.length : afterIdx;
+    }
+  }
+
+  pageSlice = rawPayments.slice(startIndex, startIndex + safeLimit);
+  hasMore = startIndex + pageSlice.length < totalPaymentCount;
+  nextCursor =
+    hasMore && pageSlice.length > 0 ? encodePaymentCursor(pageSlice[pageSlice.length - 1]) : null;
+
+  // Load 100% of linked paymentAllocations specifically for the returned page's paymentIds.
+  const allocationsByPaymentId = await loadAllocationsForPaymentIds(
+    db,
+    allocationsCol,
+    pageSlice.map((p) => p.id),
+    departmentMap
+  );
+
+  const payments = pageSlice.map((pData) =>
+    serializePayment(pData, allocationsByPaymentId.get(pData.id) || [])
+  );
+
+  if (isCursorPage) {
+    return {
+      canInitiatePayments,
+      payments,
+      pagination: {
+        limit: safeLimit,
+        totalCount: totalPaymentCount,
+        hasMore,
+        nextCursor
+      }
+    };
+  }
 
   // Separate gate-cleared `already_paid_acquittal` claims that are in `payable` / `partially_paid`
   // so the Treasurer can record card/petty-cash acquittal references cleanly in `Ready to Pay`.
@@ -486,104 +660,11 @@ async function listPaymentsWorkspace(
     }
   }
 
-  let matchingPaymentIds = null;
-  if (filteredAllocSnap) {
-    matchingPaymentIds = new Set();
-    filteredAllocSnap.forEach((docSnap) => {
-      const ad = docSnap.data() || {};
-      if (!ad.paymentId) return;
-      if (cleanPortfolioId && ad.portfolioId !== cleanPortfolioId) return;
-      if (cleanSettlementMode && ad.settlementMode !== cleanSettlementMode) return;
-      matchingPaymentIds.add(ad.paymentId);
-    });
-  }
-
-  let rawPayments = [];
-  paymentsSnap.forEach((docSnap) => {
-    rawPayments.push({ id: docSnap.id, ...docSnap.data() });
-  });
-
-  // Deterministic newest-first order (createdAt DESC, id DESC) so cursor pagination is stable.
-  rawPayments.sort((a, b) => {
-    const cmpDate = String(serializeTimestamp(b.createdAt) || '').localeCompare(
-      String(serializeTimestamp(a.createdAt) || '')
-    );
-    if (cmpDate !== 0) return cmpDate;
-    return String(b.id).localeCompare(String(a.id));
-  });
-
-  if (matchingPaymentIds) {
-    rawPayments = rawPayments.filter((p) => matchingPaymentIds.has(p.id));
-  }
-
-  // Compute full-history Payment History KPI totals across all matching payments before status filter/paging.
-  let initiatedPaymentCount = 0;
-  let initiatedCents = 0;
-  let allocatedPaymentCount = 0;
-  let disbursedCents = 0;
-  let reversedPaymentCount = 0;
-
-  for (const p of rawPayments) {
-    const amountCents = Number(p.totalAmountCents ?? 0);
-    if (p.status === 'initiated') {
-      initiatedPaymentCount += 1;
-      initiatedCents += amountCents;
-    } else if (p.status === 'allocated' || p.status === 'reconciled') {
-      allocatedPaymentCount += 1;
-      disbursedCents += amountCents;
-    } else if (p.status === 'reversed' || p.status === 'voided') {
-      reversedPaymentCount += 1;
-    }
-  }
-
-  if (cleanPaymentStatus) {
-    rawPayments = rawPayments.filter((p) => p.status === cleanPaymentStatus);
-  }
-
-  const totalPaymentCount = rawPayments.length;
-  let startIndex = 0;
-  if (decodedCursor) {
-    const exactIdx = rawPayments.findIndex((p) => p.id === decodedCursor.id);
-    if (exactIdx !== -1) {
-      startIndex = exactIdx + 1;
-    } else if (decodedCursor.createdAt) {
-      const afterIdx = rawPayments.findIndex((p) => {
-        const ts = serializeTimestamp(p.createdAt) || '';
-        const cmpDate = ts.localeCompare(decodedCursor.createdAt);
-        if (cmpDate < 0) return true;
-        if (cmpDate === 0 && String(p.id).localeCompare(decodedCursor.id) < 0) return true;
-        return false;
-      });
-      startIndex = afterIdx === -1 ? rawPayments.length : afterIdx;
-    }
-  }
-
-  const pageSlice = rawPayments.slice(startIndex, startIndex + safeLimit);
-  const hasMore = startIndex + pageSlice.length < totalPaymentCount;
-  const nextCursor =
-    hasMore && pageSlice.length > 0 ? encodePaymentCursor(pageSlice[pageSlice.length - 1]) : null;
-
-  // Load 100% of linked paymentAllocations specifically for the returned page's paymentIds.
-  const allocationsByPaymentId = await loadAllocationsForPaymentIds(
-    db,
-    allocationsCol,
-    pageSlice.map((p) => p.id),
-    departmentMap
-  );
-
-  const payments = pageSlice.map((pData) =>
-    serializePayment(pData, allocationsByPaymentId.get(pData.id) || [])
-  );
-
   const readyAcquittalCents = acquittalItems.reduce((sum, x) => sum + x.outstandingAmountCents, 0);
   const gatedCents = gatedExcludedItems.reduce(
     (sum, x) => sum + Number(x.claim?.totalAmountCents || 0),
     0
   );
-
-  const roles = Array.isArray(principal.roles) ? principal.roles : [];
-  const canInitiatePayments =
-    roles.includes('treasurer') && canPerform(principal, CAPABILITIES.PAYMENTS_INITIATE).allowed;
 
   return {
     canInitiatePayments,
@@ -609,9 +690,6 @@ async function listPaymentsWorkspace(
     acquittalItems,
     gatedExcludedItems,
     payments,
-    hasMore,
-    nextCursor,
-    totalPaymentCount,
     pagination: {
       limit: safeLimit,
       totalCount: totalPaymentCount,

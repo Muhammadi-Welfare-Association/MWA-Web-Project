@@ -52,28 +52,45 @@ const MAX_COLUMNS = 40;
 const SINGLE_TX_ROW_LIMIT = 450; // Single Firestore tx <= 500 writes
 const CHUNK_BATCH_SIZE = 400;
 const VOID_TX_CHUNK_SIZE = 200; // <= 200 reads + 200 writes per Firestore tx
-const IMPORT_LOCK_TTL_MS = 5 * 60 * 1000; // 5 minutes stale-lease fallback
+const IMPORT_LOCK_TTL_MS = 45 * 1000; // 45s heartbeat lease (renewed per chunk)
 const IDEMPOTENCY_TTL_MS = 30 * 24 * 60 * 60 * 1000;
 const BANK_ACCOUNTS_DOC_ID = 'bankAccounts';
 
+const SAFE_ACCOUNT_HEADER_ALLOWLIST = new Set([
+  'account balance',
+  'account description',
+  'account activity',
+  'account type',
+  'account label',
+  'account summary',
+  'account category'
+]);
+
 const SENSITIVE_BANK_HEADER_RE =
-  /\b(account\s*(?:no|num|number|id|code|#)|bank\s*account|acct(?:\s*(?:no|num|number|id|#))?|bsb|iban|swift|routing\s*(?:no|num|number)|sort\s*code|card\s*(?:no|num|number)|pan)\b/i;
+  /\b(account|acct|bsb|iban|swift|bic|routing|sort\s*code|pan)\b|\ba\s*c\b|\bcard\s*(?:no|num|number|id)?\b/i;
 
 function isSensitiveAccountHeader(header) {
-  const norm = normalizeHeaderKey(header);
+  const raw = String(header || '').trim();
+  if (!raw) return false;
+  if (/\ba\s*\/\s*c\b/i.test(raw)) return true;
+  const norm = normalizeHeaderKey(raw);
   if (!norm) return false;
-  if (norm === 'account' || norm === 'acct') return true;
+  if (SAFE_ACCOUNT_HEADER_ALLOWLIST.has(norm)) return false;
   return SENSITIVE_BANK_HEADER_RE.test(norm);
 }
 
 function isStandaloneBankAccountValue(raw) {
   const trimmed = String(raw ?? '').trim();
   if (!trimmed) return false;
-  // Standalone BSB + account number pair: "062-000 12345678", "BSB 062-000 12345678", "062000-12345678"
-  if (/^(?:bsb\s*[:#-]?\s*)?\d{3}[-\s]?\d{3}[\s/:-]+\d{5,12}$/i.test(trimmed)) return true;
-  // Standalone prefixed account number: "Account 12345678", "Acct: 1234 5678", "A/C 062-000 12345678"
+  // Exclude plain ISO dates like "2026-12-14"
+  if (/^\d{4}-\d{2}-\d{2}$/.test(trimmed)) return false;
+  // Standalone BSB + grouped/contiguous account number: "062-000 1234 5678", "062000 12345678"
+  if (/^(?:bsb\s*[:#-]?\s*)?\d{3}[-\s]?\d{3}[\s/:-]+\d(?:[\s-]?\d){4,15}$/i.test(trimmed)) {
+    return true;
+  }
+  // Standalone prefixed account number: "Account 1234 5678", "Acct: 12-3456-78", "A/C 062-000 12345678"
   if (
-    /^(?:acct?\.?|account(?:\s*(?:no|num|number|#))?|a\/c)\s*[:#-]?\s*\d[\d\s-]{5,18}\d$/i.test(
+    /^(?:acct?\.?|account(?:\s*(?:no|num|number|#))?|a\/c)\s*[:#-]?\s*\d(?:[\s-]?\d){4,17}$/i.test(
       trimmed
     )
   ) {
@@ -81,8 +98,10 @@ function isStandaloneBankAccountValue(raw) {
   }
   // Standalone BSB: "062-000"
   if (/^\d{3}-\d{3}$/.test(trimmed)) return true;
-  // Pure 6..16 digit numeric string (e.g. headerless custom mapping pointed at an account-number column)
-  if (/^\d{6,16}$/.test(trimmed)) return true;
+  // Standalone IBAN: "AU12 3456 7890 1234 5678" / "GB82WEST12345698765432"
+  if (/^[A-Z]{2}\d{2}(?:[\s-]?[A-Z0-9]){11,30}$/i.test(trimmed)) return true;
+  // Pure or space/hyphen-grouped 6..16 digit numeric string (e.g. "12345678", "1234 5678", "12-3456-78", "4111 2222 3333 4444")
+  if (/^\d(?:[\s-]?\d){5,15}$/.test(trimmed)) return true;
   return false;
 }
 
@@ -94,20 +113,29 @@ function maskLast4Digits(rawDigits) {
 function redactBankSecretsInNarrative(text) {
   let out = String(text ?? '');
   if (!out) return '';
-  // 1. BSB + account pairs: "062-000 12345678" or "BSB 062-000 Acc 12345678"
+  // 1. Hyphenated BSB + optional account label + grouped/contiguous account digits
+  //    e.g. "062-000 12345678", "BSB 062-000 Acc 1234 5678", "062-000 12-3456-78"
   out = out.replace(
-    /\b(?:bsb\s*[:#-]?\s*)?\d{3}-\d{3}(?:[\s/:-]+(?:acct?\.?|account(?:\s*(?:no|num|number|#))?|a\/c)?\s*[:#-]?\s*)(\d{5,12})\b/gi,
+    /\b(?:bsb\s*[:#-]?\s*)?\d{3}-\d{3}(?:[\s,;/:-]+(?:(?:acct?\.?|account(?:\s*(?:no|num|number|#))?|a\/c)\s*[:#-]?\s*)?)(\d(?:[\s-]?\d){4,15})\b/gi,
     (_m, acct) => `***-*** ${maskLast4Digits(acct)}`
   );
-  // 2. "BSB 062000 ACC 12345678" (6-digit BSB without hyphen, explicitly tagged)
+  // 2. Untagged or tagged 6-digit BSB (no hyphen) + grouped/contiguous account digits
+  //    e.g. "062000 12345678", "BSB 062000 Acc 1234 5678"
   out = out.replace(
-    /\bbsb\s*[:#-]?\s*\d{3}[-\s]?\d{3}(?:[\s,;/:-]+(?:acct?\.?|account(?:\s*(?:no|num|number|#))?|a\/c)\s*[:#-]?\s*(\d{5,12}))?\b/gi,
-    (_m, acct) => (acct ? `BSB ***-*** Account ${maskLast4Digits(acct)}` : 'BSB ***-***')
+    /\b(?:bsb\s*[:#-]?\s*)?\d{6}(?:[\s,;/:-]+(?:(?:acct?\.?|account(?:\s*(?:no|num|number|#))?|a\/c)\s*[:#-]?\s*)?)(\d(?:[\s-]?\d){4,15})\b/gi,
+    (_m, acct) => `***-*** ${maskLast4Digits(acct)}`
   );
-  // 3. Explicit account-number tag: "Account 12345678", "Acct: 12345678", "A/C 12345678"
+  // 3. Explicit "BSB 062-000" / "BSB 062000" (without trailing account digits)
+  out = out.replace(/\bbsb\s*[:#-]?\s*\d{3}[-\s]?\d{3}\b/gi, 'BSB ***-***');
+  // 4. Explicit account-number tag with contiguous or grouped digits: "Account 1234 5678", "Acct: 12-3456-78", "A/C 12345678"
   out = out.replace(
-    /\b(acct?\.?|account(?:\s*(?:no|num|number|#))?|a\/c)\s*[:#-]?\s*(\d{6,14})\b/gi,
+    /\b(acct?\.?|account(?:\s*(?:no|num|number|#))?|a\/c)\s*[:#-]?\s*(\d(?:[\s-]?\d){5,15})\b/gi,
     (_m, prefix, acct) => `${prefix} ${maskLast4Digits(acct)}`
+  );
+  // 5. Embedded IBAN strings
+  out = out.replace(
+    /\b[A-Z]{2}\d{2}(?:[\s-]?[A-Z0-9]){11,30}\b/g,
+    (match) => `IBAN ${maskLast4Digits(match)}`
   );
   return out;
 }
@@ -1290,6 +1318,8 @@ function parseStatementMoneyCents(raw, { field = 'amount', allowZero = false } =
 function normalizeHeaderKey(header) {
   return String(header || '')
     .trim()
+    .replace(/([a-z0-9])([A-Z])/g, '$1 $2')
+    .replace(/([A-Z]+)([A-Z][a-z])/g, '$1 $2')
     .toLowerCase()
     .replace(/[^a-z0-9]+/g, ' ')
     .trim();
@@ -1298,8 +1328,7 @@ function normalizeHeaderKey(header) {
 function maskSensitiveRawSampleRows(rows, headers = []) {
   const sensitiveCols = new Set();
   headers.forEach((h, idx) => {
-    const norm = normalizeHeaderKey(h);
-    if (/\b(account|acct|bsb|iban|card number)\b/.test(norm)) {
+    if (isSensitiveAccountHeader(h)) {
       sensitiveCols.add(idx);
     }
   });
@@ -1307,12 +1336,10 @@ function maskSensitiveRawSampleRows(rows, headers = []) {
     rowNumber: r.rowNumber,
     cells: r.cells.map((cell, idx) => {
       const str = String(cell ?? '');
-      if (sensitiveCols.has(idx)) {
-        const digits = str.replace(/\D/g, '');
-        return digits.length >= 4 ? `****${digits.slice(-4)}` : '[MASKED]';
+      if (sensitiveCols.has(idx) || isStandaloneBankAccountValue(str)) {
+        return maskLast4Digits(str);
       }
-      // Also scrub any obvious raw BSB + account pair pattern in preamble cells.
-      return str.replace(/\b\d{3}-\d{3}\s+\d{6,10}\b/g, '***-*** ****');
+      return redactBankSecretsInNarrative(str);
     })
   }));
 }
@@ -1899,6 +1926,21 @@ async function parseBankStatementPayload({
       }
     }
 
+    let rawCombinedNarrative = rawPrimaryNarrative;
+    if (rawSecondaryNarrative) {
+      if (!rawCombinedNarrative.toLowerCase().includes(rawSecondaryNarrative.toLowerCase())) {
+        rawCombinedNarrative = rawCombinedNarrative
+          ? `${rawCombinedNarrative} · ${rawSecondaryNarrative}`
+          : rawSecondaryNarrative;
+      }
+    }
+    if (!rawCombinedNarrative) {
+      rawCombinedNarrative = signedAmountCents < 0 ? 'BANK DEBIT' : 'BANK CREDIT';
+    }
+    if (rawCombinedNarrative.length > 500) {
+      rawCombinedNarrative = rawCombinedNarrative.slice(0, 500);
+    }
+
     let narrative = redactBankSecretsInNarrative(rawPrimaryNarrative);
     if (rawSecondaryNarrative) {
       const secondary = redactBankSecretsInNarrative(rawSecondaryNarrative);
@@ -1943,7 +1985,7 @@ async function parseBankStatementPayload({
         bankAccountId,
         transactionDate,
         amountCents: signedAmountCents,
-        narrative
+        narrative: rawCombinedNarrative
       })
     });
   }
@@ -2128,13 +2170,36 @@ function assertAccountLockAvailable(lockSnap, lockToken) {
   if (data.active !== true) return;
   if (data.lockToken && data.lockToken === lockToken) return;
   const expiresAtMs = Number(data.expiresAtMs || 0);
-  if (expiresAtMs > Date.now()) {
+  const remainingMs = expiresAtMs - Date.now();
+  if (remainingMs > 0) {
+    const remainingSec = Math.max(1, Math.ceil(remainingMs / 1000));
     throw httpError(
       409,
-      'Another bank statement import or void operation is currently in progress for this bank account. Wait a moment and retry.',
+      `Another bank statement import or void operation is currently in progress for this bank account. Wait ~${remainingSec}s and retry.`,
       'bank-account-import-in-progress'
     );
   }
+}
+
+async function renewAccountLock(db, lockRef, lockToken) {
+  if (!lockRef || !lockToken) return;
+  await db.runTransaction(async (tx) => {
+    const snap = await tx.get(lockRef);
+    if (!snap.exists || snap.data()?.active !== true || snap.data()?.lockToken !== lockToken) {
+      throw httpError(
+        409,
+        'Bank account import lock expired or was superseded during batch commit.',
+        'bank-account-import-lock-lost'
+      );
+    }
+    const nowMs = Date.now();
+    tx.set(lockRef, {
+      ...snap.data(),
+      schemaVersion: SCHEMA_VERSION,
+      expiresAtMs: nowMs + IMPORT_LOCK_TTL_MS,
+      updatedAt: FieldValue.serverTimestamp()
+    });
+  });
 }
 
 async function releaseAccountLock(db, lockRef, lockToken) {
@@ -2147,32 +2212,25 @@ async function releaseAccountLock(db, lockRef, lockToken) {
       if (data.lockToken !== lockToken) return;
       tx.set(lockRef, {
         ...data,
+        schemaVersion: SCHEMA_VERSION,
         active: false,
         releasedAt: FieldValue.serverTimestamp(),
         updatedAt: FieldValue.serverTimestamp()
       });
     });
-  } catch {
-    // Best-effort release; lock also has a bounded TTL lease.
+  } catch (err) {
+    console.error('[expensesBankImports] Failed to release account lock:', err?.message || err);
   }
 }
 
-async function loadAccountExistingState(db, bankAccountId, fileSha256, { env = process.env } = {}) {
-  const txCol = expensesCollection('bankTransactions', env);
-  const impCol = expensesCollection('bankImports', env);
-
-  const [txSnap, impSnap] = await Promise.all([
-    db.collection(txCol).where('bankAccountId', '==', bankAccountId).get(),
-    db.collection(impCol).where('bankAccountId', '==', bankAccountId).get()
-  ]);
-
+function summarizeLiveAccountSnapshots({ impSnap, txSnap, fileSha256 }) {
   const completedImportIds = new Set();
   let matchingImport = null;
   impSnap.forEach((docSnap) => {
     const data = docSnap.data() || {};
     if (data.status === 'completed') {
       completedImportIds.add(docSnap.id);
-      if (data.fileSha256 === fileSha256) {
+      if (fileSha256 && data.fileSha256 === fileSha256) {
         matchingImport = { id: docSnap.id, ...data };
       }
     }
@@ -2182,7 +2240,7 @@ async function loadAccountExistingState(db, bankAccountId, fileSha256, { env = p
   let maxExistingSequence = -1;
   txSnap.forEach((docSnap) => {
     const data = docSnap.data() || {};
-    const parentCompleted = !data.bankImportId || completedImportIds.has(data.bankImportId);
+    const parentCompleted = Boolean(data.bankImportId && completedImportIds.has(data.bankImportId));
     if (data.reconciliationStatus !== 'reversed' && parentCompleted) {
       activeTransactions.push({ id: docSnap.id, ...data });
     }
@@ -2197,6 +2255,18 @@ async function loadAccountExistingState(db, bankAccountId, fileSha256, { env = p
     maxExistingSequence,
     matchingImport
   };
+}
+
+async function loadAccountExistingState(db, bankAccountId, fileSha256, { env = process.env } = {}) {
+  const txCol = expensesCollection('bankTransactions', env);
+  const impCol = expensesCollection('bankImports', env);
+
+  const [txSnap, impSnap] = await Promise.all([
+    db.collection(txCol).where('bankAccountId', '==', bankAccountId).get(),
+    db.collection(impCol).where('bankAccountId', '==', bankAccountId).get()
+  ]);
+
+  return summarizeLiveAccountSnapshots({ impSnap, txSnap, fileSha256 });
 }
 
 // ---------------------------------------------------------------------------
@@ -2527,16 +2597,14 @@ async function commitBankStatementImport(
 
       assertAccountLockAvailable(lockSnap, lockToken);
 
-      const completedImportIds = new Set();
-      let liveDupImport = null;
-      liveImpSnap.forEach((docSnap) => {
-        const d = docSnap.data() || {};
-        if (d.status === 'completed') {
-          completedImportIds.add(docSnap.id);
-          if (d.fileSha256 === parsed.fileSha256) {
-            liveDupImport = { id: docSnap.id, ...d };
-          }
-        }
+      const {
+        activeTransactions: liveActiveTx,
+        maxExistingSequence: maxSeq,
+        matchingImport: liveDupImport
+      } = summarizeLiveAccountSnapshots({
+        impSnap: liveImpSnap,
+        txSnap: liveTxSnap,
+        fileSha256: parsed.fileSha256
       });
       if (liveDupImport) {
         throw httpError(
@@ -2545,18 +2613,6 @@ async function commitBankStatementImport(
           'duplicate-statement-file'
         );
       }
-
-      const liveActiveTx = [];
-      let maxSeq = -1;
-      liveTxSnap.forEach((docSnap) => {
-        const d = docSnap.data() || {};
-        const parentCompleted = !d.bankImportId || completedImportIds.has(d.bankImportId);
-        if (d.reconciliationStatus !== 'reversed' && parentCompleted) {
-          liveActiveTx.push({ id: docSnap.id, ...d });
-        }
-        const s = Number(d.statementSequence ?? -1);
-        if (Number.isSafeInteger(s) && s > maxSeq) maxSeq = s;
-      });
 
       const classified = classifyDuplicateRows(parsed.parsedRows, liveActiveTx);
       const summary = summarizeClassifiedRows(classified);
@@ -2729,16 +2785,14 @@ async function commitBankStatementImport(
 
     assertAccountLockAvailable(lockSnap, lockToken);
 
-    const completedImportIds = new Set();
-    let liveDupImport = null;
-    liveImpSnap.forEach((docSnap) => {
-      const d = docSnap.data() || {};
-      if (d.status === 'completed') {
-        completedImportIds.add(docSnap.id);
-        if (d.fileSha256 === parsed.fileSha256) {
-          liveDupImport = { id: docSnap.id, ...d };
-        }
-      }
+    const {
+      activeTransactions: liveActiveTx,
+      maxExistingSequence: maxSeq,
+      matchingImport: liveDupImport
+    } = summarizeLiveAccountSnapshots({
+      impSnap: liveImpSnap,
+      txSnap: liveTxSnap,
+      fileSha256: parsed.fileSha256
     });
     if (liveDupImport) {
       throw httpError(
@@ -2747,18 +2801,6 @@ async function commitBankStatementImport(
         'duplicate-statement-file'
       );
     }
-
-    const liveActiveTx = [];
-    let maxSeq = -1;
-    liveTxSnap.forEach((docSnap) => {
-      const d = docSnap.data() || {};
-      const parentCompleted = !d.bankImportId || completedImportIds.has(d.bankImportId);
-      if (d.reconciliationStatus !== 'reversed' && parentCompleted) {
-        liveActiveTx.push({ id: docSnap.id, ...d });
-      }
-      const s = Number(d.statementSequence ?? -1);
-      if (Number.isSafeInteger(s) && s > maxSeq) maxSeq = s;
-    });
 
     const classified = classifyDuplicateRows(parsed.parsedRows, liveActiveTx);
     const summary = summarizeClassifiedRows(classified);
@@ -2813,6 +2855,7 @@ async function commitBankStatementImport(
     assertNoPlaintextBankSecrets(stagedRecord, 'bankImport');
 
     tx.set(lockRef, {
+      schemaVersion: SCHEMA_VERSION,
       active: true,
       bankAccountId: account.id,
       lockToken,
@@ -2879,12 +2922,37 @@ async function commitBankStatementImport(
       });
       await batch.commit();
       writtenTxItems.push(...sliceItems);
+      if (start + CHUNK_BATCH_SIZE < newRows.length) {
+        await renewAccountLock(db, lockRef, lockToken);
+      }
     }
 
     return await db.runTransaction(async (tx) => {
       const impRef = db.doc(`${impCol}/${importId}`);
       const [snap, lockSnap] = await Promise.all([tx.get(impRef), tx.get(lockRef)]);
-      const before = snap.data() || stagedInfo.stagedRecord;
+      if (
+        !snap.exists ||
+        snap.data()?.status !== 'staged' ||
+        Number(snap.data()?.version ?? 1) !== 1
+      ) {
+        throw httpError(
+          409,
+          'Staged bank statement import was already finalized or voided before completion.',
+          'staged-import-state-changed'
+        );
+      }
+      if (
+        !lockSnap.exists ||
+        lockSnap.data()?.active !== true ||
+        lockSnap.data()?.lockToken !== lockToken
+      ) {
+        throw httpError(
+          409,
+          'Bank account import lock expired or was superseded during batch commit.',
+          'bank-account-import-lock-lost'
+        );
+      }
+      const before = snap.data();
       const serverNow = FieldValue.serverTimestamp();
       const completedRecord = {
         ...before,
@@ -2942,30 +3010,34 @@ async function commitBankStatementImport(
         createdAt: serverNow,
         expiresAt: Timestamp.fromMillis(Date.now() + IDEMPOTENCY_TTL_MS)
       });
-      if (lockSnap.exists && lockSnap.data()?.lockToken === lockToken) {
-        tx.set(lockRef, {
-          ...lockSnap.data(),
-          active: false,
-          releasedAt: serverNow,
-          updatedAt: serverNow
-        });
-      }
+      tx.set(lockRef, {
+        ...lockSnap.data(),
+        schemaVersion: SCHEMA_VERSION,
+        active: false,
+        releasedAt: serverNow,
+        updatedAt: serverNow
+      });
       return response;
     });
   } catch (err) {
-    // Auto-rollback any partially written rows and mark the staged import voided so it never
-    // leaves live partial data or blocks a clean retry.
+    // Auto-rollback any partially written rows and mark the staged import voided (with financeAudit)
+    // so it never leaves live partial data or blocks a clean retry.
     const rollbackReason = 'Interrupted large bank statement import auto-rolled back';
     try {
       for (let start = 0; start < writtenTxItems.length; start += CHUNK_BATCH_SIZE) {
         const rollbackBatch = db.batch();
         const serverNow = FieldValue.serverTimestamp();
         for (const item of writtenTxItems.slice(start, start + CHUNK_BATCH_SIZE)) {
-          rollbackBatch.set(item.ref, {
+          const nextVer = Number(item.record.version ?? 1) + 1;
+          const validatedRollbackTx = validateBankTransactionRecord({
             ...item.record,
             reconciliationStatus: 'reversed',
+            version: nextVer
+          });
+          rollbackBatch.set(item.ref, {
+            ...item.record,
+            ...validatedRollbackTx,
             voidReason: rollbackReason,
-            version: Number(item.record.version ?? 1) + 1,
             updatedAt: serverNow
           });
         }
@@ -2977,21 +3049,51 @@ async function commitBankStatementImport(
         if (!snap.exists) return;
         const before = snap.data() || {};
         if (before.status !== 'staged') return;
+        const currentVer = Number(before.version ?? 1);
+        const nextVer = currentVer + 1;
         const serverNow = FieldValue.serverTimestamp();
-        tx.set(impRef, {
+        const validatedVoidImport = validateBankImportRecord({
           ...before,
           status: 'voided',
+          version: nextVer
+        });
+        tx.set(impRef, {
+          ...before,
+          ...validatedVoidImport,
           voidReason: rollbackReason,
           voidedByUid: actor.uid,
           voidedByEmail: actor.email,
           voidedAt: serverNow,
-          version: Number(before.version ?? 1) + 1,
           updatedAt: serverNow
         });
+        writeFinanceAuditInTx(
+          tx,
+          db,
+          {
+            entityType: 'bankImports',
+            entityId: importId,
+            entityVersion: nextVer,
+            action: 'bankImport.voided',
+            actor,
+            idempotencyKey: cleanIdemKey,
+            note: rollbackReason,
+            before: { status: 'staged', version: currentVer },
+            after: {
+              status: 'voided',
+              voidReason: rollbackReason,
+              voidedTransactionCount: writtenTxItems.length,
+              version: nextVer
+            },
+            timestamp: serverNow
+          },
+          env
+        );
       });
-    } catch {
-      // Even if cleanup fails (e.g. outage), staged imports remain excluded from register/KPIs/dedup
-      // and can be cleaned up via Void in Import History.
+    } catch (rollbackErr) {
+      console.error(
+        `[expensesBankImports] Auto-rollback failed for staged import ${importId}:`,
+        rollbackErr?.message || rollbackErr
+      );
     }
     throw err;
   } finally {
@@ -3247,6 +3349,7 @@ async function voidBankImport(
       const serverNow = FieldValue.serverTimestamp();
       const nowMs = Date.now();
       tx.set(lockRef, {
+        schemaVersion: SCHEMA_VERSION,
         active: true,
         bankAccountId: before.bankAccountId,
         lockToken,
@@ -3304,6 +3407,9 @@ async function voidBankImport(
         return toWrite;
       });
       reversedSnapshots.push(...chunkReversed);
+      if (lockRef && start + VOID_TX_CHUNK_SIZE < linkedDocs.length) {
+        await renewAccountLock(db, lockRef, lockToken);
+      }
     }
 
     return await db.runTransaction(async (tx) => {
@@ -3321,6 +3427,19 @@ async function voidBankImport(
           );
         }
         return { ...prev.response, replayed: true };
+      }
+      if (
+        lockRef &&
+        (!lockSnap ||
+          !lockSnap.exists ||
+          lockSnap.data()?.active !== true ||
+          lockSnap.data()?.lockToken !== lockToken)
+      ) {
+        throw httpError(
+          409,
+          'Bank account void lock expired or was superseded before finalization.',
+          'bank-account-import-lock-lost'
+        );
       }
       if (!snap.exists) throw httpError(404, 'Bank import not found.', 'not-found');
       const before = snap.data() || {};
@@ -3396,6 +3515,7 @@ async function voidBankImport(
       if (lockRef && lockSnap && lockSnap.exists && lockSnap.data()?.lockToken === lockToken) {
         tx.set(lockRef, {
           ...lockSnap.data(),
+          schemaVersion: SCHEMA_VERSION,
           active: false,
           releasedAt: serverNow,
           updatedAt: serverNow
@@ -3404,24 +3524,40 @@ async function voidBankImport(
       return response;
     });
   } catch (err) {
-    // If a later chunk aborted (e.g. a row became reconciled concurrently), restore any earlier
-    // chunks so the completed import is never left partially reversed.
+    // If a later chunk aborted (e.g. a row became reconciled concurrently), transactionally restore
+    // earlier chunks only when their version/status still matches our reversal write.
     if (reversedSnapshots.length > 0) {
       try {
-        for (let start = 0; start < reversedSnapshots.length; start += CHUNK_BATCH_SIZE) {
-          const restoreBatch = db.batch();
-          const serverNow = FieldValue.serverTimestamp();
-          for (const entry of reversedSnapshots.slice(start, start + CHUNK_BATCH_SIZE)) {
-            restoreBatch.set(entry.ref, {
-              ...entry.before,
-              version: Number(entry.before.version ?? 1) + 2,
-              updatedAt: serverNow
-            });
-          }
-          await restoreBatch.commit();
+        for (let start = 0; start < reversedSnapshots.length; start += VOID_TX_CHUNK_SIZE) {
+          const restoreChunk = reversedSnapshots.slice(start, start + VOID_TX_CHUNK_SIZE);
+          await db.runTransaction(async (tx) => {
+            const snaps = await Promise.all(restoreChunk.map((entry) => tx.get(entry.ref)));
+            const serverNow = FieldValue.serverTimestamp();
+            for (let i = 0; i < restoreChunk.length; i += 1) {
+              const snap = snaps[i];
+              if (!snap.exists) continue;
+              const live = snap.data() || {};
+              const entry = restoreChunk[i];
+              const expectedReversedVer = Number(entry.before.version ?? 1) + 1;
+              if (
+                live.reconciliationStatus !== 'reversed' ||
+                Number(live.version ?? 0) !== expectedReversedVer
+              ) {
+                continue;
+              }
+              tx.set(entry.ref, {
+                ...entry.before,
+                version: expectedReversedVer + 1,
+                updatedAt: serverNow
+              });
+            }
+          });
         }
-      } catch {
-        // Best-effort restore
+      } catch (restoreErr) {
+        console.error(
+          `[expensesBankImports] Failed to restore aborted void chunks for ${cleanImportId}:`,
+          restoreErr?.message || restoreErr
+        );
       }
     }
     throw err;
@@ -3439,6 +3575,7 @@ function computeRegisterKpis(allTransactions = [], allImports = []) {
     if (imp.status === 'completed') completedImportCount += 1;
     else if (imp.status === 'voided') voidedImportCount += 1;
   }
+  const hasImportCatalog = allImports.length > 0;
 
   let activeTransactionCount = 0;
   let unmatchedDebitCount = 0;
@@ -3451,8 +3588,8 @@ function computeRegisterKpis(allTransactions = [], allImports = []) {
 
   for (const tx of allTransactions) {
     if (tx.reconciliationStatus === 'reversed') continue;
-    if (tx.bankImportId && importStatusById.has(tx.bankImportId)) {
-      if (importStatusById.get(tx.bankImportId) !== 'completed') continue;
+    if (hasImportCatalog && tx.bankImportId) {
+      if ((importStatusById.get(tx.bankImportId) ?? 'missing') !== 'completed') continue;
     }
     activeTransactionCount += 1;
     if (!latestTransactionDate || tx.transactionDate > latestTransactionDate) {
@@ -3645,14 +3782,14 @@ async function listBankTransactions(
     if (!includeVoided && cleanStatus !== 'reversed' && tx.reconciliationStatus === 'reversed') {
       return false;
     }
-    if (
-      !cleanImportId &&
-      !includeVoided &&
-      tx.bankImportId &&
-      importStatusById.has(tx.bankImportId) &&
-      importStatusById.get(tx.bankImportId) !== 'completed'
-    ) {
-      return false;
+    if (!cleanImportId && tx.bankImportId) {
+      const parentStatus = importStatusById.get(tx.bankImportId) ?? 'missing';
+      if (parentStatus === 'staged' || parentStatus === 'missing') {
+        return false;
+      }
+      if (parentStatus === 'voided' && !includeVoided && cleanStatus !== 'reversed') {
+        return false;
+      }
     }
     if (cleanDirection && tx.direction !== cleanDirection) return false;
     if (cleanStatus && tx.reconciliationStatus !== cleanStatus) return false;

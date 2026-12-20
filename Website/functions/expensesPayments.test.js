@@ -1069,8 +1069,10 @@ test('#291.5 & #291.7: Overview separates initiated vs. disbursed amounts and re
 
   const overview = await getOverviewSummary(db, p.treasurer);
   assert.equal(overview.paymentInitiatedCount, 1);
+  assert.equal(overview.initiatedClaimCount, 1);
   assert.equal(overview.totalInitiatedCents, 8000);
   assert.equal(overview.paidCount, 1);
+  assert.equal(overview.disbursedClaimCount, 1);
   assert.equal(overview.totalDisbursedCents, 12000);
   assert.equal(overview.totalPaidCents, 12000);
 
@@ -1150,11 +1152,21 @@ test('#291.6: Payment History cursor pagination reaches all payments and loads 1
 
   do {
     const page = await listPaymentsWorkspace(db, p.treasurer, { limit: 25, cursor });
-    if (pages === 0) firstPageKpis = page.kpis;
+    if (pages === 0) {
+      firstPageKpis = page.kpis;
+      assert.ok(page.statementPreview, 'Page 1 should include statementPreview');
+      assert.equal(page.pagination.totalCount, 65);
+    } else {
+      assert.equal(
+        page.statementPreview,
+        undefined,
+        'Cursor pages must skip redundant previewTransferStatementQueue'
+      );
+    }
     collected.push(...page.payments);
-    cursor = page.nextCursor;
+    cursor = page.pagination.nextCursor;
     pages += 1;
-    if (!page.hasMore) break;
+    if (!page.pagination.hasMore) break;
   } while (cursor && pages < 10);
 
   assert.equal(pages, 3);

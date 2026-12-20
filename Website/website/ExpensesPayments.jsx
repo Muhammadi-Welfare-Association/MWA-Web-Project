@@ -1,4 +1,4 @@
-import React, { useCallback, useEffect, useMemo, useState } from 'react';
+import React, { useCallback, useEffect, useMemo, useRef, useState } from 'react';
 import {
   AlertTriangle,
   CheckCircle2,
@@ -91,9 +91,12 @@ export default function ExpensesPayments({
   const [hasMorePayments, setHasMorePayments] = useState(false);
   const [totalPaymentCount, setTotalPaymentCount] = useState(0);
   const [loadingMorePayments, setLoadingMorePayments] = useState(false);
+  const loadGenerationRef = useRef(0);
 
   const loadWorkspace = useCallback(async () => {
+    const gen = ++loadGenerationRef.current;
     setLoading(true);
+    setLoadingMorePayments(false);
     setError('');
     try {
       const params = new URLSearchParams();
@@ -111,14 +114,14 @@ export default function ExpensesPayments({
         );
       }
       const [wsRes, payAuditRes, stmtAuditRes] = await Promise.all(requests);
+      if (gen !== loadGenerationRef.current) return;
       setWorkspace(wsRes || null);
       const firstPage = Array.isArray(wsRes?.payments) ? wsRes.payments : [];
+      const paging = wsRes?.pagination || {};
       setLoadedPayments(firstPage);
-      setNextCursor(wsRes?.nextCursor || wsRes?.pagination?.nextCursor || null);
-      setHasMorePayments(Boolean(wsRes?.hasMore ?? wsRes?.pagination?.hasMore));
-      setTotalPaymentCount(
-        Number(wsRes?.totalPaymentCount ?? wsRes?.pagination?.totalCount ?? firstPage.length)
-      );
+      setNextCursor(paging.nextCursor || null);
+      setHasMorePayments(Boolean(paging.hasMore));
+      setTotalPaymentCount(Number(paging.totalCount ?? firstPage.length));
 
       if (canAudit) {
         const merged = [...(payAuditRes?.items || []), ...(stmtAuditRes?.items || [])];
@@ -136,14 +139,18 @@ export default function ExpensesPayments({
         return new Set([...prev].filter((id) => valid.has(id)));
       });
     } catch (err) {
+      if (gen !== loadGenerationRef.current) return;
       setError(err?.message || 'Could not load Payments & Bank Transfer Statements workspace.');
     } finally {
-      setLoading(false);
+      if (gen === loadGenerationRef.current) {
+        setLoading(false);
+      }
     }
   }, [api, portfolioFilter, modeFilter, paymentStatusFilter, canAudit]);
 
   const handleLoadMorePayments = useCallback(async () => {
     if (!nextCursor || loadingMorePayments) return;
+    const gen = loadGenerationRef.current;
     setLoadingMorePayments(true);
     setError('');
     try {
@@ -153,8 +160,11 @@ export default function ExpensesPayments({
       if (paymentStatusFilter) params.set('paymentStatus', paymentStatusFilter);
       params.set('limit', '50');
       params.set('cursor', nextCursor);
+      params.set('historyOnly', 'true');
       const res = await api(`payments?${params.toString()}`);
+      if (gen !== loadGenerationRef.current) return;
       const nextPage = Array.isArray(res?.payments) ? res.payments : [];
+      const paging = res?.pagination || {};
       setLoadedPayments((prev) => {
         const seen = new Set(prev.map((p) => p.id));
         const merged = [...prev];
@@ -166,15 +176,18 @@ export default function ExpensesPayments({
         }
         return merged;
       });
-      setNextCursor(res?.nextCursor || res?.pagination?.nextCursor || null);
-      setHasMorePayments(Boolean(res?.hasMore ?? res?.pagination?.hasMore));
-      if (res?.totalPaymentCount !== undefined || res?.pagination?.totalCount !== undefined) {
-        setTotalPaymentCount(Number(res?.totalPaymentCount ?? res?.pagination?.totalCount ?? 0));
+      setNextCursor(paging.nextCursor || null);
+      setHasMorePayments(Boolean(paging.hasMore));
+      if (paging.totalCount !== null && paging.totalCount !== undefined) {
+        setTotalPaymentCount(Number(paging.totalCount));
       }
     } catch (err) {
+      if (gen !== loadGenerationRef.current) return;
       setError(err?.message || 'Could not load additional payment history records.');
     } finally {
-      setLoadingMorePayments(false);
+      if (gen === loadGenerationRef.current) {
+        setLoadingMorePayments(false);
+      }
     }
   }, [api, portfolioFilter, modeFilter, paymentStatusFilter, nextCursor, loadingMorePayments]);
 
@@ -804,7 +817,7 @@ export default function ExpensesPayments({
               <span className="expenses-badge">
                 {view.id === 'ready_to_pay'
                   ? kpis.readyEftClaimCount + kpis.readyAcquittalClaimCount
-                  : payments.length}
+                  : Math.max(totalPaymentCount, payments.length)}
               </span>
             </button>
           ))}
@@ -1361,6 +1374,31 @@ export default function ExpensesPayments({
                   </option>
                 ))}
               </select>
+              {(portfolioFilter || modeFilter) && (
+                <div className="expenses-pill-row" style={{ margin: 0 }}>
+                  {portfolioFilter && (
+                    <span className="expenses-badge is-uat">
+                      Portfolio:{' '}
+                      {portfolios.find((p) => p.id === portfolioFilter)?.name || portfolioFilter}
+                    </span>
+                  )}
+                  {modeFilter && (
+                    <span className="expenses-badge is-uat">
+                      Mode: {SETTLEMENT_MODE_META[modeFilter]?.short || modeFilter}
+                    </span>
+                  )}
+                  <button
+                    type="button"
+                    className="expenses-btn-sm"
+                    onClick={() => {
+                      setPortfolioFilter('');
+                      setModeFilter('');
+                    }}
+                  >
+                    Clear scope filters
+                  </button>
+                </div>
+              )}
             </div>
 
             {loading ? (
@@ -1369,9 +1407,25 @@ export default function ExpensesPayments({
               </div>
             ) : filteredPayments.length === 0 ? (
               <div className="expenses-empty" style={{ padding: '24px 16px' }}>
-                {payments.length === 0
-                  ? 'No manual payments or acquittals have been recorded yet in this environment.'
-                  : 'No payment records match your current search or status filter.'}
+                <div>
+                  {payments.length === 0
+                    ? 'No manual payments or acquittals have been recorded yet in this environment.'
+                    : hasMorePayments
+                      ? `No matches in the ${payments.length} loaded payment(s) of ${Math.max(totalPaymentCount, payments.length)} total. Load more payments to search older history.`
+                      : 'No payment records match your current search or status filter.'}
+                </div>
+                {hasMorePayments && nextCursor && (
+                  <div style={{ marginTop: '12px' }}>
+                    <button
+                      type="button"
+                      className="expenses-btn-sm"
+                      disabled={loadingMorePayments}
+                      onClick={() => handleLoadMorePayments()}
+                    >
+                      {loadingMorePayments ? 'Loading more payments…' : 'Load more payments'}
+                    </button>
+                  </div>
+                )}
               </div>
             ) : (
               <div className="expenses-table-wrap" style={{ marginBottom: '22px' }}>
