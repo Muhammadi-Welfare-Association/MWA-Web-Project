@@ -1,6 +1,19 @@
 > **MANDATORY MAINTENANCE INSTRUCTION — CODEX AND CODE**
 > Read this handover before changing the MWA project. After every code, configuration, database-rule, deployment, integration or documentation change, update this same file before handing work back to the user. Record what changed, why, affected files, checks and results, deployment/Git status, outstanding work and the next action. Update it even when work is incomplete or blocked, so another assistant can resume without this chat. Never mark planned work as implemented or an attempted deployment as successful. Keep credentials, donor/customer records and private email contents out of this file. Commit the handover with the associated changes when committing is authorised. Both assistants must preserve these instructions and maintain a single authoritative handover rather than separate competing copies.
 
+## Khadim always answers Islamic date questions (Issue #322) — 20 December 2026
+
+**State: built and tested on `fix/322-islamic-dates`, based on the #318 release notes. Not merged or deployed.**
+
+- **Why:** the owner asked when 1 Muharram 1449 is and got no answer. Gemini sometimes sent "first of Muharram" to the Key Islamic Dates search, which lists occasions only.
+- **Fix:** `mwa-ai-hijri.js` recognises an Islamic day, month or new year in English, Urdu and Roman Urdu. `mwa-ai-lookups.js` then sends it to the calendar conversion whatever Gemini chose. It uses MWA's saved moon-sighting settings as before.
+- **No year given:** the next occurrence is used and said. Before, he asked for the year.
+- **Dates** in conversions, occasions and prayer times now read "Monday 7 June 2027", not "2027-06-07".
+- **Also:** spoken Urdu written in English letters is put into Urdu script, and the second request to a slow Gemini starts after 2.5 seconds instead of 4.
+- **Security:** no new data or access.
+- **Checks:** all Khadim function tests; 18 of 18 real Islamic date questions answered, four of them spoken. The live site, with the saved settings, gives 7 June 2027 for 1 Muharram 1449.
+- **Next action:** owner's approval to merge and deploy `mwaAiChat` only; the website does not change.
+
 ## Expenses Post-Merge Review Fixes — Bank Import (>450 Rows), Payments Pagination & Event Picker (Issue #291 / PR #319) — 20–21 December 2026 (Antigravity)
 
 **State: implemented, all PR #319 review threads addressed and resolved (round 1: 15 findings + Codex P2; round 2: 6 findings — 2 Critical, 2 Important, 2 Nit), and locally verified on feature branch `fix/291-expenses-bank-payments-events` (cut from `origin/main` `5505617`). Pushed to PR #319 for re-review; not merged and not deployed.**

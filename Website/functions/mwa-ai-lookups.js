@@ -1,6 +1,7 @@
 'use strict';
 // Runs the public lookups Gemini asked for and checks its wording against the results (#286).
 // Gemini chooses from this fixed list; the server alone reads and formats every fact.
+const { hijriDay } = require('./mwa-ai-hijri');
 const KINDS = [
   'programme',
   'programme-list',
@@ -52,6 +53,20 @@ function clean(lookups) {
     })
     .slice(0, MAX);
 }
+// "First of Muharram" is a day to work out, not an occasion to look up by name.
+function asHijriDate(item) {
+  if (item.kind !== 'islamic-date') return item;
+  const found = hijriDay(item.query),
+    year = found?.year || item.year;
+  // A Gregorian year needs the occasion search, which handles both calendars.
+  if (!found || year >= 1900) return item;
+  const two = (n) => String(n).padStart(2, '0');
+  return {
+    ...item,
+    kind: 'hijri-to-gregorian',
+    date: (year ? year + '-' : '') + two(found.month) + '-' + two(found.day)
+  };
+}
 async function one(reader, item, content, now) {
   if (item.kind === 'programme' || item.kind === 'islamic-date')
     return require('./mwa-ai-events').eventAnswer(
@@ -76,7 +91,8 @@ async function one(reader, item, content, now) {
   if (item.kind === 'venue') return require('./mwa-ai-venues').venueAnswer(reader, item, now);
   return require('./mwa-ai-public-info').infoAnswer(reader, item.kind, content, now);
 }
-async function run(reader, lookups, content, now = new Date()) {
+async function run(reader, asked, content, now = new Date()) {
+  const lookups = asked.map(asHijriDate);
   const results = await Promise.all(lookups.map((item) => one(reader, item, content, now)));
   return results.map((result, i) => ({
     kind: lookups[i].kind,

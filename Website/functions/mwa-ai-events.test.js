@@ -125,3 +125,13 @@ test('Gregorian year searches include both occurrences when it spans three Hijri
   );
   assert.equal((result.answer.match(/Muharram/g) || []).length, 2);
 });
+
+test('an Islamic day is worked out even when Key Islamic Dates does not list it', async () => {
+  const { run, clean } = require('./mwa-ai-lookups');
+  const ask = async (query, year) =>
+    (await run(database([], []), clean([{ kind: 'islamic-date', query, year }]), {}, now))[0].text;
+  assert.match(await ask('first of muharram', 1449), /1 Muharram 1449 AH = \w+day,? \d+ June 2027/);
+  assert.match(await ask('muharram', 0), /Muharram 1449 AH/);
+  assert.match(await ask('muharram', 2027), /1 Muharram 1449 AH — .*2027/);
+  assert.match(await ask('birth imam nobody', 0), /could not find/);
+});
