@@ -1,6 +1,17 @@
 > **MANDATORY MAINTENANCE INSTRUCTION — CODEX AND CODE**
 > Read this handover before changing the MWA project. After every code, configuration, database-rule, deployment, integration or documentation change, update this same file before handing work back to the user. Record what changed, why, affected files, checks and results, deployment/Git status, outstanding work and the next action. Update it even when work is incomplete or blocked, so another assistant can resume without this chat. Never mark planned work as implemented or an attempted deployment as successful. Keep credentials, donor/customer records and private email contents out of this file. Commit the handover with the associated changes when committing is authorised. Both assistants must preserve these instructions and maintain a single authoritative handover rather than separate competing copies.
 
+## All 21 guides approved and published to Khadim's source (Issue #310) — 20 December 2026
+
+**State: on `feature/310-publish-guides`, based on `feature/310-approved-guides`. Not merged or deployed. Merge in order: #308, #311, #312, then this.**
+
+- **Approval:** the project owner approved all 21 guides on 20 December 2026 after receiving both PDF sets (43 public pages, 77 officer pages). `Website/guides/approvals.json` records the role, the date, and marks of the guide and of the screens it describes. Afterwards only `covers` (the list of screen files) was corrected; no word, chart or picture changed, and `covers` is not part of the guide's mark.
+- **Files:** `Website/guides/*.guide.mjs`, `kit.mjs`, question banks, made-up screen pictures, `Website/website/public/guides/*.pdf`, `Website/functions/generated/khadim-guides.json`.
+- **Left out on purpose:** officer identity checks, what puts a payment on hold, giving or recovering admin access, payee bank checks, Expenses roles.
+- **Owner will supply later:** hall prices, bond, capacities, kitchen, tables, sound, disabled access, finishing times, approval times.
+- **Recheck:** My MWA and Membership guides already match the merged #294 changes; Donations when live payments start; Expenses and Competitions when they go live. The build names guides whose screens have changed.
+- **Next action:** review; after approval deploy `mwaAiChat`, then `hosting:website`, and ask real questions on the live site.
+
 ## Approved guides for Khadim (Issue #310, first step) — 20 December 2026
 
 **State: built and tested on `feature/310-approved-guides`, based on the #309 branch; not merged or deployed. Merge #308, then #311, then this. No guide is approved yet, so Khadim holds none.**
