@@ -5,6 +5,8 @@
 
 **State: built and tested on `feature/307-khadim-venue-availability`; draft PR; not merged or deployed. Real Gemini conversations are still to be checked.**
 
+**Real Gemini tests, 20 December 2026 (made-up bookings; English, Urdu, Roman Urdu): pass after three fixes.** Venue fields are now required in the schema, because Gemini dropped the finish time and event type when they were optional. First-step remarks are no longer passed to the wording step for venue and guide answers. Urdu and Roman Urdu each have a language rule (a vacant hall is never "مفت"). Still not tested: live bookings and phones.
+
 - **Owner's decisions (20 December 2026):** Khadim asks for whatever is missing (date, times, audience, type of event), then says available or not available and suggests free times. With no hall named, it lists every free hall that suits the event.
 - **How it works:** new lookup kind `venue` in `mwa-ai-lookups.js`, answered by `mwa-ai-venues.js`. `sync-ai-calendar.mjs` now also bundles the Calendar's own `venuePolicy.js`, `conflictUtils.js` and `calendarPolicy.json`, so rules are never copied. Pending requests count as taken; buffers, ladies-only rules and six hours' notice apply.
 - **Suggestions:** nearest free start before and after, same day and length, between 8 am and 11 pm (a default chosen here); then other free venues; then up to three dates within 14 days.
