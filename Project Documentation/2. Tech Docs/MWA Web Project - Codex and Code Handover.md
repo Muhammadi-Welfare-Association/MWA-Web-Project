@@ -3,13 +3,13 @@
 
 ## Khadim shows every programme the calendar shows (Issue #328) — 21 December 2026
 
-**State: built and tested on `fix/328-public-programme-rule`. Not merged or deployed.**
+**State: live. Merged with the owner's approval (PR #329, `main` `fcfd63f`), and `mwaAiChat` deployed from it on 21 December 2026. The website was not redeployed.** Checked live: Friday prayers this week gives 25 December 2026 with Maulana Shoaib Naqvi, and this week's list now includes it.
 
 - **Why:** live, Khadim left out the 25 December 2026 Friday prayers, which the public calendar shows. He dropped programmes saved as private or masked. The calendar's public rule (`projectPublicEvent`) shows every confirmed MWA Programs booking, whatever its saved visibility.
 - **Fix:** one shared rule, `isPublicProgramme` in `mwa-ai-programme-details.js`, used by the public reader and both programme lookups. Pending, cancelled and non-programme bookings stay hidden.
 - **Checks:** Khadim function tests, including one that compares the rule with `projectPublicEvent` in every combination. The saved setting of the 25 December entry could not be read, because the Google sign-in on this computer had expired.
 - **Release note:** with the sign-in expired, the new `mwaAiChat` revision name could not be read; the deploy reported success, and the live site answers with the new behaviour.
-- **Next action:** owner's approval to merge and deploy `mwaAiChat` only.
+- **Next action:** none. Roll back by redeploying `mwaAiChat` from `520977f`.
 
 ## Khadim knows speakers and programme details (Issue #325) — 20 December 2026
 
