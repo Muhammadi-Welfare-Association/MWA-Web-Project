@@ -14,23 +14,9 @@ function AssistantName() {
     </span>
   );
 }
-const suggestions = [
-  'I want to donate for Niaz',
-  'Is a hall free for my event?',
-  'Where can I find the Will Form?',
-  'Help me change the text size',
-  'What programmes are on this week?'
-];
-const quickActions = [
-  ['book', 'Book an event'],
-  ['niaz', 'Offer Niaz'],
-  ['donate', 'Donate'],
-  ['forms', 'Register'],
-  ['contact', 'Contact MWA']
-];
 const voiceStatus = {
   starting: 'Allow the microphone when your browser asks…',
-  recording: 'Listening… just stop talking when you have finished.',
+  recording: 'Listening… choose your language above, and stop talking when you have finished.',
   writing: 'Writing down what you said…',
   sending: 'Sending in 2 seconds. Tap your words to change them.',
   check: 'Check your words below, then press Send.',
@@ -47,6 +33,24 @@ const microphoneProblem = (problem) =>
   })[problem.name] ||
   problem.message ||
   'The microphone could not be used. Please type your question.';
+// One clear next step under each reply: the guided form when Khadim has one, otherwise the page.
+export function MainButton({ links, onStart, onLeave }) {
+  const link = (links || []).find((item) => safeAssistantHref(item.href));
+  if (!link) return null;
+  const action = publicAction(link.id, link.booking);
+  if (action && (action.kind !== 'contact' || link.id === 'contact'))
+    return (
+      <button type="button" className="mwa-ai-start-action" onClick={() => onStart(action)}>
+        {action.label}
+      </button>
+    );
+  return (
+    <a href={link.href} onClick={onLeave}>
+      {link.title}
+      <ArrowUpRight size={16} aria-hidden="true" />
+    </a>
+  );
+}
 const noStore = { load: () => [], save() {}, clear() {} };
 export default function MwaAssistant({
   ask,
@@ -64,7 +68,8 @@ export default function MwaAssistant({
     [workflow, setWorkflow] = useState(''),
     [voiceState, setVoiceState] = useState(''),
     [language, setLanguage] = useState('en'),
-    [muted, setMuted] = useState(false);
+    [muted, setMuted] = useState(false),
+    [usedVoice, setUsedVoice] = useState(false);
   const dialog = useRef(null),
     launcher = useRef(null),
     field = useRef(null),
@@ -75,7 +80,8 @@ export default function MwaAssistant({
     // True while the question box holds words that were spoken.
     spoken = useRef(false),
     listening = useRef(0),
-    mute = useRef(false);
+    mute = useRef(false),
+    speaking = useRef('en');
   function quiet() {
     listening.current++;
     voice?.cancel();
@@ -147,7 +153,9 @@ export default function MwaAssistant({
     setVoiceState('writing');
     try {
       const audio = await voice.finish();
-      const text = audio ? (await ask({ mode: 'listen', language, audio })).text : '';
+      const text = audio
+        ? (await ask({ mode: 'listen', language: speaking.current, audio })).text
+        : '';
       if (current !== listening.current) return;
       if (!text) {
         setVoiceState('');
@@ -174,6 +182,7 @@ export default function MwaAssistant({
     const current = listening.current;
     setError('');
     setVoiceState('starting');
+    setUsedVoice(true);
     try {
       const started = await voice.record(() => {
         if (current === listening.current) stopListening();
@@ -343,27 +352,7 @@ export default function MwaAssistant({
             )
           ) : (
             <>
-              <div className="mwa-ai-welcome">
-                <h3>What would you like to do?</h3>
-                <p>I can help you find the right MWA form, service or resource.</p>
-                <div className="mwa-ai-quick-actions" aria-label="Start a public task">
-                  {quickActions.map(([id, label]) => (
-                    <button key={id} type="button" onClick={() => startWorkflow(publicAction(id))}>
-                      {label}
-                    </button>
-                  ))}
-                </div>
-                {!messages.length && (
-                  <div className="mwa-ai-suggestions">
-                    {suggestions.map((text) => (
-                      <button key={text} type="button" disabled={busy} onClick={() => send(text)}>
-                        {text}
-                        <ArrowUpRight size={16} aria-hidden="true" />
-                      </button>
-                    ))}
-                  </div>
-                )}
-              </div>
+              {!messages.length && !busy && <h3 className="mwa-ai-welcome">How can I help you?</h3>}
               {messages.map((message, index) => (
                 <div key={index} className={'mwa-ai-message ' + message.role}>
                   <small>{message.role === 'user' ? 'You' : 'MWA Khadim'}</small>
@@ -375,26 +364,8 @@ export default function MwaAssistant({
                       <p dir="auto">{card.text}</p>
                     </section>
                   ))}
-                  {message.links?.map((link) =>
-                    typeof link.href === 'string' &&
-                    /^\/(?!\/)/.test(link.href) &&
-                    safeAssistantHref(link.href) ? (
-                      <React.Fragment key={link.id}>
-                        <a href={link.href} onClick={close}>
-                          {link.title}
-                          <ArrowUpRight size={16} aria-hidden="true" />
-                        </a>
-                        {publicAction(link.id) && (
-                          <button
-                            type="button"
-                            className="mwa-ai-start-action"
-                            onClick={() => startWorkflow(publicAction(link.id, link.booking))}
-                          >
-                            {publicAction(link.id).label}
-                          </button>
-                        )}
-                      </React.Fragment>
-                    ) : null
+                  {message.role === 'model' && (
+                    <MainButton links={message.links} onStart={startWorkflow} onLeave={close} />
                   )}
                 </div>
               ))}
@@ -423,7 +394,7 @@ export default function MwaAssistant({
               send();
             }}
           >
-            {voice && (
+            {voice && usedVoice && (
               <div className="mwa-ai-voice">
                 <div role="group" aria-label="Language you will speak">
                   {[
@@ -435,8 +406,12 @@ export default function MwaAssistant({
                       type="button"
                       lang={id}
                       aria-pressed={language === id}
-                      disabled={['starting', 'recording', 'writing'].includes(voiceState)}
-                      onClick={() => setLanguage(id)}
+                      disabled={voiceState === 'writing'}
+                      onClick={() => {
+                        // May change while speaking: the recording is written down when it ends.
+                        speaking.current = id;
+                        setLanguage(id);
+                      }}
                     >
                       {label}
                     </button>
@@ -458,7 +433,7 @@ export default function MwaAssistant({
                 )}
               </div>
             )}
-            {voice && (
+            {voice && usedVoice && (
               <p role="status" className="mwa-ai-voice-status">
                 {voiceStatus[voiceState] || ''}
               </p>
@@ -479,7 +454,7 @@ export default function MwaAssistant({
                   setInput(e.target.value);
                   if (!e.target.value) spoken.current = false;
                 }}
-                placeholder="Tell me what you’d like to do…"
+                placeholder="Ask me anything about MWA…"
                 maxLength={1000}
                 rows={2}
                 onKeyDown={(e) => {
@@ -505,22 +480,27 @@ export default function MwaAssistant({
                 <Send size={19} />
               </button>
             </div>
-            <button
-              type="button"
-              className="mwa-ai-launcher-option"
-              onClick={() =>
-                setPreference((current) => ({ ...current, collapsed: !current.collapsed }))
-              }
-            >
-              {preference.collapsed ? 'Show name beside helper icon' : 'Use icon-only helper'}
-            </button>
-            <p>
-              Public information only. AI guidance may be imperfect. Questions are sent to Google
-              Cloud Gemini; enter personal details only in a guided form panel. Your chat stays in
-              this browser tab until you close it, clear it or leave it unused for 30 minutes.
-              {voice &&
-                ' If you use the microphone, your recording is sent to Google to be written down and MWA does not keep it. Spoken replies use a computer-generated voice.'}
-            </p>
+            <details className="mwa-ai-privacy">
+              <summary>
+                Questions go to Google AI. Don’t type personal details. <span>Privacy</span>
+              </summary>
+              <p>
+                Public information only. AI guidance may be imperfect. Questions are sent to Google
+                Cloud Gemini; enter personal details only in a guided form panel. Your chat stays in
+                this browser tab until you close it, clear it or leave it unused for 30 minutes.
+                {voice &&
+                  ' If you use the microphone, your recording is sent to Google to be written down and MWA does not keep it. Spoken replies use a computer-generated voice.'}
+              </p>
+              <button
+                type="button"
+                className="mwa-ai-launcher-option"
+                onClick={() =>
+                  setPreference((current) => ({ ...current, collapsed: !current.collapsed }))
+                }
+              >
+                {preference.collapsed ? 'Show name beside helper icon' : 'Use icon-only helper'}
+              </button>
+            </details>
           </form>
         )}
       </dialog>

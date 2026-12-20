@@ -1,6 +1,17 @@
 > **MANDATORY MAINTENANCE INSTRUCTION — CODEX AND CODE**
 > Read this handover before changing the MWA project. After every code, configuration, database-rule, deployment, integration or documentation change, update this same file before handing work back to the user. Record what changed, why, affected files, checks and results, deployment/Git status, outstanding work and the next action. Update it even when work is incomplete or blocked, so another assistant can resume without this chat. Never mark planned work as implemented or an attempted deployment as successful. Keep credentials, donor/customer records and private email contents out of this file. Commit the handover with the associated changes when committing is authorised. Both assistants must preserve these instructions and maintain a single authoritative handover rather than separate competing copies.
 
+## Khadim's simpler opening screen (Issue #309) — 20 December 2026
+
+**State: built and tested on `feature/309-khadim-simple-screen`, which is based on the #307 branch; not merged or deployed. Merge PR #308 first.**
+
+- **Owner's request:** too many panels; open blank with "How can I help you?" only.
+- **Changed (`MwaAssistant.jsx`, `mwa-assistant.css`):** task buttons and suggested questions removed. Language and mute buttons appear once the microphone is used; the language can be changed while recording because it is read when the recording ends. The notice is one line with a Privacy section holding the full wording and the icon-only option.
+- **One button per reply (`MainButton`):** the guided form when Khadim has one, otherwise the page. Enquiry topics other than Contact open their page. Button names are shorter ("Book a venue", "Donate"). `mwa-ai.js` asks Gemini to put the most useful destination first.
+- **Checks:** render tests for the opening screen and the single button; phone-size pictures of opening, listening, reply and Privacy.
+- **Not verified:** real phones; a real Gemini reply ordering its destinations.
+- **Next action:** review; deploy with #307 after approval (`mwaAiChat`, then `hosting:website`).
+
 ## Khadim checks venue availability (Issue #307) — 20 December 2026
 
 **State: built and tested on `feature/307-khadim-venue-availability`; draft PR; not merged or deployed. Real Gemini conversations are still to be checked.**
