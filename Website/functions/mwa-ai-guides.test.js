@@ -45,3 +45,11 @@ test('step numbers are only counting, but any other figure must come from the gu
   assert.ok(!grounded('1. Press Send. 2. The fee is 90. Then wait.', 'Press Send.'));
   assert.ok(!grounded('The limit is 5. Then wait.', 'Press Send.'));
 });
+test('a venue booking page offers the booking form beside the guide', () => {
+  const guide = (id) => [
+    { id, name: 'Sample', audience: 'public', topics: [{ page: 2, title: 'A', text: 'B' }] }
+  ];
+  const ids = (id) => guideAnswer(id + '/2', guide(id)).links.map((l) => l.id);
+  assert.deepEqual(ids('venue-booking'), ['guide-venue-booking', 'book']);
+  assert.deepEqual(ids('website'), ['guide-website']);
+});

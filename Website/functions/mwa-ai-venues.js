@@ -244,4 +244,4 @@ async function venueAnswer(reader, request, now = new Date()) {
 function hhmm(minutes) {
   return [Math.floor(minutes / 60), minutes % 60].map((n) => String(n).padStart(2, '0')).join(':');
 }
-module.exports = { venueAnswer, instant, AUDIENCES };
+module.exports = { venueAnswer, instant, AUDIENCES, BOOK };

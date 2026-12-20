@@ -1,6 +1,20 @@
 > **MANDATORY MAINTENANCE INSTRUCTION — CODEX AND CODE**
 > Read this handover before changing the MWA project. After every code, configuration, database-rule, deployment, integration or documentation change, update this same file before handing work back to the user. Record what changed, why, affected files, checks and results, deployment/Git status, outstanding work and the next action. Update it even when work is incomplete or blocked, so another assistant can resume without this chat. Never mark planned work as implemented or an attempted deployment as successful. Keep credentials, donor/customer records and private email contents out of this file. Commit the handover with the associated changes when committing is authorised. Both assistants must preserve these instructions and maintain a single authoritative handover rather than separate competing copies.
 
+## Khadim walks in (Issue #315) — 20 December 2026
+
+**State: built and tested on `feature/315-walking-khadim`, based on `docs/310-release-record` (PR #314). Not merged or deployed; the owner is reviewing a preview.**
+
+- **Owner's decisions:** on the first page of a visit he walks in from the right, waves and shows "How can I help you?"; later pages show him standing. Tapping him, the bubble or the round face always opens the chat. A small button shrinks him or brings him back, and that choice is now remembered. Press and hold only moves him.
+- **Files:** `KhadimFigure.jsx` (frames, walk, wave, blink), `FloatingLauncher.jsx`, `mwa-assistant.css`, `public/images/khadim/*.webp` (480 KB in all, loaded after the page or 2.5 seconds after he is ready to load). The icon-only option left the chat's Privacy section.
+- **Pictures:** cut from the owner's two AI-made videos. Cells are 198 x 320, ten to a row. Walk: 25 frames at 24 a second. Wave sheet: 42 frames of waving, 4 of a blink, 1 standing, at 12 a second.
+- **Safe fallbacks:** reduced motion shows him standing; missing pictures show the round face. The round face still uses the CMS photo `photo_khadim`.
+- **Face photo:** `public/images/mwa-ai-helper.jpg` replaced, at the owner's request, with a portrait from the same video. A photo chosen in Website CMS still takes its place.
+- **Book a venue:** venue guide answers now carry the booking form link (`mwa-ai-guides.js`), so the button is "Book a venue".
+- **Checks:** 72 Khadim function tests, 229 website tests, production build; in headless Chrome at computer and phone sizes: walking, greeting, every tap, hold to move, memory across pages, reduced motion and missing pictures.
+- **Not verified:** real phones; the new button on the live service.
+- **Next action:** owner's approval; then deploy `mwaAiChat` and `hosting:website`.
+
 ## Khadim guides, venue availability and simple screen are live (Issues #307, #309, #310) — 20 December 2026
 
 **State: live from `main` `7acec59` with the owner's approval. PRs #308, #311, #312 and #313 merged. Every "not merged or deployed" note below for these issues is superseded.**
