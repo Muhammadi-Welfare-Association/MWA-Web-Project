@@ -135,3 +135,70 @@ test('an Islamic day is worked out even when Key Islamic Dates does not list it'
   assert.match(await ask('muharram', 2027), /1 Muharram 1449 AH — .*2027/);
   assert.match(await ask('birth imam nobody', 0), /could not find/);
 });
+
+test('a programme comes with its speaker, venue, audience and details, and no private field', async () => {
+  const about = {
+    ...event,
+    speakerName: 'Maulana Example',
+    venueName: 'Main Hall',
+    audience: 'ladies',
+    programDetails: 'Majlis then dinner. For Niaz contact the Niaz desk.',
+    notes: 'SECRET',
+    contactName: 'SECRET',
+    contactPhone: 'SECRET'
+  };
+  const ask = async (rows, eventQuery) =>
+    (await eventAnswer(database(rows), { eventKind: 'programme', eventQuery }, now)).answer;
+  const told = await ask([about], 'Milad');
+  for (const part of [
+    /Speaker: Maulana Example/,
+    /Venue: Main Hall/,
+    /For: ladies only/,
+    /For Niaz contact the Niaz desk/
+  ])
+    assert.match(told, part);
+  assert.doesNotMatch(told, /SECRET/);
+  assert.match(await ask([{ ...event, speakerName: 'TBC' }], 'Milad'), /Speaker: to be confirmed/);
+  assert.match(await ask([event], 'Milad'), /Speaker: not listed/);
+  assert.match(await ask([about], 'Maulana Example'), /Wiladat Bibi Fatima/);
+  const weekly = [1, 8].map((d) => ({ ...about, startAt: `2026-12-0${d}T09:00:00Z` }));
+  assert.match(await ask(weekly, 'Milad'), /This programme repeats/);
+});
+
+test('usual spellings of weekly programmes are found, even with a date that cannot be read', async () => {
+  const weekly = (title) => ({ ...event, title });
+  const rows = ['Salatul Jummah - Friday Prayers', 'Weekly | Dua e Tawssul', 'Dua e Nutba'].map(
+    weekly
+  );
+  for (const [eventQuery, title] of [
+    ['Juma', /Salatul Jummah/],
+    ['Jumuah prayer', /Salatul Jummah/],
+    ['Dua e Tawassul', /Tawssul/],
+    ['Dua Nudba', /Nutba/]
+  ])
+    assert.match(
+      (
+        await eventAnswer(
+          database(rows),
+          { eventKind: 'programme', eventQuery, eventDate: 'next-friday' },
+          now
+        )
+      ).answer,
+      title
+    );
+});
+
+test('a weekly programme asked about between two dates gives the one still to come', async () => {
+  const rows = ['2026-11-10', '2026-11-17'].map((d) => ({
+    ...event,
+    title: 'Weekly | Dua e Tawssul',
+    startAt: d + 'T09:00:00Z'
+  }));
+  const { answer } = await eventAnswer(
+    database(rows),
+    { eventKind: 'programme', eventQuery: 'Tawassul', eventDate: 'today' },
+    now
+  );
+  assert.match(answer, /17 November 2026/);
+  assert.doesNotMatch(answer, /10 November/);
+});

@@ -1,6 +1,19 @@
 > **MANDATORY MAINTENANCE INSTRUCTION — CODEX AND CODE**
 > Read this handover before changing the MWA project. After every code, configuration, database-rule, deployment, integration or documentation change, update this same file before handing work back to the user. Record what changed, why, affected files, checks and results, deployment/Git status, outstanding work and the next action. Update it even when work is incomplete or blocked, so another assistant can resume without this chat. Never mark planned work as implemented or an attempted deployment as successful. Keep credentials, donor/customer records and private email contents out of this file. Commit the handover with the associated changes when committing is authorised. Both assistants must preserve these instructions and maintain a single authoritative handover rather than separate competing copies.
 
+## Khadim knows speakers and programme details (Issue #325) — 20 December 2026
+
+**State: built and tested on `feature/325-programme-details`, based on the #322 branch. Not merged or deployed. Merge #322 first.**
+
+- **Why:** the owner found he could not name a programme's speaker or whom to contact. He was only given the name and start time.
+- **Now given:** `speakerName`, `venueName`, `audience` and `programDetails` (`mwa-ai-programme-details.js`), for confirmed MWA programmes only. The public calendar already shows all four (`publicProjection.js`). Booking contacts, notes, sponsors and other bookings stay out.
+- **Behaviour:** TBC is said as "to be confirmed". Programmes can be found by speaker. A repeating programme lists its next dates instead of asking which one. Common spellings such as Juma, Tawassul and Nudba are recognised. An upcoming date is preferred to one just passed.
+- **Contacts for Niaz or reciters:** none of the 146 public entries read on 20 December names one; the "Notes" box in the calendar's PDF export is printed only and never saved. Written in a programme's details, a contact is given. Otherwise he says none is listed and suggests the MWA team and, for Niaz, the Sponsor Niaz page.
+- **Security:** no new access for visitors and no private field; tests check both.
+- **Checks:** Khadim function tests; real Gemini questions in English and Urdu against the real public programme list. One calendar test run failed to start while the computer was overloaded; the cause was not captured, and reruns with no change passed.
+- **Owner to decide:** where MWA's contacts for Niaz and reciters should be kept, and who they are.
+- **Next action:** owner's approval to merge and deploy `mwaAiChat` only.
+
 ## Khadim always answers Islamic date questions (Issue #322) — 20 December 2026
 
 **State: built and tested on `fix/322-islamic-dates`, based on the #318 release notes. Not merged or deployed.**
