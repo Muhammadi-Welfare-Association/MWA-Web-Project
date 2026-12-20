@@ -202,6 +202,26 @@ test('wrong figures or a failed second step never reach the visitor', async () =
   const urdu = await converse(Error('timeout'), two, 'ur');
   assert.match(urdu.result.answer, /[\u0600-\u06ff]/);
 });
+test('an approved guide page is worded once, and shown in full only if wording fails', async () => {
+  const approved = require('./generated/khadim-guides.json');
+  approved.push({
+    id: 'sample',
+    name: 'Sample',
+    audience: 'public',
+    topics: [{ page: 2, title: 'Send it', text: '1. Press Send. Wait 6 hours.' }]
+  });
+  try {
+    const asked = [lookup('guide', { query: 'sample/2' })];
+    const good = await converse('1. Press Send.\n2. Wait 6 hours.', asked);
+    assert.match(good.calls[0].system, /sample\/2: Sample - Send it/);
+    assert.deepEqual(good.result.cards, []);
+    assert.equal(good.result.links[0].href, '/guides/sample.pdf#page=2');
+    const bad = await converse('Wait 9 hours.', asked);
+    assert.match(bad.result.cards[0].text, /Wait 6 hours/);
+  } finally {
+    approved.pop();
+  }
+});
 test('figure check reads Urdu digits and refuses a time taken only from the question', () => {
   const facts = 'Maghrib: 8:23 pm\n2026-12-18\nFee $1,300';
   assert(grounded('مغرب ۸:۲۳ بجے ہے، ۱۸ دسمبر', facts));

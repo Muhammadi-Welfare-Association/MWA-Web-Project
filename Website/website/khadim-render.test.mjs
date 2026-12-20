@@ -105,6 +105,18 @@ test('each reply offers one main button: the guided form, or else the page', asy
   assert.equal(show({ id: 'x', title: 'x', href: 'https://evil.example/' }), '');
   assert.equal(show(), '');
 });
+test('a how-to answer links its approved guide as well as the main button', async () => {
+  const { MainButton, GuideLink } = await load('MwaAssistant.jsx');
+  const show = (part, links) => renderToStaticMarkup(React.createElement(part, { links }));
+  const links = [
+    { id: 'guide-sample', title: 'Sample guide', href: '/guides/sample.pdf#page=2' },
+    { id: 'book', title: 'Open event booking form', href: '/calendar/' }
+  ];
+  assert.match(show(GuideLink, links), /href="\/guides\/sample\.pdf#page=2"[^]*Sample guide/);
+  assert.match(show(MainButton, links), /Book a venue/);
+  assert.equal(show(GuideLink, links.slice(1)), '');
+  assert.equal(show(MainButton, links.slice(0, 1)), '');
+});
 test('joining rules and steps given to Khadim match the public Membership page', async () => {
   const { JOIN_RULES } = await load('membership-join-rules.js'),
     page = await load('membership-page.js'),
