@@ -1,7 +1,17 @@
 // Read-only capability facade for assistant fact tools. No arbitrary collection,
 // document, field, unbounded query or mutation API is available to these tools.
+const { FIELDS: PROGRAMME } = require('./mwa-ai-programme-details');
 const fields = {
-  events: ['title', 'startAt', 'startPrayer', 'status', 'departmentName', 'visibility', 'masked'],
+  events: [
+    'title',
+    'startAt',
+    'startPrayer',
+    'status',
+    'departmentName',
+    'visibility',
+    'masked',
+    ...PROGRAMME
+  ],
   keyIslamicEvents: ['name', 'month', 'day', 'category', 'enabled'],
   registrationListings: ['title', 'description', 'expiryDate', 'expiresAt']
 };

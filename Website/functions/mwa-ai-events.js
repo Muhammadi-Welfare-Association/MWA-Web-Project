@@ -2,6 +2,7 @@ const C = require('./generated/calendar-runtime.cjs');
 const { dateKey, midnight } = require('./donation-records');
 const { resolveDate } = require('./mwa-ai-calendar');
 const { hijriDay, readable } = require('./mwa-ai-hijri');
+const Programme = require('./mwa-ai-programme-details');
 const programmeLink = {
   id: 'public-programmes',
   title: 'Open MWA programme calendar',
@@ -36,7 +37,18 @@ function words(value) {
               martyrdom: 'shahadat',
               shahadah: 'shahadat',
               raza: 'rida',
-              reza: 'rida'
+              reza: 'rida',
+              juma: 'jummah',
+              jumma: 'jummah',
+              jumah: 'jummah',
+              jumuah: 'jummah',
+              namaz: 'prayers',
+              prayer: 'prayers',
+              nudba: 'nutba',
+              tawassul: 'tawssul',
+              tawasul: 'tawssul',
+              tawassol: 'tawssul',
+              kumayl: 'kumail'
             })[w] || w
         )
         .filter(
@@ -111,7 +123,8 @@ function startDescription(event) {
 async function programmeSearch(db, value, now) {
   const query = typeof value.eventQuery === 'string' ? value.eventQuery.trim().slice(0, 160) : '',
     requested = value.eventDate ? resolveDate(value.eventDate, now) : null;
-  if (value.eventDate && !requested)
+  // With a name to go on, a date that cannot be read, such as next-friday, is left out.
+  if (value.eventDate && !requested && !query)
     return {
       answer: 'Please give a valid Gregorian programme date, including the year if possible.',
       links: [programmeLink]
@@ -129,7 +142,16 @@ async function programmeSearch(db, value, now) {
     .where('startAt', '>=', new Date(midnight(from)).toISOString())
     .where('startAt', '<', new Date(midnight(to)).toISOString())
     .orderBy('startAt')
-    .select('title', 'startAt', 'startPrayer', 'status', 'departmentName', 'visibility', 'masked')
+    .select(
+      'title',
+      'startAt',
+      'startPrayer',
+      'status',
+      'departmentName',
+      'visibility',
+      'masked',
+      ...Programme.FIELDS
+    )
     .limit(501)
     .get();
   const rows = snap.docs
@@ -144,17 +166,27 @@ async function programmeSearch(db, value, now) {
           .toLowerCase() === 'mwa programs' &&
         Number.isFinite(Date.parse(e.startAt))
     );
-  const found = matches(rows, query, (e) => e.title),
+  const titled = matches(rows, query, (e) => e.title),
+    // "When is Maulana Shoaib speaking?" names a speaker, not a programme.
+    found = titled.length ? titled : matches(rows, query, (e) => e.speakerName || ''),
     onDate = requested ? found.filter((e) => dateKey(e.startAt) === requested) : found;
+  // Near today or a later date, a programme still to come is meant before one that has passed.
+  const ahead =
+      requested && requested >= today ? found.filter((e) => dateKey(e.startAt) >= today) : [],
+    near = ahead.length ? ahead : found;
   let chosen = onDate,
     lead = '';
-  if (!onDate.length && found.length === 1 && snap.size < 501) {
-    chosen = found;
-    lead = `I found this programme on ${formatDate(dateKey(found[0].startAt))}, rather than ${formatDate(requested)}:\n\n`;
-  } else if (!onDate.length && found.length > 1) {
-    chosen = found;
+  if (!onDate.length && near.length === 1 && snap.size < 501) {
+    chosen = near;
+    lead = `I found this programme on ${formatDate(dateKey(near[0].startAt))}, rather than ${formatDate(requested)}:\n\n`;
+  } else if (!onDate.length && near.length > 1) {
+    chosen = near;
     lead = 'I found several nearby matches. Which programme do you mean?\n\n';
-  } else if (onDate.length > 1 && query)
+  } else if (onDate.length > 1 && query && new Set(onDate.map((e) => e.title)).size === 1)
+    lead = 'This programme repeats. The next dates are:\n\n';
+  else if (onDate.length > 1 && query && !titled.length)
+    lead = 'Programmes with this speaker, the next one first:\n\n';
+  else if (onDate.length > 1 && query)
     lead = 'I found more than one matching programme. Which one do you mean?\n\n';
   if (!chosen.length)
     return {
@@ -168,7 +200,7 @@ async function programmeSearch(db, value, now) {
     .slice(0, 5)
     .map(
       (e) =>
-        `${String(e.title || 'MWA programme').slice(0, 180)} — ${formatDate(dateKey(e.startAt))}\nStarts ${startDescription(e)}.`
+        `${String(e.title || 'MWA programme').slice(0, 180)} — ${formatDate(dateKey(e.startAt))}\nStarts ${startDescription(e)}.\n${Programme.details(e)}`
     );
   return {
     answer:

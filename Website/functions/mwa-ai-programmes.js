@@ -1,3 +1,4 @@
+const { FIELDS, speaker, venue } = require('./mwa-ai-programme-details');
 const { dateKey, midnight } = require('./donation-records');
 function programmeWindow(period, now = new Date()) {
   const today = dateKey(now),
@@ -25,7 +26,7 @@ async function programmeAnswer(db, period, now = new Date()) {
       .where('startAt', '>=', range.from)
       .where('startAt', '<', range.to)
       .orderBy('startAt')
-      .select('title', 'startAt', 'status', 'departmentName', 'visibility', 'masked')
+      .select('title', 'startAt', 'status', 'departmentName', 'visibility', 'masked', ...FIELDS)
       .limit(201)
       .get();
     const rows = snapshot.docs
@@ -54,7 +55,9 @@ async function programmeAnswer(db, period, now = new Date()) {
         (e) =>
           String(e.title || 'MWA programme').slice(0, 160) +
           ' — ' +
-          format.format(new Date(e.startAt))
+          format.format(new Date(e.startAt)) +
+          '\n' +
+          [speaker(e), venue(e) && 'Venue: ' + venue(e)].filter(Boolean).join('. ')
       );
     const more = rows.length > 8 || snapshot.size === 201;
     return {
