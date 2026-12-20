@@ -10,7 +10,7 @@ function index(guides = approved) {
   return guides.flatMap((guide) =>
     guide.topics.map(
       (topic) =>
-        `${guide.id}/${topic.page}: ${guide.name}${guide.audience === 'officers' ? ' (for officers)' : ''} - ${topic.title}`
+        `${guide.id}/${topic.page}: ${guide.name}${guide.audience === 'officers' ? ' (for officers)' : ''} - ${topic.title}${topic.about ? ' (' + topic.about + ')' : ''}`
     )
   );
 }

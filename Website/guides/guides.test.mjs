@@ -80,3 +80,21 @@ test('page words keep steps and tables and drop charts and pictures', () => {
     '1. Go. Then stop.\nA › B'
   );
 });
+test('an approved guide describes every registered workflow of its module', () => {
+  for (const guide of guides)
+    if (G.state(guide, approvals) === 'approved') assert.deepEqual(G.missingFlows(guide), []);
+});
+test('a page tells Khadim which workflows it covers, and only registered ones', () => {
+  const guide = {
+    ...sample,
+    id: 'venue-booking',
+    pages: [{ ...sample.pages[1], flows: ['submit'] }]
+  };
+  const approved = { 'venue-booking': approve(guide).sample };
+  assert.match(G.forKhadim([guide], approved)[0].topics[0].about, /request/);
+  guide.pages[0].flows = ['unknown'];
+  assert.throws(
+    () => G.forKhadim([guide], { 'venue-booking': approve(guide).sample }),
+    /no workflow/
+  );
+});

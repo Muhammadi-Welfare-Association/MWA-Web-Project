@@ -4,9 +4,20 @@ import { createHash } from 'node:crypto';
 import { existsSync, readFileSync, readdirSync } from 'node:fs';
 import { dirname, join, resolve } from 'node:path';
 import { fileURLToPath, pathToFileURL } from 'node:url';
+import { WORKFLOWS } from './workflows.mjs';
 export const here = dirname(fileURLToPath(import.meta.url));
 const root = resolve(here, '../..');
 const hash = () => createHash('sha256');
+export const flowTitle = (guide, flow) => {
+  const title = WORKFLOWS[guide]?.flows[flow];
+  if (!title) throw Error(`${guide} has no workflow called ${flow}`);
+  return title;
+};
+/** Registered workflows that no page of the guide describes yet. */
+export const missingFlows = (guide) => {
+  const written = guide.pages.flatMap((page) => page.flows || []);
+  return Object.keys(WORKFLOWS[guide.id]?.flows || {}).filter((flow) => !written.includes(flow));
+};
 const ENTITIES = { amp: '&', lt: '<', gt: '>', quot: '"', nbsp: ' ', '#39': "'" };
 const BLOCKS = /^(p|div|h\d|li|ul|ol|tr|table|thead|tbody|br)$/;
 /** The words of a page, without its pictures and charts. Every step must also be in the words. */
@@ -87,7 +98,13 @@ export function forKhadim(guides, approvals, folder = here) {
       topics: guide.pages
         .map((page, i) => ({ page: i + 1, title: page.title, text: plain(page.body), ...page }))
         .filter((page) => page.khadim !== false)
-        .map(({ page, title, text }) => ({ page, title, text }))
+        .map(({ page, title, text, flows = [] }) => ({
+          page,
+          title,
+          // Tells Gemini what the page answers, so it opens the right one.
+          ...(flows.length && { about: flows.map((id) => flowTitle(guide.id, id)).join('; ') }),
+          text
+        }))
     }));
 }
 export const paths = {
