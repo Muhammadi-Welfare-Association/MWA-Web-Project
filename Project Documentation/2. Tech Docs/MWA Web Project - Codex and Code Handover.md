@@ -3,6 +3,16 @@
 
 > **Competition Management handoff for Code:** [Continue the Logo Competition release](#code-takeover-for-the-logo-competition--21-december-2026-sydney).
 
+## Khadim gives MWA's contacts for Niaz, event bookings and reciters (Issue #333) — 21 December 2026
+
+**State: built on `feature/333-mwa-contacts`. Not merged or deployed.**
+
+- **Owner's instruction:** when a programme's details name no one, for Niaz contact Salman Kazmi, for event bookings Azeem Zaidi, for reciters Qamber Rizvi. Names only; no numbers or emails were given or added.
+- **Change:** `MWA_CONTACTS` in `mwa-ai.js`, given to both the first step and the reply step. A contact written in a programme's details still comes first. The programme cards are unchanged.
+- **Checks:** Khadim function tests. Real Gemini questions could not be run beforehand because the Google sign-in on this computer had expired; to be checked on the live site after deploy.
+- **To change a name:** edit `MWA_CONTACTS` and redeploy `mwaAiChat`.
+- **Next action:** owner's approval to merge and deploy `mwaAiChat` only.
+
 ## Khadim shows every programme the calendar shows (Issue #328) — 21 December 2026
 
 **State: live. Merged with the owner's approval (PR #329, `main` `fcfd63f`), and `mwaAiChat` deployed from it on 21 December 2026. The website was not redeployed.** Checked live: Friday prayers this week gives 25 December 2026 with Maulana Shoaib Naqvi, and this week's list now includes it.
@@ -6013,7 +6023,7 @@ Keep updating this same file after each Code change or deployment. The administr
 
 **State: merge commit on `feature/324-competition-release` (PR #326). No application code changed. Nothing deployed, merged to `main`, published or sent.** Work was done in a new, separate checkout `C:\Users\sajja\MWA-competition-324`; the other local checkouts (on `feature/333-mwa-contacts` and `feature/330-google-recent-mobile`) were not touched.
 
-- **Merge:** merged `origin/main` `38c25f2` (Khadim #328, My MWA #330 and their release records) into the branch. The only conflict was the top of this handover; both entries were kept.
+- **Merge:** merged `origin/main` `38c25f2` (Khadim #328, My MWA #330 and their release records), then `2b614aa` (Khadim contacts #334, merged during this work), into the branch. The only conflict each time was the top of this handover; both entries were kept. After the second merge, `Website/functions` tests and the competition emulator tests were rerun (#334 changes only `mwa-ai.js` and its test).
 - **Checks on the merged tree (Node 24.14.1, `setup-env:test` demo values, no live services):** `npm run build` passed. `npm test` across all five packages: 1,397 tests, 1,235 passed, 162 skipped (emulator-only), 0 failed. ESLint 0 errors, 194 warnings (unchanged). Prettier clean. Local Firestore emulator (`demo-mwa-competition`): `competition-quiz.emulator.test.js`, `registration-competition-publish.test.js` and `registrations-api.test.js` passed 14/14. GitHub CI result on the pushed merge is recorded separately once it finishes.
 - **Code review findings (read-only review of the whole module, 21 December).** The entry, verification, guardian, private-upload, rules and Super Admin gates were found sound. Open issues:
   - **Judging (fix before judging opens, server-only):** (1) a finalised score is locked, so if a judging packet is edited after a judge finalised it, that score is silently ignored and the judge cannot rescore (`competition-assessments.js` save; `competition-results.js` packet-revision filter). The "audited correction" the error message mentions does not exist. (2) `judgeAggregate` in `competition-engine.js` fails the whole result calculation when any approved entry lacks the minimum final scores. (3) Shortlisting and Final Judging stages have no behaviour (no shortlist, no second-round scoring). (4) Appointing a judge does not check whether that email already entered. (5) Re-inviting a judge clears their declared conflict text, which is not kept elsewhere.
