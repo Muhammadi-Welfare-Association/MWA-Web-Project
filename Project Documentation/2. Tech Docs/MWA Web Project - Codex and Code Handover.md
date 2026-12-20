@@ -1,9 +1,19 @@
 > **MANDATORY MAINTENANCE INSTRUCTION — CODEX AND CODE**
 > Read this handover before changing the MWA project. After every code, configuration, database-rule, deployment, integration or documentation change, update this same file before handing work back to the user. Record what changed, why, affected files, checks and results, deployment/Git status, outstanding work and the next action. Update it even when work is incomplete or blocked, so another assistant can resume without this chat. Never mark planned work as implemented or an attempted deployment as successful. Keep credentials, donor/customer records and private email contents out of this file. Commit the handover with the associated changes when committing is authorised. Both assistants must preserve these instructions and maintain a single authoritative handover rather than separate competing copies.
 
+## Khadim shows every programme the calendar shows (Issue #328) — 21 December 2026
+
+**State: built and tested on `fix/328-public-programme-rule`. Not merged or deployed.**
+
+- **Why:** live, Khadim left out the 25 December 2026 Friday prayers, which the public calendar shows. He dropped programmes saved as private or masked. The calendar's public rule (`projectPublicEvent`) shows every confirmed MWA Programs booking, whatever its saved visibility.
+- **Fix:** one shared rule, `isPublicProgramme` in `mwa-ai-programme-details.js`, used by the public reader and both programme lookups. Pending, cancelled and non-programme bookings stay hidden.
+- **Checks:** Khadim function tests, including one that compares the rule with `projectPublicEvent` in every combination. The saved setting of the 25 December entry could not be read, because the Google sign-in on this computer had expired.
+- **Release note:** with the sign-in expired, the new `mwaAiChat` revision name could not be read; the deploy reported success, and the live site answers with the new behaviour.
+- **Next action:** owner's approval to merge and deploy `mwaAiChat` only.
+
 ## Khadim knows speakers and programme details (Issue #325) — 20 December 2026
 
-**State: built and tested on `feature/325-programme-details`, based on the #322 branch. Not merged or deployed. Merge #322 first.**
+**State: live. Merged with the owner's approval (PR #327, `main` `520977f`), and `mwaAiChat` deployed from it on 21 December 2026. The website was not redeployed.** On the live site he named Maulana Shoaib Naqvi for Friday prayers but missed 25 December, which #328 fixes.
 
 - **Why:** the owner found he could not name a programme's speaker or whom to contact. He was only given the name and start time.
 - **Now given:** `speakerName`, `venueName`, `audience` and `programDetails` (`mwa-ai-programme-details.js`), for confirmed MWA programmes only. The public calendar already shows all four (`publicProjection.js`). Booking contacts, notes, sponsors and other bookings stay out.
@@ -16,7 +26,7 @@
 
 ## Khadim always answers Islamic date questions (Issue #322) — 20 December 2026
 
-**State: built and tested on `fix/322-islamic-dates`, based on the #318 release notes. Not merged or deployed.**
+**State: live. Merged with the owner's approval (PR #323), and released with #325 on 21 December 2026.** The live site gives 1 Muharram 1449 = Sunday 7 June 2027.
 
 - **Why:** the owner asked when 1 Muharram 1449 is and got no answer. Gemini sometimes sent "first of Muharram" to the Key Islamic Dates search, which lists occasions only.
 - **Fix:** `mwa-ai-hijri.js` recognises an Islamic day, month or new year in English, Urdu and Roman Urdu. `mwa-ai-lookups.js` then sends it to the calendar conversion whatever Gemini chose. It uses MWA's saved moon-sighting settings as before.
