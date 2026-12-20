@@ -202,6 +202,28 @@ test('wrong figures or a failed second step never reach the visitor', async () =
   const urdu = await converse(Error('timeout'), two, 'ur');
   assert.match(urdu.result.answer, /[\u0600-\u06ff]/);
 });
+test('venue details are required of Gemini, and each script gets its own language rule', async () => {
+  const system = async (message) => {
+    const calls = [];
+    await A.handle(
+      { app: {}, data: { message }, rawRequest: { ip: 'synthetic' } },
+      {
+        db: database(),
+        env: { MWA_AI_ENABLED: 'true' },
+        generateAnswer: async (request) => {
+          calls.push(request);
+          return JSON.stringify({ answer: 'ok', language: 'en', lookups: [], destinationIds: [] });
+        }
+      }
+    );
+    return calls[0].system;
+  };
+  assert.match(await system('کیا ہال خالی ہے؟'), /never مفت/);
+  assert.match(await system('Kya hall khali hai?'), /wrote in Roman Urdu/);
+  assert.doesNotMatch(await system('Is the main hall free?'), /The visitor wrote in/);
+  const source = require('node:fs').readFileSync(require.resolve('./mwa-ai.js'), 'utf8');
+  assert.match(source, /'endTime',\s+'audience',\s+'eventType'\s+\]/);
+});
 test('figure check reads Urdu digits and refuses a time taken only from the question', () => {
   const facts = 'Maghrib: 8:23 pm\n2026-12-18\nFee $1,300';
   assert(grounded('مغرب ۸:۲۳ بجے ہے، ۱۸ دسمبر', facts));

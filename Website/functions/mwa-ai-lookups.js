@@ -77,6 +77,7 @@ async function one(reader, item, content, now) {
 async function run(reader, lookups, content, now = new Date()) {
   const results = await Promise.all(lookups.map((item) => one(reader, item, content, now)));
   return results.map((result, i) => ({
+    kind: lookups[i].kind,
     title: result.title || TITLES[lookups[i].kind],
     text: result.answer,
     links: result.links || []
