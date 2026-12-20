@@ -75,4 +75,8 @@ test('page words keep steps and tables and drop charts and pictures', () => {
     ),
     'When\nStart: 6 hours\n- One\nA & B'
   );
+  assert.equal(
+    G.plain('<ol><li><i>1</i><span>Go. Then <b>stop</b>.</span></li></ol><p>A <i>›</i> B</p>'),
+    '1. Go. Then stop.\nA › B'
+  );
 });

@@ -8,22 +8,36 @@ export const here = dirname(fileURLToPath(import.meta.url));
 const root = resolve(here, '../..');
 const hash = () => createHash('sha256');
 const ENTITIES = { amp: '&', lt: '<', gt: '>', quot: '"', nbsp: ' ', '#39': "'" };
+const BLOCKS = /^(p|div|h\d|li|ul|ol|tr|table|thead|tbody|br)$/;
 /** The words of a page, without its pictures and charts. Every step must also be in the words. */
 export function plain(html) {
-  return html
-    .replace(
-      /<svg[^]*?<\/svg>|<figure[^]*?<\/figure>|<(\w+) class="(?:toc|legend)"[^]*?<\/\1>/g,
-      ''
-    )
-    .replace(/<i>(\d+)<\/i>/g, '$1. ')
-    .replace(/<\/t[hd]>\s*<t[hd][^>]*>/g, ': ')
-    .replace(/<li[^>]*>(?!\d)/g, '\n- ')
-    .replace(/<\/?(p|div|h\d|li|ul|ol|tr|table|thead|tbody|br)\b[^>]*>/g, '\n')
-    .replace(/<[^>]+>/g, '')
+  let words = '',
+    skipping = '',
+    cells = 0;
+  for (const part of html.split(/(<[^>]*>)/)) {
+    const tag = /^<(\/?)(\w+)/.exec(part);
+    if (!tag) {
+      if (!skipping) words += part;
+      continue;
+    }
+    const [, closing, name] = tag;
+    if (skipping) {
+      if (closing && name === skipping) skipping = '';
+    } else if (!closing && (/^(svg|figure)$/.test(name) || /class="(toc|legend)"/.test(part)))
+      skipping = name;
+    else if (name === 'li' && !closing) words += '\n- ';
+    else if (/^t[dh]$/.test(name)) words += !closing && cells++ ? ': ' : '';
+    // A numbered step needs its number, not a bullet.
+    else if (name === 'i' && closing) words = words.replace(/\n- (\d+)$/, '\n$1. ');
+    else if (BLOCKS.test(name)) {
+      words += '\n';
+      if (name === 'tr') cells = 0;
+    }
+  }
+  return words
     .replace(/&([\w#]+);/g, (all, name) => ENTITIES[name] ?? all)
     .replace(/[ \t]+/g, ' ')
     .replace(/ ?\n[\n ]*/g, '\n')
-    .replace(/- \n/g, '- ')
     .trim();
 }
 /** Changes whenever a word, chart or picture in the guide changes. */
