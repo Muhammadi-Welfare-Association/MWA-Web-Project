@@ -343,6 +343,7 @@ test('App Check and activation fail closed before reading content or calling Gem
   assert.deepEqual(db.reads, []);
 });
 test('sign-in never reads admin team/grants or injects private module knowledge into Gemini', async () => {
+  const seen = new Set();
   for (const auth of [
     undefined,
     { uid: 'member', token: {} },
@@ -375,8 +376,16 @@ test('sign-in never reads admin team/grants or injects private module knowledge 
     assert.deepEqual(db.reads, ['_mwaAiSettings/main', 'websiteContent/main']);
     assert.deepEqual(result.links, []);
     assert.match(system, /restriction is identical/);
-    assert.doesNotMatch(system, /returnTo|Sponsorship Requests|\/admin-login|Form Insights/);
+    // Only the titles of approved guides may name an admin module, and they are the same for everyone.
+    const guides = 'GUIDES: ' + JSON.stringify(require('./mwa-ai-guides').index());
+    assert(system.includes(guides));
+    assert.doesNotMatch(
+      system.replace(guides, ''),
+      /returnTo|Sponsorship Requests|\/admin-login|Form Insights/
+    );
+    seen.add(system);
   }
+  assert.equal(seen.size, 1);
 });
 test('Gemini remains bounded and server-authenticated', async () => {
   let options;

@@ -1,1 +1,128 @@
-{}
+{
+  "calendar-management": {
+    "by": "Project Owner",
+    "on": "2026-12-20",
+    "guide": "a2dc2b5ec2a4a13a",
+    "module": "131a333fff04bfae"
+  },
+  "competitions": {
+    "by": "Project Owner",
+    "on": "2026-12-20",
+    "guide": "a5e1cc4d3ea3953c",
+    "module": "cf623e7c1a5817b1"
+  },
+  "donations-admin": {
+    "by": "Project Owner",
+    "on": "2026-12-20",
+    "guide": "19ffb7926dd9b4f4",
+    "module": "5c1932afdb82fee3"
+  },
+  "donations": {
+    "by": "Project Owner",
+    "on": "2026-12-20",
+    "guide": "dcefa9ca257560e3",
+    "module": "3d3d3b82d07a6866"
+  },
+  "enquiries": {
+    "by": "Project Owner",
+    "on": "2026-12-20",
+    "guide": "5c050e518b095777",
+    "module": "fa2676d02e237f3a"
+  },
+  "events-bookings": {
+    "by": "Project Owner",
+    "on": "2026-12-20",
+    "guide": "78f94525d9936412",
+    "module": "e498251e0750f335"
+  },
+  "expenses": {
+    "by": "Project Owner",
+    "on": "2026-12-20",
+    "guide": "0cc541a7c69e0619",
+    "module": "e80276500dbaf222"
+  },
+  "form-builder": {
+    "by": "Project Owner",
+    "on": "2026-12-20",
+    "guide": "45846fdab727420b",
+    "module": "7045227f48022455"
+  },
+  "form-insights": {
+    "by": "Project Owner",
+    "on": "2026-12-20",
+    "guide": "6e7ef9744ff5a24e",
+    "module": "7629a0f2008fca3c"
+  },
+  "learning": {
+    "by": "Project Owner",
+    "on": "2026-12-20",
+    "guide": "7681c21403f01bcf",
+    "module": "39ef829af651612a"
+  },
+  "media": {
+    "by": "Project Owner",
+    "on": "2026-12-20",
+    "guide": "1f607a29662658ce",
+    "module": "873b347a2b270eda"
+  },
+  "membership": {
+    "by": "Project Owner",
+    "on": "2026-12-20",
+    "guide": "28eb5c53cfc253d9",
+    "module": "85558f2fd62eed0a"
+  },
+  "my-mwa": {
+    "by": "Project Owner",
+    "on": "2026-12-20",
+    "guide": "de25af47fffd0c73",
+    "module": "075a9e1f2fbb6f37"
+  },
+  "niaz-admin": {
+    "by": "Project Owner",
+    "on": "2026-12-20",
+    "guide": "119366a95750beb0",
+    "module": "8472c2a3603676d2"
+  },
+  "niaz-offer": {
+    "by": "Project Owner",
+    "on": "2026-12-20",
+    "guide": "e7c9f63e3f8d3bd8",
+    "module": "9fe0760dd8f6646f"
+  },
+  "registrations": {
+    "by": "Project Owner",
+    "on": "2026-12-20",
+    "guide": "51abe8e5aeece367",
+    "module": "c411400007949530"
+  },
+  "social-media": {
+    "by": "Project Owner",
+    "on": "2026-12-20",
+    "guide": "4b049361295a9920",
+    "module": "37c8c95881c92aed"
+  },
+  "tools": {
+    "by": "Project Owner",
+    "on": "2026-12-20",
+    "guide": "1ef2d53fd1e730c7",
+    "module": "2aa30e7f952f53f3"
+  },
+  "venue-booking": {
+    "by": "Project Owner",
+    "on": "2026-12-20",
+    "guide": "557102bb52e437f8",
+    "module": "03b6aceeb2da2e86"
+  },
+  "website-cms": {
+    "by": "Project Owner",
+    "on": "2026-12-20",
+    "guide": "30628575909e1c34",
+    "module": "93608d737170e31d"
+  },
+  "website": {
+    "by": "Project Owner",
+    "on": "2026-12-20",
+    "guide": "667ded7fff258d74",
+    "module": "3b0f4d5a4ee3bb30"
+  }
+}
