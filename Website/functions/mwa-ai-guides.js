@@ -22,7 +22,7 @@ function guideAnswer(query, guides = approved) {
     return {
       title: 'MWA guides',
       answer:
-        'MWA does not have an approved guide for this yet, so the steps cannot be given. Please contact MWA for help.',
+        "Sorry, I don't have access to this information. Kindly contact the MWA team directly.",
       links: [{ id: 'contact', title: 'Contact MWA', href: '/#contact' }]
     };
   return {

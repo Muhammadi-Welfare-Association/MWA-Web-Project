@@ -354,3 +354,13 @@ test('Gemini remains bounded and server-authenticated', async () => {
   assert(!raw.includes('hidden'));
   assert.equal(JSON.parse(options.body).generationConfig.maxOutputTokens, 2048);
 });
+test("what Khadim cannot find gets MWA's own sentence and the contact button first", async () => {
+  const sorry =
+    "Sorry, I don't have access to this information. Kindly contact the MWA team directly.";
+  const { result, calls } = await converse(sorry, two);
+  assert.equal(result.links[0].id, 'contact');
+  for (const { system } of calls) assert.ok(system.includes(sorry));
+  assert.match(calls[0].system, /MWA FACTS: There is ample parking at the MWA venue\./);
+  const other = await converse('Maghrib is at 8:23 pm.', two);
+  assert.notEqual(other.result.links[0].id, 'contact');
+});

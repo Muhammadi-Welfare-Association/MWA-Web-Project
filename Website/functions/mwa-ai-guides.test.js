@@ -20,7 +20,10 @@ test('Gemini chooses a page; the server gives its words and a link to it', () =>
 });
 test('without an approved page Khadim says so and gives no steps', () => {
   for (const query of ['venue/9', 'other/1', '', '../x', 'venue'])
-    assert.match(guideAnswer(query, guides).answer, /does not have an approved guide/);
+    assert.match(
+      guideAnswer(query, guides).answer,
+      /^Sorry, I don't have access to this information\. Kindly contact the MWA team directly\.$/
+    );
 });
 test('the prompt forbids guessed steps and the restricted topics', () => {
   const text = prompt(available(), {});
