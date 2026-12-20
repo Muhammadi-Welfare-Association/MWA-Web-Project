@@ -265,6 +265,11 @@ test('a named guide page is opened, a wrong figure gets one more try, and the pa
     assert.equal(calls.length, 3);
     // The whole guide is read, not only the page that was named first.
     assert.match(calls[1].input.message, /Wait 6 hours/);
+    // The owner's contacts reach the reply step as well as the first step (#333).
+    assert.match(
+      calls[1].input.message,
+      /MWA CONTACTS: .*Niaz contact Salman Kazmi.*event bookings contact Azeem Zaidi.*reciters contact Qamber Rizvi/
+    );
     assert.match(calls[2].system, /number that is not in RESULTS/);
     assert.equal(result.answer, 'Wait 6 hours.');
     assert.equal(result.links[0].href, '/guides/sample.pdf#page=3');
@@ -424,6 +429,7 @@ test("what Khadim cannot find gets MWA's own sentence and the contact button fir
   assert.equal(result.links[0].id, 'contact');
   for (const { system } of calls) assert.ok(system.includes(sorry));
   assert.match(calls[0].system, /MWA FACTS: There is ample parking at the MWA venue\./);
+  assert.match(calls[0].system, /MWA CONTACTS: .*for Niaz contact Salman Kazmi/);
   const other = await converse('Maghrib is at 8:23 pm.', two);
   assert.notEqual(other.result.links[0].id, 'contact');
 });

@@ -1,6 +1,16 @@
 > **MANDATORY MAINTENANCE INSTRUCTION — CODEX AND CODE**
 > Read this handover before changing the MWA project. After every code, configuration, database-rule, deployment, integration or documentation change, update this same file before handing work back to the user. Record what changed, why, affected files, checks and results, deployment/Git status, outstanding work and the next action. Update it even when work is incomplete or blocked, so another assistant can resume without this chat. Never mark planned work as implemented or an attempted deployment as successful. Keep credentials, donor/customer records and private email contents out of this file. Commit the handover with the associated changes when committing is authorised. Both assistants must preserve these instructions and maintain a single authoritative handover rather than separate competing copies.
 
+## Khadim gives MWA's contacts for Niaz, event bookings and reciters (Issue #333) — 21 December 2026
+
+**State: built on `feature/333-mwa-contacts`. Not merged or deployed.**
+
+- **Owner's instruction:** when a programme's details name no one, for Niaz contact Salman Kazmi, for event bookings Azeem Zaidi, for reciters Qamber Rizvi. Names only; no numbers or emails were given or added.
+- **Change:** `MWA_CONTACTS` in `mwa-ai.js`, given to both the first step and the reply step. A contact written in a programme's details still comes first. The programme cards are unchanged.
+- **Checks:** Khadim function tests. Real Gemini questions could not be run beforehand because the Google sign-in on this computer had expired; to be checked on the live site after deploy.
+- **To change a name:** edit `MWA_CONTACTS` and redeploy `mwaAiChat`.
+- **Next action:** owner's approval to merge and deploy `mwaAiChat` only.
+
 ## Khadim shows every programme the calendar shows (Issue #328) — 21 December 2026
 
 **State: live. Merged with the owner's approval (PR #329, `main` `fcfd63f`), and `mwaAiChat` deployed from it on 21 December 2026. The website was not redeployed.** Checked live: Friday prayers this week gives 25 December 2026 with Maulana Shoaib Naqvi, and this week's list now includes it.
