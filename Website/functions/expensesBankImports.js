@@ -51,8 +51,66 @@ const MAX_TRANSACTIONS_PER_IMPORT = 2000;
 const MAX_COLUMNS = 40;
 const SINGLE_TX_ROW_LIMIT = 450; // Single Firestore tx <= 500 writes
 const CHUNK_BATCH_SIZE = 400;
+const VOID_TX_CHUNK_SIZE = 200; // <= 200 reads + 200 writes per Firestore tx
+const IMPORT_LOCK_TTL_MS = 5 * 60 * 1000; // 5 minutes stale-lease fallback
 const IDEMPOTENCY_TTL_MS = 30 * 24 * 60 * 60 * 1000;
 const BANK_ACCOUNTS_DOC_ID = 'bankAccounts';
+
+const SENSITIVE_BANK_HEADER_RE =
+  /\b(account\s*(?:no|num|number|id|code|#)|bank\s*account|acct(?:\s*(?:no|num|number|id|#))?|bsb|iban|swift|routing\s*(?:no|num|number)|sort\s*code|card\s*(?:no|num|number)|pan)\b/i;
+
+function isSensitiveAccountHeader(header) {
+  const norm = normalizeHeaderKey(header);
+  if (!norm) return false;
+  if (norm === 'account' || norm === 'acct') return true;
+  return SENSITIVE_BANK_HEADER_RE.test(norm);
+}
+
+function isStandaloneBankAccountValue(raw) {
+  const trimmed = String(raw ?? '').trim();
+  if (!trimmed) return false;
+  // Standalone BSB + account number pair: "062-000 12345678", "BSB 062-000 12345678", "062000-12345678"
+  if (/^(?:bsb\s*[:#-]?\s*)?\d{3}[-\s]?\d{3}[\s/:-]+\d{5,12}$/i.test(trimmed)) return true;
+  // Standalone prefixed account number: "Account 12345678", "Acct: 1234 5678", "A/C 062-000 12345678"
+  if (
+    /^(?:acct?\.?|account(?:\s*(?:no|num|number|#))?|a\/c)\s*[:#-]?\s*\d[\d\s-]{5,18}\d$/i.test(
+      trimmed
+    )
+  ) {
+    return true;
+  }
+  // Standalone BSB: "062-000"
+  if (/^\d{3}-\d{3}$/.test(trimmed)) return true;
+  // Pure 6..16 digit numeric string (e.g. headerless custom mapping pointed at an account-number column)
+  if (/^\d{6,16}$/.test(trimmed)) return true;
+  return false;
+}
+
+function maskLast4Digits(rawDigits) {
+  const digits = String(rawDigits || '').replace(/\D/g, '');
+  return digits.length >= 4 ? `****${digits.slice(-4)}` : '****';
+}
+
+function redactBankSecretsInNarrative(text) {
+  let out = String(text ?? '');
+  if (!out) return '';
+  // 1. BSB + account pairs: "062-000 12345678" or "BSB 062-000 Acc 12345678"
+  out = out.replace(
+    /\b(?:bsb\s*[:#-]?\s*)?\d{3}-\d{3}(?:[\s/:-]+(?:acct?\.?|account(?:\s*(?:no|num|number|#))?|a\/c)?\s*[:#-]?\s*)(\d{5,12})\b/gi,
+    (_m, acct) => `***-*** ${maskLast4Digits(acct)}`
+  );
+  // 2. "BSB 062000 ACC 12345678" (6-digit BSB without hyphen, explicitly tagged)
+  out = out.replace(
+    /\bbsb\s*[:#-]?\s*\d{3}[-\s]?\d{3}(?:[\s,;/:-]+(?:acct?\.?|account(?:\s*(?:no|num|number|#))?|a\/c)\s*[:#-]?\s*(\d{5,12}))?\b/gi,
+    (_m, acct) => (acct ? `BSB ***-*** Account ${maskLast4Digits(acct)}` : 'BSB ***-***')
+  );
+  // 3. Explicit account-number tag: "Account 12345678", "Acct: 12345678", "A/C 12345678"
+  out = out.replace(
+    /\b(acct?\.?|account(?:\s*(?:no|num|number|#))?|a\/c)\s*[:#-]?\s*(\d{6,14})\b/gi,
+    (_m, prefix, acct) => `${prefix} ${maskLast4Digits(acct)}`
+  );
+  return out;
+}
 
 const DATE_FORMATS = Object.freeze([
   'auto',
@@ -317,6 +375,22 @@ function validateCustomMapping(input, { required = false } = {}) {
     'secondaryNarrativeColumn',
     false
   );
+  if (hasHeaderRow) {
+    if (isSensitiveAccountHeader(narrativeColumn)) {
+      throw httpError(
+        400,
+        `Custom mapping narrativeColumn ("${narrativeColumn}") cannot target a bank account, BSB, IBAN, or card number column.`,
+        'plaintext-bank-secret-forbidden'
+      );
+    }
+    if (secondaryNarrativeColumn && isSensitiveAccountHeader(secondaryNarrativeColumn)) {
+      throw httpError(
+        400,
+        `Custom mapping secondaryNarrativeColumn ("${secondaryNarrativeColumn}") cannot target a bank account, BSB, IBAN, or card number column.`,
+        'plaintext-bank-secret-forbidden'
+      );
+    }
+  }
   const balanceColumn = cleanCol(input.balanceColumn, 'balanceColumn', false);
 
   let amountColumn = null;
@@ -1391,6 +1465,37 @@ function resolvePresetStrategy(preset, nonEmptyRows, customMapping) {
       headers = afterSkip[0].cells;
       dataStartIdx = 1;
     }
+    const narrativeIdx = resolveCustomColumnIndex(
+      headers,
+      validCustom.hasHeaderRow,
+      validCustom.narrativeColumn,
+      'narrativeColumn'
+    );
+    const secondaryNarrativeIdx = resolveCustomColumnIndex(
+      headers,
+      validCustom.hasHeaderRow,
+      validCustom.secondaryNarrativeColumn,
+      'secondaryNarrativeColumn'
+    );
+    if (validCustom.hasHeaderRow) {
+      const mappedPrimaryHeader = headers[narrativeIdx] || '';
+      const mappedSecondaryHeader =
+        secondaryNarrativeIdx >= 0 ? headers[secondaryNarrativeIdx] || '' : '';
+      if (isSensitiveAccountHeader(mappedPrimaryHeader)) {
+        throw httpError(
+          400,
+          `Custom mapping narrativeColumn resolved to sensitive header "${mappedPrimaryHeader}". Map a transaction description column instead of an account/BSB column.`,
+          'plaintext-bank-secret-forbidden'
+        );
+      }
+      if (mappedSecondaryHeader && isSensitiveAccountHeader(mappedSecondaryHeader)) {
+        throw httpError(
+          400,
+          `Custom mapping secondaryNarrativeColumn resolved to sensitive header "${mappedSecondaryHeader}". Map a reference/description column instead of an account/BSB column.`,
+          'plaintext-bank-secret-forbidden'
+        );
+      }
+    }
     const mapping = {
       dateIdx: resolveCustomColumnIndex(
         headers,
@@ -1398,18 +1503,8 @@ function resolvePresetStrategy(preset, nonEmptyRows, customMapping) {
         validCustom.dateColumn,
         'dateColumn'
       ),
-      narrativeIdx: resolveCustomColumnIndex(
-        headers,
-        validCustom.hasHeaderRow,
-        validCustom.narrativeColumn,
-        'narrativeColumn'
-      ),
-      secondaryNarrativeIdx: resolveCustomColumnIndex(
-        headers,
-        validCustom.hasHeaderRow,
-        validCustom.secondaryNarrativeColumn,
-        'secondaryNarrativeColumn'
-      ),
+      narrativeIdx,
+      secondaryNarrativeIdx,
       amountMode: validCustom.amountMode,
       amountIdx:
         validCustom.amountMode === 'signed'
@@ -1777,13 +1872,36 @@ async function parseBankStatementPayload({
       continue;
     }
 
-    let narrative = String(row.cells[strategy.mapping.narrativeIdx] ?? '')
+    const rawPrimaryNarrative = String(row.cells[strategy.mapping.narrativeIdx] ?? '')
       .trim()
       .replace(/\s+/g, ' ');
-    if (strategy.mapping.secondaryNarrativeIdx >= 0) {
-      const secondary = String(row.cells[strategy.mapping.secondaryNarrativeIdx] ?? '')
-        .trim()
-        .replace(/\s+/g, ' ');
+    const rawSecondaryNarrative =
+      strategy.mapping.secondaryNarrativeIdx >= 0
+        ? String(row.cells[strategy.mapping.secondaryNarrativeIdx] ?? '')
+            .trim()
+            .replace(/\s+/g, ' ')
+        : '';
+
+    if (preset === 'custom') {
+      if (isStandaloneBankAccountValue(rawPrimaryNarrative)) {
+        throw httpError(
+          400,
+          `Row ${row.rowNumber}: mapped narrative column appears to contain a raw bank account or BSB number. Map the transaction description column instead.`,
+          'plaintext-bank-secret-forbidden'
+        );
+      }
+      if (rawSecondaryNarrative && isStandaloneBankAccountValue(rawSecondaryNarrative)) {
+        throw httpError(
+          400,
+          `Row ${row.rowNumber}: mapped secondary narrative column appears to contain a raw bank account or BSB number. Map a reference/description column instead.`,
+          'plaintext-bank-secret-forbidden'
+        );
+      }
+    }
+
+    let narrative = redactBankSecretsInNarrative(rawPrimaryNarrative);
+    if (rawSecondaryNarrative) {
+      const secondary = redactBankSecretsInNarrative(rawSecondaryNarrative);
       if (secondary && !narrative.toLowerCase().includes(secondary.toLowerCase())) {
         narrative = narrative ? `${narrative} · ${secondary}` : secondary;
       }
@@ -2000,6 +2118,45 @@ function summarizeClassifiedRows(classifiedRows) {
   };
 }
 
+function buildAccountLockRef(db, settingsCol, bankAccountId) {
+  return db.doc(`${settingsCol}/bankImportLock_${bankAccountId}`);
+}
+
+function assertAccountLockAvailable(lockSnap, lockToken) {
+  if (!lockSnap || !lockSnap.exists) return;
+  const data = lockSnap.data() || {};
+  if (data.active !== true) return;
+  if (data.lockToken && data.lockToken === lockToken) return;
+  const expiresAtMs = Number(data.expiresAtMs || 0);
+  if (expiresAtMs > Date.now()) {
+    throw httpError(
+      409,
+      'Another bank statement import or void operation is currently in progress for this bank account. Wait a moment and retry.',
+      'bank-account-import-in-progress'
+    );
+  }
+}
+
+async function releaseAccountLock(db, lockRef, lockToken) {
+  if (!lockRef || !lockToken) return;
+  try {
+    await db.runTransaction(async (tx) => {
+      const snap = await tx.get(lockRef);
+      if (!snap.exists) return;
+      const data = snap.data() || {};
+      if (data.lockToken !== lockToken) return;
+      tx.set(lockRef, {
+        ...data,
+        active: false,
+        releasedAt: FieldValue.serverTimestamp(),
+        updatedAt: FieldValue.serverTimestamp()
+      });
+    });
+  } catch {
+    // Best-effort release; lock also has a bounded TTL lease.
+  }
+}
+
 async function loadAccountExistingState(db, bankAccountId, fileSha256, { env = process.env } = {}) {
   const txCol = expensesCollection('bankTransactions', env);
   const impCol = expensesCollection('bankImports', env);
@@ -2009,24 +2166,29 @@ async function loadAccountExistingState(db, bankAccountId, fileSha256, { env = p
     db.collection(impCol).where('bankAccountId', '==', bankAccountId).get()
   ]);
 
+  const completedImportIds = new Set();
+  let matchingImport = null;
+  impSnap.forEach((docSnap) => {
+    const data = docSnap.data() || {};
+    if (data.status === 'completed') {
+      completedImportIds.add(docSnap.id);
+      if (data.fileSha256 === fileSha256) {
+        matchingImport = { id: docSnap.id, ...data };
+      }
+    }
+  });
+
   const activeTransactions = [];
   let maxExistingSequence = -1;
   txSnap.forEach((docSnap) => {
     const data = docSnap.data() || {};
-    if (data.reconciliationStatus !== 'reversed') {
+    const parentCompleted = !data.bankImportId || completedImportIds.has(data.bankImportId);
+    if (data.reconciliationStatus !== 'reversed' && parentCompleted) {
       activeTransactions.push({ id: docSnap.id, ...data });
     }
     const seq = Number(data.statementSequence ?? -1);
     if (Number.isSafeInteger(seq) && seq > maxExistingSequence) {
       maxExistingSequence = seq;
-    }
-  });
-
-  let matchingImport = null;
-  impSnap.forEach((docSnap) => {
-    const data = docSnap.data() || {};
-    if (data.status === 'completed' && data.fileSha256 === fileSha256) {
-      matchingImport = { id: docSnap.id, ...data };
     }
   });
 
@@ -2196,7 +2358,7 @@ function serializeBankTransaction(doc = {}) {
       doc.runningBalanceCents === null || doc.runningBalanceCents === undefined
         ? null
         : Number(doc.runningBalanceCents),
-    narrative: doc.narrative || '',
+    narrative: redactBankSecretsInNarrative(doc.narrative || ''),
     reconciliationStatus: doc.reconciliationStatus || 'unmatched',
     financialYear: doc.financialYear || '',
     retentionUntil: doc.retentionUntil || '',
@@ -2312,9 +2474,12 @@ async function commitBankStatementImport(
   const txCol = expensesCollection('bankTransactions', env);
   const settingsCol = expensesCollection('settings', env);
   const counterRef = db.doc(`${settingsCol}/bankImportCounter_${fy.label}`);
+  const lockRef = buildAccountLockRef(db, settingsCol, account.id);
+  const lockToken = `imp_${randomBytes(8).toString('hex')}`;
 
   // Pre-load current account transactions to classify duplicates.
-  // For <= 450 new rows we re-verify inside a single atomic Firestore transaction.
+  // Both Path A (<=450) and Path B (>450) re-verify inside a Firestore transaction with the
+  // per-account import lock held so concurrent uploads cannot double-write.
   const initialState = await loadAccountExistingState(db, account.id, parsed.fileSha256, { env });
   if (initialState.matchingImport) {
     throw httpError(
@@ -2340,9 +2505,10 @@ async function commitBankStatementImport(
   // Path A: Single Firestore transaction (<= 450 new rows — standard monthly statements)
   if (initialNewRows.length <= SINGLE_TX_ROW_LIMIT) {
     return db.runTransaction(async (tx) => {
-      const [idemSnap, counterSnap, liveTxSnap, liveImpSnap] = await Promise.all([
+      const [idemSnap, counterSnap, lockSnap, liveTxSnap, liveImpSnap] = await Promise.all([
         tx.get(idemRef),
         tx.get(counterRef),
+        tx.get(lockRef),
         tx.get(db.collection(txCol).where('bankAccountId', '==', account.id)),
         tx.get(db.collection(impCol).where('bankAccountId', '==', account.id))
       ]);
@@ -2359,11 +2525,17 @@ async function commitBankStatementImport(
         return { ...prev.response, replayed: true };
       }
 
+      assertAccountLockAvailable(lockSnap, lockToken);
+
+      const completedImportIds = new Set();
       let liveDupImport = null;
       liveImpSnap.forEach((docSnap) => {
         const d = docSnap.data() || {};
-        if (d.status === 'completed' && d.fileSha256 === parsed.fileSha256) {
-          liveDupImport = { id: docSnap.id, ...d };
+        if (d.status === 'completed') {
+          completedImportIds.add(docSnap.id);
+          if (d.fileSha256 === parsed.fileSha256) {
+            liveDupImport = { id: docSnap.id, ...d };
+          }
         }
       });
       if (liveDupImport) {
@@ -2378,7 +2550,8 @@ async function commitBankStatementImport(
       let maxSeq = -1;
       liveTxSnap.forEach((docSnap) => {
         const d = docSnap.data() || {};
-        if (d.reconciliationStatus !== 'reversed') {
+        const parentCompleted = !d.bankImportId || completedImportIds.has(d.bankImportId);
+        if (d.reconciliationStatus !== 'reversed' && parentCompleted) {
           liveActiveTx.push({ id: docSnap.id, ...d });
         }
         const s = Number(d.statementSequence ?? -1);
@@ -2529,13 +2702,19 @@ async function commitBankStatementImport(
     });
   }
 
-  // Path B: Large statement (451..2,000 rows) — stage import -> chunked batches -> complete import
-  const summary = summarizeClassifiedRows(initialClassified);
+  // Path B: Large statement (451..2,000 rows) — lock + re-verify in staging tx -> chunked batches
+  // -> auto-rollback on failure -> complete import + release lock.
   const importId = `bimp_${randomBytes(8).toString('hex')}`;
-  const baseSeqOffset = initialState.maxExistingSequence + 1;
 
   const stagedInfo = await db.runTransaction(async (tx) => {
-    const [idemSnap, counterSnap] = await Promise.all([tx.get(idemRef), tx.get(counterRef)]);
+    const [idemSnap, counterSnap, lockSnap, liveTxSnap, liveImpSnap] = await Promise.all([
+      tx.get(idemRef),
+      tx.get(counterRef),
+      tx.get(lockRef),
+      tx.get(db.collection(txCol).where('bankAccountId', '==', account.id)),
+      tx.get(db.collection(impCol).where('bankAccountId', '==', account.id))
+    ]);
+
     if (idemSnap.exists) {
       const prev = idemSnap.data() || {};
       if (prev.payloadHash !== payloadHash) {
@@ -2547,9 +2726,55 @@ async function commitBankStatementImport(
       }
       return { replayedResponse: { ...prev.response, replayed: true } };
     }
+
+    assertAccountLockAvailable(lockSnap, lockToken);
+
+    const completedImportIds = new Set();
+    let liveDupImport = null;
+    liveImpSnap.forEach((docSnap) => {
+      const d = docSnap.data() || {};
+      if (d.status === 'completed') {
+        completedImportIds.add(docSnap.id);
+        if (d.fileSha256 === parsed.fileSha256) {
+          liveDupImport = { id: docSnap.id, ...d };
+        }
+      }
+    });
+    if (liveDupImport) {
+      throw httpError(
+        409,
+        `This exact statement file (${fileName.trim()}) was already imported on ${liveDupImport.importedDate}.`,
+        'duplicate-statement-file'
+      );
+    }
+
+    const liveActiveTx = [];
+    let maxSeq = -1;
+    liveTxSnap.forEach((docSnap) => {
+      const d = docSnap.data() || {};
+      const parentCompleted = !d.bankImportId || completedImportIds.has(d.bankImportId);
+      if (d.reconciliationStatus !== 'reversed' && parentCompleted) {
+        liveActiveTx.push({ id: docSnap.id, ...d });
+      }
+      const s = Number(d.statementSequence ?? -1);
+      if (Number.isSafeInteger(s) && s > maxSeq) maxSeq = s;
+    });
+
+    const classified = classifyDuplicateRows(parsed.parsedRows, liveActiveTx);
+    const summary = summarizeClassifiedRows(classified);
+    const newRows = classified.filter((r) => !r.isDuplicate);
+    if (newRows.length === 0) {
+      throw httpError(
+        409,
+        `All ${classified.length} transaction(s) in this statement have already been imported into ${account.label}. Zero duplicate rows were written.`,
+        'all-rows-already-imported'
+      );
+    }
+
     const nextImpSeq = Number(counterSnap.exists ? (counterSnap.data()?.nextSeq ?? 0) : 0) + 1;
     const importNumber = `BIMP-${fy.label}-${String(nextImpSeq).padStart(4, '0')}`;
     const serverNow = FieldValue.serverTimestamp();
+    const nowMs = Date.now();
     const stagedRecord = {
       ...validateBankImportRecord({
         id: importId,
@@ -2558,7 +2783,7 @@ async function commitBankStatementImport(
         status: 'staged',
         originalFileName: fileName.trim(),
         fileSha256: parsed.fileSha256,
-        rowCount: initialNewRows.length,
+        rowCount: newRows.length,
         importedByUid: actor.uid,
         importedByEmail: actor.email,
         importedDate,
@@ -2568,7 +2793,7 @@ async function commitBankStatementImport(
       }),
       importNumber,
       bankAccountLabel: account.label,
-      parsedRowCount: initialClassified.length,
+      parsedRowCount: classified.length,
       duplicateSkippedCount: summary.duplicateCount,
       skippedInfoCount: parsed.skippedInfoRows.length,
       debitCount: summary.newDebitCount,
@@ -2585,103 +2810,193 @@ async function commitBankStatementImport(
       createdAt: serverNow,
       updatedAt: serverNow
     };
+    assertNoPlaintextBankSecrets(stagedRecord, 'bankImport');
+
+    tx.set(lockRef, {
+      active: true,
+      bankAccountId: account.id,
+      lockToken,
+      operation: 'import',
+      importId,
+      actorUid: actor.uid,
+      actorEmail: actor.email,
+      acquiredAtMs: nowMs,
+      expiresAtMs: nowMs + IMPORT_LOCK_TTL_MS,
+      updatedAt: serverNow
+    });
     tx.set(counterRef, { fy: fy.label, nextSeq: nextImpSeq, updatedAt: serverNow });
     tx.set(db.doc(`${impCol}/${importId}`), stagedRecord);
-    return { importNumber, stagedRecord };
+    return {
+      importNumber,
+      stagedRecord,
+      newRows,
+      summary,
+      baseSeqOffset: maxSeq + 1
+    };
   });
 
   if (stagedInfo.replayedResponse) return stagedInfo.replayedResponse;
 
-  for (let start = 0; start < initialNewRows.length; start += CHUNK_BATCH_SIZE) {
-    const slice = initialNewRows.slice(start, start + CHUNK_BATCH_SIZE);
-    const batch = db.batch();
-    const serverNow = FieldValue.serverTimestamp();
-    slice.forEach((row, offset) => {
-      const idx = start + offset;
-      const txId = `${importId}_${String(idx).padStart(4, '0')}`;
-      const validatedTx = validateBankTransactionRecord({
-        id: txId,
-        bankImportId: importId,
-        bankAccountId: account.id,
-        transactionDate: row.transactionDate,
-        statementSequence: baseSeqOffset + idx,
-        fingerprint: row.fingerprint,
-        direction: row.direction,
-        currency: CURRENCY,
-        amountCents: row.amountCents,
-        allocatedAmountCents: 0,
-        runningBalanceCents: row.runningBalanceCents,
-        narrative: row.narrative,
-        reconciliationStatus: 'unmatched',
-        version: 1
-      });
-      batch.set(db.doc(`${txCol}/${txId}`), {
-        ...validatedTx,
-        bankAccountLabel: account.label,
-        sourceRowNumber: row.sourceRowNumber,
-        createdAt: serverNow,
-        updatedAt: serverNow
-      });
-    });
-    await batch.commit();
-  }
+  const { newRows, summary, baseSeqOffset } = stagedInfo;
+  const writtenTxItems = [];
 
-  return db.runTransaction(async (tx) => {
-    const impRef = db.doc(`${impCol}/${importId}`);
-    const snap = await tx.get(impRef);
-    const before = snap.data() || stagedInfo.stagedRecord;
-    const serverNow = FieldValue.serverTimestamp();
-    const completedRecord = {
-      ...before,
-      status: 'completed',
-      version: 2,
-      updatedAt: serverNow
-    };
-    tx.set(impRef, completedRecord);
-    writeFinanceAuditInTx(
-      tx,
-      db,
-      {
-        entityType: 'bankImports',
-        entityId: importId,
-        entityVersion: 2,
-        action: 'bankImport.completed',
-        actor,
-        idempotencyKey: cleanIdemKey,
-        note: cleanNote || `Imported ${initialNewRows.length} row(s) from ${fileName.trim()}`,
-        before: { status: 'staged', version: 1 },
-        after: {
-          importNumber: stagedInfo.importNumber,
+  try {
+    for (let start = 0; start < newRows.length; start += CHUNK_BATCH_SIZE) {
+      const slice = newRows.slice(start, start + CHUNK_BATCH_SIZE);
+      const batch = db.batch();
+      const serverNow = FieldValue.serverTimestamp();
+      const sliceItems = [];
+      slice.forEach((row, offset) => {
+        const idx = start + offset;
+        const txId = `${importId}_${String(idx).padStart(4, '0')}`;
+        const validatedTx = validateBankTransactionRecord({
+          id: txId,
+          bankImportId: importId,
           bankAccountId: account.id,
-          preset: effectivePreset,
-          rowCount: initialNewRows.length,
-          duplicateSkippedCount: summary.duplicateCount
-        },
-        timestamp: serverNow
-      },
-      env
-    );
+          transactionDate: row.transactionDate,
+          statementSequence: baseSeqOffset + idx,
+          fingerprint: row.fingerprint,
+          direction: row.direction,
+          currency: CURRENCY,
+          amountCents: row.amountCents,
+          allocatedAmountCents: 0,
+          runningBalanceCents: row.runningBalanceCents,
+          narrative: row.narrative,
+          reconciliationStatus: 'unmatched',
+          version: 1
+        });
+        const txRecord = {
+          ...validatedTx,
+          bankAccountLabel: account.label,
+          sourceRowNumber: row.sourceRowNumber,
+          createdAt: serverNow,
+          updatedAt: serverNow
+        };
+        assertNoPlaintextBankSecrets(txRecord, 'bankTransaction');
+        const txRef = db.doc(`${txCol}/${txId}`);
+        batch.set(txRef, txRecord);
+        sliceItems.push({ ref: txRef, record: txRecord });
+      });
+      await batch.commit();
+      writtenTxItems.push(...sliceItems);
+    }
 
-    const response = {
-      replayed: false,
-      importRecord: serializeBankImport({
-        ...completedRecord,
-        createdAt: new Date().toISOString(),
-        updatedAt: new Date().toISOString()
-      }),
-      summary
-    };
-    tx.set(idemRef, {
-      schemaVersion: SCHEMA_VERSION,
-      scope: 'bankImports:bankImport.completed',
-      actorUid: actor.uid,
-      payloadHash,
-      response,
-      createdAt: serverNow,
-      expiresAt: Timestamp.fromMillis(Date.now() + IDEMPOTENCY_TTL_MS)
+    return await db.runTransaction(async (tx) => {
+      const impRef = db.doc(`${impCol}/${importId}`);
+      const [snap, lockSnap] = await Promise.all([tx.get(impRef), tx.get(lockRef)]);
+      const before = snap.data() || stagedInfo.stagedRecord;
+      const serverNow = FieldValue.serverTimestamp();
+      const completedRecord = {
+        ...before,
+        status: 'completed',
+        version: 2,
+        updatedAt: serverNow
+      };
+      tx.set(impRef, completedRecord);
+      writeFinanceAuditInTx(
+        tx,
+        db,
+        {
+          entityType: 'bankImports',
+          entityId: importId,
+          entityVersion: 2,
+          action: 'bankImport.completed',
+          actor,
+          idempotencyKey: cleanIdemKey,
+          note:
+            cleanNote ||
+            `Imported ${newRows.length} row(s) from ${fileName.trim()} (${summary.duplicateCount} duplicate(s) skipped)`,
+          before: { status: 'staged', version: 1 },
+          after: {
+            importNumber: stagedInfo.importNumber,
+            bankAccountId: account.id,
+            preset: effectivePreset,
+            rowCount: newRows.length,
+            duplicateSkippedCount: summary.duplicateCount,
+            debitCount: summary.newDebitCount,
+            debitTotalCents: summary.newDebitTotalCents,
+            creditCount: summary.newCreditCount,
+            creditTotalCents: summary.newCreditTotalCents,
+            fileSha256: parsed.fileSha256
+          },
+          timestamp: serverNow
+        },
+        env
+      );
+
+      const response = {
+        replayed: false,
+        importRecord: serializeBankImport({
+          ...completedRecord,
+          createdAt: new Date().toISOString(),
+          updatedAt: new Date().toISOString()
+        }),
+        summary
+      };
+      tx.set(idemRef, {
+        schemaVersion: SCHEMA_VERSION,
+        scope: 'bankImports:bankImport.completed',
+        actorUid: actor.uid,
+        payloadHash,
+        response,
+        createdAt: serverNow,
+        expiresAt: Timestamp.fromMillis(Date.now() + IDEMPOTENCY_TTL_MS)
+      });
+      if (lockSnap.exists && lockSnap.data()?.lockToken === lockToken) {
+        tx.set(lockRef, {
+          ...lockSnap.data(),
+          active: false,
+          releasedAt: serverNow,
+          updatedAt: serverNow
+        });
+      }
+      return response;
     });
-    return response;
-  });
+  } catch (err) {
+    // Auto-rollback any partially written rows and mark the staged import voided so it never
+    // leaves live partial data or blocks a clean retry.
+    const rollbackReason = 'Interrupted large bank statement import auto-rolled back';
+    try {
+      for (let start = 0; start < writtenTxItems.length; start += CHUNK_BATCH_SIZE) {
+        const rollbackBatch = db.batch();
+        const serverNow = FieldValue.serverTimestamp();
+        for (const item of writtenTxItems.slice(start, start + CHUNK_BATCH_SIZE)) {
+          rollbackBatch.set(item.ref, {
+            ...item.record,
+            reconciliationStatus: 'reversed',
+            voidReason: rollbackReason,
+            version: Number(item.record.version ?? 1) + 1,
+            updatedAt: serverNow
+          });
+        }
+        await rollbackBatch.commit();
+      }
+      await db.runTransaction(async (tx) => {
+        const impRef = db.doc(`${impCol}/${importId}`);
+        const snap = await tx.get(impRef);
+        if (!snap.exists) return;
+        const before = snap.data() || {};
+        if (before.status !== 'staged') return;
+        const serverNow = FieldValue.serverTimestamp();
+        tx.set(impRef, {
+          ...before,
+          status: 'voided',
+          voidReason: rollbackReason,
+          voidedByUid: actor.uid,
+          voidedByEmail: actor.email,
+          voidedAt: serverNow,
+          version: Number(before.version ?? 1) + 1,
+          updatedAt: serverNow
+        });
+      });
+    } catch {
+      // Even if cleanup fails (e.g. outage), staged imports remain excluded from register/KPIs/dedup
+      // and can be cleaned up via Void in Import History.
+    }
+    throw err;
+  } finally {
+    await releaseAccountLock(db, lockRef, lockToken);
+  }
 }
 
 async function voidBankImport(
@@ -2711,6 +3026,7 @@ async function voidBankImport(
 
   const impCol = expensesCollection('bankImports', env);
   const txCol = expensesCollection('bankTransactions', env);
+  const settingsCol = expensesCollection('settings', env);
   const idemCol = expensesCollection('idempotency', env);
   const impRef = db.doc(`${impCol}/${cleanImportId}`);
   const idemRef = db.doc(
@@ -2720,6 +3036,7 @@ async function voidBankImport(
       idempotencyKey: cleanIdemKey
     })}`
   );
+  const lockToken = `void_${randomBytes(8).toString('hex')}`;
 
   // Check linked transactions first so both <=450 and >450 imports void safely
   const linkedSnap = await db.collection(txCol).where('bankImportId', '==', cleanImportId).get();
@@ -2781,6 +3098,12 @@ async function voidBankImport(
           `Version conflict on bankImport: expected ${expectedVersion}, found ${currentVersion}.`,
           'version-conflict'
         );
+      }
+
+      if (before.bankAccountId) {
+        const acctLockRef = buildAccountLockRef(db, settingsCol, before.bankAccountId);
+        const lockSnap = await tx.get(acctLockRef);
+        assertAccountLockAvailable(lockSnap, lockToken);
       }
 
       const txToVoid = [];
@@ -2870,84 +3193,253 @@ async function voidBankImport(
     });
   }
 
-  // Chunked batch fallback for large >450-row imports
-  for (let start = 0; start < linkedDocs.length; start += CHUNK_BATCH_SIZE) {
-    const batch = db.batch();
-    const serverNow = FieldValue.serverTimestamp();
-    for (const item of linkedDocs.slice(start, start + CHUNK_BATCH_SIZE)) {
-      batch.set(item.ref, {
-        ...item.data,
-        reconciliationStatus: 'reversed',
-        voidReason: cleanReason,
-        version: Number(item.data?.version ?? 1) + 1,
+  // Large (>450-row) import voiding:
+  // 1) Initial tx enforces idempotency, existence, already-voided, expectedVersion, and acquires account lock.
+  // 2) Chunked Firestore transactions re-read every linked row before marking reversed and abort on any
+  //    concurrently matched/reconciled row (rolling back earlier chunks if aborted).
+  // 3) Closing tx finalizes status='voided', writes financeAudit + idempotency, and releases account lock.
+  const initState = await db.runTransaction(async (tx) => {
+    const [idemSnap, impSnap] = await Promise.all([tx.get(idemRef), tx.get(impRef)]);
+
+    if (idemSnap.exists) {
+      const prev = idemSnap.data() || {};
+      if (prev.payloadHash !== payloadHash) {
+        throw httpError(
+          409,
+          'Idempotency key has already been used with a different void payload.',
+          'idempotency-payload-mismatch'
+        );
+      }
+      return { replayedResponse: { ...prev.response, replayed: true } };
+    }
+
+    if (!impSnap.exists) {
+      throw httpError(404, 'Bank statement import record not found.', 'not-found');
+    }
+    const before = impSnap.data() || {};
+    if (before.status === 'voided') {
+      throw httpError(
+        409,
+        'This bank statement import has already been voided.',
+        'import-already-voided'
+      );
+    }
+
+    const currentVersion = Number(before.version ?? 1);
+    if (
+      expectedVersion !== null &&
+      expectedVersion !== undefined &&
+      Number(expectedVersion) !== currentVersion
+    ) {
+      throw httpError(
+        409,
+        `Version conflict on bankImport: expected ${expectedVersion}, found ${currentVersion}.`,
+        'version-conflict'
+      );
+    }
+
+    const lockRef = before.bankAccountId
+      ? buildAccountLockRef(db, settingsCol, before.bankAccountId)
+      : null;
+    if (lockRef) {
+      const lockSnap = await tx.get(lockRef);
+      assertAccountLockAvailable(lockSnap, lockToken);
+      const serverNow = FieldValue.serverTimestamp();
+      const nowMs = Date.now();
+      tx.set(lockRef, {
+        active: true,
+        bankAccountId: before.bankAccountId,
+        lockToken,
+        operation: 'void',
+        importId: cleanImportId,
+        actorUid: actor.uid,
+        actorEmail: actor.email,
+        acquiredAtMs: nowMs,
+        expiresAtMs: nowMs + IMPORT_LOCK_TTL_MS,
         updatedAt: serverNow
       });
     }
-    await batch.commit();
-  }
 
-  return db.runTransaction(async (tx) => {
-    const snap = await tx.get(impRef);
-    if (!snap.exists) throw httpError(404, 'Bank import not found.', 'not-found');
-    const before = snap.data() || {};
-    const currentVersion = Number(before.version ?? 1);
-    const nextVersion = currentVersion + 1;
-    const serverNow = FieldValue.serverTimestamp();
-    const nextImport = {
-      ...before,
-      status: 'voided',
-      voidReason: cleanReason,
-      voidedByUid: actor.uid,
-      voidedByEmail: actor.email,
-      voidedAt: serverNow,
-      version: nextVersion,
-      updatedAt: serverNow
-    };
-    tx.set(impRef, nextImport);
-    writeFinanceAuditInTx(
-      tx,
-      db,
-      {
-        entityType: 'bankImports',
-        entityId: cleanImportId,
-        entityVersion: nextVersion,
-        action: 'bankImport.voided',
-        actor,
-        idempotencyKey: cleanIdemKey,
-        note: cleanReason,
-        before: { status: before.status, version: currentVersion },
-        after: {
-          status: 'voided',
-          voidReason: cleanReason,
-          voidedTransactionCount: linkedDocs.length
-        },
-        timestamp: serverNow
-      },
-      env
-    );
-    const response = {
-      replayed: false,
-      importRecord: serializeBankImport({
-        ...nextImport,
-        voidedAt: new Date().toISOString(),
-        updatedAt: new Date().toISOString()
-      }),
-      voidedTransactionCount: linkedDocs.length
-    };
-    tx.set(idemRef, {
-      schemaVersion: SCHEMA_VERSION,
-      scope: 'bankImports:bankImport.voided',
-      actorUid: actor.uid,
-      payloadHash,
-      response,
-      createdAt: serverNow,
-      expiresAt: Timestamp.fromMillis(Date.now() + IDEMPOTENCY_TTL_MS)
-    });
-    return response;
+    return { currentVersion, lockRef };
   });
+
+  if (initState.replayedResponse) return initState.replayedResponse;
+
+  const { currentVersion: lockedVersion, lockRef } = initState;
+  const reversedSnapshots = [];
+
+  try {
+    for (let start = 0; start < linkedDocs.length; start += VOID_TX_CHUNK_SIZE) {
+      const chunk = linkedDocs.slice(start, start + VOID_TX_CHUNK_SIZE);
+      const chunkReversed = await db.runTransaction(async (tx) => {
+        const snaps = await Promise.all(chunk.map((item) => tx.get(item.ref)));
+        const toWrite = [];
+        for (const snap of snaps) {
+          if (!snap.exists) continue;
+          const d = snap.data() || {};
+          if (
+            d.reconciliationStatus === 'reconciled' ||
+            d.reconciliationStatus === 'partially_matched' ||
+            Number(d.allocatedAmountCents ?? 0) > 0
+          ) {
+            throw httpError(
+              409,
+              'Cannot void a statement import that contains matched or reconciled bank transactions. Reverse those reconciliation allocations first.',
+              'import-has-reconciled-transactions'
+            );
+          }
+          if (d.reconciliationStatus === 'reversed') continue;
+          toWrite.push({ ref: snap.ref, before: d });
+        }
+        const serverNow = FieldValue.serverTimestamp();
+        for (const entry of toWrite) {
+          tx.set(entry.ref, {
+            ...entry.before,
+            reconciliationStatus: 'reversed',
+            voidReason: cleanReason,
+            version: Number(entry.before.version ?? 1) + 1,
+            updatedAt: serverNow
+          });
+        }
+        return toWrite;
+      });
+      reversedSnapshots.push(...chunkReversed);
+    }
+
+    return await db.runTransaction(async (tx) => {
+      const reads = [tx.get(idemRef), tx.get(impRef)];
+      if (lockRef) reads.push(tx.get(lockRef));
+      const [idemSnap, snap, lockSnap] = await Promise.all(reads);
+
+      if (idemSnap.exists) {
+        const prev = idemSnap.data() || {};
+        if (prev.payloadHash !== payloadHash) {
+          throw httpError(
+            409,
+            'Idempotency key has already been used with a different void payload.',
+            'idempotency-payload-mismatch'
+          );
+        }
+        return { ...prev.response, replayed: true };
+      }
+      if (!snap.exists) throw httpError(404, 'Bank import not found.', 'not-found');
+      const before = snap.data() || {};
+      if (before.status === 'voided') {
+        throw httpError(
+          409,
+          'This bank statement import has already been voided.',
+          'import-already-voided'
+        );
+      }
+      const liveVersion = Number(before.version ?? 1);
+      if (liveVersion !== lockedVersion) {
+        throw httpError(
+          409,
+          `Version conflict on bankImport: expected ${lockedVersion}, found ${liveVersion}.`,
+          'version-conflict'
+        );
+      }
+
+      const nextVersion = liveVersion + 1;
+      const serverNow = FieldValue.serverTimestamp();
+      const nextImport = {
+        ...before,
+        status: 'voided',
+        voidReason: cleanReason,
+        voidedByUid: actor.uid,
+        voidedByEmail: actor.email,
+        voidedAt: serverNow,
+        version: nextVersion,
+        updatedAt: serverNow
+      };
+      tx.set(impRef, nextImport);
+      writeFinanceAuditInTx(
+        tx,
+        db,
+        {
+          entityType: 'bankImports',
+          entityId: cleanImportId,
+          entityVersion: nextVersion,
+          action: 'bankImport.voided',
+          actor,
+          idempotencyKey: cleanIdemKey,
+          note: cleanReason,
+          before: { status: before.status, version: liveVersion },
+          after: {
+            status: 'voided',
+            voidReason: cleanReason,
+            voidedTransactionCount: linkedDocs.length,
+            version: nextVersion
+          },
+          timestamp: serverNow
+        },
+        env
+      );
+      const response = {
+        replayed: false,
+        importRecord: serializeBankImport({
+          ...nextImport,
+          voidedAt: new Date().toISOString(),
+          updatedAt: new Date().toISOString()
+        }),
+        voidedTransactionCount: linkedDocs.length
+      };
+      tx.set(idemRef, {
+        schemaVersion: SCHEMA_VERSION,
+        scope: 'bankImports:bankImport.voided',
+        actorUid: actor.uid,
+        payloadHash,
+        response,
+        createdAt: serverNow,
+        expiresAt: Timestamp.fromMillis(Date.now() + IDEMPOTENCY_TTL_MS)
+      });
+      if (lockRef && lockSnap && lockSnap.exists && lockSnap.data()?.lockToken === lockToken) {
+        tx.set(lockRef, {
+          ...lockSnap.data(),
+          active: false,
+          releasedAt: serverNow,
+          updatedAt: serverNow
+        });
+      }
+      return response;
+    });
+  } catch (err) {
+    // If a later chunk aborted (e.g. a row became reconciled concurrently), restore any earlier
+    // chunks so the completed import is never left partially reversed.
+    if (reversedSnapshots.length > 0) {
+      try {
+        for (let start = 0; start < reversedSnapshots.length; start += CHUNK_BATCH_SIZE) {
+          const restoreBatch = db.batch();
+          const serverNow = FieldValue.serverTimestamp();
+          for (const entry of reversedSnapshots.slice(start, start + CHUNK_BATCH_SIZE)) {
+            restoreBatch.set(entry.ref, {
+              ...entry.before,
+              version: Number(entry.before.version ?? 1) + 2,
+              updatedAt: serverNow
+            });
+          }
+          await restoreBatch.commit();
+        }
+      } catch {
+        // Best-effort restore
+      }
+    }
+    throw err;
+  } finally {
+    await releaseAccountLock(db, lockRef, lockToken);
+  }
 }
 
 function computeRegisterKpis(allTransactions = [], allImports = []) {
+  const importStatusById = new Map();
+  let completedImportCount = 0;
+  let voidedImportCount = 0;
+  for (const imp of allImports) {
+    if (imp?.id) importStatusById.set(imp.id, imp.status);
+    if (imp.status === 'completed') completedImportCount += 1;
+    else if (imp.status === 'voided') voidedImportCount += 1;
+  }
+
   let activeTransactionCount = 0;
   let unmatchedDebitCount = 0;
   let unmatchedDebitCents = 0;
@@ -2959,6 +3451,9 @@ function computeRegisterKpis(allTransactions = [], allImports = []) {
 
   for (const tx of allTransactions) {
     if (tx.reconciliationStatus === 'reversed') continue;
+    if (tx.bankImportId && importStatusById.has(tx.bankImportId)) {
+      if (importStatusById.get(tx.bankImportId) !== 'completed') continue;
+    }
     activeTransactionCount += 1;
     if (!latestTransactionDate || tx.transactionDate > latestTransactionDate) {
       latestTransactionDate = tx.transactionDate;
@@ -2975,13 +3470,6 @@ function computeRegisterKpis(allTransactions = [], allImports = []) {
       creditCount += 1;
       creditTotalCents += tx.amountCents;
     }
-  }
-
-  let completedImportCount = 0;
-  let voidedImportCount = 0;
-  for (const imp of allImports) {
-    if (imp.status === 'completed') completedImportCount += 1;
-    else if (imp.status === 'voided') voidedImportCount += 1;
   }
 
   return {
@@ -3122,8 +3610,16 @@ async function listBankTransactions(
     querySnap = await txColRef.get();
   }
 
-  const config = await loadBankAccountsConfig(db, { env });
+  const [config, impSnap] = await Promise.all([
+    loadBankAccountsConfig(db, { env }),
+    db.collection(expensesCollection('bankImports', env)).get()
+  ]);
   const accountLabelMap = new Map(config.accounts.map((a) => [a.id, a.label]));
+  const importStatusById = new Map();
+  impSnap.forEach((docSnap) => {
+    const status = docSnap.data()?.status;
+    if (status) importStatusById.set(docSnap.id, status);
+  });
 
   const allAccountScoped = [];
   querySnap.forEach((docSnap) => {
@@ -3147,6 +3643,15 @@ async function listBankTransactions(
   const filtered = allAccountScoped.filter((tx) => {
     if (cleanAccount && tx.bankAccountId !== cleanAccount) return false;
     if (!includeVoided && cleanStatus !== 'reversed' && tx.reconciliationStatus === 'reversed') {
+      return false;
+    }
+    if (
+      !cleanImportId &&
+      !includeVoided &&
+      tx.bankImportId &&
+      importStatusById.has(tx.bankImportId) &&
+      importStatusById.get(tx.bankImportId) !== 'completed'
+    ) {
       return false;
     }
     if (cleanDirection && tx.direction !== cleanDirection) return false;

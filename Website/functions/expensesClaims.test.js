@@ -678,3 +678,66 @@ test('3-mode claim lifecycle: draft, submit, idempotency, scoping (403), withdra
     ['evt-public']
   );
 });
+
+test('#291.8: loadCalendarEvents enforces Calendar public visibility rules, Sydney startAt dates, and recent+upcoming ordering', async () => {
+  const { loadCalendarEvents } = require('./expensesClaims');
+  const db = createMockDb({
+    'events/evt-public-confirmed': {
+      title: 'Community Dinner',
+      status: 'confirmed',
+      visibility: 'public',
+      // 2026-12-19T14:30:00Z is 2026-12-20 01:30 AEDT in Australia/Sydney
+      startAt: '2026-12-19T14:30:00.000Z',
+      departmentId: 'dept-community',
+      departmentName: 'Community'
+    },
+    'events/evt-mwa-programs-no-vis': {
+      title: 'Friday Program',
+      status: 'confirmed',
+      // MWA Programs is always public once confirmed even if visibility is omitted
+      startAt: '2026-11-10T01:00:00.000Z',
+      departmentId: 'dept-programs',
+      departmentName: 'MWA Programs'
+    },
+    'events/evt-pending-public': {
+      title: 'Pending Booking Marked Public',
+      status: 'pending',
+      visibility: 'public',
+      startAt: '2026-12-22T01:00:00.000Z',
+      departmentId: 'dept-youth',
+      departmentName: 'Youth'
+    },
+    'events/evt-confirmed-no-vis': {
+      title: 'Confirmed Without Visibility',
+      status: 'confirmed',
+      startAt: '2026-12-21T01:00:00.000Z',
+      departmentId: 'dept-youth',
+      departmentName: 'Youth'
+    },
+    'events/evt-private-confirmed': {
+      title: 'Private Family Event',
+      status: 'confirmed',
+      visibility: 'private',
+      startAt: '2026-12-21T05:00:00.000Z',
+      departmentId: 'dept-youth',
+      departmentName: 'Youth'
+    },
+    'events/evt-old-public': {
+      title: 'Old 2024 Event',
+      status: 'confirmed',
+      visibility: 'public',
+      startAt: '2024-01-15T01:00:00.000Z',
+      departmentId: 'dept-community',
+      departmentName: 'Community'
+    }
+  });
+
+  const items = await loadCalendarEvents(db, { now: new Date('2026-12-20T00:00:00.000Z') });
+  assert.deepEqual(
+    items.map((e) => ({ id: e.id, startDate: e.startDate })),
+    [
+      { id: 'evt-public-confirmed', startDate: '2026-12-20' },
+      { id: 'evt-mwa-programs-no-vis', startDate: '2026-11-10' }
+    ]
+  );
+});

@@ -85,6 +85,13 @@ export default function ExpensesPayments({
   const [reversalBusy, setReversalBusy] = useState(false);
   const [markingPaidId, setMarkingPaidId] = useState('');
 
+  // Cursor-based Payment History pagination state (#291)
+  const [loadedPayments, setLoadedPayments] = useState([]);
+  const [nextCursor, setNextCursor] = useState(null);
+  const [hasMorePayments, setHasMorePayments] = useState(false);
+  const [totalPaymentCount, setTotalPaymentCount] = useState(0);
+  const [loadingMorePayments, setLoadingMorePayments] = useState(false);
+
   const loadWorkspace = useCallback(async () => {
     setLoading(true);
     setError('');
@@ -92,6 +99,8 @@ export default function ExpensesPayments({
       const params = new URLSearchParams();
       if (portfolioFilter) params.set('portfolioId', portfolioFilter);
       if (modeFilter) params.set('settlementMode', modeFilter);
+      if (paymentStatusFilter) params.set('paymentStatus', paymentStatusFilter);
+      params.set('limit', '50');
       const qs = params.toString();
 
       const requests = [api(`payments${qs ? '?' + qs : ''}`)];
@@ -103,6 +112,13 @@ export default function ExpensesPayments({
       }
       const [wsRes, payAuditRes, stmtAuditRes] = await Promise.all(requests);
       setWorkspace(wsRes || null);
+      const firstPage = Array.isArray(wsRes?.payments) ? wsRes.payments : [];
+      setLoadedPayments(firstPage);
+      setNextCursor(wsRes?.nextCursor || wsRes?.pagination?.nextCursor || null);
+      setHasMorePayments(Boolean(wsRes?.hasMore ?? wsRes?.pagination?.hasMore));
+      setTotalPaymentCount(
+        Number(wsRes?.totalPaymentCount ?? wsRes?.pagination?.totalCount ?? firstPage.length)
+      );
 
       if (canAudit) {
         const merged = [...(payAuditRes?.items || []), ...(stmtAuditRes?.items || [])];
@@ -124,7 +140,43 @@ export default function ExpensesPayments({
     } finally {
       setLoading(false);
     }
-  }, [api, portfolioFilter, modeFilter, canAudit]);
+  }, [api, portfolioFilter, modeFilter, paymentStatusFilter, canAudit]);
+
+  const handleLoadMorePayments = useCallback(async () => {
+    if (!nextCursor || loadingMorePayments) return;
+    setLoadingMorePayments(true);
+    setError('');
+    try {
+      const params = new URLSearchParams();
+      if (portfolioFilter) params.set('portfolioId', portfolioFilter);
+      if (modeFilter) params.set('settlementMode', modeFilter);
+      if (paymentStatusFilter) params.set('paymentStatus', paymentStatusFilter);
+      params.set('limit', '50');
+      params.set('cursor', nextCursor);
+      const res = await api(`payments?${params.toString()}`);
+      const nextPage = Array.isArray(res?.payments) ? res.payments : [];
+      setLoadedPayments((prev) => {
+        const seen = new Set(prev.map((p) => p.id));
+        const merged = [...prev];
+        for (const item of nextPage) {
+          if (!seen.has(item.id)) {
+            seen.add(item.id);
+            merged.push(item);
+          }
+        }
+        return merged;
+      });
+      setNextCursor(res?.nextCursor || res?.pagination?.nextCursor || null);
+      setHasMorePayments(Boolean(res?.hasMore ?? res?.pagination?.hasMore));
+      if (res?.totalPaymentCount !== undefined || res?.pagination?.totalCount !== undefined) {
+        setTotalPaymentCount(Number(res?.totalPaymentCount ?? res?.pagination?.totalCount ?? 0));
+      }
+    } catch (err) {
+      setError(err?.message || 'Could not load additional payment history records.');
+    } finally {
+      setLoadingMorePayments(false);
+    }
+  }, [api, portfolioFilter, modeFilter, paymentStatusFilter, nextCursor, loadingMorePayments]);
 
   useEffect(() => {
     loadWorkspace();
@@ -155,7 +207,7 @@ export default function ExpensesPayments({
     () => workspace?.gatedExcludedItems || workspace?.excludedItems || [],
     [workspace]
   );
-  const payments = useMemo(() => workspace?.payments || [], [workspace]);
+  const payments = loadedPayments;
 
   const kpis = useMemo(() => {
     if (workspace?.kpis) return workspace.kpis;
@@ -1462,6 +1514,33 @@ export default function ExpensesPayments({
                     })}
                   </tbody>
                 </table>
+                <div
+                  style={{
+                    display: 'flex',
+                    alignItems: 'center',
+                    justifyContent: 'space-between',
+                    gap: '12px',
+                    flexWrap: 'wrap',
+                    marginTop: '10px'
+                  }}
+                >
+                  <span className="expenses-person-email">
+                    Showing {filteredPayments.length} of{' '}
+                    {Math.max(totalPaymentCount, payments.length)}{' '}
+                    {Math.max(totalPaymentCount, payments.length) === 1 ? 'payment' : 'payments'}
+                    {payments.length < totalPaymentCount ? ` (${payments.length} loaded)` : ''}
+                  </span>
+                  {hasMorePayments && nextCursor && (
+                    <button
+                      type="button"
+                      className="expenses-btn-sm"
+                      disabled={loadingMorePayments}
+                      onClick={() => handleLoadMorePayments()}
+                    >
+                      {loadingMorePayments ? 'Loading more payments…' : 'Load more payments'}
+                    </button>
+                  )}
+                </div>
               </div>
             )}
 

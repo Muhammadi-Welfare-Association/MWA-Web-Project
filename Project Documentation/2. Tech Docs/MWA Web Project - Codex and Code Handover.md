@@ -1,6 +1,34 @@
 > **MANDATORY MAINTENANCE INSTRUCTION — CODEX AND CODE**
 > Read this handover before changing the MWA project. After every code, configuration, database-rule, deployment, integration or documentation change, update this same file before handing work back to the user. Record what changed, why, affected files, checks and results, deployment/Git status, outstanding work and the next action. Update it even when work is incomplete or blocked, so another assistant can resume without this chat. Never mark planned work as implemented or an attempted deployment as successful. Keep credentials, donor/customer records and private email contents out of this file. Commit the handover with the associated changes when committing is authorised. Both assistants must preserve these instructions and maintain a single authoritative handover rather than separate competing copies.
 
+## Expenses Post-Merge Review Fixes — Bank Import (>450 Rows), Payments Pagination & Event Picker (Issue #291) — 20 December 2026 (Antigravity)
+
+**State: implemented and locally verified on feature branch `fix/291-expenses-bank-payments-events` (cut from `origin/main` `5505617`). PR opened for review; not merged and not deployed.**
+
+- **GitHub Issue:** `#291` (*[P0][Expenses] Fix bank import, payments and event picker issues found in post-merge review (#279, #269, #203)*, Milestone `#3`, labels `bug`, `area:website`, `area:functions`, `area:security`, `priority:p0-active-release`, `area:finance`).
+- **`/grill-me` Decisions Confirmed & Implemented:**
+  1. **Large (>450-row) bank imports — concurrency & staging isolation (#1 & #2):** Added a per-account import/void lock (`settings/bankImportLock_<bankAccountId>`, 5-minute stale-lease TTL) acquired inside the staging transaction while re-verifying active `completed` imports and deduplication against the live transactional snapshot (preventing concurrent >450-row commits from double-writing). Excluded transactions belonging to non-`completed` imports from `loadAccountExistingState`, `computeRegisterKpis`, `listBankTransactions`, and Overview summaries. Added automatic rollback of partially written batches + `voided` status cleanup on batch failure, plus a **Clean Up / Void** action on `staged` imports in `ExpensesBankReconciliation.jsx`.
+  2. **Large (>450-row) import voiding (#3):** Updated `voidBankImport` for >450-row imports to enforce idempotency replay/mismatch, `not-found`, `import-already-voided`, `expectedVersion`, and the per-account lock in an initial Firestore transaction, void linked transactions in chunked Firestore transactions (`VOID_TX_CHUNK_SIZE = 200`) that re-read each row and abort with `409 import-has-reconciled-transactions` (restoring earlier chunks) if any row became matched/reconciled/allocated, and finalize `status = 'voided'` + `financeAudit` + idempotency in a closing transaction.
+  3. **Narrative plaintext bank-secret guards (#4):** Hard-rejected (`400 plaintext-bank-secret-forbidden`) custom mappings targeting sensitive headers (`Account Number`, `Acct`, `BSB`, `IBAN`, `Card Number`, etc.) or mapped narrative cells containing standalone BSB/account numbers, and added `redactBankSecretsInNarrative` to mask incidental BSB+account patterns (`***-*** ****1234`) both at parse/storage time and at serialization time.
+  4. **Overview initiated vs. disbursed KPIs & `paidAt` reversal cleanup (#5 & #7):** Updated `getOverviewSummary` to compute exact `totalDisbursedCents` (`totalPaidCents`) vs. `totalInitiatedCents` from active `paymentAllocations` joined with payment statuses (with claim-status fallback), updated `ExpensesOverview.jsx` to render both dollar amounts on their respective KPI cards, updated `recordManualPayment`/`markPaymentPaid` responses to return ISO `paidAt` immediately, and cleared `paidAt: null` in `reversePayment` whenever a claim leaves `paid`/`reconciled` status.
+  5. **Payment History cursor pagination & complete allocations (#6):** Added cursor-based pagination (`cursor`, `nextCursor`, `hasMore`, `totalPaymentCount`, default `limit=50`) to `listPaymentsWorkspace` and `GET /api/expenses/payments`, replaced the global 500-allocation cap with chunked `where('paymentId', 'in', ...)` queries scoped to the returned page's payments, preserved full-history KPI totals, and added a **Load more payments** footer control in `ExpensesPayments.jsx`.
+  6. **Calendar event picker (#8):** Updated `loadCalendarEvents` in `expensesClaims.js` to mirror `Centralised Calendar/functions/publicProjection.js` (`status === 'confirmed'` and `(visibility === 'public' || departmentName === 'MWA Programs')`), order by `startAt` descending (last 12 months through upcoming, up to 200 events), and format `startAt` in `Australia/Sydney` `YYYY-MM-DD`.
+- **Affected Files:**
+  - `Website/functions/expensesBankImports.js`, `Website/website/ExpensesBankReconciliation.jsx`
+  - `Website/functions/expensesPayments.js`, `Website/functions/expenses-api.js`, `Website/website/ExpensesPayments.jsx`
+  - `Website/functions/expensesClaims.js`, `Website/website/ExpensesOverview.jsx`
+  - `Website/functions/expensesBankImports.test.js`, `Website/functions/expensesPayments.test.js`, `Website/functions/expensesClaims.test.js`
+- **Verification:**
+  - `npm run format:check`: passed.
+  - `npm run lint`: 0 errors (160 pre-existing warnings; 0 warnings in touched files).
+  - `npm run lint:syntax`: passed across all 5 packages.
+  - `npm --prefix Website test`: 238 passed, 2 skipped, 0 failed (including `test:admin-team` owner/read-only render checks).
+  - `npm --prefix Website/functions test`: 528 passed, 124 skipped, 0 failed (including 7 new `#291` regression tests covering all 8 items and >450-row imports).
+  - `firebase emulators:exec --only firestore --project demo-mwa "node --test ../Website/functions/expensesSchema.emulator.test.js ../Website/functions/expensesPayments.emulator.test.js ../Website/functions/expensesBankImports.emulator.test.js"`: 3/3 passed.
+  - `VITE_MWA_AI_ENABLED=false npm --prefix Website run build`: built both Website and Calendar bundles cleanly.
+- **Git / Deployment status:** Pushed `fix/291-expenses-bank-payments-events` and opened PR referencing `#291`. Not merged; zero live Firebase/production deployments executed.
+- **Next action:** Wait for CI/CodeQL checks and owner review/approval on the PR before merging into `main` (and then proceed to `#185` / `VS-12` Bank Reconciliation Part 2).
+
 ## Khadim walks in (Issue #315) — 20 December 2026
 
 **State: live from `main` `9229b9b` with the owner's approval (PRs #314 and #316). Deployed `mwaAiChat` (revision `mwaaichat-00027-big`), then `hosting:website` (version `341b9c8a5c213774`; roll back to `b1d87514431a87ce`, and `mwaAiChat` from `7acec59`). Checked live: the pictures, the new face, the figure, opening the chat, and "Book a venue" under a hall price answer.**

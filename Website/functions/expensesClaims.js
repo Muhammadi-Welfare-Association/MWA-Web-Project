@@ -950,6 +950,8 @@ async function getOverviewSummary(db, principal, { env = process.env } = {}) {
     withdrawnCount: 0,
     totalClaimedCents: 0,
     totalPaidCents: 0,
+    totalDisbursedCents: 0,
+    totalInitiatedCents: 0,
     submittedAmountCents: 0,
     bySettlementMode: {
       personal_reimbursement: 0,
@@ -1002,12 +1004,107 @@ async function getOverviewSummary(db, principal, { env = process.env } = {}) {
 
     if (c.status !== 'withdrawn' && c.status !== 'voided' && c.status !== 'rejected') {
       summary.totalClaimedCents += c.totalAmountCents;
-      summary.totalPaidCents += Number(c.paidAmountCents ?? 0);
     }
     if (Object.hasOwn(summary.bySettlementMode, c.settlementMode)) {
       summary.bySettlementMode[c.settlementMode] += 1;
     }
   }
+
+  // Separate initiated vs. disbursed amounts accurately using active paymentAllocations + payment status
+  // (with claim-status fallback when legacy/minimal fixtures have paidAmountCents without allocation docs).
+  const activeClaimsWithPaid = claims.filter(
+    (c) =>
+      c.status !== 'withdrawn' &&
+      c.status !== 'voided' &&
+      c.status !== 'rejected' &&
+      Number(c.paidAmountCents ?? 0) > 0
+  );
+  if (activeClaimsWithPaid.length > 0) {
+    const allocationsCol = expensesCollection('paymentAllocations', env);
+    const paymentsCol = expensesCollection('payments', env);
+    const allocsByClaimId = new Map();
+    const paymentIds = new Set();
+
+    try {
+      const claimIds = activeClaimsWithPaid.map((c) => c.id);
+      const chunks = [];
+      for (let i = 0; i < claimIds.length; i += 30) {
+        chunks.push(claimIds.slice(i, i + 30));
+      }
+      const allocSnaps = await Promise.all(
+        chunks.map((chunk) =>
+          db
+            .collection(allocationsCol)
+            .where('expenseId', 'in', chunk)
+            .where('status', '==', 'active')
+            .get()
+        )
+      );
+      for (const snap of allocSnaps) {
+        snap.forEach((docSnap) => {
+          const ad = docSnap.data() || {};
+          if (!ad.expenseId || ad.status !== 'active') return;
+          if (!allocsByClaimId.has(ad.expenseId)) allocsByClaimId.set(ad.expenseId, []);
+          allocsByClaimId.get(ad.expenseId).push(ad);
+          if (ad.paymentId) paymentIds.add(ad.paymentId);
+        });
+      }
+
+      const paymentStatusById = new Map();
+      const paymentIdList = [...paymentIds];
+      if (paymentIdList.length > 0) {
+        const paymentSnaps = await Promise.all(
+          paymentIdList.map((pid) => db.doc(`${paymentsCol}/${pid}`).get())
+        );
+        for (let i = 0; i < paymentIdList.length; i += 1) {
+          if (paymentSnaps[i].exists) {
+            paymentStatusById.set(paymentIdList[i], paymentSnaps[i].data()?.status || '');
+          }
+        }
+      }
+
+      for (const c of activeClaimsWithPaid) {
+        const claimAllocs = allocsByClaimId.get(c.id) || [];
+        if (claimAllocs.length > 0) {
+          for (const ad of claimAllocs) {
+            const pStatus = paymentStatusById.get(ad.paymentId) || '';
+            const amt = Number(ad.amountCents ?? 0);
+            if (pStatus === 'initiated') {
+              summary.totalInitiatedCents += amt;
+            } else if (pStatus === 'allocated' || pStatus === 'reconciled') {
+              summary.totalDisbursedCents += amt;
+            }
+          }
+        } else {
+          const fallbackAmt = Number(c.paidAmountCents ?? 0);
+          if (c.status === 'payment_initiated') {
+            summary.totalInitiatedCents += fallbackAmt;
+          } else if (
+            c.status === 'paid' ||
+            c.status === 'reconciled' ||
+            c.status === 'partially_paid'
+          ) {
+            summary.totalDisbursedCents += fallbackAmt;
+          }
+        }
+      }
+    } catch {
+      // Fallback to claim-status split if allocation query is unavailable.
+      for (const c of activeClaimsWithPaid) {
+        const fallbackAmt = Number(c.paidAmountCents ?? 0);
+        if (c.status === 'payment_initiated') {
+          summary.totalInitiatedCents += fallbackAmt;
+        } else if (
+          c.status === 'paid' ||
+          c.status === 'reconciled' ||
+          c.status === 'partially_paid'
+        ) {
+          summary.totalDisbursedCents += fallbackAmt;
+        }
+      }
+    }
+  }
+  summary.totalPaidCents = summary.totalDisbursedCents;
 
   if (
     canPerform(principal, CAPABILITIES.PAYEES_VERIFY).allowed ||
@@ -1090,27 +1187,96 @@ async function getOverviewSummary(db, principal, { env = process.env } = {}) {
   return summary;
 }
 
-async function loadCalendarEvents(db) {
+const ALWAYS_PUBLIC_CALENDAR_DEPARTMENT = 'mwa programs';
+const EVENT_PICKER_LOOKBACK_DAYS = 365;
+const EVENT_PICKER_SCAN_LIMIT = 500;
+const EVENT_PICKER_MAX_RESULTS = 200;
+
+function isAlwaysPublicCalendarDepartment(departmentName) {
+  return (
+    String(departmentName || '')
+      .trim()
+      .toLowerCase() === ALWAYS_PUBLIC_CALENDAR_DEPARTMENT
+  );
+}
+
+function formatSydneyDateOnly(rawValue) {
+  if (!rawValue) return '';
+  if (typeof rawValue === 'string') {
+    const trimmed = rawValue.trim();
+    if (!trimmed) return '';
+    if (/^\d{4}-\d{2}-\d{2}$/.test(trimmed)) return trimmed;
+    const parsed = new Date(trimmed);
+    if (!Number.isNaN(parsed.getTime())) {
+      return new Intl.DateTimeFormat('en-CA', {
+        timeZone: 'Australia/Sydney',
+        year: 'numeric',
+        month: '2-digit',
+        day: '2-digit'
+      }).format(parsed);
+    }
+    return '';
+  }
+  const dateObj =
+    typeof rawValue.toDate === 'function'
+      ? rawValue.toDate()
+      : rawValue instanceof Date
+        ? rawValue
+        : null;
+  if (!dateObj || Number.isNaN(dateObj.getTime())) return '';
+  return new Intl.DateTimeFormat('en-CA', {
+    timeZone: 'Australia/Sydney',
+    year: 'numeric',
+    month: '2-digit',
+    day: '2-digit'
+  }).format(dateObj);
+}
+
+async function loadCalendarEvents(db, { now = new Date() } = {}) {
   try {
-    const snap = await db.collection('events').limit(100).get();
+    const col = db.collection('events');
+    let snap;
+    if (typeof col.orderBy === 'function') {
+      try {
+        snap = await col.orderBy('startAt', 'desc').limit(EVENT_PICKER_SCAN_LIMIT).get();
+      } catch {
+        snap = await col.limit(EVENT_PICKER_SCAN_LIMIT).get();
+      }
+    } else {
+      snap = await col.limit(EVENT_PICKER_SCAN_LIMIT).get();
+    }
+
+    const cutoffDateObj = new Date(
+      now.getTime() - EVENT_PICKER_LOOKBACK_DAYS * 24 * 60 * 60 * 1000
+    );
+    const cutoffIsoDate = formatSydneyDateOnly(cutoffDateObj);
+
     const items = [];
     snap.forEach((docSnap) => {
       const d = docSnap.data() || {};
-      if (d.visibility === 'private' || d.status === 'cancelled' || d.status === 'rejected') {
+      // Mirror Centralised Calendar's publicProjection.js rules strictly:
+      // only confirmed events that are explicitly public or belong to MWA Programs.
+      const isPublicConfirmed =
+        d.status === 'confirmed' &&
+        (d.visibility === 'public' || isAlwaysPublicCalendarDepartment(d.departmentName));
+      if (!isPublicConfirmed) {
         return;
       }
+
+      const startDate =
+        formatSydneyDateOnly(d.startAt) ||
+        formatSydneyDateOnly(d.startDate) ||
+        formatSydneyDateOnly(d.date);
+      if (startDate && cutoffIsoDate && startDate < cutoffIsoDate) {
+        return;
+      }
+
       const title =
         typeof d.title === 'string' && d.title.trim()
           ? d.title.trim()
           : typeof d.name === 'string' && d.name.trim()
             ? d.name.trim()
             : docSnap.id;
-      const startDate =
-        typeof d.startDate === 'string'
-          ? d.startDate.slice(0, 10)
-          : typeof d.date === 'string'
-            ? d.date.slice(0, 10)
-            : '';
       items.push({
         id: docSnap.id,
         title,
@@ -1118,11 +1284,12 @@ async function loadCalendarEvents(db) {
         departmentId: typeof d.departmentId === 'string' ? d.departmentId : ''
       });
     });
+
     items.sort(
       (a, b) =>
         (b.startDate || '').localeCompare(a.startDate || '') || a.title.localeCompare(b.title)
     );
-    return items;
+    return items.slice(0, EVENT_PICKER_MAX_RESULTS);
   } catch {
     return [];
   }

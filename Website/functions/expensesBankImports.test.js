@@ -21,6 +21,7 @@ const ORIGINS = new Set(['https://refreshed.muhammadiwelfare.org.au']);
 function createMockDb(initialDocs = {}) {
   const store = new Map(Object.entries(initialDocs));
   let autoCounter = 0;
+  let txQueue = Promise.resolve();
 
   function makeSnap(id, docPath, data) {
     return {
@@ -133,36 +134,42 @@ function createMockDb(initialDocs = {}) {
       };
     },
     async runTransaction(fn) {
-      const staged = new Map();
-      const tx = {
-        async get(refOrQuery) {
-          if (typeof refOrQuery.path === 'string') {
-            const val = staged.has(refOrQuery.path)
-              ? staged.get(refOrQuery.path)
-              : store.get(refOrQuery.path);
-            return makeSnap(refOrQuery.id, refOrQuery.path, val);
+      // Serialize concurrent transactions just like Firestore's optimistic concurrency control.
+      const run = async () => {
+        const staged = new Map();
+        const tx = {
+          async get(refOrQuery) {
+            if (typeof refOrQuery.path === 'string') {
+              const val = staged.has(refOrQuery.path)
+                ? staged.get(refOrQuery.path)
+                : store.get(refOrQuery.path);
+              return makeSnap(refOrQuery.id, refOrQuery.path, val);
+            }
+            return refOrQuery.get();
+          },
+          set(ref, data) {
+            staged.set(ref.path, { ...data });
+          },
+          create(ref, data) {
+            if (store.has(ref.path) || staged.has(ref.path)) {
+              throw new Error(`Document already exists: ${ref.path}`);
+            }
+            staged.set(ref.path, { ...data });
+          },
+          update(ref, patch) {
+            const cur = staged.has(ref.path) ? staged.get(ref.path) : store.get(ref.path) || {};
+            staged.set(ref.path, { ...cur, ...patch });
           }
-          return refOrQuery.get();
-        },
-        set(ref, data) {
-          staged.set(ref.path, { ...data });
-        },
-        create(ref, data) {
-          if (store.has(ref.path) || staged.has(ref.path)) {
-            throw new Error(`Document already exists: ${ref.path}`);
-          }
-          staged.set(ref.path, { ...data });
-        },
-        update(ref, patch) {
-          const cur = staged.has(ref.path) ? staged.get(ref.path) : store.get(ref.path) || {};
-          staged.set(ref.path, { ...cur, ...patch });
+        };
+        const result = await fn(tx);
+        for (const [k, v] of staged.entries()) {
+          store.set(k, v);
         }
+        return result;
       };
-      const result = await fn(tx);
-      for (const [k, v] of staged.entries()) {
-        store.set(k, v);
-      }
-      return result;
+      const next = txQueue.then(run, run);
+      txQueue = next.catch(() => {});
+      return next;
     }
   };
 }
@@ -780,4 +787,346 @@ test('HTTP /api/expenses/bank-imports & /bank-transactions enforce Treasurer wri
   assert.equal(audGet.status, 200);
   assert.equal(audGet.body.canManage, false);
   assert.equal(audGet.body.items.length, 1);
+});
+
+function buildLargeNetbankCsv(rowCount = 500) {
+  const lines = [];
+  for (let i = 0; i < rowCount; i += 1) {
+    const day = String((i % 28) + 1).padStart(2, '0');
+    const cents = 1000 + i;
+    const dollars = (cents / 100).toFixed(2);
+    lines.push(`${day}/11/2026,-${dollars},LARGE IMPORT ROW ${i + 1},+50000.00`);
+  }
+  return lines.join('\n') + '\n';
+}
+
+test('#291.1: concurrent large (>450-row) imports serialize via account lock and store each transaction once', async () => {
+  const db = createMockDb();
+  const { treasurer } = makeActors();
+  const csv = buildLargeNetbankCsv(500);
+  const contentBase64 = b64(csv);
+
+  const results = await Promise.allSettled([
+    commitBankStatementImport(db, {
+      actor: treasurer,
+      bankAccountId: 'cba-operating',
+      preset: 'cba_netbank_csv',
+      fileName: 'large-500.csv',
+      contentBase64,
+      idempotencyKey: 'large-conc-1'
+    }),
+    commitBankStatementImport(db, {
+      actor: treasurer,
+      bankAccountId: 'cba-operating',
+      preset: 'cba_netbank_csv',
+      fileName: 'large-500.csv',
+      contentBase64,
+      idempotencyKey: 'large-conc-2'
+    })
+  ]);
+
+  const fulfilled = results.filter((r) => r.status === 'fulfilled');
+  const rejected = results.filter((r) => r.status === 'rejected');
+  assert.equal(fulfilled.length, 1, 'Exactly one concurrent large import should succeed');
+  assert.equal(rejected.length, 1, 'The second concurrent large import must be rejected');
+  assert.equal(rejected[0].reason.status, 409);
+  assert.ok(
+    ['bank-account-import-in-progress', 'duplicate-statement-file'].includes(
+      rejected[0].reason.code
+    )
+  );
+
+  const register = await listBankTransactions(db, treasurer, {
+    bankAccountId: 'cba-operating',
+    limit: 500
+  });
+  assert.equal(register.totalMatchedCount, 500);
+  assert.equal(register.items.length, 500);
+});
+
+test('#291.2: failed large (>450-row) import rolls back cleanly, hides orphaned staged rows from register/KPIs, and allows full retry', async () => {
+  const db = createMockDb();
+  const { treasurer } = makeActors();
+  const csv = buildLargeNetbankCsv(500);
+  const contentBase64 = b64(csv);
+
+  // Inject failure on the 2nd batch.commit() call (after first 400 rows write).
+  const origBatch = db.batch.bind(db);
+  let batchCommits = 0;
+  db.batch = () => {
+    const b = origBatch();
+    const origCommit = b.commit.bind(b);
+    b.commit = async () => {
+      batchCommits += 1;
+      if (batchCommits === 2) {
+        throw new Error('Simulated Firestore write failure on batch 2');
+      }
+      return origCommit();
+    };
+    return b;
+  };
+
+  await assert.rejects(
+    () =>
+      commitBankStatementImport(db, {
+        actor: treasurer,
+        bankAccountId: 'cba-operating',
+        preset: 'cba_netbank_csv',
+        fileName: 'large-fail.csv',
+        contentBase64,
+        idempotencyKey: 'large-fail-1'
+      }),
+    /Simulated Firestore write failure/
+  );
+
+  // Restore batch so retry & verification proceed normally.
+  db.batch = origBatch;
+
+  // Auto-rollback must leave 0 active rows in register and KPIs.
+  const wsAfterFail = await listBankImportsWorkspace(db, treasurer);
+  assert.equal(wsAfterFail.kpis.activeTransactionCount, 0);
+  assert.equal(wsAfterFail.kpis.unmatchedDebitCount, 0);
+  const regAfterFail = await listBankTransactions(db, treasurer, { limit: 500 });
+  assert.equal(regAfterFail.totalMatchedCount, 0);
+
+  // Clean retry imports all 500 rows (not just the remaining 100).
+  const retry = await commitBankStatementImport(db, {
+    actor: treasurer,
+    bankAccountId: 'cba-operating',
+    preset: 'cba_netbank_csv',
+    fileName: 'large-fail.csv',
+    contentBase64,
+    idempotencyKey: 'large-fail-retry-2'
+  });
+  assert.equal(retry.importRecord.status, 'completed');
+  assert.equal(retry.importRecord.rowCount, 500);
+
+  // Simulate a hard crash leaving an orphaned `staged` import with unmatched rows.
+  await db.doc('_expensesUat_bankImports/bimp_orphaned').set({
+    id: 'bimp_orphaned',
+    importNumber: 'BIMP-FY2026-27-9999',
+    bankAccountId: 'cba-operating',
+    preset: 'cba_netbank_csv',
+    status: 'staged',
+    originalFileName: 'orphan.csv',
+    fileSha256: 'a'.repeat(64),
+    rowCount: 1,
+    version: 1
+  });
+  await db.doc('_expensesUat_bankTransactions/bimp_orphaned_0000').set({
+    id: 'bimp_orphaned_0000',
+    bankImportId: 'bimp_orphaned',
+    bankAccountId: 'cba-operating',
+    transactionDate: '2026-12-10',
+    statementSequence: 9999,
+    fingerprint: 'b'.repeat(64),
+    direction: 'debit',
+    currency: 'AUD',
+    amountCents: -9999,
+    allocatedAmountCents: 0,
+    runningBalanceCents: null,
+    narrative: 'ORPHANED STAGED ROW',
+    reconciliationStatus: 'unmatched',
+    version: 1
+  });
+
+  // Orphaned staged row must NOT count in register, KPIs, or Overview summary.
+  const wsWithOrphan = await listBankImportsWorkspace(db, treasurer);
+  assert.equal(wsWithOrphan.kpis.activeTransactionCount, 500);
+  const regWithOrphan = await listBankTransactions(db, treasurer, { limit: 500 });
+  assert.equal(regWithOrphan.totalMatchedCount, 500);
+  const overview = await getOverviewSummary(db, treasurer);
+  assert.equal(overview.bankRegisterSummary.activeTransactionCount, 500);
+
+  // Treasurer can cleanly Void / Clean Up the orphaned staged import.
+  const cleaned = await voidBankImport(db, {
+    actor: treasurer,
+    importId: 'bimp_orphaned',
+    voidReason: 'Cleaning up orphaned staged import after crash',
+    expectedVersion: 1,
+    idempotencyKey: 'void-orphan-1'
+  });
+  assert.equal(cleaned.importRecord.status, 'voided');
+  assert.equal(cleaned.voidedTransactionCount, 1);
+});
+
+test('#291.3: voiding a large (>450-row) import enforces expectedVersion, idempotency, already-voided, and per-chunk reconciled checks', async () => {
+  const db = createMockDb();
+  const { treasurer } = makeActors();
+  const csv = buildLargeNetbankCsv(500);
+
+  const imported = await commitBankStatementImport(db, {
+    actor: treasurer,
+    bankAccountId: 'cba-operating',
+    preset: 'cba_netbank_csv',
+    fileName: 'large-void.csv',
+    contentBase64: b64(csv),
+    idempotencyKey: 'large-void-imp-1'
+  });
+  const impId = imported.importRecord.id;
+  assert.equal(imported.importRecord.version, 2);
+
+  // 1. Wrong expectedVersion must fail 409 version-conflict (no rows reversed).
+  await assert.rejects(
+    () =>
+      voidBankImport(db, {
+        actor: treasurer,
+        importId: impId,
+        voidReason: 'Wrong version test',
+        expectedVersion: 99,
+        idempotencyKey: 'large-void-badver'
+      }),
+    (err) => err.status === 409 && err.code === 'version-conflict'
+  );
+
+  // 2. Simulate a row in chunk 2 becoming reconciled concurrently between pre-check and chunk 2 tx.
+  const targetTxPath = `_expensesUat_bankTransactions/${impId}_0250`;
+  const origRunTx = db.runTransaction.bind(db);
+  let txCount = 0;
+  db.runTransaction = async (fn) => {
+    txCount += 1;
+    // txCount 1 = initState, txCount 2 = chunk 1 (0..199), txCount 3 = chunk 2 (200..399)
+    if (txCount === 3) {
+      const existing = db.store.get(targetTxPath);
+      db.store.set(targetTxPath, {
+        ...existing,
+        reconciliationStatus: 'reconciled',
+        allocatedAmountCents: Math.abs(existing.amountCents)
+      });
+    }
+    return origRunTx(fn);
+  };
+
+  await assert.rejects(
+    () =>
+      voidBankImport(db, {
+        actor: treasurer,
+        importId: impId,
+        voidReason: 'Concurrent reconcile during large void',
+        expectedVersion: 2,
+        idempotencyKey: 'large-void-reconcile-race'
+      }),
+    (err) => err.status === 409 && err.code === 'import-has-reconciled-transactions'
+  );
+  db.runTransaction = origRunTx;
+
+  // Earlier chunk row 0 must have been restored to unmatched and import must still be completed!
+  assert.equal(
+    db.store.get(`_expensesUat_bankTransactions/${impId}_0000`).reconciliationStatus,
+    'unmatched'
+  );
+  assert.equal(db.store.get(`_expensesUat_bankImports/${impId}`).status, 'completed');
+
+  // Clear simulated reconciliation and void cleanly.
+  const recRow = db.store.get(targetTxPath);
+  db.store.set(targetTxPath, {
+    ...recRow,
+    reconciliationStatus: 'unmatched',
+    allocatedAmountCents: 0
+  });
+
+  const voided = await voidBankImport(db, {
+    actor: treasurer,
+    importId: impId,
+    voidReason: 'Duplicate quarterly statement upload',
+    expectedVersion: 2,
+    idempotencyKey: 'large-void-ok-1'
+  });
+  assert.equal(voided.replayed, false);
+  assert.equal(voided.importRecord.status, 'voided');
+  assert.equal(voided.importRecord.version, 3);
+  assert.equal(voided.voidedTransactionCount, 500);
+
+  // 3. Idempotent replay returns replayed: true.
+  const replayed = await voidBankImport(db, {
+    actor: treasurer,
+    importId: impId,
+    voidReason: 'Duplicate quarterly statement upload',
+    expectedVersion: 2,
+    idempotencyKey: 'large-void-ok-1'
+  });
+  assert.equal(replayed.replayed, true);
+
+  // 4. Second void with a new key fails 409 import-already-voided.
+  await assert.rejects(
+    () =>
+      voidBankImport(db, {
+        actor: treasurer,
+        importId: impId,
+        voidReason: 'Second void attempt',
+        expectedVersion: 3,
+        idempotencyKey: 'large-void-ok-2'
+      }),
+    (err) => err.status === 409 && err.code === 'import-already-voided'
+  );
+});
+
+test('#291.4: custom mapping blocks full account numbers in narratives and masks incidental BSB+account patterns', async () => {
+  const db = createMockDb();
+  const { treasurer, auditor } = makeActors();
+
+  // 1. Custom mapping pointing narrativeColumn to an "Account Number" header is rejected (400).
+  const headerCsv = [
+    'Date,Account Number,Description,Amount',
+    '14/12/2026,062-000 12345678,BUNNINGS WAREHOUSE,-45.00'
+  ].join('\n');
+
+  await assert.rejects(
+    () =>
+      previewBankStatementImport(db, {
+        actor: treasurer,
+        bankAccountId: 'cba-operating',
+        preset: 'custom',
+        customMapping: {
+          hasHeaderRow: true,
+          dateColumn: 'Date',
+          amountMode: 'signed',
+          amountColumn: 'Amount',
+          narrativeColumn: 'Account Number'
+        },
+        fileName: 'custom-acct-header.csv',
+        contentBase64: b64(headerCsv)
+      }),
+    (err) => err.status === 400 && err.code === 'plaintext-bank-secret-forbidden'
+  );
+
+  // 2. Headerless custom mapping pointing narrativeColumn to raw account-number cells is rejected (400).
+  const headerlessCsv = '14/12/2026,-45.00,062-000 12345678,+500.00\n';
+  await assert.rejects(
+    () =>
+      commitBankStatementImport(db, {
+        actor: treasurer,
+        bankAccountId: 'cba-operating',
+        preset: 'custom',
+        customMapping: {
+          hasHeaderRow: false,
+          dateColumn: '1',
+          amountMode: 'signed',
+          amountColumn: '2',
+          narrativeColumn: '3'
+        },
+        fileName: 'custom-headerless-acct.csv',
+        contentBase64: b64(headerlessCsv),
+        idempotencyKey: 'custom-acct-block-1'
+      }),
+    (err) => err.status === 400 && err.code === 'plaintext-bank-secret-forbidden'
+  );
+
+  // 3. Incidental BSB + account number inside a legitimate transfer narrative is masked before storage & read.
+  const embeddedCsv = '14/12/2026,-120.00,EFT TO SUPPLIER 062-000 12345678 INV-99,+880.00\n';
+  await commitBankStatementImport(db, {
+    actor: treasurer,
+    bankAccountId: 'cba-operating',
+    preset: 'cba_netbank_csv',
+    fileName: 'embedded-bsb.csv',
+    contentBase64: b64(embeddedCsv),
+    idempotencyKey: 'embedded-bsb-1'
+  });
+
+  const audReg = await listBankTransactions(db, auditor, { bankAccountId: 'cba-operating' });
+  assert.equal(audReg.items.length, 1);
+  assert.doesNotMatch(audReg.items[0].narrative, /062-000/);
+  assert.doesNotMatch(audReg.items[0].narrative, /12345678/);
+  assert.match(audReg.items[0].narrative, /\*\*\*-\*\*\* \*\*\*\*5678/);
+  assert.match(audReg.items[0].narrative, /INV-99/);
 });

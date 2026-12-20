@@ -326,6 +326,70 @@ function computeNextClaimPaymentStatus({
   return hasAnyInitiatedAllocation ? 'payment_initiated' : 'paid';
 }
 
+const DEFAULT_PAYMENTS_PAGE_SIZE = 50;
+const MAX_PAYMENTS_PAGE_SIZE = 200;
+const FIRESTORE_IN_CHUNK_SIZE = 30;
+
+function encodePaymentCursor(payment) {
+  if (!payment || !payment.id) return null;
+  const payload = JSON.stringify({
+    id: String(payment.id),
+    createdAt: serializeTimestamp(payment.createdAt) || ''
+  });
+  return Buffer.from(payload, 'utf8').toString('base64url');
+}
+
+function decodePaymentCursor(rawCursor) {
+  if (typeof rawCursor !== 'string' || !rawCursor.trim()) return null;
+  try {
+    const parsed = JSON.parse(Buffer.from(rawCursor.trim(), 'base64url').toString('utf8'));
+    if (!parsed || typeof parsed.id !== 'string' || !parsed.id.trim()) {
+      throw new Error('missing id');
+    }
+    return {
+      id: parsed.id.trim(),
+      createdAt: typeof parsed.createdAt === 'string' ? parsed.createdAt : ''
+    };
+  } catch {
+    throw httpError(400, 'Invalid payments pagination cursor.', 'invalid-pagination-cursor');
+  }
+}
+
+async function loadAllocationsForPaymentIds(db, allocationsCol, paymentIds, departmentMap) {
+  const allocationsByPaymentId = new Map();
+  const uniqueIds = [...new Set((paymentIds || []).filter(Boolean))];
+  if (uniqueIds.length === 0) return allocationsByPaymentId;
+
+  const chunks = [];
+  for (let i = 0; i < uniqueIds.length; i += FIRESTORE_IN_CHUNK_SIZE) {
+    chunks.push(uniqueIds.slice(i, i + FIRESTORE_IN_CHUNK_SIZE));
+  }
+
+  const snaps = await Promise.all(
+    chunks.map((chunk) => db.collection(allocationsCol).where('paymentId', 'in', chunk).get())
+  );
+
+  for (const snap of snaps) {
+    snap.forEach((docSnap) => {
+      const data = { id: docSnap.id, ...docSnap.data() };
+      const pid = data.paymentId;
+      if (!pid) return;
+      if (!allocationsByPaymentId.has(pid)) allocationsByPaymentId.set(pid, []);
+      allocationsByPaymentId.get(pid).push({
+        ...data,
+        portfolioName:
+          departmentMap.get(data.portfolioId) || data.portfolioName || data.portfolioId || ''
+      });
+    });
+  }
+
+  for (const list of allocationsByPaymentId.values()) {
+    list.sort((a, b) => String(a.id).localeCompare(String(b.id), 'en-AU'));
+  }
+
+  return allocationsByPaymentId;
+}
+
 async function listPaymentsWorkspace(
   db,
   principal,
@@ -333,7 +397,8 @@ async function listPaymentsWorkspace(
     portfolioId = null,
     settlementMode = null,
     paymentStatus = null,
-    limit = 100,
+    limit = DEFAULT_PAYMENTS_PAGE_SIZE,
+    cursor = null,
     env = process.env
   } = {}
 ) {
@@ -345,19 +410,33 @@ async function listPaymentsWorkspace(
     typeof settlementMode === 'string' && settlementMode.trim() ? settlementMode.trim() : null;
   const cleanPaymentStatus =
     typeof paymentStatus === 'string' && paymentStatus.trim() ? paymentStatus.trim() : null;
-  const safeLimit = Math.min(Math.max(Number(limit) || 100, 1), 200);
+  const safeLimit = Math.min(
+    Math.max(Number(limit) || DEFAULT_PAYMENTS_PAGE_SIZE, 1),
+    MAX_PAYMENTS_PAGE_SIZE
+  );
+  const decodedCursor = decodePaymentCursor(cursor);
 
   const paymentsCol = expensesCollection('payments', env);
   const allocationsCol = expensesCollection('paymentAllocations', env);
 
-  const [statementPreview, paymentsSnap, allocationsSnap, departmentMap] = await Promise.all([
+  const allocationFilterPromise =
+    cleanPortfolioId || cleanSettlementMode
+      ? (async () => {
+          let q = db.collection(allocationsCol);
+          if (cleanPortfolioId) q = q.where('portfolioId', '==', cleanPortfolioId);
+          else if (cleanSettlementMode) q = q.where('settlementMode', '==', cleanSettlementMode);
+          return q.get();
+        })()
+      : Promise.resolve(null);
+
+  const [statementPreview, paymentsSnap, filteredAllocSnap, departmentMap] = await Promise.all([
     previewTransferStatementQueue(db, principal, {
       portfolioId: cleanPortfolioId,
       settlementMode: cleanSettlementMode,
       env
     }),
-    db.collection(paymentsCol).orderBy('createdAt', 'desc').limit(safeLimit).get(),
-    db.collection(allocationsCol).limit(500).get(),
+    db.collection(paymentsCol).orderBy('createdAt', 'desc').get(),
+    allocationFilterPromise,
     loadDepartmentMap(db)
   ]);
 
@@ -407,66 +486,94 @@ async function listPaymentsWorkspace(
     }
   }
 
-  const allocationsByPaymentId = new Map();
-  allocationsSnap.forEach((docSnap) => {
-    const data = { id: docSnap.id, ...docSnap.data() };
-    const pid = data.paymentId;
-    if (!pid) return;
-    if (!allocationsByPaymentId.has(pid)) allocationsByPaymentId.set(pid, []);
-    allocationsByPaymentId.get(pid).push({
-      ...data,
-      portfolioName:
-        departmentMap.get(data.portfolioId) || data.portfolioName || data.portfolioId || ''
+  let matchingPaymentIds = null;
+  if (filteredAllocSnap) {
+    matchingPaymentIds = new Set();
+    filteredAllocSnap.forEach((docSnap) => {
+      const ad = docSnap.data() || {};
+      if (!ad.paymentId) return;
+      if (cleanPortfolioId && ad.portfolioId !== cleanPortfolioId) return;
+      if (cleanSettlementMode && ad.settlementMode !== cleanSettlementMode) return;
+      matchingPaymentIds.add(ad.paymentId);
     });
-  });
-
-  for (const list of allocationsByPaymentId.values()) {
-    list.sort((a, b) => String(a.id).localeCompare(String(b.id), 'en-AU'));
   }
 
-  let payments = [];
+  let rawPayments = [];
   paymentsSnap.forEach((docSnap) => {
-    const pData = { id: docSnap.id, ...docSnap.data() };
-    const pAllocs = allocationsByPaymentId.get(docSnap.id) || [];
-    payments.push(serializePayment(pData, pAllocs));
+    rawPayments.push({ id: docSnap.id, ...docSnap.data() });
   });
 
-  // Compute Payment History KPI totals across visible payments before applying paymentStatus filter.
+  // Deterministic newest-first order (createdAt DESC, id DESC) so cursor pagination is stable.
+  rawPayments.sort((a, b) => {
+    const cmpDate = String(serializeTimestamp(b.createdAt) || '').localeCompare(
+      String(serializeTimestamp(a.createdAt) || '')
+    );
+    if (cmpDate !== 0) return cmpDate;
+    return String(b.id).localeCompare(String(a.id));
+  });
+
+  if (matchingPaymentIds) {
+    rawPayments = rawPayments.filter((p) => matchingPaymentIds.has(p.id));
+  }
+
+  // Compute full-history Payment History KPI totals across all matching payments before status filter/paging.
   let initiatedPaymentCount = 0;
   let initiatedCents = 0;
   let allocatedPaymentCount = 0;
   let disbursedCents = 0;
   let reversedPaymentCount = 0;
 
-  for (const p of payments) {
-    if (cleanPortfolioId) {
-      const matchesPortfolio = p.allocations.some((a) => a.portfolioId === cleanPortfolioId);
-      if (!matchesPortfolio) continue;
-    }
+  for (const p of rawPayments) {
+    const amountCents = Number(p.totalAmountCents ?? 0);
     if (p.status === 'initiated') {
       initiatedPaymentCount += 1;
-      initiatedCents += p.totalAmountCents;
+      initiatedCents += amountCents;
     } else if (p.status === 'allocated' || p.status === 'reconciled') {
       allocatedPaymentCount += 1;
-      disbursedCents += p.totalAmountCents;
+      disbursedCents += amountCents;
     } else if (p.status === 'reversed' || p.status === 'voided') {
       reversedPaymentCount += 1;
     }
   }
 
-  if (cleanPortfolioId) {
-    payments = payments.filter((p) =>
-      p.allocations.some((a) => a.portfolioId === cleanPortfolioId)
-    );
-  }
-  if (cleanSettlementMode) {
-    payments = payments.filter((p) =>
-      p.allocations.some((a) => a.settlementMode === cleanSettlementMode)
-    );
-  }
   if (cleanPaymentStatus) {
-    payments = payments.filter((p) => p.status === cleanPaymentStatus);
+    rawPayments = rawPayments.filter((p) => p.status === cleanPaymentStatus);
   }
+
+  const totalPaymentCount = rawPayments.length;
+  let startIndex = 0;
+  if (decodedCursor) {
+    const exactIdx = rawPayments.findIndex((p) => p.id === decodedCursor.id);
+    if (exactIdx !== -1) {
+      startIndex = exactIdx + 1;
+    } else if (decodedCursor.createdAt) {
+      const afterIdx = rawPayments.findIndex((p) => {
+        const ts = serializeTimestamp(p.createdAt) || '';
+        const cmpDate = ts.localeCompare(decodedCursor.createdAt);
+        if (cmpDate < 0) return true;
+        if (cmpDate === 0 && String(p.id).localeCompare(decodedCursor.id) < 0) return true;
+        return false;
+      });
+      startIndex = afterIdx === -1 ? rawPayments.length : afterIdx;
+    }
+  }
+
+  const pageSlice = rawPayments.slice(startIndex, startIndex + safeLimit);
+  const hasMore = startIndex + pageSlice.length < totalPaymentCount;
+  const nextCursor =
+    hasMore && pageSlice.length > 0 ? encodePaymentCursor(pageSlice[pageSlice.length - 1]) : null;
+
+  // Load 100% of linked paymentAllocations specifically for the returned page's paymentIds.
+  const allocationsByPaymentId = await loadAllocationsForPaymentIds(
+    db,
+    allocationsCol,
+    pageSlice.map((p) => p.id),
+    departmentMap
+  );
+
+  const payments = pageSlice.map((pData) =>
+    serializePayment(pData, allocationsByPaymentId.get(pData.id) || [])
+  );
 
   const readyAcquittalCents = acquittalItems.reduce((sum, x) => sum + x.outstandingAmountCents, 0);
   const gatedCents = gatedExcludedItems.reduce(
@@ -501,7 +608,16 @@ async function listPaymentsWorkspace(
     payableItems: statementPreview.payableItems,
     acquittalItems,
     gatedExcludedItems,
-    payments
+    payments,
+    hasMore,
+    nextCursor,
+    totalPaymentCount,
+    pagination: {
+      limit: safeLimit,
+      totalCount: totalPaymentCount,
+      hasMore,
+      nextCursor
+    }
   };
 }
 
@@ -1021,7 +1137,13 @@ async function recordManualPayment(
         updatedAt: serverNow
       };
       tx.set(db.doc(`${expensesCol}/${item.beforeClaim.id}`), nextClaimRecord);
-      updatedClaims.push(serializeClaim({ ...nextClaimRecord, updatedAt: nowIso }));
+      updatedClaims.push(
+        serializeClaim({
+          ...nextClaimRecord,
+          ...(item.nextClaimStatus === 'paid' ? { paidAt: nowIso } : {}),
+          updatedAt: nowIso
+        })
+      );
 
       const claimAuditAction =
         item.nextClaimStatus === 'paid'
@@ -1334,7 +1456,13 @@ async function markPaymentPaid(
           updatedAt: serverNow
         };
         tx.set(db.doc(`${expensesCol}/${beforeClaim.id}`), nextClaimRecord);
-        updatedClaims.push(serializeClaim({ ...nextClaimRecord, updatedAt: nowIso }));
+        updatedClaims.push(
+          serializeClaim({
+            ...nextClaimRecord,
+            ...(nextClaimStatus === 'paid' ? { paidAt: nowIso } : {}),
+            updatedAt: nowIso
+          })
+        );
 
         writeFinanceAuditInTx(
           tx,
@@ -1753,6 +1881,9 @@ async function reversePayment(
       const nextClaimRecord = {
         ...rev.beforeClaim,
         ...validatedClaim,
+        ...(rev.nextClaimStatus !== 'paid' && rev.nextClaimStatus !== 'reconciled'
+          ? { paidAt: null }
+          : {}),
         updatedAt: serverNow
       };
       tx.set(db.doc(`${expensesCol}/${rev.beforeClaim.id}`), nextClaimRecord);

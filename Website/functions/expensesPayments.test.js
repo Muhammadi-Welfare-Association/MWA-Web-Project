@@ -1007,3 +1007,164 @@ test('Acquittal separation, multi-payee batching, Treasurer own-claim audit flag
     (err) => err.status === 409 && err.code === 'payment-already-reconciled'
   );
 });
+
+test('#291.5 & #291.7: Overview separates initiated vs. disbursed amounts and reversal clears paidAt', async () => {
+  const { getOverviewSummary } = require('./expensesClaims');
+  const db = createMockDb(seedBaseFixtures());
+  const p = makePrincipals();
+
+  const payee1 = await upsertOwnVolunteerPayee(db, {
+    actor: p.vol1,
+    accountHolder: 'Ali Volunteer',
+    bsb: '062-333',
+    accountNumber: '11223344',
+    rawSecret: TEST_PAYEE_KEY
+  });
+  await verifyOrRejectPayee(db, { actor: p.president, payeeId: payee1.id, decision: 'verify' });
+
+  const claimInitiated = await createSubmittedClaimWithReceipt(db, {
+    actor: p.vol1,
+    amountCents: 8000,
+    description: 'Initiated Claim #291'
+  });
+  const claimDisbursed = await createSubmittedClaimWithReceipt(db, {
+    actor: p.vol1,
+    amountCents: 12000,
+    description: 'Disbursed Claim #291'
+  });
+  const payableInit = await promoteClaimToPayable(db, {
+    claimId: claimInitiated.id,
+    firstApprover: p.president,
+    secondApprover: p.secretary
+  });
+  const payableDisb = await promoteClaimToPayable(db, {
+    claimId: claimDisbursed.id,
+    firstApprover: p.president,
+    secondApprover: p.secretary
+  });
+
+  // Record one INITIATED payment ($80) and one PAID/DISBURSED payment ($120).
+  await recordManualPayment(db, {
+    actor: p.treasurer,
+    mode: 'initiated',
+    paymentDate: '2026-12-18',
+    paymentReference: 'COMMBIZ-INIT-291',
+    allocations: [
+      { claimId: claimInitiated.id, amountCents: 8000, expectedVersion: payableInit.version }
+    ],
+    idempotencyKey: 'idem-291-init'
+  });
+
+  const paidRes = await recordManualPayment(db, {
+    actor: p.treasurer,
+    mode: 'paid',
+    paymentDate: '2026-12-18',
+    paymentReference: 'CBA-PAID-291',
+    allocations: [
+      { claimId: claimDisbursed.id, amountCents: 12000, expectedVersion: payableDisb.version }
+    ],
+    idempotencyKey: 'idem-291-paid'
+  });
+  assert.ok(paidRes.claims[0].paidAt, 'Paid claim should have paidAt set');
+
+  const overview = await getOverviewSummary(db, p.treasurer);
+  assert.equal(overview.paymentInitiatedCount, 1);
+  assert.equal(overview.totalInitiatedCents, 8000);
+  assert.equal(overview.paidCount, 1);
+  assert.equal(overview.totalDisbursedCents, 12000);
+  assert.equal(overview.totalPaidCents, 12000);
+
+  // Reverse the paid payment -> claim returns to payable and paidAt MUST be cleared (null).
+  const revRes = await reversePayment(db, {
+    actor: p.treasurer,
+    paymentId: paidRes.payment.id,
+    reversalReason: 'Reversed wrong reference #291',
+    expectedVersion: paidRes.payment.version,
+    idempotencyKey: 'idem-291-rev'
+  });
+  assert.equal(revRes.claims[0].status, 'payable');
+  assert.equal(revRes.claims[0].paidAt, null);
+  const storedClaim = db.store.get(`_expensesUat_expenses/${claimDisbursed.id}`);
+  assert.equal(storedClaim.paidAt, null);
+
+  const overviewAfterRev = await getOverviewSummary(db, p.treasurer);
+  assert.equal(overviewAfterRev.totalDisbursedCents, 0);
+  assert.equal(overviewAfterRev.totalPaidCents, 0);
+  assert.equal(overviewAfterRev.totalInitiatedCents, 8000);
+});
+
+test('#291.6: Payment History cursor pagination reaches all payments and loads 100% of allocations past 500-allocation scale', async () => {
+  const db = createMockDb(seedBaseFixtures());
+  const p = makePrincipals();
+
+  // Seed 65 payments with 10 allocations each (650 allocations total > old 500-allocation ceiling).
+  for (let i = 0; i < 65; i += 1) {
+    const pid = `pay_${String(i).padStart(4, '0')}`;
+    const createdAt = new Date(Date.UTC(2026, 0, 1, 0, i, 0)).toISOString();
+    await db.doc(`_expensesUat_payments/${pid}`).set({
+      id: pid,
+      paymentNumber: `PAY-FY2025-26-${String(i + 1).padStart(4, '0')}`,
+      payeeVaultId: null,
+      payeeDisplayLabel: `Payee ${i + 1}`,
+      settlementKind: 'eft_payout',
+      status: 'allocated',
+      currency: 'AUD',
+      totalAmountCents: 10000,
+      allocatedAmountCents: 10000,
+      paymentDate: '2026-01-01',
+      paymentReference: `REF-${i + 1}`,
+      claimCount: 10,
+      claimIds: Array.from({ length: 10 }, (_, j) => `exp_${i}_${j}`),
+      claimNumbers: Array.from({ length: 10 }, (_, j) => `EXP-${i}-${j}`),
+      initiatedByUid: p.treasurer.uid,
+      initiatedByEmail: p.treasurer.email,
+      version: 1,
+      createdAt,
+      updatedAt: createdAt
+    });
+    for (let j = 0; j < 10; j += 1) {
+      const aid = `alloc_${String(i).padStart(4, '0')}_${String(j).padStart(2, '0')}`;
+      await db.doc(`_expensesUat_paymentAllocations/${aid}`).set({
+        id: aid,
+        paymentId: pid,
+        paymentNumber: `PAY-FY2025-26-${String(i + 1).padStart(4, '0')}`,
+        paymentReference: `REF-${i + 1}`,
+        paymentDate: '2026-01-01',
+        expenseId: `exp_${i}_${j}`,
+        claimNumber: `EXP-${i}-${j}`,
+        settlementMode: 'personal_reimbursement',
+        portfolioId: 'dept-1',
+        status: 'active',
+        currency: 'AUD',
+        amountCents: 1000,
+        version: 1
+      });
+    }
+  }
+
+  // Walk through all pages with limit=25 via cursor.
+  const collected = [];
+  let cursor = null;
+  let pages = 0;
+  let firstPageKpis = null;
+
+  do {
+    const page = await listPaymentsWorkspace(db, p.treasurer, { limit: 25, cursor });
+    if (pages === 0) firstPageKpis = page.kpis;
+    collected.push(...page.payments);
+    cursor = page.nextCursor;
+    pages += 1;
+    if (!page.hasMore) break;
+  } while (cursor && pages < 10);
+
+  assert.equal(pages, 3);
+  assert.equal(collected.length, 65);
+  assert.equal(new Set(collected.map((x) => x.id)).size, 65);
+  // Full-history KPIs must reflect all 65 payments even on page 1.
+  assert.equal(firstPageKpis.allocatedPaymentCount, 65);
+  assert.equal(firstPageKpis.disbursedCents, 65 * 10000);
+  // Every single payment (including oldest page beyond 500th allocation) must have all 10 linked claims.
+  for (const pay of collected) {
+    assert.equal(pay.allocations.length, 10, `Payment ${pay.id} lost linked allocations`);
+  }
+});
