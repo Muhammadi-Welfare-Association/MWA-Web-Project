@@ -9,7 +9,7 @@
 - **Files:** `Website/guides/*.guide.mjs`, `kit.mjs`, question banks, made-up screen pictures, `Website/website/public/guides/*.pdf`, `Website/functions/generated/khadim-guides.json`.
 - **Left out on purpose:** officer identity checks, what puts a payment on hold, giving or recovering admin access, payee bank checks, Expenses roles.
 - **Owner will supply later:** hall prices, bond, capacities, kitchen, tables, sound, disabled access, finishing times, approval times.
-- **Recheck:** My MWA and Membership guides after `feature/294-membership-final-gaps` merges; Donations when live payments start; Expenses and Competitions when they go live. The build names guides whose screens have changed.
+- **Recheck:** My MWA and Membership guides already match the merged #294 changes; Donations when live payments start; Expenses and Competitions when they go live. The build names guides whose screens have changed.
 - **Next action:** review; after approval deploy `mwaAiChat`, then `hosting:website`, and ask real questions on the live site.
 
 ## Approved guides for Khadim (Issue #310, first step) — 20 December 2026
