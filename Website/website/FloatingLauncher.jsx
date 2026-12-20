@@ -1,11 +1,15 @@
-import React, { useLayoutEffect, useRef, useState } from 'react';
-const key = 'mwa-khadim-launcher-v1';
+import React, { useEffect, useLayoutEffect, useRef, useState } from 'react';
+import { Minus, ArrowUp } from 'lucide-react';
+import KhadimFigure from './KhadimFigure.jsx';
+const key = 'mwa-khadim-launcher-v1',
+  visitKey = 'mwa-khadim-arrived',
+  GREETING_TIME = 9000;
 const clamp = (value) => Math.min(1, Math.max(0, value));
 export function readLauncherPreference() {
   try {
     const value = JSON.parse(localStorage.getItem(key));
     return {
-      collapsed: false,
+      collapsed: value?.collapsed === true,
       x: Number.isFinite(value?.x) ? clamp(value.x) : 1,
       y: Number.isFinite(value?.y) ? clamp(value.y) : 1
     };
@@ -13,6 +17,17 @@ export function readLauncherPreference() {
     return { collapsed: false, x: 1, y: 1 };
   }
 }
+/** He walks in once per visit. Without storage he cannot remember, so he is simply there. */
+function firstPageOfVisit() {
+  try {
+    if (sessionStorage.getItem(visitKey)) return false;
+    sessionStorage.setItem(visitKey, '1');
+    return true;
+  } catch {
+    return false;
+  }
+}
+const prefersStill = () => window.matchMedia?.('(prefers-reduced-motion: reduce)').matches === true;
 export default function FloatingLauncher({
   buttonRef,
   open,
@@ -26,13 +41,31 @@ export default function FloatingLauncher({
     suppressClick = useRef(false),
     holdTimer = useRef(null);
   const [bounds, setBounds] = useState(null),
-    [dragging, setDragging] = useState(false);
+    [dragging, setDragging] = useState(false),
+    [failed, setFailed] = useState(false),
+    [greeting, setGreeting] = useState(false),
+    [arrived, setArrived] = useState(false),
+    // Set in the browser, so that the first page can be told from the others.
+    [arrival, setArrival] = useState(null);
+  const small = preference.collapsed || failed,
+    away = !small && !arrived && arrival?.enter !== false;
+  useEffect(() => {
+    setArrival({ enter: firstPageOfVisit() && !preference.collapsed, still: prefersStill() });
+  }, []);
+  useEffect(() => {
+    if (!greeting) return undefined;
+    const timer = setTimeout(() => setGreeting(false), GREETING_TIME);
+    return () => clearTimeout(timer);
+  }, [greeting]);
+  useEffect(() => {
+    if (open) setGreeting(false);
+  }, [open]);
   useLayoutEffect(() => {
     const measure = () => {
       const box = root.current?.getBoundingClientRect();
       if (box)
         setBounds({
-          width: Math.max(0, innerWidth - box.width - 24),
+          width: Math.max(0, document.documentElement.clientWidth - box.width - 24),
           height: Math.max(0, innerHeight - box.height - 24)
         });
     };
@@ -46,27 +79,29 @@ export default function FloatingLauncher({
       clearTimeout(holdTimer.current);
     };
   }, []);
-  // Always begin expanded on a new page; only the chosen position persists.
   useLayoutEffect(() => {
     try {
-      localStorage.setItem(key, JSON.stringify({ x: preference.x, y: preference.y }));
+      localStorage.setItem(
+        key,
+        JSON.stringify({ x: preference.x, y: preference.y, collapsed: preference.collapsed })
+      );
     } catch {}
-  }, [preference.x, preference.y]);
+  }, [preference.x, preference.y, preference.collapsed]);
   const place = (x, y) => onPreference((current) => ({ ...current, x: clamp(x), y: clamp(y) }));
-  function positionIcon(x, y) {
-    onPreference((current) => ({
-      ...current,
-      collapsed: true,
-      x: clamp((x - 29 - 12) / Math.max(1, innerWidth - 58 - 24)),
-      y: clamp((y - 29 - 12) / Math.max(1, innerHeight - 58 - 24))
-    }));
-  }
+  // Keeps the same point of Khadim under the finger.
+  const carry = (active, x, y) =>
+    place(
+      (x - active.grab.x - 12) / Math.max(1, bounds.width),
+      (y - active.grab.y - 12) / Math.max(1, bounds.height)
+    );
   function down(event) {
     if (event.button !== 0 || !event.isPrimary || !bounds) return;
     clearTimeout(holdTimer.current);
     suppressClick.current = false;
+    const box = root.current.getBoundingClientRect();
     const active = {
       id: event.pointerId,
+      grab: { x: event.clientX - box.left, y: event.clientY - box.top },
       x: event.clientX,
       y: event.clientY,
       ready: false,
@@ -79,7 +114,7 @@ export default function FloatingLauncher({
       active.ready = true;
       suppressClick.current = true;
       setDragging(true);
-      positionIcon(active.x, active.y);
+      setGreeting(false);
     }, 550);
   }
   function move(event) {
@@ -93,7 +128,7 @@ export default function FloatingLauncher({
       }
       return;
     }
-    positionIcon(event.clientX, event.clientY);
+    carry(active, event.clientX, event.clientY);
   }
   function end(event) {
     if (drag.current?.id !== event.pointerId) return;
@@ -124,15 +159,22 @@ export default function FloatingLauncher({
       suppressClick.current = false;
       return;
     }
-    if (preference.collapsed) onPreference((current) => ({ ...current, collapsed: false }));
-    else onOpen();
+    onOpen();
+  }
+  function resize() {
+    setGreeting(false);
+    // He walks in only once; brought back, he is simply standing there.
+    setArrival((current) => ({ ...current, enter: false }));
+    onPreference((current) => ({ ...current, collapsed: !current.collapsed }));
   }
   return (
     <div
       ref={root}
       className={
         'mwa-ai-dock' +
-        (preference.collapsed ? ' is-collapsed' : '') +
+        (small ? ' is-collapsed' : '') +
+        (away ? ' is-away' : '') +
+        (preference.x < 0.5 ? ' is-left' : '') +
         (dragging ? ' is-dragging' : '')
       }
       style={
@@ -149,10 +191,10 @@ export default function FloatingLauncher({
       <button
         ref={buttonRef}
         className="mwa-ai-launcher"
-        aria-label={preference.collapsed ? 'Expand MWA Khadim' : 'Ask MWA Khadim for help'}
+        aria-label="Ask MWA Khadim for help"
         aria-haspopup="dialog"
         aria-expanded={open}
-        title="Hold to collapse and move. Tap the icon to expand, then tap again to chat. Alt + arrow keys also move the helper."
+        title="Tap to ask MWA Khadim. Press and hold to move him, or use Alt + arrow keys."
         onContextMenu={(event) => event.preventDefault()}
         onPointerDown={down}
         onPointerMove={move}
@@ -162,16 +204,49 @@ export default function FloatingLauncher({
         onKeyDown={keyboard}
         onClick={activate}
       >
-        <span className="mwa-ai-avatar">
-          <img
-            data-cms-photo="photo_khadim"
-            src="/images/mwa-ai-helper.jpg"
-            alt=""
-            draggable="false"
-          />
-        </span>
-        {!preference.collapsed && children}
+        {small ? (
+          <span className="mwa-ai-avatar">
+            <img
+              data-cms-photo="photo_khadim"
+              src="/images/mwa-ai-helper.jpg"
+              alt=""
+              draggable="false"
+            />
+          </span>
+        ) : (
+          <>
+            {greeting && (
+              <span className="mwa-khadim-greeting" aria-hidden="true">
+                How can I help you?
+              </span>
+            )}
+            {arrival && (
+              <KhadimFigure
+                {...arrival}
+                resting={open || dragging}
+                moving={dragging}
+                onArrive={(free) => {
+                  setArrived(true);
+                  setGreeting(free);
+                }}
+                onFail={() => setFailed(true)}
+              />
+            )}
+            <span className="mwa-khadim-tag">{children}</span>
+          </>
+        )}
       </button>
+      {!failed && (
+        <button
+          type="button"
+          className="mwa-khadim-size"
+          aria-label={small ? 'Bring Khadim back to full size' : 'Make Khadim smaller'}
+          title={small ? 'Bring Khadim back' : 'Make Khadim smaller'}
+          onClick={resize}
+        >
+          <span>{small ? <ArrowUp size={14} /> : <Minus size={14} />}</span>
+        </button>
+      )}
     </div>
   );
 }

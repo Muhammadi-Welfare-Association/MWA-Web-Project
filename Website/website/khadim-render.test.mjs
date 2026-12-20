@@ -2,6 +2,7 @@ import test from 'node:test';
 import assert from 'node:assert/strict';
 import { build } from 'esbuild';
 import { createRequire } from 'node:module';
+import { existsSync } from 'node:fs';
 import path from 'node:path';
 import { fileURLToPath } from 'node:url';
 import React from 'react';
@@ -127,4 +128,40 @@ test('joining rules and steps given to Khadim match the public Membership page',
   );
   assert.deepEqual(copy.steps, page.STEPS);
   assert.equal(copy.yearLine, page.YEAR_LINE);
+});
+test('Khadim can be made small and brought back, and tapping him always asks for help', async () => {
+  const { default: FloatingLauncher } = await load('FloatingLauncher.jsx');
+  const render = (collapsed) =>
+    renderToStaticMarkup(
+      React.createElement(
+        FloatingLauncher,
+        {
+          buttonRef: { current: null },
+          open: false,
+          onOpen() {},
+          preference: { x: 1, y: 1, collapsed },
+          onPreference() {}
+        },
+        'Khadim'
+      )
+    );
+  for (const collapsed of [true, false])
+    assert.match(render(collapsed), /aria-label="Ask MWA Khadim for help"/);
+  assert.match(render(false), /aria-label="Make Khadim smaller"/);
+  assert.match(render(true), /aria-label="Bring Khadim back to full size"/);
+  // The round face keeps the photo MWA can change in Website CMS.
+  assert.match(render(true), /data-cms-photo="photo_khadim"/);
+});
+test('Khadim’s frames and walk: every frame is on its sheet and he stops with his legs together', async () => {
+  const { framePosition, walkPlan, SHEETS } = await load('KhadimFigure.jsx');
+  assert.equal(framePosition(0, 25), '0% 0%');
+  assert.equal(framePosition(24, 25), `${(4 / 9) * 100}% 100%`);
+  const plan = walkPlan(125, 160),
+    half = SHEETS.walk.count / SHEETS.walk.rate / 2;
+  assert(plan.from >= 125);
+  assert(Math.abs(plan.seconds / half - Math.round(plan.seconds / half)) < 1e-9);
+  // Moved to the far side of a wide screen, he is simply standing there.
+  assert.equal(walkPlan(1800, 160), null);
+  for (const src of [SHEETS.stand, SHEETS.walk.src, SHEETS.act.src])
+    assert(existsSync(path.join(here, 'public', src)), src);
 });

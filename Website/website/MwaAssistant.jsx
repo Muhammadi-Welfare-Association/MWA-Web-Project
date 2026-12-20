@@ -514,15 +514,6 @@ export default function MwaAssistant({
                 {voice &&
                   ' If you use the microphone, your recording is sent to Google to be written down and MWA does not keep it. Spoken replies use a computer-generated voice.'}
               </p>
-              <button
-                type="button"
-                className="mwa-ai-launcher-option"
-                onClick={() =>
-                  setPreference((current) => ({ ...current, collapsed: !current.collapsed }))
-                }
-              >
-                {preference.collapsed ? 'Show name beside helper icon' : 'Use icon-only helper'}
-              </button>
             </details>
           </form>
         )}

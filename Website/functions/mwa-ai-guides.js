@@ -3,6 +3,8 @@
 // made by Website/guides/build.mjs and never holds a draft. Khadim reads these words and nothing
 // inside any module.
 const approved = require('./generated/khadim-guides.json');
+// The form to offer beside a guide, so that the button does what the visitor asked about.
+const FORMS = { 'venue-booking': [require('./mwa-ai-venues').BOOK] };
 const OFFICERS =
   'These steps are for MWA officers who already have access to this module. Khadim cannot open it or see anything in it.';
 /** The list Gemini chooses from: guide/page and what that page covers. */
@@ -33,7 +35,8 @@ function guideAnswer(query, guides = approved) {
         id: 'guide-' + guide.id,
         title: guide.name + ' guide',
         href: `/guides/${guide.id}.pdf#page=${topic.page}`
-      }
+      },
+      ...(FORMS[guide.id] || [])
     ],
     guide: true
   };
