@@ -192,8 +192,8 @@ export default function CompetitionConfigurationDetails({ section, config, onCha
       <div className="competition-detail">
         <h3>Judging and voting</h3>
         <p>
-          Criteria weights must total 100%. Scores and votes require the later secure assessment
-          workflow.
+          Criteria weights must total 100%. Scores and votes are collected only in their configured
+          stages.
         </p>
         <Editor
           rows={config.assessment.criteria}
@@ -325,6 +325,10 @@ export default function CompetitionConfigurationDetails({ section, config, onCha
     return (
       <div className="competition-detail">
         <h3>Prizes</h3>
+        <p>
+          Record the announced prize here. Payment and certificates are handled manually outside the
+          app.
+        </p>
         <Editor
           rows={config.prizes}
           onChange={(v) => set('prizes', v)}
@@ -359,43 +363,6 @@ export default function CompetitionConfigurationDetails({ section, config, onCha
                 value={row.conditions}
                 onChange={(v) => update({ conditions: v })}
               />
-            </div>
-          )}
-        />
-        <h3>Winner deliverables</h3>
-        <Editor
-          rows={config.deliverables}
-          onChange={(v) => set('deliverables', v)}
-          empty={{ name: '', description: '', required: true, formats: [] }}
-          addLabel="Add deliverable"
-          render={(row, update) => (
-            <div className="competition-grid">
-              <Text label="Deliverable" value={row.name} onChange={(v) => update({ name: v })} />
-              <Text
-                label="Description"
-                value={row.description}
-                onChange={(v) => update({ description: v })}
-              />
-              <Text
-                label="Formats (comma separated)"
-                value={row.formats.join(', ')}
-                onChange={(v) =>
-                  update({
-                    formats: v
-                      .split(',')
-                      .map((x) => x.trim())
-                      .filter(Boolean)
-                  })
-                }
-              />
-              <label>
-                <input
-                  type="checkbox"
-                  checked={row.required}
-                  onChange={(e) => update({ required: e.target.checked })}
-                />{' '}
-                Mandatory
-              </label>
             </div>
           )}
         />

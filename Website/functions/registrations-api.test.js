@@ -14,17 +14,33 @@ test('form saves normalize legacy introductions and persist validated rich-text 
   const records = new Map(),
     db = {
       doc: (path) => ({ path, id: path.split('/').at(-1) }),
-      collection: (name) => ({ doc: () => ({ path: name + '/' + randomUUID() }) }),
-      runTransaction: (work) =>
-        work({
+      collection: (name) => ({
+        doc: () => ({ path: name + '/' + randomUUID() }),
+        where: () => ({ limit: () => ({ collectionQuery: true }) })
+      }),
+      runTransaction: (work) => {
+        let wrote = false;
+        return work({
           get: async (ref) => {
+            if (wrote) throw Error('Firestore requires all transaction reads before writes');
+            if (ref.collectionQuery) return { docs: [] };
             const value = records.get(ref.path);
             return { exists: value !== undefined, data: () => value };
           },
-          set: (ref, value) => records.set(ref.path, value),
-          delete: (ref) => records.delete(ref.path),
-          create: (ref, value) => records.set(ref.path, value)
-        })
+          set: (ref, value) => {
+            wrote = true;
+            records.set(ref.path, value);
+          },
+          delete: (ref) => {
+            wrote = true;
+            records.delete(ref.path);
+          },
+          create: (ref, value) => {
+            wrote = true;
+            records.set(ref.path, value);
+          }
+        });
+      }
     };
   const actor = { uid: 'forms-admin', email: 'forms@example.com' },
     base = {
@@ -44,6 +60,11 @@ test('form saves normalize legacy introductions and persist validated rich-text 
     id = randomUUID();
   const saved = await A.save(db, id, { ...base, descriptionRuns: runs }, actor);
   assert.deepEqual(saved.form.descriptionRuns, runs);
+  assert.deepEqual(
+    records.get('registrationFormVersions/' + id + '/versions/1').fields,
+    saved.form.fields
+  );
+  assert.equal(records.get('registrationFormVersions/' + id + '/versions/1').published, true);
   assert.equal(saved.form.description, 'Welcome everyone');
   assert.deepEqual(records.get('registrationListings/' + id).descriptionRuns, runs);
   const legacy = await A.save(
@@ -83,10 +104,24 @@ test('form saves normalize legacy introductions and persist validated rich-text 
   const linked = await A.save(
     db,
     randomUUID(),
-    { ...base, competitionId, published: false },
+    { ...base, competitionId, competitionPhase: 'submission', published: false },
     { ...actor, modules: ['competitions'] }
   );
   assert.equal(linked.form.competitionId, competitionId);
+  assert.equal(linked.form.competitionPhase, 'submission');
+  assert.equal(
+    records.get('registrationFormVersions/' + linked.form.id + '/versions/1').competitionPhase,
+    'submission'
+  );
+  await assert.rejects(
+    A.save(
+      db,
+      randomUUID(),
+      { ...base, competitionId, competitionPhase: 'judging', published: false },
+      { ...actor, modules: ['competitions'] }
+    ),
+    (error) => error.status === 400
+  );
   assert.equal(records.has('registrationListings/' + linked.form.id), false);
 
   await assert.rejects(

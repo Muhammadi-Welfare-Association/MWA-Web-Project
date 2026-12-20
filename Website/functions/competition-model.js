@@ -238,6 +238,7 @@ function cleanConfig(input) {
     maxEntries: integer(e.maxEntries ?? 1, 1, 100),
     guardianConsent: bool(e.guardianConsent ?? false),
     membershipVerification: bool(e.membershipVerification ?? false),
+    excludeAssignedJudges: bool(e.excludeAssignedJudges ?? false),
     declarations: list(e.declarations || [], 30).map((v) => str(v, 500, true)),
     customRules: str(e.customRules || '', 4000)
   };
@@ -369,13 +370,34 @@ function cleanConfig(input) {
     automatic: integer(input.scoring?.automatic ?? 0, 0, 100),
     tieRule: str(input.scoring?.tieRule || 'approver-decision', 80, true),
     winnerCount: integer(input.scoring?.winnerCount ?? 1, 1, 100),
-    automaticPublish: bool(input.scoring?.automaticPublish ?? false)
+    automaticPublish: bool(input.scoring?.automaticPublish ?? false),
+    allowNoAward: bool(input.scoring?.allowNoAward ?? false)
   };
   if (
     c.scoring.judging + c.scoring.voting + c.scoring.automatic !== 100 ||
     (!c.voting.enabled && c.scoring.voting > 0)
   )
     fail('Scoring weights must total 100%, with voting enabled when weighted.');
+  c.quiz = {
+    timeLimitMinutes: integer(input.quiz?.timeLimitMinutes ?? 20, 1, 180),
+    questions: uniqueRows(input.quiz?.questions || [], 30, (row) => ({
+      id: id(row.id),
+      fieldId: id(row.fieldId),
+      answer: str(row.answer, 100, true),
+      points: integer(row.points, 1, 100)
+    }))
+  };
+  if (new Set(c.quiz.questions.map((row) => row.fieldId)).size !== c.quiz.questions.length)
+    fail('A quiz question may be scored once.');
+  c.certificateTemplate = {
+    message: str(input.certificateTemplate?.message || '', 100),
+    signatoryName: str(input.certificateTemplate?.signatoryName || '', 60),
+    signatoryTitle: str(input.certificateTemplate?.signatoryTitle || '', 60),
+    footer: str(input.certificateTemplate?.footer || '', 120)
+  };
+  for (const value of Object.values(c.certificateTemplate))
+    if (/[\x00-\x1f\x7f<>]/.test(value))
+      fail('Certificate wording contains unsupported characters.');
   c.prizes = uniqueRows(input.prizes || [], 50, (row) => ({
     id: id(row.id),
     name: str(row.name, 120, true),

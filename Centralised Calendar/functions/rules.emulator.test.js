@@ -154,7 +154,11 @@ test(
             '_stripeSandboxPrivate/synthetic',
             '_mwaAiUsage/synthetic',
             'websiteContent/main',
-            'niazAnnualCarryover/synthetic'
+            'niazAnnualCarryover/synthetic',
+            'competitionPrizeClearances/synthetic/entries/entry/prizes/prize',
+            'competitionNotificationSettings/synthetic',
+            'competitionNotificationOutbox/synthetic',
+            '_competitionQuizAttempts/synthetic/participants/person'
           ]) {
             await assertFails(getDoc(doc(firestore, target)));
             await assertFails(setDoc(doc(firestore, target), { forged: true }));

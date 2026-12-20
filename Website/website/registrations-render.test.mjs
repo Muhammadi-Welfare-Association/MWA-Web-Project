@@ -329,15 +329,17 @@ test('Community Connect choice and consent render safely with accessible labels'
   assert.match(html, /checked=""/);
   assert.match(html, /<p class="registration-help" id="[^"]+-help">One option<\/p>/);
 });
-test('Form Builder event linking lists the selected date events as choices, not a dropdown', async () => {
+test('Form Builder uses month-filtered selectable event and competition lists', async () => {
   const fs = await import('node:fs/promises');
-  const source = await fs.readFile(path.resolve(root, 'website/FormBuilder.jsx'), 'utf8');
-  assert.match(source, /event-choice-list/);
-  assert.match(source, /type="radio"/);
-  assert.doesNotMatch(source, /Find events/);
+  const source = await fs.readFile(path.resolve(root, 'website/FormTargetPicker.jsx'), 'utf8');
+  assert.match(source, /Form target type/);
+  assert.match(source, /type="month"/);
+  assert.match(source, /Available competitions/);
+  assert.match(source, /Available events/);
+  assert.match(source, /aria-pressed=/);
   const html = await fs.readFile(path.resolve(root, 'website/index.html'), 'utf8');
   assert.doesNotMatch(html, /<select id="niaz-event"/);
-  assert.match(html, /id="niaz-event" class="niaz-event-list" role="radiogroup"/);
+  assert.match(html, /id="niaz-event" class="niaz-event-list" role="group"/);
 });
 test('rich introductions render bold text while escaping markup and expose an accessible editor', () => {
   const runs = [

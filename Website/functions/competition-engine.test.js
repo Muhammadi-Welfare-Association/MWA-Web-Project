@@ -27,9 +27,13 @@ test('configured stages advance in order, require approval and retain cancellati
     'Event withdrawn'
   );
 });
-test('logo results blend judged scores and verified votes without publishing', () => {
+test('competitions with voting blend judged scores and verified votes without publishing', () => {
   const r = calculate(
-    logo,
+    {
+      ...logo,
+      voting: { ...logo.voting, enabled: true },
+      scoring: { ...logo.scoring, judging: 70, voting: 30 }
+    },
     [
       { id: 'a', eligible: true, assessments: [marks('judge-a', 80)], votes: 20 },
       { id: 'b', eligible: true, assessments: [marks('judge-a', 70)], votes: 40 }
