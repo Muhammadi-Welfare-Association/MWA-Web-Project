@@ -58,6 +58,10 @@ function createMockDb(initialDocs = {}) {
         }
         for (const f of filters) {
           if (f.op === '==') rows = rows.filter((r) => r.data[f.field] === f.value);
+          if (f.op === '>=')
+            rows = rows.filter((r) => String(r.data[f.field] ?? '') >= String(f.value));
+          if (f.op === '<=')
+            rows = rows.filter((r) => String(r.data[f.field] ?? '') <= String(f.value));
           if (f.op === 'in' && Array.isArray(f.value)) {
             rows = rows.filter((r) => f.value.includes(r.data[f.field]));
           }
@@ -255,7 +259,7 @@ test('3-mode claim lifecycle: draft, submit, idempotency, scoping (403), withdra
     },
     'events/evt-public': {
       title: 'Community Dinner',
-      startDate: '2026-12-20',
+      startAt: '2026-12-20T01:00:00.000Z',
       departmentId: 'dept-events',
       visibility: 'public',
       status: 'confirmed'
@@ -676,5 +680,160 @@ test('3-mode claim lifecycle: draft, submit, idempotency, scoping (403), withdra
   assert.deepEqual(
     eventsRes.body.items.map((e) => e.id),
     ['evt-public']
+  );
+});
+
+test('#291.8: loadCalendarEvents enforces Calendar public visibility rules, Sydney startAt dates, and recent+upcoming ordering', async () => {
+  const { loadCalendarEvents } = require('./expensesClaims');
+  const db = createMockDb({
+    'events/evt-public-confirmed': {
+      title: 'Community Dinner',
+      status: 'confirmed',
+      visibility: 'public',
+      // 2026-12-19T14:30:00Z is 2026-12-20 01:30 AEDT in Australia/Sydney
+      startAt: '2026-12-19T14:30:00.000Z',
+      departmentId: 'dept-community',
+      departmentName: 'Community'
+    },
+    'events/evt-mwa-programs-no-vis': {
+      title: 'Friday Program',
+      status: 'confirmed',
+      // MWA Programs is always public once confirmed even if visibility is omitted
+      startAt: '2026-11-10T01:00:00.000Z',
+      departmentId: 'dept-programs',
+      departmentName: 'MWA Programs'
+    },
+    'events/evt-pending-public': {
+      title: 'Pending Booking Marked Public',
+      status: 'pending',
+      visibility: 'public',
+      startAt: '2026-12-22T01:00:00.000Z',
+      departmentId: 'dept-youth',
+      departmentName: 'Youth'
+    },
+    'events/evt-confirmed-no-vis': {
+      title: 'Confirmed Without Visibility',
+      status: 'confirmed',
+      startAt: '2026-12-21T01:00:00.000Z',
+      departmentId: 'dept-youth',
+      departmentName: 'Youth'
+    },
+    'events/evt-private-confirmed': {
+      title: 'Private Family Event',
+      status: 'confirmed',
+      visibility: 'private',
+      startAt: '2026-12-21T05:00:00.000Z',
+      departmentId: 'dept-youth',
+      departmentName: 'Youth'
+    },
+    'events/evt-old-public': {
+      title: 'Old 2024 Event',
+      status: 'confirmed',
+      visibility: 'public',
+      startAt: '2024-01-15T01:00:00.000Z',
+      departmentId: 'dept-community',
+      departmentName: 'Community'
+    },
+    'events/evt-blank-date': {
+      title: 'Confirmed Public Blank Date',
+      status: 'confirmed',
+      visibility: 'public',
+      departmentId: 'dept-community',
+      departmentName: 'Community'
+    }
+  });
+
+  // Seed 250 far-future confirmed public recurring occurrences (1..2 years ahead) to prove they
+  // cannot crowd out recent/past events that expense claims are actually filed against.
+  for (let i = 0; i < 250; i += 1) {
+    const dt = new Date(Date.UTC(2027, 4, 1 + i, 1, 0, 0)).toISOString();
+    await db.doc(`events/evt-future-${i}`).set({
+      title: `Future Recurring ${i}`,
+      status: 'confirmed',
+      visibility: 'public',
+      startAt: dt,
+      departmentId: 'dept-programs',
+      departmentName: 'MWA Programs'
+    });
+  }
+
+  const items = await loadCalendarEvents(db, { now: new Date('2026-12-20T00:00:00.000Z') });
+  assert.deepEqual(
+    items.map((e) => ({ id: e.id, startDate: e.startDate })),
+    [
+      { id: 'evt-public-confirmed', startDate: '2026-12-20' },
+      { id: 'evt-mwa-programs-no-vis', startDate: '2026-11-10' }
+    ]
+  );
+});
+
+test('PR #319 review fix: loadCalendarEvents uses single-field startAt DESC index (no composite index needed)', async () => {
+  const { loadCalendarEvents } = require('./expensesClaims');
+  const recordedCalls = [];
+  const sampleDocs = [
+    {
+      id: 'evt-recent-confirmed',
+      data: () => ({
+        title: 'Recent Confirmed Public',
+        status: 'confirmed',
+        visibility: 'public',
+        startAt: '2026-12-19T02:00:00.000Z',
+        departmentId: 'dept-1',
+        departmentName: 'Community'
+      })
+    },
+    {
+      id: 'evt-recent-pending',
+      data: () => ({
+        title: 'Recent Pending',
+        status: 'pending',
+        visibility: 'public',
+        startAt: '2026-12-18T02:00:00.000Z',
+        departmentId: 'dept-1',
+        departmentName: 'Community'
+      })
+    }
+  ];
+  const makeQuerySpy = () => ({
+    where(field, op, val) {
+      recordedCalls.push({ method: 'where', field, op, val });
+      return makeQuerySpy();
+    },
+    orderBy(field, dir) {
+      recordedCalls.push({ method: 'orderBy', field, dir });
+      return makeQuerySpy();
+    },
+    limit(n) {
+      recordedCalls.push({ method: 'limit', n });
+      return makeQuerySpy();
+    },
+    async get() {
+      return {
+        forEach(cb) {
+          for (const d of sampleDocs) cb(d);
+        }
+      };
+    }
+  });
+  const spyDb = {
+    collection(name) {
+      assert.equal(name, 'events');
+      return makeQuerySpy();
+    }
+  };
+
+  const items = await loadCalendarEvents(spyDb, { now: new Date('2026-12-20T00:00:00.000Z') });
+  assert.deepEqual(
+    items.map((e) => e.id),
+    ['evt-recent-confirmed']
+  );
+  // Must NOT add `.where('status', ...)` alongside `startAt` range (no 2-field composite index in prod).
+  assert.equal(
+    recordedCalls.some((c) => c.method === 'where' && c.field === 'status'),
+    false
+  );
+  assert.ok(
+    recordedCalls.some((c) => c.method === 'orderBy' && c.field === 'startAt' && c.dir === 'desc'),
+    'must order by startAt descending so newest events are never truncated first'
   );
 });

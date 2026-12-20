@@ -232,7 +232,9 @@ function extractSydneyCalendarDate(dateOrIso = new Date()) {
     const [y, m, d] = dateOrIso.split('-').map(Number);
     return { year: y, month: m, day: d };
   }
-  const dateObj = dateOrIso instanceof Date ? dateOrIso : new Date(dateOrIso);
+  const normalizedInput =
+    dateOrIso && typeof dateOrIso.toDate === 'function' ? dateOrIso.toDate() : dateOrIso;
+  const dateObj = normalizedInput instanceof Date ? normalizedInput : new Date(normalizedInput);
   if (Number.isNaN(dateObj.getTime())) {
     throw schemaError('Invalid date supplied for Australian financial year calculation.');
   }
@@ -1072,6 +1074,7 @@ module.exports = {
   assertNoPlaintextBankSecrets,
   computeAustralianFinancialYear,
   computeStatutoryRetentionUntil,
+  extractSydneyCalendarDate,
   isUnderStatutoryRetention,
   validateLineItemRecord,
   validateExpenseRecord,
