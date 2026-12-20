@@ -3,13 +3,13 @@
 
 ## Khadim gives MWA's contacts for Niaz, event bookings and reciters (Issue #333) — 21 December 2026
 
-**State: built on `feature/333-mwa-contacts`. Not merged or deployed.**
+**State: live. Merged with the owner's approval (PR #334, `main` `2b614aa`), and `mwaAiChat` deployed from it on 21 December 2026. The website was not redeployed, so the Expenses changes on `main` remain unreleased.** The first deploy attempt stopped before upload (code took over 10 s to load on a busy computer); it passed with `FUNCTIONS_DISCOVERY_TIMEOUT=60`.
 
 - **Owner's instruction:** when a programme's details name no one, for Niaz contact Salman Kazmi, for event bookings Azeem Zaidi, for reciters Qamber Rizvi. Names only; no numbers or emails were given or added.
 - **Change:** `MWA_CONTACTS` in `mwa-ai.js`, given to both the first step and the reply step. A contact written in a programme's details still comes first. The programme cards are unchanged.
-- **Checks:** Khadim function tests. Real Gemini questions could not be run beforehand because the Google sign-in on this computer had expired; to be checked on the live site after deploy.
+- **Checks:** Khadim function tests. Real Gemini questions could not be run beforehand (local Google sign-in expired), so they were asked on the live site after deploy: Niaz gave Salman Kazmi, booking the hall gave Azeem Zaidi, and an Urdu question about reciting at a majlis gave Qamber Rizvi.
 - **To change a name:** edit `MWA_CONTACTS` and redeploy `mwaAiChat`.
-- **Next action:** owner's approval to merge and deploy `mwaAiChat` only.
+- **Next action:** none. Roll back by redeploying `mwaAiChat` from `fcfd63f`.
 
 ## Khadim shows every programme the calendar shows (Issue #328) — 21 December 2026
 
