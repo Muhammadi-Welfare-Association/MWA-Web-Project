@@ -3,7 +3,7 @@
 
 ## Khadim walks in (Issue #315) — 20 December 2026
 
-**State: built and tested on `feature/315-walking-khadim`, based on `docs/310-release-record` (PR #314). Not merged or deployed; the owner is reviewing a preview.**
+**State: live from `main` `9229b9b` with the owner's approval (PRs #314 and #316). Deployed `mwaAiChat` (revision `mwaaichat-00027-big`), then `hosting:website` (version `341b9c8a5c213774`; roll back to `b1d87514431a87ce`, and `mwaAiChat` from `7acec59`). Checked live: the pictures, the new face, the figure, opening the chat, and "Book a venue" under a hall price answer.**
 
 - **Owner's decisions:** on the first page of a visit he walks in from the right, waves and shows "How can I help you?"; later pages show him standing. Tapping him, the bubble or the round face always opens the chat. A small button shrinks him or brings him back, and that choice is now remembered. Press and hold only moves him.
 - **Files:** `KhadimFigure.jsx` (frames, walk, wave, blink), `FloatingLauncher.jsx`, `mwa-assistant.css`, `public/images/khadim/*.webp` (480 KB in all, loaded after the page or 2.5 seconds after he is ready to load). The icon-only option left the chat's Privacy section.
@@ -12,8 +12,8 @@
 - **Face photo:** `public/images/mwa-ai-helper.jpg` replaced, at the owner's request, with a portrait from the same video. A photo chosen in Website CMS still takes its place.
 - **Book a venue:** venue guide answers now carry the booking form link (`mwa-ai-guides.js`), so the button is "Book a venue".
 - **Checks:** 72 Khadim function tests, 229 website tests, production build; in headless Chrome at computer and phone sizes: walking, greeting, every tap, hold to move, memory across pages, reduced motion and missing pictures.
-- **Not verified:** real phones; the new button on the live service.
-- **Next action:** owner's approval; then deploy `mwaAiChat` and `hosting:website`.
+- **Not verified:** real phones.
+- **Next action:** the owner tries it on an iPhone.
 
 ## Khadim guides, venue availability and simple screen are live (Issues #307, #309, #310) — 20 December 2026
 
