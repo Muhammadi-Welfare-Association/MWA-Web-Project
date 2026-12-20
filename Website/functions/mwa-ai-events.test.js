@@ -61,10 +61,10 @@ test('fixed times and prayer offsets remain distinct', () => {
 });
 test('private, pending and masked bookings never appear or trigger corrections', async () => {
   for (const e of [
-    { ...event, visibility: 'private' },
     { ...event, status: 'pending' },
-    { ...event, masked: true },
-    { ...event, departmentName: 'Venue Hire' }
+    { ...event, status: 'cancelled' },
+    { ...event, departmentName: 'Venue Hire' },
+    { ...event, departmentName: 'Venue Hire', visibility: 'public' }
   ]) {
     const result = await eventAnswer(
       database([e]),

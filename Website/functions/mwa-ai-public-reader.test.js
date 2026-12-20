@@ -44,7 +44,7 @@ test('public event tools cannot retrieve unbounded data or private fields/record
       notes: 'SECRET',
       email: 'SECRET'
     },
-    { title: 'SECRET', status: 'confirmed', departmentName: 'MWA Programs', visibility: 'private' },
+    { title: 'SECRET', status: 'confirmed', departmentName: 'Private Hire', visibility: 'private' },
     { title: 'SECRET', status: 'pending', departmentName: 'MWA Programs' }
   ];
   const raw = {

@@ -3,9 +3,19 @@
 
 > **Competition Management handoff for Code:** [Continue the Logo Competition release](#code-takeover-for-the-logo-competition--21-december-2026-sydney).
 
+## Khadim shows every programme the calendar shows (Issue #328) — 21 December 2026
+
+**State: live. Merged with the owner's approval (PR #329, `main` `fcfd63f`), and `mwaAiChat` deployed from it on 21 December 2026. The website was not redeployed.** Checked live: Friday prayers this week gives 25 December 2026 with Maulana Shoaib Naqvi, and this week's list now includes it.
+
+- **Why:** live, Khadim left out the 25 December 2026 Friday prayers, which the public calendar shows. He dropped programmes saved as private or masked. The calendar's public rule (`projectPublicEvent`) shows every confirmed MWA Programs booking, whatever its saved visibility.
+- **Fix:** one shared rule, `isPublicProgramme` in `mwa-ai-programme-details.js`, used by the public reader and both programme lookups. Pending, cancelled and non-programme bookings stay hidden.
+- **Checks:** Khadim function tests, including one that compares the rule with `projectPublicEvent` in every combination. The saved setting of the 25 December entry could not be read, because the Google sign-in on this computer had expired.
+- **Release note:** with the sign-in expired, the new `mwaAiChat` revision name could not be read; the deploy reported success, and the live site answers with the new behaviour.
+- **Next action:** none. Roll back by redeploying `mwaAiChat` from `520977f`.
+
 ## Khadim knows speakers and programme details (Issue #325) — 20 December 2026
 
-**State: built and tested on `feature/325-programme-details`, based on the #322 branch. Not merged or deployed. Merge #322 first.**
+**State: live. Merged with the owner's approval (PR #327, `main` `520977f`), and `mwaAiChat` deployed from it on 21 December 2026. The website was not redeployed.** On the live site he named Maulana Shoaib Naqvi for Friday prayers but missed 25 December, which #328 fixes.
 
 - **Why:** the owner found he could not name a programme's speaker or whom to contact. He was only given the name and start time.
 - **Now given:** `speakerName`, `venueName`, `audience` and `programDetails` (`mwa-ai-programme-details.js`), for confirmed MWA programmes only. The public calendar already shows all four (`publicProjection.js`). Booking contacts, notes, sponsors and other bookings stay out.
@@ -18,7 +28,7 @@
 
 ## Khadim always answers Islamic date questions (Issue #322) — 20 December 2026
 
-**State: built and tested on `fix/322-islamic-dates`, based on the #318 release notes. Not merged or deployed.**
+**State: live. Merged with the owner's approval (PR #323), and released with #325 on 21 December 2026.** The live site gives 1 Muharram 1449 = Sunday 7 June 2027.
 
 - **Why:** the owner asked when 1 Muharram 1449 is and got no answer. Gemini sometimes sent "first of Muharram" to the Key Islamic Dates search, which lists occasions only.
 - **Fix:** `mwa-ai-hijri.js` recognises an Islamic day, month or new year in English, Urdu and Roman Urdu. `mwa-ai-lookups.js` then sends it to the calendar conversion whatever Gemini chose. It uses MWA's saved moon-sighting settings as before.
@@ -980,6 +990,13 @@ User-approved `/learn` proposal updating the MWA workspace governance rules (doc
   - Rules agreed: PDF made fresh on each download, not stored; members see only receipts for their own membership; payer copies stay email-only; test receipts only for synthetic test members; voided receipts cannot be downloaded; not attached to emails. Same switch as own payment history.
   - Checks: PDF unit tests 3/3 and existing receipt tests passed; emulator tests (new own-receipts test, guest payments with the officer PDF) passed; render tests passed; project tests 21/176/100/428/208 passed; format, syntax, lint (0 errors), build passed; a sample PDF was checked by eye. Full emulator suites left to CI.
   - Known: names in non-Latin scripts are left out of the PDF (standard font), though the emailed copy keeps them.
+### 21 December 2026 — My MWA: no second Google window right after a Google sign-in (Issue #330)
+
+- The project owner asked why **Text me a code** opened Google straight after registering. Cause: anyone signed in with Google had to confirm with Google again before adding a mobile. Agreed fix: skip it for a Google sign-in made on the same page in the last 5 minutes.
+- Branch `feature/330-google-recent-mobile`. Changed `Website/website/community-auth.js` (the sign-in proof is kept in memory only, for the same account, for 5 minutes) and `CommunityContacts.jsx` (button reads **Confirm with Google and text me a code** when Google will open). Replacing a verified email or mobile always asks Google. Password sign-ins and the server's 15-minute recent sign-in check are unchanged.
+- Verified locally: new render test, root unit tests, Admin Team checks, format, lint (0 errors) and build. Not tried with a real Google account or SMS. The sign-in proof is reused in the same way the existing code already reuses it after the SMS step.
+- Not deployed. Next: CI, the project owner's approval to merge, then a separately approved deployment and a live check by the owner.
+
 ### 19 December 2026 — Four fixes from the final check against the brief (Issue #294)
 
 - Branch `feature/294-membership-final-gaps`. Built as agreed with the project owner: the Membership dashboard, suspension and ending emails with a phone list, My MWA activity by name, and an "Issued Receipts" sheet in the complete export. Rules and the draft email wording are in `Website/MEMBERSHIP.md`.
@@ -5991,3 +6008,16 @@ The owner asked Code to take over the remaining work. Continue [Issue #324](http
 5. Once hosted rehearsal and approvals are complete, publish the official competition and advance to **Submission Open** when the approved window starts. Check the public directory, direct URL and Today card, and confirm the form opens in a signed-out browser. Record the real URL, stage, timestamps and checks in this handover. Obtain authorisation before communicating the official link on MWA's behalf.
 
 Keep updating this same file after each Code change or deployment. The administrator guide in `Project Documentation/3. Modules/Competition Management/` describes the operator workflow.
+
+### Code review and step 1: branch brought up to date with main — 21 December 2026 (Claude Code, local PC)
+
+**State: merge commit on `feature/324-competition-release` (PR #326). No application code changed. Nothing deployed, merged to `main`, published or sent.** Work was done in a new, separate checkout `C:\Users\sajja\MWA-competition-324`; the other local checkouts (on `feature/333-mwa-contacts` and `feature/330-google-recent-mobile`) were not touched.
+
+- **Merge:** merged `origin/main` `38c25f2` (Khadim #328, My MWA #330 and their release records) into the branch. The only conflict was the top of this handover; both entries were kept.
+- **Checks on the merged tree (Node 24.14.1, `setup-env:test` demo values, no live services):** `npm run build` passed. `npm test` across all five packages: 1,397 tests, 1,235 passed, 162 skipped (emulator-only), 0 failed. ESLint 0 errors, 194 warnings (unchanged). Prettier clean. Local Firestore emulator (`demo-mwa-competition`): `competition-quiz.emulator.test.js`, `registration-competition-publish.test.js` and `registrations-api.test.js` passed 14/14. GitHub CI result on the pushed merge is recorded separately once it finishes.
+- **Code review findings (read-only review of the whole module, 21 December).** The entry, verification, guardian, private-upload, rules and Super Admin gates were found sound. Open issues:
+  - **Judging (fix before judging opens, server-only):** (1) a finalised score is locked, so if a judging packet is edited after a judge finalised it, that score is silently ignored and the judge cannot rescore (`competition-assessments.js` save; `competition-results.js` packet-revision filter). The "audited correction" the error message mentions does not exist. (2) `judgeAggregate` in `competition-engine.js` fails the whole result calculation when any approved entry lacks the minimum final scores. (3) Shortlisting and Final Judging stages have no behaviour (no shortlist, no second-round scoring). (4) Appointing a judge does not check whether that email already entered. (5) Re-inviting a judge clears their declared conflict text, which is not kept elsewhere.
+  - **Decide before publishing (stages and judging settings are fixed at publication; only description, instructions and terms can change afterwards):** whether the official Logo keeps the Shortlisting/Final Judging stages (recommendation: remove them), and whether public results should list every entry's rank or only the winner.
+  - **Other:** "My competition entries" email-link sign-in is probably signed straight out by the shared `AuthContext` admin check (only `/competitions/judge` is exempt); entry itself does not use this sign-in, so confirm in the hosted rehearsal. Dormant certificate, winner-file, prize-clearance and voting routes remain reachable in `websiteCmsApi`; the scheduled notification worker and two new triggers should not be deployed for this release. Only the creator and the Super Admin can manage a competition. Age is self-declared and several email addresses allow several entries; coordinator review is the safeguard.
+- **Agreed plan (user confirmed step 1):** (1) bring the branch up to date and retest — done here; (2) apply the stage decision to the Logo template; (3) review and merge PR #326; (4) targeted deploy (rules/indexes, `websiteCmsApi`, `hosting:website`) after confirming `websiteCmsApi` can read `BOOKING_OTP_HMAC_KEY` and recording rollback versions — needs explicit approval; (5) hosted rehearsal on a fresh test competition with the owner's test inboxes; (6) correct and publish the official Logo draft as Coming Soon, then advance to Submission Open at or after 09:00 Sydney on 23 December. Judging fixes (1)–(5) above and the My Entries sign-in follow in a later PR before judging.
+- **Next action:** confirm CI on the pushed merge, then step 2 after the owner's stage decision.

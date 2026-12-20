@@ -156,16 +156,7 @@ async function programmeSearch(db, value, now) {
     .get();
   const rows = snap.docs
     .map((d) => d.data())
-    .filter(
-      (e) =>
-        e.status === 'confirmed' &&
-        !e.masked &&
-        e.visibility !== 'private' &&
-        String(e.departmentName || '')
-          .trim()
-          .toLowerCase() === 'mwa programs' &&
-        Number.isFinite(Date.parse(e.startAt))
-    );
+    .filter((e) => Programme.isPublicProgramme(e) && Number.isFinite(Date.parse(e.startAt)));
   const titled = matches(rows, query, (e) => e.title),
     // "When is Maulana Shoaib speaking?" names a speaker, not a programme.
     found = titled.length ? titled : matches(rows, query, (e) => e.speakerName || ''),

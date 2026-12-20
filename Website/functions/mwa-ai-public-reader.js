@@ -1,6 +1,6 @@
 // Read-only capability facade for assistant fact tools. No arbitrary collection,
 // document, field, unbounded query or mutation API is available to these tools.
-const { FIELDS: PROGRAMME } = require('./mwa-ai-programme-details');
+const { FIELDS: PROGRAMME, isPublicProgramme } = require('./mwa-ai-programme-details');
 const fields = {
   events: [
     'title',
@@ -135,16 +135,7 @@ function publicReader(db) {
           const snap = await query.get();
           const docs = snap.docs
             .map((doc) => doc.data())
-            .filter((row) =>
-              name === 'events'
-                ? row.status === 'confirmed' &&
-                  !row.masked &&
-                  row.visibility !== 'private' &&
-                  String(row.departmentName || '')
-                    .trim()
-                    .toLowerCase() === 'mwa programs'
-                : row.enabled !== false
-            )
+            .filter((row) => (name === 'events' ? isPublicProgramme(row) : row.enabled !== false))
             .map((row) => ({
               data: () =>
                 Object.fromEntries(

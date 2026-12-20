@@ -35,4 +35,11 @@ function details(event) {
     .filter(Boolean)
     .join('\n');
 }
-module.exports = { FIELDS, details, speaker, venue };
+// The calendar's public rule (projectPublicEvent): a confirmed MWA programme is always shown in full,
+// whatever its saved visibility. Anything else Khadim leaves out (#328).
+const isPublicProgramme = (e) =>
+  e?.status === 'confirmed' &&
+  String(e.departmentName || '')
+    .trim()
+    .toLowerCase() === 'mwa programs';
+module.exports = { FIELDS, details, speaker, venue, isPublicProgramme };
