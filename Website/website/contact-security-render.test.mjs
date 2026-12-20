@@ -27,7 +27,7 @@ async function load(file) {
           }));
           b.onLoad({ filter: /.*/, namespace: 'fixture' }, () => ({
             contents:
-              'export const contactChangeAvailable=true,emailCodeAvailable=true,communityAuth=null;const f=()=>{};export {f as portalApi,f as recoverAccount,f as clearMobileVerifier,f as confirmEmailCode,f as confirmMobileLink,f as enableExistingMobile,f as sendEmailCode,f as sendMobileLinkCode,f as sessionProvider};',
+              'export const contactChangeAvailable=true,emailCodeAvailable=true,communityAuth=null;export const googleConfirmNeeded=(replace)=>replace||globalThis.askGoogle;const f=()=>{};export {f as portalApi,f as recoverAccount,f as clearMobileVerifier,f as confirmEmailCode,f as confirmMobileLink,f as enableExistingMobile,f as sendEmailCode,f as sendMobileLinkCode,f as sessionProvider};',
             loader: 'js'
           }));
         }
@@ -44,7 +44,8 @@ async function load(file) {
 }
 const Security = await load('ContactSecurity.jsx'),
   Approvals = await load('ContactApprovals.jsx'),
-  Claims = await load('MembershipClaims.jsx');
+  Claims = await load('MembershipClaims.jsx'),
+  Contacts = await load('CommunityContacts.jsx');
 const render = (type, props) => renderToStaticMarkup(React.createElement(type, props));
 const contacts = { email: 'person@example.invalid', mobile: '+61400000001' };
 
@@ -116,4 +117,30 @@ test('the identity screen and signed-out recovery render', () => {
     /Identity assistance.*Contact approvals/s
   );
   assert.match(render(Security.RecoverAccount, { onDone() {} }), /works once and lasts 24 hours/);
+});
+
+test('adding a mobile straight after a Google sign-in does not open Google again (#330)', () => {
+  const mobile = (props) => render(Contacts.VerifyMobile, { onDone() {}, ...props });
+  globalThis.askGoogle = false;
+  const recent = mobile({ google: true });
+  assert.match(recent, />Text me a code</);
+  assert.doesNotMatch(recent, /Google will ask|password/i);
+  assert.match(mobile({ google: true, linkedMobile: '+61400000001' }), />Use this mobile</);
+  assert.match(
+    mobile({ google: true, replace: true }),
+    /Google will ask.*Confirm with Google and text me a code/s
+  );
+  globalThis.askGoogle = true;
+  assert.match(
+    mobile({ google: true }),
+    /Google will ask.*Confirm with Google and text me a code/s
+  );
+  assert.match(
+    mobile({ google: true, linkedMobile: '+61400000001' }),
+    />Confirm with Google and use this mobile</
+  );
+  const password = mobile({ google: false });
+  assert.match(password, /Your account password.*>Text me a code</s);
+  assert.doesNotMatch(password, /Google/);
+  delete globalThis.askGoogle;
 });

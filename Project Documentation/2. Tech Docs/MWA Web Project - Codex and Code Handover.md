@@ -988,6 +988,13 @@ User-approved `/learn` proposal updating the MWA workspace governance rules (doc
   - Rules agreed: PDF made fresh on each download, not stored; members see only receipts for their own membership; payer copies stay email-only; test receipts only for synthetic test members; voided receipts cannot be downloaded; not attached to emails. Same switch as own payment history.
   - Checks: PDF unit tests 3/3 and existing receipt tests passed; emulator tests (new own-receipts test, guest payments with the officer PDF) passed; render tests passed; project tests 21/176/100/428/208 passed; format, syntax, lint (0 errors), build passed; a sample PDF was checked by eye. Full emulator suites left to CI.
   - Known: names in non-Latin scripts are left out of the PDF (standard font), though the emailed copy keeps them.
+### 21 December 2026 — My MWA: no second Google window right after a Google sign-in (Issue #330)
+
+- The project owner asked why **Text me a code** opened Google straight after registering. Cause: anyone signed in with Google had to confirm with Google again before adding a mobile. Agreed fix: skip it for a Google sign-in made on the same page in the last 5 minutes.
+- Branch `feature/330-google-recent-mobile`. Changed `Website/website/community-auth.js` (the sign-in proof is kept in memory only, for the same account, for 5 minutes) and `CommunityContacts.jsx` (button reads **Confirm with Google and text me a code** when Google will open). Replacing a verified email or mobile always asks Google. Password sign-ins and the server's 15-minute recent sign-in check are unchanged.
+- Verified locally: new render test, root unit tests, Admin Team checks, format, lint (0 errors) and build. Not tried with a real Google account or SMS. The sign-in proof is reused in the same way the existing code already reuses it after the SMS step.
+- Not deployed. Next: CI, the project owner's approval to merge, then a separately approved deployment and a live check by the owner.
+
 ### 19 December 2026 — Four fixes from the final check against the brief (Issue #294)
 
 - Branch `feature/294-membership-final-gaps`. Built as agreed with the project owner: the Membership dashboard, suspension and ending emails with a phone list, My MWA activity by name, and an "Issued Receipts" sheet in the complete export. Rules and the draft email wording are in `Website/MEMBERSHIP.md`.
