@@ -202,6 +202,80 @@ test('wrong figures or a failed second step never reach the visitor', async () =
   const urdu = await converse(Error('timeout'), two, 'ur');
   assert.match(urdu.result.answer, /[\u0600-\u06ff]/);
 });
+test('an approved guide page is worded once, and shown in full only if wording fails', async () => {
+  const approved = require('./generated/khadim-guides.json');
+  approved.push({
+    id: 'sample',
+    name: 'Sample',
+    audience: 'public',
+    topics: [{ page: 2, title: 'Send it', text: '1. Press Send. Wait 6 hours.' }]
+  });
+  try {
+    const asked = [lookup('guide', { query: 'sample/2' })];
+    const good = await converse('1. Press Send.\n2. Wait 6 hours.', asked);
+    assert.match(good.calls[0].system, /sample\/2: Sample - Send it/);
+    assert.deepEqual(good.result.cards, []);
+    assert.equal(good.result.links[0].href, '/guides/sample.pdf#page=2');
+    const bad = await converse('Wait 9 hours.', asked);
+    assert.match(bad.result.cards[0].text, /Wait 6 hours/);
+  } finally {
+    approved.pop();
+  }
+});
+test('a named guide page is opened, a wrong figure gets one more try, and the page used is linked', async () => {
+  const approved = require('./generated/khadim-guides.json');
+  approved.push({
+    id: 'sample',
+    name: 'Sample',
+    audience: 'public',
+    topics: [
+      { page: 2, title: 'Send it', text: 'Press Send.' },
+      { page: 3, title: 'After', text: 'Wait 6 hours.' }
+    ]
+  });
+  const ask = async (replies) => {
+    const calls = [];
+    const result = await A.handle(
+      { app: {}, data: { message: 'How long do I wait?' }, rawRequest: { ip: 'synthetic' } },
+      {
+        db: database(),
+        env: { MWA_AI_ENABLED: 'true' },
+        generateAnswer: async (request) => {
+          calls.push(request);
+          if (calls.length === 1)
+            return JSON.stringify({
+              answer: 'From memory',
+              language: 'en',
+              guidePage: 'sample/2',
+              otherGuidePage: 'none',
+              lookups: [],
+              destinationIds: []
+            });
+          return JSON.stringify(replies[calls.length - 2]);
+        }
+      }
+    );
+    return { result, calls };
+  };
+  try {
+    const { result, calls } = await ask([
+      { page: 'sample/3', answer: 'Wait 9 hours.' },
+      { page: 'sample/3', answer: 'Wait 6 hours.' }
+    ]);
+    assert.equal(calls.length, 3);
+    // The whole guide is read, not only the page that was named first.
+    assert.match(calls[1].input.message, /Wait 6 hours/);
+    assert.match(calls[2].system, /number that is not in RESULTS/);
+    assert.equal(result.answer, 'Wait 6 hours.');
+    assert.equal(result.links[0].href, '/guides/sample.pdf#page=3');
+    const none = await ask([
+      { page: 'none', answer: "Sorry, I don't have access to this information." }
+    ]);
+    assert(!none.result.links.some((l) => l.href.startsWith('/guides/')));
+  } finally {
+    approved.pop();
+  }
+});
 test('venue details are required of Gemini, and each script gets its own language rule', async () => {
   const system = async (message) => {
     const calls = [];
@@ -333,4 +407,14 @@ test('Gemini remains bounded and server-authenticated', async () => {
   });
   assert(!raw.includes('hidden'));
   assert.equal(JSON.parse(options.body).generationConfig.maxOutputTokens, 2048);
+});
+test("what Khadim cannot find gets MWA's own sentence and the contact button first", async () => {
+  const sorry =
+    "Sorry, I don't have access to this information. Kindly contact the MWA team directly.";
+  const { result, calls } = await converse(sorry, two);
+  assert.equal(result.links[0].id, 'contact');
+  for (const { system } of calls) assert.ok(system.includes(sorry));
+  assert.match(calls[0].system, /MWA FACTS: There is ample parking at the MWA venue\./);
+  const other = await converse('Maghrib is at 8:23 pm.', two);
+  assert.notEqual(other.result.links[0].id, 'contact');
 });

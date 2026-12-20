@@ -1,5 +1,15 @@
 import React, { useEffect, useRef, useState } from 'react';
-import { ArrowUpRight, Mic, Send, Square, Volume2, VolumeX, X, RotateCcw } from 'lucide-react';
+import {
+  ArrowUpRight,
+  BookOpen,
+  Mic,
+  Send,
+  Square,
+  Volume2,
+  VolumeX,
+  X,
+  RotateCcw
+} from 'lucide-react';
 import './mwa-assistant.css';
 import FloatingLauncher, { readLauncherPreference } from './FloatingLauncher.jsx';
 import { safeAssistantHref } from './mwa-assistant-links.mjs';
@@ -33,9 +43,21 @@ const microphoneProblem = (problem) =>
   })[problem.name] ||
   problem.message ||
   'The microphone could not be used. Please type your question.';
+const isGuide = (link) => /^guide-/.test(link.id);
+// The approved guide a how-to answer came from, opened at the right page.
+export function GuideLink({ links }) {
+  const link = (links || []).find((item) => isGuide(item) && safeAssistantHref(item.href));
+  if (!link) return null;
+  return (
+    <a href={link.href} target="_blank" rel="noopener" className="mwa-ai-guide">
+      <BookOpen size={16} aria-hidden="true" />
+      Open the full guide: {link.title}
+    </a>
+  );
+}
 // One clear next step under each reply: the guided form when Khadim has one, otherwise the page.
 export function MainButton({ links, onStart, onLeave }) {
-  const link = (links || []).find((item) => safeAssistantHref(item.href));
+  const link = (links || []).find((item) => !isGuide(item) && safeAssistantHref(item.href));
   if (!link) return null;
   const action = publicAction(link.id, link.booking);
   if (action && (action.kind !== 'contact' || link.id === 'contact'))
@@ -364,6 +386,7 @@ export default function MwaAssistant({
                       <p dir="auto">{card.text}</p>
                     </section>
                   ))}
+                  {message.role === 'model' && <GuideLink links={message.links} />}
                   {message.role === 'model' && (
                     <MainButton links={message.links} onStart={startWorkflow} onLeave={close} />
                   )}

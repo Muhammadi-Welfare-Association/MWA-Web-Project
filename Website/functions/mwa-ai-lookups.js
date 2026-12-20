@@ -12,7 +12,8 @@ const KINDS = [
   'school',
   'tutoring',
   'registrations',
-  'venue'
+  'venue',
+  'guide'
 ];
 const MAX = 3;
 const TITLES = {
@@ -71,6 +72,7 @@ async function one(reader, item, content, now) {
       { calendarKind: item.kind, calendarDate: item.date, prayerName: item.prayerName },
       now
     );
+  if (item.kind === 'guide') return require('./mwa-ai-guides').guideAnswer(item.query);
   if (item.kind === 'venue') return require('./mwa-ai-venues').venueAnswer(reader, item, now);
   return require('./mwa-ai-public-info').infoAnswer(reader, item.kind, content, now);
 }
@@ -80,7 +82,8 @@ async function run(reader, lookups, content, now = new Date()) {
     kind: lookups[i].kind,
     title: result.title || TITLES[lookups[i].kind],
     text: result.answer,
-    links: result.links || []
+    links: result.links || [],
+    ...(result.guide && { guide: lookups[i].query })
   }));
 }
 // Urdu and Arabic digits count as the same numbers; 08, 8 and 1,300 / 1300 match.
@@ -102,7 +105,12 @@ function figures(value) {
 // True only when every clock time and number in the reply appears in the server's facts. Plain
 // numbers (never clock times) may also repeat the visitor's own question.
 function grounded(reply, facts, question = '') {
-  const said = figures(reply),
+  // The numbers in front of steps are only counting, on lines of their own or 1, 2, 3 in a sentence.
+  let step = 1;
+  const text = String(reply)
+    .replace(/(^|\s)(\d{1,2})[.)۔](?=\s)/g, (all, gap, n) => (+n === step ? (step++, gap) : all))
+    .replace(/^\s*\d{1,2}[.)]\s/gm, '');
+  const said = figures(text),
     known = figures(facts),
     numbers = new Set([...known.numbers, ...figures(question).numbers]);
   return (
