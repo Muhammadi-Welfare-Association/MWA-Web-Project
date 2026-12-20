@@ -9,6 +9,7 @@
 - **Files:** `KhadimFigure.jsx` (frames, walk, wave, blink), `FloatingLauncher.jsx`, `mwa-assistant.css`, `public/images/khadim/*.webp` (480 KB in all, loaded after the page or 2.5 seconds after he is ready to load). The icon-only option left the chat's Privacy section.
 - **Pictures:** cut from the owner's two AI-made videos. Cells are 198 x 320, ten to a row. Walk: 25 frames at 24 a second. Wave sheet: 42 frames of waving, 4 of a blink, 1 standing, at 12 a second.
 - **Safe fallbacks:** reduced motion shows him standing; missing pictures show the round face. The round face still uses the CMS photo `photo_khadim`.
+- **Face photo:** `public/images/mwa-ai-helper.jpg` replaced, at the owner's request, with a portrait from the same video. A photo chosen in Website CMS still takes its place.
 - **Book a venue:** venue guide answers now carry the booking form link (`mwa-ai-guides.js`), so the button is "Book a venue".
 - **Checks:** 72 Khadim function tests, 229 website tests, production build; in headless Chrome at computer and phone sizes: walking, greeting, every tap, hold to move, memory across pages, reduced motion and missing pictures.
 - **Not verified:** real phones; the new button on the live service.
