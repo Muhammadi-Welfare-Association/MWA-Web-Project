@@ -1,6 +1,17 @@
 > **MANDATORY MAINTENANCE INSTRUCTION — CODEX AND CODE**
 > Read this handover before changing the MWA project. After every code, configuration, database-rule, deployment, integration or documentation change, update this same file before handing work back to the user. Record what changed, why, affected files, checks and results, deployment/Git status, outstanding work and the next action. Update it even when work is incomplete or blocked, so another assistant can resume without this chat. Never mark planned work as implemented or an attempted deployment as successful. Keep credentials, donor/customer records and private email contents out of this file. Commit the handover with the associated changes when committing is authorised. Both assistants must preserve these instructions and maintain a single authoritative handover rather than separate competing copies.
 
+## Khadim guides, venue availability and simple screen are live (Issues #307, #309, #310) — 20 December 2026
+
+**State: live from `main` `7acec59` with the owner's approval. PRs #308, #311, #312 and #313 merged. Every "not merged or deployed" note below for these issues is superseded.**
+
+- **Deployed:** `functions:mwa-website:mwaAiChat` only (revision `mwaaichat-00026-moq`, active; the command's output was cut off by a time limit, so the state was confirmed with Google), then `hosting:website` (version `b1d87514431a87ce`). No rule, index, switch or other function changed.
+- **Roll back:** Hosting version `9954b05d4569aeb4`; for Khadim, deploy `mwaAiChat` from `6ef472d`.
+- **Verified live:** all 21 PDFs served whole; the blank opening screen; booking and parking, membership fee in Roman Urdu, hall price, and free halls for a made-up date answered correctly with guide links; the identity-check question was referred to the Super Admin or Secretary.
+- **Seen:** booking and price answers show a "Community services" button where "Book a venue" would help more.
+- **Not verified:** real phones; spoken questions against the guides.
+- **Next:** the owner's walking Khadim figure (needs its own issue); hall details when MWA supplies them.
+
 ## All 21 guides approved and published to Khadim's source (Issue #310) — 20 December 2026
 
 **State: on `feature/310-publish-guides`, based on `feature/310-approved-guides`. Not merged or deployed. Merge in order: #308, #311, #312, then this.**
