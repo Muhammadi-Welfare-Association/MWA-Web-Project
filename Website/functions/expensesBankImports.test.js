@@ -8,6 +8,7 @@ const { handle } = require('./expenses-api');
 const { buildPrincipal } = require('./expensesRbac');
 const { getOverviewSummary } = require('./expensesClaims');
 const {
+  parseBankStatementPayload,
   upsertBankAccount,
   previewBankStatementImport,
   commitBankStatementImport,
@@ -911,6 +912,9 @@ test('#291.2: failed large (>450-row) import rolls back cleanly, hides orphaned 
     originalFileName: 'orphan.csv',
     fileSha256: 'a'.repeat(64),
     rowCount: 1,
+    importedByUid: treasurer.uid,
+    importedByEmail: treasurer.email,
+    importedDate: '2026-12-10',
     version: 1
   });
   await db.doc('_expensesUat_bankTransactions/bimp_orphaned_0000').set({
@@ -1280,4 +1284,107 @@ test('#319 review: Path B completion aborts on superseded lock or voided staged 
     !regIncludeVoided.items.some((r) => r.bankImportId === 'bimp_staged_hidden'),
     'includeVoided=true must never leak staged import rows'
   );
+});
+
+test('PR #319 review fixes: benign headers, dates, numeric refs, ALL-CAPS narratives & space-separated BSBs', async () => {
+  // 1. Benign Card Type / Card Holder / Card Reference headers + DD-MM-YYYY dates + numeric
+  //    secondaryNarrativeColumn references must NOT be rejected or masked as bank secrets.
+  const benignCsv = [
+    'Txn Date,Card Type,Card Reference,Description,Amount',
+    '14-12-2026,Debit Mastercard,000123,WOOLWORTHS 1122 AUSTRAL CARD XX1234 VALUE DATE: 14/12/2026,-55.00',
+    '15-12-2026,Visa Business,1049281,FY26 SATURDAY SCHOOL SUPPLIES,-120.00',
+    '16-12-2026,Visa Business,998877,INV NO1234 HALL HIRE CATERING,-300.00',
+    '17-12-2026,EFTPOS,223344,EFTPOS 201226 143522,-18.50',
+    '18-12-2026,BPAY,556677,BPAY 123456 9876543210,-89.00',
+    '19-12-2026,Invoice,889900,INV 202612-00145,-45.00'
+  ].join('\n');
+
+  const parsedBenign = await parseBankStatementPayload({
+    fileName: 'benign-custom.csv',
+    contentBase64: Buffer.from(benignCsv, 'utf8').toString('base64'),
+    preset: 'custom',
+    customMapping: {
+      hasHeaderRow: true,
+      dateColumn: 'Txn Date',
+      amountMode: 'signed',
+      amountColumn: 'Amount',
+      narrativeColumn: 'Description',
+      secondaryNarrativeColumn: 'Card Reference',
+      dateFormat: 'auto'
+    }
+  });
+  assert.equal(parsedBenign.parsedRows.length, 6);
+  assert.equal(
+    parsedBenign.parsedRows[0].narrative,
+    'WOOLWORTHS 1122 AUSTRAL CARD XX1234 VALUE DATE: 14/12/2026 · 000123'
+  );
+  assert.equal(parsedBenign.parsedRows[1].narrative, 'FY26 SATURDAY SCHOOL SUPPLIES · 1049281');
+  assert.equal(parsedBenign.parsedRows[2].narrative, 'INV NO1234 HALL HIRE CATERING · 998877');
+  assert.equal(parsedBenign.parsedRows[3].narrative, 'EFTPOS 201226 143522 · 223344');
+  assert.equal(parsedBenign.parsedRows[4].narrative, 'BPAY 123456 9876543210 · 556677');
+  assert.equal(parsedBenign.parsedRows[5].narrative, 'INV 202612-00145 · 889900');
+  // DD-MM-YYYY cell in sampleRawRows must remain an unmasked date, not "****2026".
+  assert.equal(parsedBenign.sampleRawRows[1].cells[0], '14-12-2026');
+
+  // 2. Explicit "Card Number" / "Card #" headers and explicit BSB+ACC in secondaryNarrativeColumn
+  //    MUST still be hard-rejected with 400 plaintext-bank-secret-forbidden.
+  await assert.rejects(
+    () =>
+      parseBankStatementPayload({
+        fileName: 'bad-card-header.csv',
+        contentBase64: Buffer.from('Date,Card #,Amount\n14/12/2026,test,-10.00', 'utf8').toString(
+          'base64'
+        ),
+        preset: 'custom',
+        customMapping: {
+          hasHeaderRow: true,
+          dateColumn: 'Date',
+          amountMode: 'signed',
+          amountColumn: 'Amount',
+          narrativeColumn: 'Card #',
+          dateFormat: 'DD/MM/YYYY'
+        }
+      }),
+    (err) => err.status === 400 && err.code === 'plaintext-bank-secret-forbidden'
+  );
+
+  await assert.rejects(
+    () =>
+      parseBankStatementPayload({
+        fileName: 'bad-secondary-bsb.csv',
+        contentBase64: Buffer.from(
+          'Date,Desc,Ref,Amount\n14/12/2026,Hall Hire,BSB 062-000 ACC 12345678,-10.00',
+          'utf8'
+        ).toString('base64'),
+        preset: 'custom',
+        customMapping: {
+          hasHeaderRow: true,
+          dateColumn: 'Date',
+          amountMode: 'signed',
+          amountColumn: 'Amount',
+          narrativeColumn: 'Desc',
+          secondaryNarrativeColumn: 'Ref',
+          dateFormat: 'DD/MM/YYYY'
+        }
+      }),
+    (err) => err.status === 400 && err.code === 'plaintext-bank-secret-forbidden'
+  );
+
+  // 3. Space-separated BSBs ("062 000 12345678"), untagged 6-digit BSBs, and genuine IBANs
+  //    (both contiguous and 4-char blocks) MUST still be redacted.
+  const secretCsv = [
+    '14/12/2026,-50.00,"EFT 062 000 12345678 SUPPLIER",950.00',
+    '15/12/2026,-60.00,"TRANSFER 062000 87654321 SUPPLIER",890.00',
+    '16/12/2026,-70.00,"WIRE AU12 3456 7890 1234 5678 INTL",820.00',
+    '17/12/2026,-80.00,"WIRE GB82WEST12345698765432 INTL",740.00'
+  ].join('\n');
+  const parsedSecret = await parseBankStatementPayload({
+    fileName: 'secrets.csv',
+    contentBase64: Buffer.from(secretCsv, 'utf8').toString('base64'),
+    preset: 'cba_netbank_csv'
+  });
+  assert.equal(parsedSecret.parsedRows[0].narrative, 'EFT ***-*** ****5678 SUPPLIER');
+  assert.equal(parsedSecret.parsedRows[1].narrative, 'TRANSFER ***-*** ****4321 SUPPLIER');
+  assert.equal(parsedSecret.parsedRows[2].narrative, 'WIRE IBAN ****5678 INTL');
+  assert.equal(parsedSecret.parsedRows[3].narrative, 'WIRE IBAN ****5432 INTL');
 });

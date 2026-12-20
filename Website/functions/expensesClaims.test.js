@@ -766,3 +766,74 @@ test('#291.8: loadCalendarEvents enforces Calendar public visibility rules, Sydn
     ]
   );
 });
+
+test('PR #319 review fix: loadCalendarEvents uses single-field startAt DESC index (no composite index needed)', async () => {
+  const { loadCalendarEvents } = require('./expensesClaims');
+  const recordedCalls = [];
+  const sampleDocs = [
+    {
+      id: 'evt-recent-confirmed',
+      data: () => ({
+        title: 'Recent Confirmed Public',
+        status: 'confirmed',
+        visibility: 'public',
+        startAt: '2026-12-19T02:00:00.000Z',
+        departmentId: 'dept-1',
+        departmentName: 'Community'
+      })
+    },
+    {
+      id: 'evt-recent-pending',
+      data: () => ({
+        title: 'Recent Pending',
+        status: 'pending',
+        visibility: 'public',
+        startAt: '2026-12-18T02:00:00.000Z',
+        departmentId: 'dept-1',
+        departmentName: 'Community'
+      })
+    }
+  ];
+  const makeQuerySpy = () => ({
+    where(field, op, val) {
+      recordedCalls.push({ method: 'where', field, op, val });
+      return makeQuerySpy();
+    },
+    orderBy(field, dir) {
+      recordedCalls.push({ method: 'orderBy', field, dir });
+      return makeQuerySpy();
+    },
+    limit(n) {
+      recordedCalls.push({ method: 'limit', n });
+      return makeQuerySpy();
+    },
+    async get() {
+      return {
+        forEach(cb) {
+          for (const d of sampleDocs) cb(d);
+        }
+      };
+    }
+  });
+  const spyDb = {
+    collection(name) {
+      assert.equal(name, 'events');
+      return makeQuerySpy();
+    }
+  };
+
+  const items = await loadCalendarEvents(spyDb, { now: new Date('2026-12-20T00:00:00.000Z') });
+  assert.deepEqual(
+    items.map((e) => e.id),
+    ['evt-recent-confirmed']
+  );
+  // Must NOT add `.where('status', ...)` alongside `startAt` range (no 2-field composite index in prod).
+  assert.equal(
+    recordedCalls.some((c) => c.method === 'where' && c.field === 'status'),
+    false
+  );
+  assert.ok(
+    recordedCalls.some((c) => c.method === 'orderBy' && c.field === 'startAt' && c.dir === 'desc'),
+    'must order by startAt descending so newest events are never truncated first'
+  );
+});

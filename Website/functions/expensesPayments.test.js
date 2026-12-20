@@ -1180,3 +1180,103 @@ test('#291.6: Payment History cursor pagination reaches all payments and loads 1
     assert.equal(pay.allocations.length, 10, `Payment ${pay.id} lost linked allocations`);
   }
 });
+
+test('PR #319 review fix: Page 1 uses native limit + select KPIs and fallback comparator matches Firestore order', async () => {
+  const p = makePrincipals();
+  const baseDb = createMockDb({
+    'departments/dept-1': { name: 'Programs' }
+  });
+
+  // 1. Verify fallback comparator handles nanosecond Timestamps and UTF-8 code-point ID order
+  //    ('pay-a' > 'pay-B' in UTF-8, so DESC puts 'pay-a' before 'pay-B').
+  const mkTs = (sec, nanos) => ({
+    seconds: sec,
+    nanoseconds: nanos,
+    toMillis: () => sec * 1000 + Math.floor(nanos / 1e6),
+    toDate: () => new Date(sec * 1000 + Math.floor(nanos / 1e6))
+  });
+  const seedPayment = async (id, createdAt) => {
+    await baseDb.doc(`_expensesUat_payments/${id}`).set({
+      id,
+      paymentNumber: `PAY-${id}`,
+      payeeVaultId: null,
+      payeeDisplayLabel: id,
+      settlementKind: 'eft_payout',
+      status: 'allocated',
+      currency: 'AUD',
+      totalAmountCents: 1000,
+      allocatedAmountCents: 1000,
+      paymentDate: '2026-12-20',
+      paymentReference: id,
+      claimCount: 0,
+      claimIds: [],
+      claimNumbers: [],
+      initiatedByUid: p.treasurer.uid,
+      initiatedByEmail: p.treasurer.email,
+      version: 1,
+      createdAt,
+      updatedAt: createdAt
+    });
+  };
+  await seedPayment('pay-B', mkTs(1766188800, 100200));
+  await seedPayment('pay-a', mkTs(1766188800, 100200));
+  await seedPayment('pay-newer-nano', mkTs(1766188800, 100900));
+
+  const fallbackRes = await listPaymentsWorkspace(baseDb, p.treasurer, { limit: 10 });
+  assert.deepEqual(
+    fallbackRes.payments.map((x) => x.id),
+    ['pay-newer-nano', 'pay-a', 'pay-B']
+  );
+
+  // 2. Verify native-paging Page 1 uses `.limit(safeLimit + 1)` and `.select('status', 'totalAmountCents')`
+  //    without ever issuing an unbounded full-document read on `_expensesUat_payments`.
+  const paymentQueryOps = [];
+  const origCollection = baseDb.collection.bind(baseDb);
+  baseDb.collection = (colPath) => {
+    const col = origCollection(colPath);
+    if (colPath !== '_expensesUat_payments') return col;
+    const wrapQuery = (inner, ops = []) => ({
+      where(f, op, v) {
+        return wrapQuery(inner.where(f, op, v), [...ops, { type: 'where', f, op, v }]);
+      },
+      orderBy(f, dir) {
+        return wrapQuery(inner, [...ops, { type: 'orderBy', f, dir }]);
+      },
+      startAfter(snap) {
+        return wrapQuery(inner, [...ops, { type: 'startAfter', id: snap?.id }]);
+      },
+      select(...fields) {
+        return wrapQuery(inner, [...ops, { type: 'select', fields }]);
+      },
+      limit(n) {
+        return wrapQuery(inner.limit(n), [...ops, { type: 'limit', n }]);
+      },
+      async get() {
+        paymentQueryOps.push(ops);
+        return inner.get();
+      }
+    });
+    return {
+      ...wrapQuery(col, []),
+      doc: col.doc.bind(col)
+    };
+  };
+
+  const nativePage1 = await listPaymentsWorkspace(baseDb, p.treasurer, { limit: 2 });
+  assert.equal(nativePage1.payments.length, 2);
+  assert.equal(nativePage1.pagination.hasMore, true);
+  assert.equal(nativePage1.pagination.totalCount, 3);
+  assert.equal(nativePage1.kpis.allocatedPaymentCount, 3);
+  assert.equal(nativePage1.kpis.disbursedCents, 3000);
+
+  const pageCall = paymentQueryOps.find((ops) => ops.some((o) => o.type === 'limit' && o.n === 3));
+  const kpiCall = paymentQueryOps.find((ops) =>
+    ops.some(
+      (o) =>
+        o.type === 'select' && o.fields.includes('status') && o.fields.includes('totalAmountCents')
+    )
+  );
+  assert.ok(pageCall, 'Page 1 must query payments with native limit(safeLimit + 1)');
+  assert.ok(kpiCall, 'Page 1 must compute KPIs using .select("status", "totalAmountCents")');
+  assert.equal(paymentQueryOps.length, 2, 'Page 1 must not issue an extra unbounded payments scan');
+});

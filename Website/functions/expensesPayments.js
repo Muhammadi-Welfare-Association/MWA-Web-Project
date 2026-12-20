@@ -330,6 +330,55 @@ const DEFAULT_PAYMENTS_PAGE_SIZE = 100;
 const MAX_PAYMENTS_PAGE_SIZE = 200;
 const FIRESTORE_IN_CHUNK_SIZE = 30;
 
+function extractTimestampSortTuple(value) {
+  if (!value) return { kind: 0, millis: 0, nanos: 0, iso: '' };
+  if (typeof value.toMillis === 'function') {
+    const millis = Number(value.toMillis()) || 0;
+    const nanos = Number(value.nanoseconds ?? value._nanoseconds ?? 0) || 0;
+    return { kind: 1, millis, nanos, iso: '' };
+  }
+  if (typeof value.seconds === 'number' || typeof value._seconds === 'number') {
+    const secs = Number(value.seconds ?? value._seconds ?? 0);
+    const nanos = Number(value.nanoseconds ?? value._nanoseconds ?? 0);
+    return {
+      kind: 1,
+      millis: secs * 1000 + Math.floor(nanos / 1e6),
+      nanos: nanos % 1e6,
+      iso: ''
+    };
+  }
+  if (value instanceof Date) {
+    return { kind: 1, millis: value.getTime(), nanos: 0, iso: '' };
+  }
+  const str = String(value);
+  const parsed = Date.parse(str);
+  if (!Number.isNaN(parsed)) {
+    return { kind: 1, millis: parsed, nanos: 0, iso: str };
+  }
+  return { kind: 2, millis: 0, nanos: 0, iso: str };
+}
+
+function compareUtf8Desc(aStr, bStr) {
+  const a = String(aStr ?? '');
+  const b = String(bStr ?? '');
+  if (a === b) return 0;
+  return a < b ? 1 : -1;
+}
+
+function comparePaymentOrderDesc(a, b) {
+  const ta = extractTimestampSortTuple(a?.createdAt);
+  const tb = extractTimestampSortTuple(b?.createdAt);
+  if (ta.kind === 1 && tb.kind === 1) {
+    if (tb.millis !== ta.millis) return tb.millis - ta.millis;
+    if (tb.nanos !== ta.nanos) return tb.nanos - ta.nanos;
+  } else {
+    const isoA = ta.iso || String(serializeTimestamp(a?.createdAt) || '');
+    const isoB = tb.iso || String(serializeTimestamp(b?.createdAt) || '');
+    if (isoA !== isoB) return isoA < isoB ? 1 : -1;
+  }
+  return compareUtf8Desc(a?.id, b?.id);
+}
+
 function encodePaymentCursor(payment) {
   if (!payment || !payment.id) return null;
   const payload = JSON.stringify({
@@ -501,8 +550,10 @@ async function listPaymentsWorkspace(
         env
       });
 
-  // On page 1 without allocation join filters, use Firestore-native query pagination for the page
-  // slice while computing full-history KPIs via a lightweight projection/read.
+  // On page 1 without allocation join filters, use the exact same Firestore-native query
+  // (`createdAt DESC, __name__ DESC, limit(safeLimit + 1)`) as subsequent cursor pages so
+  // page-boundary ordering never diverges from `startAfter(cursorSnap)`, while computing
+  // full-history KPIs via a lightweight `.select('status', 'totalAmountCents')` projection.
   let pageSlice = [];
   let hasMore = false;
   let nextCursor = null;
@@ -513,81 +564,121 @@ async function listPaymentsWorkspace(
   let disbursedCents = 0;
   let reversedPaymentCount = 0;
 
-  const [statementPreview, filteredAllocSnap, paymentsSnap] = await Promise.all([
-    statementPreviewPromise,
-    allocationFilterPromise,
-    db.collection(paymentsCol).orderBy('createdAt', 'desc').get()
-  ]);
+  let statementPreview = null;
 
-  let matchingPaymentIds = null;
-  if (filteredAllocSnap) {
-    matchingPaymentIds = new Set();
-    filteredAllocSnap.forEach((docSnap) => {
-      const ad = docSnap.data() || {};
-      if (!ad.paymentId) return;
-      if (cleanPortfolioId && ad.portfolioId !== cleanPortfolioId) return;
-      if (cleanSettlementMode && ad.settlementMode !== cleanSettlementMode) return;
-      matchingPaymentIds.add(ad.paymentId);
+  if (!isCursorPage && !hasAllocationJoinFilter && supportsNativePaging) {
+    let pageQuery = paymentsColRef;
+    if (cleanPaymentStatus) {
+      pageQuery = pageQuery.where('status', '==', cleanPaymentStatus);
+    }
+    pageQuery = pageQuery
+      .orderBy('createdAt', 'desc')
+      .orderBy(FieldPath.documentId(), 'desc')
+      .limit(safeLimit + 1);
+
+    const kpiQuery =
+      typeof paymentsColRef.select === 'function'
+        ? paymentsColRef.select('status', 'totalAmountCents')
+        : paymentsColRef;
+
+    const [previewRes, pageSnap, kpiSnap] = await Promise.all([
+      statementPreviewPromise,
+      pageQuery.get(),
+      kpiQuery.get()
+    ]);
+    statementPreview = previewRes;
+
+    const pageDocs = [];
+    pageSnap.forEach((docSnap) => pageDocs.push({ id: docSnap.id, ...docSnap.data() }));
+    hasMore = pageDocs.length > safeLimit;
+    pageSlice = hasMore ? pageDocs.slice(0, safeLimit) : pageDocs;
+    nextCursor =
+      hasMore && pageSlice.length > 0 ? encodePaymentCursor(pageSlice[pageSlice.length - 1]) : null;
+
+    kpiSnap.forEach((docSnap) => {
+      const p = docSnap.data() || {};
+      const amountCents = Number(p.totalAmountCents ?? 0);
+      if (p.status === 'initiated') {
+        initiatedPaymentCount += 1;
+        initiatedCents += amountCents;
+      } else if (p.status === 'allocated' || p.status === 'reconciled') {
+        allocatedPaymentCount += 1;
+        disbursedCents += amountCents;
+      } else if (p.status === 'reversed' || p.status === 'voided') {
+        reversedPaymentCount += 1;
+      }
+      if (!cleanPaymentStatus || p.status === cleanPaymentStatus) {
+        totalPaymentCount += 1;
+      }
     });
-  }
+  } else {
+    const [previewRes, filteredAllocSnap, paymentsSnap] = await Promise.all([
+      statementPreviewPromise,
+      allocationFilterPromise,
+      db.collection(paymentsCol).orderBy('createdAt', 'desc').get()
+    ]);
+    statementPreview = previewRes;
 
-  let rawPayments = [];
-  paymentsSnap.forEach((docSnap) => {
-    rawPayments.push({ id: docSnap.id, ...docSnap.data() });
-  });
-
-  // Deterministic newest-first order (createdAt DESC, id DESC) so cursor pagination is stable.
-  rawPayments.sort((a, b) => {
-    const cmpDate = String(serializeTimestamp(b.createdAt) || '').localeCompare(
-      String(serializeTimestamp(a.createdAt) || '')
-    );
-    if (cmpDate !== 0) return cmpDate;
-    return String(b.id).localeCompare(String(a.id));
-  });
-
-  if (matchingPaymentIds) {
-    rawPayments = rawPayments.filter((p) => matchingPaymentIds.has(p.id));
-  }
-
-  for (const p of rawPayments) {
-    const amountCents = Number(p.totalAmountCents ?? 0);
-    if (p.status === 'initiated') {
-      initiatedPaymentCount += 1;
-      initiatedCents += amountCents;
-    } else if (p.status === 'allocated' || p.status === 'reconciled') {
-      allocatedPaymentCount += 1;
-      disbursedCents += amountCents;
-    } else if (p.status === 'reversed' || p.status === 'voided') {
-      reversedPaymentCount += 1;
-    }
-  }
-
-  if (cleanPaymentStatus) {
-    rawPayments = rawPayments.filter((p) => p.status === cleanPaymentStatus);
-  }
-
-  totalPaymentCount = rawPayments.length;
-  let startIndex = 0;
-  if (decodedCursor) {
-    const exactIdx = rawPayments.findIndex((p) => p.id === decodedCursor.id);
-    if (exactIdx !== -1) {
-      startIndex = exactIdx + 1;
-    } else if (decodedCursor.createdAt) {
-      const afterIdx = rawPayments.findIndex((p) => {
-        const ts = serializeTimestamp(p.createdAt) || '';
-        const cmpDate = ts.localeCompare(decodedCursor.createdAt);
-        if (cmpDate < 0) return true;
-        if (cmpDate === 0 && String(p.id).localeCompare(decodedCursor.id) < 0) return true;
-        return false;
+    let matchingPaymentIds = null;
+    if (filteredAllocSnap) {
+      matchingPaymentIds = new Set();
+      filteredAllocSnap.forEach((docSnap) => {
+        const ad = docSnap.data() || {};
+        if (!ad.paymentId) return;
+        if (cleanPortfolioId && ad.portfolioId !== cleanPortfolioId) return;
+        if (cleanSettlementMode && ad.settlementMode !== cleanSettlementMode) return;
+        matchingPaymentIds.add(ad.paymentId);
       });
-      startIndex = afterIdx === -1 ? rawPayments.length : afterIdx;
     }
-  }
 
-  pageSlice = rawPayments.slice(startIndex, startIndex + safeLimit);
-  hasMore = startIndex + pageSlice.length < totalPaymentCount;
-  nextCursor =
-    hasMore && pageSlice.length > 0 ? encodePaymentCursor(pageSlice[pageSlice.length - 1]) : null;
+    let rawPayments = [];
+    paymentsSnap.forEach((docSnap) => {
+      rawPayments.push({ id: docSnap.id, ...docSnap.data() });
+    });
+
+    // Deterministic newest-first order matching Firestore (`createdAt DESC`, UTF-8 `__name__ DESC`).
+    rawPayments.sort(comparePaymentOrderDesc);
+
+    if (matchingPaymentIds) {
+      rawPayments = rawPayments.filter((p) => matchingPaymentIds.has(p.id));
+    }
+
+    for (const p of rawPayments) {
+      const amountCents = Number(p.totalAmountCents ?? 0);
+      if (p.status === 'initiated') {
+        initiatedPaymentCount += 1;
+        initiatedCents += amountCents;
+      } else if (p.status === 'allocated' || p.status === 'reconciled') {
+        allocatedPaymentCount += 1;
+        disbursedCents += amountCents;
+      } else if (p.status === 'reversed' || p.status === 'voided') {
+        reversedPaymentCount += 1;
+      }
+    }
+
+    if (cleanPaymentStatus) {
+      rawPayments = rawPayments.filter((p) => p.status === cleanPaymentStatus);
+    }
+
+    totalPaymentCount = rawPayments.length;
+    let startIndex = 0;
+    if (decodedCursor) {
+      const exactIdx = rawPayments.findIndex((p) => p.id === decodedCursor.id);
+      if (exactIdx !== -1) {
+        startIndex = exactIdx + 1;
+      } else if (decodedCursor.createdAt) {
+        const afterIdx = rawPayments.findIndex(
+          (p) => comparePaymentOrderDesc(p, decodedCursor) > 0
+        );
+        startIndex = afterIdx === -1 ? rawPayments.length : afterIdx;
+      }
+    }
+
+    pageSlice = rawPayments.slice(startIndex, startIndex + safeLimit);
+    hasMore = startIndex + pageSlice.length < totalPaymentCount;
+    nextCursor =
+      hasMore && pageSlice.length > 0 ? encodePaymentCursor(pageSlice[pageSlice.length - 1]) : null;
+  }
 
   // Load 100% of linked paymentAllocations specifically for the returned page's paymentIds.
   const allocationsByPaymentId = await loadAllocationsForPaymentIds(

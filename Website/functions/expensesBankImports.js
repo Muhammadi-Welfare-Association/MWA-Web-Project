@@ -67,25 +67,35 @@ const SAFE_ACCOUNT_HEADER_ALLOWLIST = new Set([
 ]);
 
 const SENSITIVE_BANK_HEADER_RE =
-  /\b(account|acct|bsb|iban|swift|bic|routing|sort\s*code|pan)\b|\ba\s*c\b|\bcard\s*(?:no|num|number|id)?\b/i;
+  /\b(account|acct|bsb|iban|swift|bic|routing|sort\s*code|pan)\b|\ba\s*c\b|\bcard\s*(?:no|num|number|id)\b/i;
+
+const PLAIN_DATE_CELL_RE = /^(?:\d{4}[-/]\d{2}[-/]\d{2}|\d{2}[-/.]\d{2}[-/.]\d{4})$/;
+const STRICT_IBAN_BODY_RE =
+  '[A-Z]{2}\\d{2}(?:(?=(?:[A-Z0-9]*\\d){4})[A-Z0-9]{11,30}|(?: [A-Z]{4})?(?: (?=[A-Z0-9]*\\d)[A-Z0-9]{4}){2,6}(?: \\d{1,4})?)';
+const STANDALONE_STRICT_IBAN_RE = new RegExp(`^${STRICT_IBAN_BODY_RE}$`);
+const EMBEDDED_STRICT_IBAN_RE = new RegExp(`\\b${STRICT_IBAN_BODY_RE}\\b`, 'g');
 
 function isSensitiveAccountHeader(header) {
   const raw = String(header || '').trim();
   if (!raw) return false;
-  if (/\ba\s*\/\s*c\b/i.test(raw)) return true;
+  if (/\ba\s*\/\s*c\b|\bcard\s*#/i.test(raw)) return true;
   const norm = normalizeHeaderKey(raw);
   if (!norm) return false;
   if (SAFE_ACCOUNT_HEADER_ALLOWLIST.has(norm)) return false;
   return SENSITIVE_BANK_HEADER_RE.test(norm);
 }
 
-function isStandaloneBankAccountValue(raw) {
+function isExplicitBankSecretValue(raw) {
   const trimmed = String(raw ?? '').trim();
   if (!trimmed) return false;
-  // Exclude plain ISO dates like "2026-12-14"
-  if (/^\d{4}-\d{2}-\d{2}$/.test(trimmed)) return false;
-  // Standalone BSB + grouped/contiguous account number: "062-000 1234 5678", "062000 12345678"
-  if (/^(?:bsb\s*[:#-]?\s*)?\d{3}[-\s]?\d{3}[\s/:-]+\d(?:[\s-]?\d){4,15}$/i.test(trimmed)) {
+  if (PLAIN_DATE_CELL_RE.test(trimmed)) return false;
+  // Standalone BSB + optional account label + grouped/contiguous account number:
+  // "062-000 1234 5678", "BSB 062-000 ACC 12345678", "062 000 12345678", "062000 12345678"
+  if (
+    /^(?:bsb\s*[:#-]?\s*)?\d{3}[-\s]?\d{3}[\s,;/:-]+(?:(?:acct?\.?|account(?:\s*(?:no|num|number|#))?|a\/c)\s*[:#-]?\s*)?\d(?:[\s-]?\d){4,15}$/i.test(
+      trimmed
+    )
+  ) {
     return true;
   }
   // Standalone prefixed account number: "Account 1234 5678", "Acct: 12-3456-78", "A/C 062-000 12345678"
@@ -96,10 +106,21 @@ function isStandaloneBankAccountValue(raw) {
   ) {
     return true;
   }
-  // Standalone BSB: "062-000"
-  if (/^\d{3}-\d{3}$/.test(trimmed)) return true;
-  // Standalone IBAN: "AU12 3456 7890 1234 5678" / "GB82WEST12345698765432"
-  if (/^[A-Z]{2}\d{2}(?:[\s-]?[A-Z0-9]){11,30}$/i.test(trimmed)) return true;
+  // Standalone BSB: "062-000", "BSB 062-000", "BSB 062000", "BSB 062 000"
+  if (/^(?:bsb\s*[:#-]?\s*)?\d{3}-\d{3}$/i.test(trimmed)) return true;
+  if (/^bsb\s*[:#-]?\s*\d{3}\s?\d{3}$/i.test(trimmed)) return true;
+  // Standalone IBAN (explicitly prefixed or strict contiguous / 4-char-block format)
+  if (/^iban\s*[:#-]?\s*[A-Z]{2}\d{2}(?:[\s-]?[A-Z0-9]){11,30}$/i.test(trimmed)) return true;
+  if (STANDALONE_STRICT_IBAN_RE.test(trimmed)) return true;
+  return false;
+}
+
+function isStandaloneBankAccountValue(raw) {
+  const trimmed = String(raw ?? '').trim();
+  if (!trimmed) return false;
+  // Exclude plain ISO & Australian date cells like "2026-12-14", "14-12-2026", "14/12/2026"
+  if (PLAIN_DATE_CELL_RE.test(trimmed)) return false;
+  if (isExplicitBankSecretValue(trimmed)) return true;
   // Pure or space/hyphen-grouped 6..16 digit numeric string (e.g. "12345678", "1234 5678", "12-3456-78", "4111 2222 3333 4444")
   if (/^\d(?:[\s-]?\d){5,15}$/.test(trimmed)) return true;
   return false;
@@ -113,30 +134,41 @@ function maskLast4Digits(rawDigits) {
 function redactBankSecretsInNarrative(text) {
   let out = String(text ?? '');
   if (!out) return '';
-  // 1. Hyphenated BSB + optional account label + grouped/contiguous account digits
-  //    e.g. "062-000 12345678", "BSB 062-000 Acc 1234 5678", "062-000 12-3456-78"
+  // 1. Hyphenated or space-separated 3+3 BSB + optional account label + grouped/contiguous account digits
+  //    e.g. "062-000 12345678", "062 000 12345678", "BSB 062-000 Acc 1234 5678", "062-000 12-3456-78"
   out = out.replace(
-    /\b(?:bsb\s*[:#-]?\s*)?\d{3}-\d{3}(?:[\s,;/:-]+(?:(?:acct?\.?|account(?:\s*(?:no|num|number|#))?|a\/c)\s*[:#-]?\s*)?)(\d(?:[\s-]?\d){4,15})\b/gi,
+    /\b(?:bsb\s*[:#-]?\s*)?\d{3}[-\s]\d{3}(?:[\s,;/:-]+(?:(?:acct?\.?|account(?:\s*(?:no|num|number|#))?|a\/c)\s*[:#-]?\s*)?)(\d(?:[\s-]?\d){4,15})\b/gi,
     (_m, acct) => `***-*** ${maskLast4Digits(acct)}`
   );
-  // 2. Untagged or tagged 6-digit BSB (no hyphen) + grouped/contiguous account digits
-  //    e.g. "062000 12345678", "BSB 062000 Acc 1234 5678"
+  // 2a. Explicitly tagged 6-digit BSB (no hyphen) + optional account label + grouped/contiguous account digits
+  //     e.g. "BSB 062000 12345678", "BSB 062000 Acc 1234 5678", "062000 Acc 12345678"
   out = out.replace(
-    /\b(?:bsb\s*[:#-]?\s*)?\d{6}(?:[\s,;/:-]+(?:(?:acct?\.?|account(?:\s*(?:no|num|number|#))?|a\/c)\s*[:#-]?\s*)?)(\d(?:[\s-]?\d){4,15})\b/gi,
+    /\bbsb\s*[:#-]?\s*\d{6}(?:[\s,;/:-]+(?:(?:acct?\.?|account(?:\s*(?:no|num|number|#))?|a\/c)\s*[:#-]?\s*)?)(\d(?:[\s-]?\d){4,15})\b/gi,
     (_m, acct) => `***-*** ${maskLast4Digits(acct)}`
   );
-  // 3. Explicit "BSB 062-000" / "BSB 062000" (without trailing account digits)
+  out = out.replace(
+    /\b\d{6}[\s,;/:-]+(?:acct?\.?|account(?:\s*(?:no|num|number|#))?|a\/c)\s*[:#-]?\s*(\d(?:[\s-]?\d){4,15})\b/gi,
+    (_m, acct) => `***-*** ${maskLast4Digits(acct)}`
+  );
+  // 2b. Untagged 6-digit BSB + account digits, skipping common non-BSB numeric pairs
+  //     (BPAY biller+CRN, EFTPOS date+time, INV/REF/CHQ/CRN references)
+  out = out.replace(
+    /(?<!\b(?:bpay|eftpos|inv|invoice|ref|receipt|chq|cheque|crn|biller|pos|card)[\s:#/-]{1,3})\b\d{6}[\s,;/:-]+(\d(?:[\s-]?\d){4,15})\b/gi,
+    (_m, acct) => `***-*** ${maskLast4Digits(acct)}`
+  );
+  // 3. Explicit "BSB 062-000" / "BSB 062000" / "BSB 062 000" (without trailing account digits)
   out = out.replace(/\bbsb\s*[:#-]?\s*\d{3}[-\s]?\d{3}\b/gi, 'BSB ***-***');
   // 4. Explicit account-number tag with contiguous or grouped digits: "Account 1234 5678", "Acct: 12-3456-78", "A/C 12345678"
   out = out.replace(
     /\b(acct?\.?|account(?:\s*(?:no|num|number|#))?|a\/c)\s*[:#-]?\s*(\d(?:[\s-]?\d){5,15})\b/gi,
     (_m, prefix, acct) => `${prefix} ${maskLast4Digits(acct)}`
   );
-  // 5. Embedded IBAN strings
+  // 5. Embedded IBAN strings (explicitly prefixed or strict contiguous / 4-char-block format)
   out = out.replace(
-    /\b[A-Z]{2}\d{2}(?:[\s-]?[A-Z0-9]){11,30}\b/g,
-    (match) => `IBAN ${maskLast4Digits(match)}`
+    /\biban\s*[:#-]?\s*([A-Z]{2}\d{2}(?:[\s-]?[A-Z0-9]){11,30})\b/gi,
+    (_m, iban) => `IBAN ${maskLast4Digits(iban)}`
   );
+  out = out.replace(EMBEDDED_STRICT_IBAN_RE, (match) => `IBAN ${maskLast4Digits(match)}`);
   return out;
 }
 
@@ -1917,7 +1949,7 @@ async function parseBankStatementPayload({
           'plaintext-bank-secret-forbidden'
         );
       }
-      if (rawSecondaryNarrative && isStandaloneBankAccountValue(rawSecondaryNarrative)) {
+      if (rawSecondaryNarrative && isExplicitBankSecretValue(rawSecondaryNarrative)) {
         throw httpError(
           400,
           `Row ${row.rowNumber}: mapped secondary narrative column appears to contain a raw bank account or BSB number. Map a reference/description column instead.`,
@@ -2954,10 +2986,14 @@ async function commitBankStatementImport(
       }
       const before = snap.data();
       const serverNow = FieldValue.serverTimestamp();
-      const completedRecord = {
+      const validatedCompletedImport = validateBankImportRecord({
         ...before,
         status: 'completed',
-        version: 2,
+        version: 2
+      });
+      const completedRecord = {
+        ...before,
+        ...validatedCompletedImport,
         updatedAt: serverNow
       };
       tx.set(impRef, completedRecord);
@@ -3227,25 +3263,33 @@ async function voidBankImport(
 
       const nextVersion = currentVersion + 1;
       const serverNow = FieldValue.serverTimestamp();
-      const nextImport = {
+      const validatedVoidImport = validateBankImportRecord({
         ...before,
         status: 'voided',
+        version: nextVersion
+      });
+      const nextImport = {
+        ...before,
+        ...validatedVoidImport,
         voidReason: cleanReason,
         voidedByUid: actor.uid,
         voidedByEmail: actor.email,
         voidedAt: serverNow,
-        version: nextVersion,
         updatedAt: serverNow
       };
       tx.set(impRef, nextImport);
 
       for (const item of txToVoid) {
         const curTxVer = Number(item.data.version ?? 1);
-        tx.set(item.ref, {
+        const validatedVoidTx = validateBankTransactionRecord({
           ...item.data,
           reconciliationStatus: 'reversed',
+          version: curTxVer + 1
+        });
+        tx.set(item.ref, {
+          ...item.data,
+          ...validatedVoidTx,
           voidReason: cleanReason,
-          version: curTxVer + 1,
           updatedAt: serverNow
         });
       }
@@ -3396,11 +3440,16 @@ async function voidBankImport(
         }
         const serverNow = FieldValue.serverTimestamp();
         for (const entry of toWrite) {
-          tx.set(entry.ref, {
+          const nextTxVer = Number(entry.before.version ?? 1) + 1;
+          const validatedVoidTx = validateBankTransactionRecord({
             ...entry.before,
             reconciliationStatus: 'reversed',
+            version: nextTxVer
+          });
+          tx.set(entry.ref, {
+            ...entry.before,
+            ...validatedVoidTx,
             voidReason: cleanReason,
-            version: Number(entry.before.version ?? 1) + 1,
             updatedAt: serverNow
           });
         }
@@ -3461,14 +3510,18 @@ async function voidBankImport(
 
       const nextVersion = liveVersion + 1;
       const serverNow = FieldValue.serverTimestamp();
-      const nextImport = {
+      const validatedVoidImport = validateBankImportRecord({
         ...before,
         status: 'voided',
+        version: nextVersion
+      });
+      const nextImport = {
+        ...before,
+        ...validatedVoidImport,
         voidReason: cleanReason,
         voidedByUid: actor.uid,
         voidedByEmail: actor.email,
         voidedAt: serverNow,
-        version: nextVersion,
         updatedAt: serverNow
       };
       tx.set(impRef, nextImport);
@@ -3545,9 +3598,13 @@ async function voidBankImport(
               ) {
                 continue;
               }
+              const validatedRestoredTx = validateBankTransactionRecord({
+                ...entry.before,
+                version: expectedReversedVer + 1
+              });
               tx.set(entry.ref, {
                 ...entry.before,
-                version: expectedReversedVer + 1,
+                ...validatedRestoredTx,
                 updatedAt: serverNow
               });
             }

@@ -1028,6 +1028,20 @@ async function getOverviewSummary(db, principal, { env = process.env } = {}) {
       c.status !== 'rejected' &&
       Number(c.paidAmountCents ?? 0) > 0
   );
+  const applyClaimStatusFallback = (claim) => {
+    const fallbackAmt = Number(claim.paidAmountCents ?? 0);
+    if (claim.status === 'payment_initiated') {
+      summary.totalInitiatedCents += fallbackAmt;
+      initiatedClaimIds.add(claim.id);
+    } else if (
+      claim.status === 'paid' ||
+      claim.status === 'reconciled' ||
+      claim.status === 'partially_paid'
+    ) {
+      summary.totalDisbursedCents += fallbackAmt;
+      disbursedClaimIds.add(claim.id);
+    }
+  };
   if (activeClaimsWithPaid.length > 0) {
     const allocationsCol = expensesCollection('paymentAllocations', env);
     const paymentsCol = expensesCollection('payments', env);
@@ -1087,18 +1101,7 @@ async function getOverviewSummary(db, principal, { env = process.env } = {}) {
             }
           }
         } else {
-          const fallbackAmt = Number(c.paidAmountCents ?? 0);
-          if (c.status === 'payment_initiated') {
-            summary.totalInitiatedCents += fallbackAmt;
-            initiatedClaimIds.add(c.id);
-          } else if (
-            c.status === 'paid' ||
-            c.status === 'reconciled' ||
-            c.status === 'partially_paid'
-          ) {
-            summary.totalDisbursedCents += fallbackAmt;
-            disbursedClaimIds.add(c.id);
-          }
+          applyClaimStatusFallback(c);
         }
       }
     } catch (err) {
@@ -1108,18 +1111,7 @@ async function getOverviewSummary(db, principal, { env = process.env } = {}) {
       );
       // Fallback to claim-status split if allocation query is unavailable.
       for (const c of activeClaimsWithPaid) {
-        const fallbackAmt = Number(c.paidAmountCents ?? 0);
-        if (c.status === 'payment_initiated') {
-          summary.totalInitiatedCents += fallbackAmt;
-          initiatedClaimIds.add(c.id);
-        } else if (
-          c.status === 'paid' ||
-          c.status === 'reconciled' ||
-          c.status === 'partially_paid'
-        ) {
-          summary.totalDisbursedCents += fallbackAmt;
-          disbursedClaimIds.add(c.id);
-        }
+        applyClaimStatusFallback(c);
       }
     }
   }
@@ -1250,14 +1242,15 @@ async function loadCalendarEvents(db, { now = new Date() } = {}) {
     let snap;
     if (typeof col.where === 'function' && typeof col.orderBy === 'function') {
       try {
-        // Uses existing composite index on `events`: (status ASC, startAt ASC, ...).
-        // Bounding `startAt <= queryUpperIso` prevents far-future recurring series (1..5 years
-        // ahead) from crowding out recent/past events that expense claims are filed against.
+        // Uses Firestore's automatic single-field `startAt` descending index (no composite index
+        // required). Bounding `startAt` to `[queryLowerIso, queryUpperIso]` prevents far-future
+        // recurring series from crowding out recent/past events, and ordering descending ensures
+        // today's and recent events are never truncated first; `status === 'confirmed'` is
+        // enforced in memory below alongside public visibility rules.
         snap = await col
-          .where('status', '==', 'confirmed')
           .where('startAt', '>=', queryLowerIso)
           .where('startAt', '<=', queryUpperIso)
-          .orderBy('startAt', 'asc')
+          .orderBy('startAt', 'desc')
           .limit(EVENT_PICKER_SCAN_LIMIT)
           .get();
       } catch (queryErr) {
