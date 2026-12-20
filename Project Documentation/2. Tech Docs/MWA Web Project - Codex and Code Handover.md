@@ -3,7 +3,7 @@
 
 ## Faster, livelier Khadim: hold to talk and drag at once (Issue #318) — 20 December 2026
 
-**State: built and tested on `feature/318-natural-voice`. Not merged or deployed.**
+**State: live from `main` `e82159f` with the owner's approval (PR #320). Deployed `mwaAiChat` (revision `mwaaichat-00028-gab`), then `hosting:website` (version `091d3d7174d5daf6`; roll back to `341b9c8a5c213774`, and `mwaAiChat` from `9229b9b`). Checked live with an Urdu recording in place of the microphone: the language was recognised with no button, and the spoken answer began after 5.0 seconds.**
 
 - **Why:** the owner found him slow to answer, slow to speak and impossible to drag. Measured: about 112 words a minute in English, and 10 to 11 seconds from the end of a question to his first word.
 - **Owner's decisions:** recording 2 (English) and recording 4 (Urdu); hold the microphone to talk and let go to send, and nothing else: a tap only shows how. No language buttons, because he recognises English and Urdu himself. The two-second pause before sending is gone.
@@ -20,7 +20,8 @@
 - **Checks:** 79 Khadim function tests, website tests and production build; in headless Chrome at computer and phone sizes with a recorded microphone and real Gemini: hold, tap, Stop, the space bar, and dragging by mouse and touch. All 16 spoken questions, some mixing Urdu and English, were recognised and answered in the right language. The answer's sound was ready 3.6 to 6.9 seconds after letting go.
 - **Not verified:** real phones; the live first-request delay from browser verification (App Check).
 - **Guide:** the owner approved new "Talk to Khadim" steps on 20 December 2026. `website.guide.mjs`, its PDF, `approvals.json` and `khadim-guides.json` are updated; no other guide changed. The build flags the venue guide because `mwa-ai-venues.js` gained the `BOOK` export in #315; its wording is still correct.
-- **Next action:** the owner approved merging and publishing. Once the checks pass: merge, deploy `mwaAiChat`, then `hosting:website`.
+- **Seen:** Google is sometimes slow for a minute or so; two of six test answers then took 13 to 14 seconds, and one parking question fell back to "Here is the current MWA information". A mixed question was once shown in English letters, though answered in Urdu. Possible follow-ups: start the second request after 2.5 seconds instead of 4, and rewrite that case in Urdu script too.
+- **Next action:** the owner tries holding, speaking in both languages and dragging on an iPhone.
 
 ## Khadim walks in (Issue #315) — 20 December 2026
 
