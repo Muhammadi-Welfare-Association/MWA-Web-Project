@@ -83,7 +83,7 @@ async function run(reader, lookups, content, now = new Date()) {
     title: result.title || TITLES[lookups[i].kind],
     text: result.answer,
     links: result.links || [],
-    ...(result.guide && { guide: true })
+    ...(result.guide && { guide: lookups[i].query })
   }));
 }
 // Urdu and Arabic digits count as the same numbers; 08, 8 and 1,300 / 1300 match.

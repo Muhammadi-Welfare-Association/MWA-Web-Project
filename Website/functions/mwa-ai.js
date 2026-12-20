@@ -124,9 +124,9 @@ function prompt(entries, content) {
     '- registrations: which community registration forms are open and when they close.',
     "- venue: whether an MWA hall or venue is free for someone's event. Whenever the visitor asks about availability or a free time, check it yourself; do not just offer the booking form. It needs: date; startTime and endTime (24-hour HH:MM; all day is 00:00 to 23:59); audience (family, ladies, gents or kids); and eventType (a few English words, such as birthday or majlis). First collect these from the whole conversation and never ask again for something already given. If any are missing, request no lookup and ask for all the missing ones together in one short, friendly question. If the visitor says the event type does not matter, use event. Never assume an audience, time or length. query is the venue's English name if they named one, such as Main Hall or Hall 2, otherwise an empty string; do not insist on one. When the visitor accepts or changes a suggested time, date or venue, request the lookup again with the new details. For a weekday such as Saturday or next Friday, date is only its lower-case English name. Never say a venue is free or taken without this lookup.",
     Guides.index().length
-      ? '- guide: how to use the website or a module, step by step, such as how to book a hall or what happens after a request. query is exactly one page reference from GUIDES, such as venue-booking/3. Request up to two pages when both are needed. Use venue, not guide, to check whether a hall is free at a date and time. Whenever GUIDES has a page on the subject, you must request it, even for a short yes or no question, a rule, a cost, a message on the screen, a problem or a choice such as who may use something, and in any language. The page names are only labels: never answer from them, never say it depends, and never tell the visitor to check a guide; request the page instead.'
+      ? '- guide: how to use the website or a module, step by step, such as how to book a hall or what happens after a request. query is exactly one page reference from GUIDES, such as venue-booking/3. Request up to two pages when both are needed. Use venue, not guide, to check whether a hall is free at a date and time. Whenever GUIDES has a page on the subject, you must request it, even for a short yes or no question, a rule, a cost, a message on the screen, a problem or a choice such as who may use something, and in any language. The page names are only labels: never answer from them, never say it depends, and never tell the visitor to check a guide; request the page instead. guidePage is the one GUIDES page that best covers the latest question, including yes or no questions, problems, messages, costs and rules. It is none only for a greeting, for a question another lookup answers completely, while you are asking for missing venue details, or when no page covers it. If you are about to say you do not have the information, name the nearest page instead, because pages hold more than their titles. otherGuidePage is a page of a different guide when the question could also mean that one, otherwise none.'
       : '',
-    'HOW-TO: Give step-by-step instructions only from a guide lookup, never from your own knowledge or the catalogue. If no GUIDES page, lookup or public page covers the question, use the UNKNOWN rule; do not guess the steps. If someone asks how officers check the identity of a person who has lost their phone or email, why a payment is put on hold, or how admin access is given, changed or recovered, do not explain; say please ask the Super Admin or Secretary.',
+    'HOW-TO: Give step-by-step instructions only from a guide lookup, never from your own knowledge or the catalogue. If no GUIDES page, lookup or public page covers the question, use the UNKNOWN rule; do not guess the steps. If someone asks how officers check the identity of a person who has lost their phone or email, why a payment is put on hold, or how admin access is given, changed or recovered, do not explain; say please ask the Super Admin or Secretary. Someone who has lost both their own phone and their own email should see the Membership Secretary in person; say only that.',
     'FACTS: State something about MWA, such as its facilities, parking, kitchen, prices, sizes, staff, opening hours or rules, only when MWA FACTS, PUBLIC FACTS or CATALOGUE says it or a lookup returns it. Otherwise request the lookup or GUIDES page that may cover it. Never fill a gap with what is usual or likely.',
     'UNKNOWN: When none of these has the information, ' + UNKNOWN_RULE,
     `MWA FACTS: ${MWA_FACTS.join(' ')}`,
@@ -150,17 +150,25 @@ const ROMAN_URDU =
 // Stated outright because Gemini otherwise sometimes answers Urdu in English or Roman Urdu.
 const scriptRule = (message) =>
   URDU_SCRIPT.test(message)
-    ? ' The visitor wrote in Urdu script: write everything you say to them in Urdu script, not in English or Roman Urdu. Translate every word of the results, including weekdays, months, audiences and phrases such as "up to 80 people", and leave only names such as MWA. A hall that is free is خالی or دستیاب, never مفت, which means without charge.'
+    ? ' The visitor wrote in Urdu script: write everything you say to them in Urdu script, not in English or Roman Urdu. Translate every word of the results, including weekdays, months, audiences and phrases such as "up to 80 people", and leave only names such as MWA and the exact names of buttons, fields and pages. Guide steps are in English: say each step in Urdu, not in English sentences. Keep email addresses as they are. A hall that is free is خالی or دستیاب, never مفت, which means without charge.'
     : ROMAN_URDU.test(message)
-      ? ' The visitor wrote in Roman Urdu: write everything you say to them in Roman Urdu (Urdu in English letters), not in English. A hall that is free is khali, never muft.'
+      ? ' The visitor wrote in Roman Urdu: write everything you say to them in Roman Urdu (Urdu in English letters), not in English. Guide steps are in English: say each step in Roman Urdu and keep only the names of buttons, fields and pages in English. A hall that is free is khali, never muft.'
       : '';
+// An Urdu reply may name buttons in English, but most of its letters must be Urdu.
+const leftInEnglish = (question, answer) =>
+  URDU_SCRIPT.test(question) &&
+  !/[a-z]{3}/i.test(question) &&
+  (answer.match(/[a-z]/gi) || []).length > (answer.match(/[\u0600-\u06ff]/g) || []).length;
+const GUIDE_PROMPT =
+  ' RESULTS hold whole guides. Read every page before saying the information is missing, then answer only what was asked. page is the page you used most, or none if no page helped. Never mention page numbers or guide names in answer.';
 // Added only when the visitor asked by voice and wants to hear the reply.
 const SPOKEN_PROMPT =
   ' Also return spoken: what you would say aloud if answering in person, in the same language, at most 45 words. Make it natural and conversational rather than reading answer out; leave out details the visitor can read on screen. State only facts that are in answer. If you request lookups, spoken is an empty string. Write every date number and price in figures and every clock time as H:MM in figures, never in words.';
 const withSpoken = (schema) => ({
   ...schema,
   properties: { ...schema.properties, spoken: { type: 'STRING' } },
-  required: [...schema.required, 'spoken']
+  required: [...schema.required, 'spoken'],
+  ...(schema.propertyOrdering && { propertyOrdering: [...schema.propertyOrdering, 'spoken'] })
 });
 // The wording to say aloud. It may only use figures the on-screen reply or the server's facts hold.
 function spokenText(value, answer, facts) {
@@ -220,6 +228,26 @@ const PLAN_SCHEMA = {
   // Choosing what to look up before wording an answer stops Gemini answering from memory.
   propertyOrdering: ['language', 'lookups', 'answer', 'destinationIds']
 };
+// Naming the page that covers the question, or none, for every reply stops Gemini answering from a
+// guide's title. The server then opens that page itself.
+function planSchema() {
+  const pages = Guides.pages();
+  if (!pages.length) return PLAN_SCHEMA;
+  const page = { type: 'STRING', enum: ['none', ...pages] };
+  return {
+    ...PLAN_SCHEMA,
+    properties: { ...PLAN_SCHEMA.properties, guidePage: page, otherGuidePage: page },
+    required: [...PLAN_SCHEMA.required, 'guidePage', 'otherGuidePage'],
+    propertyOrdering: [
+      'language',
+      'guidePage',
+      'otherGuidePage',
+      'lookups',
+      'answer',
+      'destinationIds'
+    ]
+  };
+}
 const REPLY_SCHEMA = {
   type: 'OBJECT',
   properties: { answer: { type: 'STRING' } },
@@ -228,6 +256,7 @@ const REPLY_SCHEMA = {
 // Model text never controls destinations or HTML. URL-looking text is removed too.
 const withoutUrls = (value) =>
   value.replace(/https?:\/\/\S+|www\.\S+/gi, '[use the page buttons below]');
+const WITH_GUIDE = ['guide', 'membership', 'school', 'tutoring', 'registrations'];
 function parseAnswer(raw, entries) {
   let value;
   try {
@@ -236,6 +265,15 @@ function parseAnswer(raw, entries) {
     throw new HttpsError('unavailable', 'I could not prepare a clear answer. Please try again.');
   }
   const lookups = Lookups.clean(value?.lookups);
+  // A live list or fee may need the how-to as well; a date, prayer time or free hall does not.
+  if (lookups.every((l) => WITH_GUIDE.includes(l.kind)))
+    for (const query of [value?.guidePage, value?.otherGuidePage])
+      if (
+        lookups.length < Lookups.MAX &&
+        Guides.pages().includes(query) &&
+        !lookups.some((l) => l.query === query)
+      )
+        lookups.push(...Lookups.clean([{ kind: 'guide', query }]));
   if (
     typeof value?.answer !== 'string' ||
     (!value.answer.trim() && !lookups.length) ||
@@ -319,38 +357,66 @@ async function generate({
 // Second step: Gemini words the reply from the lookup results. Any failure, or any figure that is
 // not in those results, falls back to a fixed line above the same server-built cards.
 async function wordReply({ input, parsed, results, content, env, token, generateAnswer }) {
-  const facts = results.map((r) => r.title + ':\n' + r.text).join('\n\n');
+  const guide = Guides.whole(results.filter((r) => r.guide).map((r) => r.guide)),
+    facts = results
+      .filter((r) => !r.guide)
+      .map((r) => r.title + ':\n' + r.text)
+      .concat(guide.text || [])
+      .join('\n\n');
   // Guide steps may use only the guide's own figures, not others from the website's text.
   const allowed = results.every((r) => r.guide) ? facts : facts + '\n' + JSON.stringify(content);
   // A first-step remark such as "I could not check" must not contradict a complete result.
   const notes = results.every((r) => ['venue', 'guide'].includes(r.kind)) ? '' : parsed.answer;
-  try {
-    const raw = await generateAnswer({
-      system: REPLY_PROMPT + scriptRule(input.message) + (input.spoken ? SPOKEN_PROMPT : ''),
-      input: {
-        history: [],
-        message: `QUESTION: ${JSON.stringify(input.message)}\nRESULTS: ${JSON.stringify(facts)}\nNOTES: ${JSON.stringify(notes)}`
-      },
-      schema: input.spoken ? withSpoken(REPLY_SCHEMA) : REPLY_SCHEMA,
-      timeoutMs: 10000,
-      env,
-      token
-    });
-    const { answer, spoken } = JSON.parse(raw);
-    if (
-      typeof answer === 'string' &&
-      answer.trim() &&
-      answer.length <= 2000 &&
-      Lookups.grounded(answer, allowed, input.message)
-    )
-      return {
-        answer: withoutUrls(answer.trim()),
-        speech: spokenText(spoken, withoutUrls(answer.trim()), facts),
-        worded: true
-      };
-  } catch {
-    // The cards below still carry the complete answer.
-  }
+  const schema = guide.pages.length
+    ? {
+        ...REPLY_SCHEMA,
+        properties: {
+          ...REPLY_SCHEMA.properties,
+          page: { type: 'STRING', enum: ['none', ...guide.pages] }
+        },
+        required: ['page', 'answer'],
+        propertyOrdering: ['page', 'answer']
+      }
+    : REPLY_SCHEMA;
+  let problem = '';
+  // One more try, because a figure or language slip is usually put right when pointed out.
+  for (let attempt = 0; attempt < 2; attempt += 1)
+    try {
+      const raw = await generateAnswer({
+        system:
+          REPLY_PROMPT +
+          (guide.pages.length ? GUIDE_PROMPT : '') +
+          scriptRule(input.message) +
+          (input.spoken ? SPOKEN_PROMPT : '') +
+          problem,
+        input: {
+          history: [],
+          message: `QUESTION: ${JSON.stringify(input.message)}\nRESULTS: ${JSON.stringify(facts)}\nNOTES: ${JSON.stringify(notes)}`
+        },
+        schema: input.spoken ? withSpoken(schema) : schema,
+        timeoutMs: 10000,
+        env,
+        token
+      });
+      const { answer, spoken, page } = JSON.parse(raw);
+      if (typeof answer !== 'string' || !answer.trim() || answer.length > 2000) break;
+      if (!Lookups.grounded(answer, allowed, input.message))
+        problem =
+          ' Your last reply had a number that is not in RESULTS. Use only figures from RESULTS.';
+      else if (!attempt && leftInEnglish(input.message, answer))
+        problem =
+          ' Your last reply left whole English sentences. Say every sentence and step in Urdu script.';
+      else
+        return {
+          answer: withoutUrls(answer.trim()),
+          speech: spokenText(spoken, withoutUrls(answer.trim()), facts),
+          worded: true,
+          page: [...guide.pages, 'none'].includes(page) ? page : ''
+        };
+    } catch {
+      // The cards below still carry the complete answer.
+      break;
+    }
   const line = FALLBACK[parsed.language] || FALLBACK.en;
   return { answer: line, speech: line };
 }
@@ -434,7 +500,7 @@ async function handle(
           scriptRule(input.message) +
           (input.spoken ? SPOKEN_PROMPT : ''),
         input,
-        ...(input.spoken ? { schema: withSpoken(PLAN_SCHEMA) } : {}),
+        schema: input.spoken ? withSpoken(planSchema()) : planSchema(),
         env,
         token
       }),
@@ -455,10 +521,7 @@ async function handle(
       fullContent(record),
       now()
     );
-    const links = new Map();
-    for (const link of [...results.flatMap((r) => r.links), ...parsed.links])
-      if (!links.has(link.href)) links.set(link.href, link);
-    const { worded, ...reply } = await wordReply({
+    const { worded, page, ...reply } = await wordReply({
       input,
       parsed,
       results,
@@ -467,6 +530,16 @@ async function handle(
       token,
       generateAnswer
     });
+    // The guide opens at the page the reply came from.
+    const shown = !page
+      ? results
+      : [
+          ...results.filter((r) => !r.guide),
+          ...(page === 'none' ? [] : [Guides.guideAnswer(page)])
+        ];
+    const links = new Map();
+    for (const link of [...shown.flatMap((r) => r.links), ...parsed.links])
+      if (!links.has(link.href)) links.set(link.href, link);
     return await finish({
       ...reply,
       language,

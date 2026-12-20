@@ -38,4 +38,26 @@ function guideAnswer(query, guides = approved) {
     guide: true
   };
 }
-module.exports = { index, guideAnswer };
+/** Every page reference Gemini may name. */
+const pages = (guides = approved) =>
+  guides.flatMap((guide) => guide.topics.map((topic) => guide.id + '/' + topic.page));
+/**
+ * Every page of the guides these pages belong to. The answer is often on the page next door, so the
+ * wording step reads the whole guide and names the page it used.
+ */
+function whole(refs, guides = approved) {
+  const ids = [...new Set(refs.map((ref) => String(ref).split('/')[0]))],
+    chosen = guides.filter((guide) => ids.includes(guide.id));
+  return {
+    pages: pages(chosen),
+    text: chosen
+      .map((guide) =>
+        [
+          `GUIDE ${guide.name}.${guide.audience === 'officers' ? ' ' + OFFICERS : ''}`,
+          ...guide.topics.map((t) => `[page ${guide.id}/${t.page}] ${t.title}\n${t.text}`)
+        ].join('\n\n')
+      )
+      .join('\n\n')
+  };
+}
+module.exports = { index, guideAnswer, pages, whole };

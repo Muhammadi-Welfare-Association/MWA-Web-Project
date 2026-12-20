@@ -1,7 +1,9 @@
 // Asks real Gemini a guide's test questions, with the draft guide loaded only for this run.
 //   TOKEN=$(gcloud auth print-access-token) node guides/ask.mjs venue-booking [all]
+// Every guide is loaded, as it will be for visitors, so choosing the right page is tested too.
 // Prints answers that look wrong; `all` prints every answer. No live data is read or written.
 import console from 'node:console';
+import { readdirSync } from 'node:fs';
 import process from 'node:process';
 import { createRequire } from 'node:module';
 import * as G from './content.mjs';
@@ -9,10 +11,18 @@ const require = createRequire(import.meta.url),
   Khadim = require('../functions/mwa-ai.js'),
   held = require('../functions/generated/khadim-guides.json');
 const [id, show] = process.argv.slice(2),
-  guide = (await G.readGuides()).find((g) => g.id === id),
-  questions = (await import(`./${id}.questions.mjs`)).default;
-const approval = { by: 'Test', on: '', guide: G.fingerprint(guide) };
-held.splice(0, held.length, ...G.forKhadim([guide], { [id]: approval }));
+  guides = await G.readGuides();
+let questions;
+for (const file of readdirSync(G.here).filter((name) => name.endsWith('.questions.mjs'))) {
+  const bank = (await import('./' + file)).default;
+  if (file === id + '.questions.mjs') questions = bank;
+  else if (bank[id]) questions = bank[id];
+}
+if (!questions) throw Error('There are no questions for ' + id);
+const approvals = Object.fromEntries(
+  guides.map((g) => [g.id, { by: 'Test', on: '', guide: G.fingerprint(g) }])
+);
+held.splice(0, held.length, ...G.forKhadim(guides, approvals));
 const empty = () => {
   const query = { get: async () => ({ docs: [], size: 0 }) };
   for (const name of ['where', 'orderBy', 'select', 'limit']) query[name] = () => query;
@@ -44,8 +54,10 @@ async function worker() {
         { db: empty(), env, token: async () => process.env.TOKEN }
       );
       answer = reply.answer;
-      page = reply.links.filter((l) => /^guide-/.test(l.id)).map((l) => l.href.split('=')[1]);
-      if (reply.cards.length) answer += ' [CARD SHOWN]';
+      page = reply.links
+        .filter((l) => /^guide-/.test(l.id))
+        .map((l) => l.href.replace('/guides/', '').replace('.pdf#page=', '/'));
+      if (/^(Here is the current MWA information|یہ MWA)/.test(answer)) answer += ' [CARD SHOWN]';
     } catch (error) {
       answer = 'ERROR ' + error.message;
       page = [];

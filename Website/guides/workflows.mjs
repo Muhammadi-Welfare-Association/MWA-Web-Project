@@ -69,11 +69,12 @@ export const WORKFLOWS = {
     audience: 'public',
     flows: {
       choose: 'Choose a donation fund: General, Niaz, 313, Youth, Khums, School or Fitra',
-      'one-off': 'Give once by card',
+      'one-off': 'How to donate: give once by card, smallest and largest amount, card safety',
       recurring: 'Set up a recurring donation',
       anonymous: 'Give with or without a name',
-      receipt: 'Get a donation receipt',
-      problems: 'A payment failed or was made twice',
+      receipt: 'Get a donation receipt, and whether donations are tax deductible',
+      problems:
+        'A payment failed or was made twice, wrong fund, or giving by cash or bank transfer',
       'stop-recurring': 'Change or stop a recurring donation'
     }
   },
@@ -84,9 +85,9 @@ export const WORKFLOWS = {
       difference: 'Offer Niaz for a programme or donate money for Niaz',
       find: 'Find a programme to sponsor',
       verify: 'Verify a contact or sign in',
-      offer: 'Make an offer: sole or joint, one-time or permanent',
-      kind: 'Offer food or goods instead of money',
-      name: 'Show or hide the sponsor name in public',
+      offer: 'Make an offer (EOI, Expression of Interest): sole or joint, one-time or permanent',
+      kind: 'Offer food, cook it yourself at MWA, or give goods instead of money',
+      name: 'Whether people see the sponsor name for a Niaz',
       review: 'What happens after an offer is sent',
       edit: 'Edit or withdraw a pending offer',
       history: 'See past offers and sponsorships',
@@ -111,7 +112,7 @@ export const WORKFLOWS = {
     audience: 'public',
     flows: {
       school: 'Saturday School times, ages, subjects and fees',
-      'school-register': 'Register a child for Saturday School',
+      'school-register': 'Register a child for Saturday School, and the parent portal',
       tutoring: 'Tutoring times, years and subjects',
       'tutoring-enrol': 'Enrol in tutoring',
       ask: 'Ask the school or tutoring team'
@@ -121,16 +122,17 @@ export const WORKFLOWS = {
     name: 'Using the MWA Website',
     audience: 'public',
     flows: {
-      menu: 'Find your way around',
+      menu: 'Find your way around, MWA address, location and parking',
       prayer: 'Prayer times and the prayer calendar',
       calendar: 'Use the calendar: month, week, day, Hijri view and filters',
       'calendar-pdf': 'Download the calendar as a PDF',
       events: 'See programme details and Niaz sponsors',
       islamic: 'Key Islamic dates and the Excel download',
-      services: 'Counselling, community support, cemetery and Resident Aalim',
+      services:
+        'Costs of graves, help with basic needs, counselling, community support, cemetery and Resident Aalim',
       contact: 'Send an enquiry',
-      media: 'Photos, slideshows and YouTube recordings',
-      documents: 'Constitution, Will Form, Code of Conduct and other documents',
+      media: 'Photos, slideshows, YouTube recordings, and asking to remove a photo',
+      documents: 'Where to find the Constitution, Will Form, Code of Conduct and other documents',
       appearance: 'Colours, dark mode and text size',
       'khadim-type': 'Ask Khadim by typing',
       'khadim-voice': 'Talk to Khadim in English or Urdu',
@@ -169,7 +171,7 @@ export const WORKFLOWS = {
       moon: 'Record a moon sighting and adjust a Hijri month',
       remove: 'Remove an adjustment',
       effect: 'What an adjustment moves, and who is emailed',
-      recovery: 'An update was interrupted',
+      recovery: 'A Hijri update was interrupted, or a notification requires review',
       'islamic-events': 'Add or edit a key Islamic event'
     }
   },
@@ -209,7 +211,7 @@ export const WORKFLOWS = {
     flows: {
       read: 'Find and read enquiries',
       assign: 'Assign an enquiry',
-      status: 'Change the status, or mark spam',
+      status: 'Change the status: mark as spam or resolved',
       note: 'Add a private note',
       reply: 'Reply by email',
       failed: 'A reply failed or is uncertain',
@@ -304,10 +306,10 @@ export const WORKFLOWS = {
     name: 'Tools and Automation',
     audience: 'officers',
     flows: {
-      notices: 'Choose who receives each notification',
+      notices: 'Turn automatic emails and reminders on or off',
       khadim: 'Turn Khadim or its voice on or off',
-      audit: 'Search the audit log',
-      team: 'See who is in the Admin Team'
+      audit: 'Search the audit log: who approved, changed or deleted something',
+      team: 'See who has admin access, and who to ask for a new admin'
     },
     restricted: ['Give, change, remove or recover admin access']
   },
@@ -335,7 +337,7 @@ export const WORKFLOWS = {
       eligibility: 'Voting and office eligibility',
       benefits: 'Member benefits',
       drive: 'Run a Membership Drive',
-      reports: 'Reports and exports',
+      reports: 'Reports and exports, such as numbers for an EC meeting',
       privacy: 'Publish a new privacy notice'
     },
     restricted: [
