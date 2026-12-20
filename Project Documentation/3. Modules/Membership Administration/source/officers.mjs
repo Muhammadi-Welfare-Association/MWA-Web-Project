@@ -54,7 +54,7 @@ ${card('About the pictures', '<p>The screens are real. Every person, number and 
   {
     title: 'Who can do what',
     body: `
-<p>Your access comes from two things: the <b>modules</b> ticked for you in Admin Team, and the <b>office</b> recorded for you (President, Secretary or Treasurer). If a page in this guide is missing from your screen, ask the Super Admin.</p>
+<p>What you can do depends on your role. If a page in this guide is missing from your screen, ask the Super Admin.</p>
 ${table(
   ['Task', 'Secretary', 'President', 'Treasurer', 'Super Admin'],
   [
@@ -67,8 +67,6 @@ ${table(
     ['Give final approval for a return', Y, Y, Y, Y],
     ['Send invitations to existing members', Y, Y, V, V],
     ['Record invitation phone calls', Y, V, V, V],
-    ['Early contact change: face-to-face check', Y, N, N, N],
-    ['Early contact change: approval', N, Y, Y, N],
     ['Prepare a merge of two accounts or memberships', Y, V, V, V],
     ['Decide the fees in a merge', N, N, Y, N],
     ['Approve the merge', N, N, N, Y],
@@ -78,27 +76,20 @@ ${table(
   ],
   'matrix'
 )}
-<p>Each task also needs its module. For example, approving a return needs both <b>Finance</b> and <b>Approval</b> access.</p>
-<h2>Four jobs that always need more than one person</h2>
+<h2>Jobs that always need more than one person</h2>
 ${flow({
-  cols: 4,
+  cols: 2,
   rows: 2,
   rowH: 92,
   nodes: [
     { id: 'a', c: 0, r: 0, t: '<b>Payment on hold</b><br>Proposes what to do', who: 'Treasurer' },
     { id: 'a2', c: 0, r: 1, t: 'Approves', k: 'good', who: PS },
     { id: 'b', c: 1, r: 0, t: '<b>Merging records</b><br>Prepares it', who: 'Secretary' },
-    { id: 'b2', c: 1, r: 1, t: 'Approves', k: 'good', who: 'Super Admin' },
-    { id: 'c', c: 2, r: 0, t: '<b>Early contact change</b><br>Checks identity', who: 'Secretary' },
-    { id: 'c2', c: 2, r: 1, t: 'Approves', k: 'good', who: PT },
-    { id: 'd', c: 3, r: 0, t: '<b>Lost phone and email</b><br>Checks identity', who: 'Secretary' },
-    { id: 'd2', c: 3, r: 1, t: 'Approves', k: 'good', who: PT }
+    { id: 'b2', c: 1, r: 1, t: 'Approves', k: 'good', who: 'Super Admin' }
   ],
   edges: [
     ['a', 'a2'],
-    ['b', 'b2'],
-    ['c', 'c2'],
-    ['d', 'd2']
+    ['b', 'b2']
   ]
 })}
 ${card('Why two people?', '<p>These jobs move money or give someone access to an account. A second person protects the member, MWA and you.</p>', 'info')}`
@@ -248,7 +239,7 @@ ${flow({
     { id: 'man', c: 2, r: 1, t: 'Cash, EFTPOS or bank transfer', who: 'Applicant' },
     { id: 'auto', c: 3, r: 0, t: 'Card payment checked', who: 'Automatic' },
     { id: 'ver', c: 3, r: 1, t: 'Checks the money arrived, then records it', who: 'Officer' },
-    { id: 'm', c: 3, r: 2, t: 'Does it all match?', k: 'dec' },
+    { id: 'm', c: 3, r: 2, t: 'Can it count now?', k: 'dec' },
     { id: 'hold', c: 1.8, r: 2, t: 'Payment on hold: <b>see page 9</b>', k: 'stop' },
     { id: 'ok', c: 3, r: 3, t: '<b>Membership active</b>', k: 'good' },
     { id: 'rec', c: 1.8, r: 3, t: 'Numbered receipt emailed', k: 'mail', who: 'Automatic' }
@@ -385,7 +376,7 @@ ${table(
     title: 'Payments on hold',
     body: `
 ${go('Finance', 'Payments on hold')}
-<p>A card payment goes on hold when it does not match, or when it was refunded or disputed. Nothing more happens to it until two people agree what to do.</p>
+<p>Some card payments wait here for a second look. Nothing more happens to them until two people agree what to do.</p>
 ${flow({
   cols: 4,
   rows: 5,
@@ -419,9 +410,8 @@ ${flow({
   ]
 })}
 ${two(
-  pic('o-holds', 'A payment waiting for the Treasurer'),
-  `${card('Remember', list(['Nobody can approve their own proposal.', 'A payment that does not match cannot be forced through.', 'A part refund or an open dispute stays on hold.', 'Do not write card or bank details in a note.']), 'warn')}`,
-  '1.15fr 1fr'
+  card('Remember', list(['Nobody can approve their own proposal.', 'Give a true reason. It is kept.', 'Do not write card or bank details in a note.']), 'warn'),
+  card('Why is a payment on hold?', '<p>That is explained only in the separate officers’ page, which is not published. Please ask the Super Admin or Secretary.</p>', 'info')
 )}
 ${card('If money was returned and the member still does not pay', '<p>The membership does not end by itself. From 1 October the Secretary or President can choose <b>Let the membership end</b>.</p>')}`
   },
@@ -529,7 +519,7 @@ ${flow({
 ${card('Nothing changes for the member', '<p>The membership number, join date and standing stay the same, and there is nothing to pay to connect. Members who do not want an account can still pay without one.</p>', 'info')}`
   },
   {
-    title: 'Identity help and lost contacts',
+    title: 'Identity help',
     body: `
 ${go('People', 'Identity help')}
 <h2>Someone says “I am already a member”</h2>
@@ -540,7 +530,7 @@ ${go('People', 'Identity help')}
       nodes: [
         { id: 'a', c: 0, r: 0, t: 'Press <b>Review identity request</b>', k: 'start', who: 'Secretary' },
         { id: 'b', c: 1, r: 0, t: 'Find the member record' },
-        { id: 'c', c: 2, r: 0, t: 'Check who they are, face to face or by a contact on the old record', h: 66, w: 152 },
+        { id: 'c', c: 2, r: 0, t: 'Check who they are, as the separate officers’ page says', h: 60, w: 152 },
         { id: 'q', c: 3, r: 0, t: 'Sure it is them?', k: 'dec' },
         { id: 'rej', c: 2, r: 1, t: '<b>Reject.</b> They can ask again or apply', k: 'stop' },
         { id: 'q2', c: 3, r: 1, t: 'Are the contacts in My MWA right?', k: 'dec' },
@@ -557,31 +547,10 @@ ${go('People', 'Identity help')}
         ['q2', 'ok', 'Yes']
       ]
     })}<div class="card info" style="left:0;bottom:22px;width:325px"><h3>When you link</h3>${list(['The contacts come from My MWA. You never type them in.', 'The number, join date and standing stay the same.', 'A record that already has an account is refused. See page 13.'])}</div></div>
-<h2>Someone cannot wait, or has lost everything</h2>
-<p>Members change one contact at a time. The other one is then locked for seven days. Two officers can allow it sooner, under <b>Contact approvals</b>.</p>
-${flow({
-  cols: 4,
-  rows: 3,
-  rowH: 94,
-  nodes: [
-    { id: 'a', c: 0, r: 0, t: 'Meets them face to face and checks who they are', k: 'start', who: 'Secretary', h: 60 },
-    { id: 'b', c: 1, r: 0, t: 'Opens <b>New request</b> and chooses what they need', who: 'Secretary', h: 60 },
-    { id: 'c', c: 2, r: 0, t: 'Approves within 24 hours', who: PT, w: 152 },
-    { id: 'q', c: 3, r: 0, t: 'Lost phone <b>and</b> email?', k: 'dec' },
-    { id: 'n', c: 2, r: 1, t: '<b>Makes the change in My MWA</b> within 24 hours', k: 'good', who: 'Member', h: 60, w: 160 },
-    { id: 'y', c: 3, r: 1, t: 'Shows the <b>one-time recovery code</b> and hands it over', who: 'Secretary', h: 60, w: 156 },
-    { id: 'z', c: 3, r: 2, t: '<b>Uses it</b> within 24 hours to open the account', k: 'good', who: 'Member', h: 60, w: 156 }
-  ],
-  edges: [
-    ['a', 'b'],
-    ['b', 'c'],
-    ['c', 'q'],
-    ['q', 'n', 'No', { path: 'diag' }],
-    ['q', 'y', 'Yes'],
-    ['y', 'z']
-  ]
-}).replace('class="flow"', 'class="flow" style="margin-bottom:-192px"')}
-<div style="width:330px;position:relative">${card('Keep accounts safe', list(['Give the recovery code only to the person, face to face. Never by phone, message or email.', 'The member enters it in My MWA under <b>Having trouble signing in?</b>', 'You never need their password. They set their own.', 'Admin Console accounts cannot use this route.']), 'stop')}</div>`
+${two(
+  card('Someone lost their phone and email', '<p>Ask them to see the Membership Secretary in person. The steps officers follow are in the separate officers’ page, which is not published. Please ask the Super Admin or Secretary for it.</p>', 'warn'),
+  card('Keep accounts safe', list(['You never need a member’s password or code.', 'If you are not sure who you are speaking to, stop and ask the Secretary.']), 'stop')
+)}`
   },
   {
     title: 'Duplicates and merging',
@@ -782,10 +751,10 @@ ${table(
     ['Someone paid twice, or too much', 'Finance › Payments &amp; activation, “Duplicate payments and excess returns”', '<a href="#p6">6</a>'],
     ['A suspended member pays by card', 'Nothing to do. It becomes active by itself', '<a href="#p7">7</a>'],
     ['A member has no email', 'Finance › Fee follow-up, “Phone list”', '<a href="#p8">8</a>'],
-    ['Stripe shows a refund or dispute', 'Finance › Payments on hold', '<a href="#p9">9</a>'],
+    ['A payment is on hold', 'Finance › Payments on hold', '<a href="#p9">9</a>'],
     ['A former member wants to come back', 'My MWA, or Finance › Fee follow-up, “Start a return”', '<a href="#p10">10</a>'],
     ['A member cannot connect their membership', 'People › Identity help', '<a href="#p12">12</a>'],
-    ['A member lost their phone and email', 'People › Identity help, “Contact approvals”', '<a href="#p12">12</a>'],
+    ['A member lost their phone and email', 'Ask the Super Admin or Secretary', '<a href="#p12">12</a>'],
     ['One person is listed twice', 'People › Duplicates', '<a href="#p13">13</a>'],
     ['A member lost a receipt', 'People › Membership Register, open the member', '<a href="#p14">14</a>'],
     ['You need numbers for an EC meeting', 'Reports › Reports, “EC summary”', '<a href="#p15">15</a>'],

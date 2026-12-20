@@ -5,6 +5,8 @@
 
 **State: written and checked on `docs/305-membership-user-guides`; awaiting the owner's review. Documentation only: nothing deployed or put on the website.**
 
+**Redacted 20 December 2026 at the owner's request:** how officers check identity when someone lost phone and email, what puts a payment on hold, and how admin access is given were removed from the guides. They are in a separate officers-only page held by the owner, outside this repository. Do not add them back here: the repository is public. The earlier wording is still in this branch's history (`36a230b`); squash-merge it.
+
 - **Owner's decisions:** two separate English guides, one for officers and one for members; describe the complete module with no "not switched on yet" marks; include screen pictures; hand out only after the owner's tests are finished.
 - **Files:** `Project Documentation/3. Modules/Membership Administration/` holds `MWA Membership - Officers Guide.pdf` (17 pages), `MWA Membership - Members Guide.pdf` (6 pages) and `source/`. Run `node build.mjs` in `source/` to rebuild both (needs Chrome; set `CHROME` if it is elsewhere). `.gitignore` covers this folder, so add new files with `git add -f`.
 - **Pictures:** the real React screens, run locally with made-up people. No live data was used. The picture-taking script is not in the repository.

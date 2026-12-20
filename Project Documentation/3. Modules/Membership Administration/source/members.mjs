@@ -250,7 +250,7 @@ ${table(
     ['Forgot my password', 'Choose <b>Sign in</b> and <b>Email</b>, type your email, then press <b>Forgot password?</b>'],
     ['The code did not arrive', 'Check your junk folder, wait a minute, then press <b>Send another code</b>'],
     ['New phone number or email', 'Open <b>Mobile sign-in</b> or <b>Email</b>. Change one at a time. The other is then locked for seven days'],
-    ['Lost both my phone and email', 'See the Membership Secretary in person. They can give you a recovery code that lasts 24 hours'],
+    ['Lost both my phone and email', 'See the Membership Secretary in person'],
     ['My details or receipts look wrong', 'Please tell the Membership Secretary'],
     ['I got a warning about a change I did not make', 'Contact the Membership Secretary <b>straight away</b>']
   ]
