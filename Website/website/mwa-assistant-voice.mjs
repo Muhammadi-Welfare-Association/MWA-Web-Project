@@ -1,7 +1,7 @@
 // Microphone and playback for MWA Khadim (#287). Sound stays in page memory: it is never saved here.
 // Web Audio plays the reply, so no media source needs adding to the site's security policy.
 export const MAX_SECONDS = 20;
-// Listening ends by itself after this much quiet once the visitor has spoken.
+// After a tap, rather than a hold, listening ends by itself after this much quiet.
 const PAUSE_MS = 1500;
 const RATE = 16000;
 export function voiceSupported(scope = globalThis) {
@@ -76,7 +76,7 @@ export function createVoice(scope = globalThis) {
     unlock,
     stopSpeaking,
     cancel,
-    async record(onDone) {
+    async record(onDone, held = () => false) {
       cancel();
       stopSpeaking();
       unlock();
@@ -104,7 +104,7 @@ export function createVoice(scope = globalThis) {
         let heardAt = 0;
         const watch = setInterval(() => {
           meter.getFloatTimeDomainData(level);
-          if (level.some((s) => Math.abs(s) > 0.04)) heardAt = Date.now();
+          if (held() || level.some((s) => Math.abs(s) > 0.04)) heardAt = Date.now();
           else if (heardAt && Date.now() - heardAt > PAUSE_MS) {
             clearInterval(watch);
             onDone();

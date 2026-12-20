@@ -34,7 +34,7 @@ if (
     // A spoken reply streams: the written reply first, then its sound in pieces.
     const ask = async (input, onPart) => {
       try {
-        if (input.spoken) {
+        if (input.spoken || input.audio) {
           const { stream, data } = await call.stream(input, { signal: AbortSignal.timeout(85000) });
           data.catch(() => {});
           for await (const part of stream) onPart(part);
@@ -49,6 +49,13 @@ if (
         }
         throw error;
       }
+    };
+    // The first call after a quiet spell waits for the service to start, so it starts as the chat opens.
+    let readyAt = 0;
+    const getReady = () => {
+      if (Date.now() - readyAt < 5 * 60000) return;
+      readyAt = Date.now();
+      call({ mode: 'ready' }).catch(() => {});
     };
     // Anonymous Firebase sessions are still guests.
     const owner = () =>
@@ -75,6 +82,7 @@ if (
           voice: voiceOn ? voice : null,
           // The Voice switch may have changed since the page loaded; a failed check changes nothing.
           async onOpen() {
+            getReady();
             const latest = await readStatus();
             if (latest) render(latest.voice);
           }

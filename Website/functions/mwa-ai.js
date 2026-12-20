@@ -159,6 +159,8 @@ const leftInEnglish = (question, answer) =>
   URDU_SCRIPT.test(question) &&
   !/[a-z]{3}/i.test(question) &&
   (answer.match(/[a-z]/gi) || []).length > (answer.match(/[\u0600-\u06ff]/g) || []).length;
+// Gemini now and then slips in a word in another script, such as Bengali or Hindi.
+const strayScript = (answer) => /[^\p{Script=Latin}\p{Script=Arabic}\P{L}]/u.test(answer);
 const GUIDE_PROMPT =
   ' RESULTS hold whole guides. Read every page before saying the information is missing, then answer only what was asked. page is the page you used most, or none if no page helped. Never mention page numbers or guide names in answer.';
 // Added only when the visitor asked by voice and wants to hear the reply.
@@ -182,6 +184,17 @@ function spokenText(value, answer, facts) {
     return text;
   return answer.length <= Voice.MAX_SPOKEN ? answer : '';
 }
+// Naming the language first settles which script the words are written in.
+const withHeard = (schema) => ({
+  ...schema,
+  properties: {
+    speech: { type: 'STRING', enum: ['english', 'urdu', 'none'] },
+    heard: { type: 'STRING' },
+    ...schema.properties
+  },
+  required: ['speech', 'heard', ...schema.required],
+  propertyOrdering: ['speech', 'heard', ...schema.propertyOrdering]
+});
 const FALLBACK = {
   en: 'Here is the current MWA information.',
   ur: 'ایم ڈبلیو اے کی تازہ معلومات یہ ہیں۔'
@@ -294,6 +307,35 @@ function parseAnswer(raw, entries) {
     spoken: value.spoken
   };
 }
+// Google sometimes takes ten seconds over a one-second job. A second request is then usually quicker,
+// and the first to reply is used.
+const SLOW_MS = 4000;
+async function soonest(request, timeoutMs) {
+  const deadline = AbortSignal.timeout(timeoutMs),
+    stops = [],
+    start = (i) => {
+      stops[i] = new AbortController();
+      return request(AbortSignal.any([deadline, stops[i].signal])).then((response) => ({
+        response,
+        i
+      }));
+    };
+  let timer;
+  const first = start(0),
+    second = new Promise((resolve) => {
+      timer = setTimeout(() => resolve(start(1)), SLOW_MS);
+    });
+  try {
+    const { response, i } = await Promise.race([first, second]);
+    stops.forEach((stop, n) => n !== i && stop.abort());
+    return response;
+  } finally {
+    clearTimeout(timer);
+    // The request that lost is stopped; its failure concerns no one.
+    first.catch(() => {});
+    second.catch(() => {});
+  }
+}
 async function generate({
   system,
   input,
@@ -317,26 +359,36 @@ async function generate({
     );
   const host =
     location === 'global' ? 'aiplatform.googleapis.com' : location + '-aiplatform.googleapis.com';
-  const response = await fetcher(
-    `https://${host}/v1/projects/${encodeURIComponent(project)}/locations/${location}/publishers/google/models/${model}:generateContent`,
-    {
-      method: 'POST',
-      headers: { Authorization: 'Bearer ' + (await token()), 'Content-Type': 'application/json' },
-      signal: AbortSignal.timeout(timeoutMs),
-      body: JSON.stringify({
-        systemInstruction: { parts: [{ text: system }] },
-        contents: [
-          ...input.history.map((m) => ({ role: m.role, parts: [{ text: m.text }] })),
-          { role: 'user', parts: [{ text: input.message }] }
-        ],
-        generationConfig: {
-          maxOutputTokens: 2048,
-          responseMimeType: 'application/json',
-          responseSchema: schema
-        }
-      })
-    }
-  );
+  const bearer = await token();
+  const request = (signal) =>
+    fetcher(
+      `https://${host}/v1/projects/${encodeURIComponent(project)}/locations/${location}/publishers/google/models/${model}:generateContent`,
+      {
+        method: 'POST',
+        headers: { Authorization: 'Bearer ' + bearer, 'Content-Type': 'application/json' },
+        signal,
+        body: JSON.stringify({
+          systemInstruction: { parts: [{ text: system }] },
+          contents: [
+            ...input.history.map((m) => ({ role: m.role, parts: [{ text: m.text }] })),
+            {
+              role: 'user',
+              parts: [
+                input.audio
+                  ? { inlineData: { mimeType: 'audio/wav', data: input.audio.toString('base64') } }
+                  : { text: input.message }
+              ]
+            }
+          ],
+          generationConfig: {
+            maxOutputTokens: 2048,
+            responseMimeType: 'application/json',
+            responseSchema: schema
+          }
+        })
+      }
+    );
+  const response = await soonest(request, timeoutMs);
   if (!response.ok)
     throw new HttpsError(
       'unavailable',
@@ -403,6 +455,9 @@ async function wordReply({ input, parsed, results, content, env, token, generate
       if (!Lookups.grounded(answer, allowed, input.message))
         problem =
           ' Your last reply had a number that is not in RESULTS. Use only figures from RESULTS.';
+      else if (!attempt && strayScript(answer))
+        problem =
+          ' Your last reply had a word in another script, such as Bengali or Hindi. Use only the visitor’s script.';
       else if (!attempt && leftInEnglish(input.message, answer))
         problem =
           ' Your last reply left whole English sentences. Say every sentence and step in Urdu script.';
@@ -420,6 +475,14 @@ async function wordReply({ input, parsed, results, content, env, token, generate
   const line = FALLBACK[parsed.language] || FALLBACK.en;
   return { answer: line, speech: line };
 }
+function heardIn(raw) {
+  try {
+    const { heard } = JSON.parse(raw);
+    return typeof heard === 'string' ? heard.trim().slice(0, 1000) : '';
+  } catch {
+    throw new HttpsError('unavailable', 'I could not prepare a clear answer. Please try again.');
+  }
+}
 async function handle(
   request,
   {
@@ -436,9 +499,18 @@ async function handle(
 ) {
   if (!request.app)
     throw new HttpsError('unauthenticated', 'Please refresh the page to verify this browser.');
-  const listening = request.data?.mode === 'listen';
-  const audio = listening ? Voice.readWav(request.data.audio) : null;
-  const input = listening ? null : validateInput(request.data);
+  const mode = request.data?.mode;
+  // Sent as the chat opens, so that the service is awake before the first question.
+  if (mode === 'ready') return { ready: true };
+  // 'listen' only writes a recording down, for pages opened before the next release; 'ask' answers it.
+  const listening = mode === 'listen',
+    asking = mode === 'ask';
+  const audio = listening || asking ? Voice.readWav(request.data.audio) : null;
+  const tongue = request.data?.language === 'ur' ? 'ur' : 'en';
+  const input = listening
+    ? null
+    : validateInput(asking ? { ...request.data, message: '(recording)' } : request.data);
+  if (asking) input.audio = audio;
   if (env.MWA_AI_ENABLED !== 'true')
     throw new HttpsError(
       'failed-precondition',
@@ -452,19 +524,19 @@ async function handle(
       'failed-precondition',
       'MWA Khadim is turned off at the moment. Please use the website menu.'
     );
-  if (listening) {
+  if (audio) {
     if (!settings.voiceEnabled)
       throw new HttpsError(
         'failed-precondition',
         'Voice is turned off at the moment. Please type your question.'
       );
     await reserveVoice(db, 'recordings');
-    const language = request.data.language === 'ur' ? 'ur' : 'en';
-    return { text: await transcribe({ audio, language, env, token }) };
+    if (listening) return { text: await transcribe({ audio, language: tongue, env, token }) };
   }
   // The written reply never depends on voice being available.
   if (!settings.voiceEnabled) input.spoken = false;
-  const finish = async ({ speech, language, ...reply }) => {
+  const finish = async ({ speech, language, ...rest }) => {
+    const reply = asking ? { heard: input.message, ...rest } : rest;
     // Sound needs a streamed response; without one the visitor still gets the written reply.
     if (!input.spoken || !send) return reply;
     const part = (value) => Promise.resolve(send(value)).catch(() => {});
@@ -493,19 +565,27 @@ async function handle(
       record = snap.exists ? snap.data() : {},
       content = publicContent(record),
       entries = available();
-    const parsed = parseAnswer(
-      await generateAnswer({
-        system:
-          prompt(entries, content) +
-          scriptRule(input.message) +
-          (input.spoken ? SPOKEN_PROMPT : ''),
-        input,
-        schema: input.spoken ? withSpoken(planSchema()) : planSchema(),
-        env,
-        token
-      }),
-      entries
-    );
+    const schema = input.spoken ? withSpoken(planSchema()) : planSchema();
+    const raw = await generateAnswer({
+      system:
+        prompt(entries, content) +
+        (asking ? Voice.listening(tongue) : scriptRule(input.message)) +
+        (input.spoken ? SPOKEN_PROMPT : ''),
+      input,
+      schema: asking ? withHeard(schema) : schema,
+      env,
+      token
+    });
+    if (asking) {
+      input.message = heardIn(raw);
+      if (!input.message) {
+        await release(db, identity, day).catch(() => {});
+        return { heard: '', answer: '', links: [], cards: [] };
+      }
+      // The visitor sees at once what was heard, and can stop a misheard question.
+      if (send) await Promise.resolve(send({ heard: input.message })).catch(() => {});
+    }
+    const parsed = parseAnswer(raw, entries);
     const { language } = parsed;
     if (!parsed.lookups.length)
       return await finish({

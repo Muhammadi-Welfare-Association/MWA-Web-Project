@@ -1,6 +1,26 @@
 > **MANDATORY MAINTENANCE INSTRUCTION — CODEX AND CODE**
 > Read this handover before changing the MWA project. After every code, configuration, database-rule, deployment, integration or documentation change, update this same file before handing work back to the user. Record what changed, why, affected files, checks and results, deployment/Git status, outstanding work and the next action. Update it even when work is incomplete or blocked, so another assistant can resume without this chat. Never mark planned work as implemented or an attempted deployment as successful. Keep credentials, donor/customer records and private email contents out of this file. Commit the handover with the associated changes when committing is authorised. Both assistants must preserve these instructions and maintain a single authoritative handover rather than separate competing copies.
 
+## Faster, livelier Khadim: hold to talk and drag at once (Issue #318) — 20 December 2026
+
+**State: built and tested on `feature/318-natural-voice`. Not merged or deployed.**
+
+- **Why:** the owner found him slow to answer, slow to speak and impossible to drag. Measured: about 112 words a minute in English, and 10 to 11 seconds from the end of a question to his first word.
+- **Owner's decisions:** recording 2 (English) and recording 4 (Urdu); hold the microphone to talk and let go to send. The two-second pause before sending is gone.
+- **Hold to talk:** letting go sends. A tap shorter than 0.35 seconds, or a release while the browser asks for permission, keeps listening until a second tap or 1.5 seconds of quiet. Keyboard and screen reader presses start and send.
+- **One step:** `mwaAiChat` mode `ask` takes the recording and streams `heard`, `reply`, then `audio`. The first Gemini call writes the question down and plans the answer. Mode `listen` stays for pages opened before the release. Mode `ready` wakes the service as the chat opens and uses no question or Gemini call.
+- **Stop** also drops a question still being answered. "Let me check" is one of six short recordings in `public/audio/khadim/`, made once in his voice.
+- **Slow Gemini:** the chat request is sent again after 4 seconds, and the first answer is used.
+- **Voice fault found and fixed:** with the earlier prompt, short lines often came back with invented words or the notes read aloud. Notes and words now sit under separate headings, and sound longer than the words could take is cut off.
+- **Voices:** English `gemini-3.1-flash-tts-preview`, with `gemini-2.5-flash-tts` in reserve; Urdu stays on `gemini-2.5-flash-tts`, because the newer model was too high. Both are Puck. The pitch check stays; an opening of 150 Hz or less may start after 1.6 seconds of sound.
+- **Scripts:** an answer with a word in another script, such as Bengali, is worded again.
+- **Dragging:** he follows after 8 pixels of movement. A shaky tap still opens the chat.
+- **Security:** no new data, permission or Google service. Recordings stay in memory, use the same daily voice limits, and are treated as data, never instructions.
+- **Checks:** 78 Khadim function tests, website tests and production build; in headless Chrome at computer and phone sizes with a recorded microphone and real Gemini: hold, tap, Stop, and dragging by mouse and touch. The answer's sound was ready 4.5 to 6.4 seconds after letting go in eight direct runs.
+- **Not verified:** real phones; the live first-request delay from browser verification (App Check).
+- **Outstanding:** `website.guide.mjs` still says the question is sent after 2 seconds and must be changed and approved by the owner before release.
+- **Next action:** owner's approval of the guide wording and the merge; then deploy `mwaAiChat` first and `hosting:website` second.
+
 ## Khadim walks in (Issue #315) — 20 December 2026
 
 **State: live from `main` `9229b9b` with the owner's approval (PRs #314 and #316). Deployed `mwaAiChat` (revision `mwaaichat-00027-big`), then `hosting:website` (version `341b9c8a5c213774`; roll back to `b1d87514431a87ce`, and `mwaAiChat` from `7acec59`). Checked live: the pictures, the new face, the figure, opening the chat, and "Book a venue" under a hall price answer.**
