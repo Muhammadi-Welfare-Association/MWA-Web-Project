@@ -1,5 +1,6 @@
 const C = require('./generated/calendar-runtime.cjs');
 const { dateKey, validDate } = require('./donation-records');
+const { readable } = require('./mwa-ai-hijri');
 const disclaimer =
   'Hijri dates follow MWA Calendar Management and its saved moon-sighting adjustments. Dates may change following local moon sighting; future dates are provisional.';
 const links = [
@@ -26,6 +27,24 @@ function time(value) {
   if (!/^\d{2}:\d{2}$/.test(value || '')) throw Error('Unavailable calculation');
   const [h, m] = value.split(':').map(Number);
   return `${h % 12 || 12}:${String(m).padStart(2, '0')} ${h < 12 ? 'am' : 'pm'}`;
+}
+const gregorianKey = (year, month, day, overrides) => {
+  const g = C.adjustedIslamicToGregorian(year, month, day, overrides);
+  return `${g.year}-${String(g.month).padStart(2, '0')}-${String(g.day).padStart(2, '0')}`;
+};
+function nextHijriYear(month, day, overrides, now) {
+  const today = dateKey(now),
+    { year } = C.getHijriParts(today, overrides);
+  // Day 30 does not come every year.
+  for (let y = year; y < year + 8; y++)
+    if (
+      month >= 1 &&
+      month <= 12 &&
+      day <= C.getHijriMonthLength(y, month, overrides) &&
+      gregorianKey(y, month, day, overrides) >= today
+    )
+      return y;
+  return year;
 }
 async function calendarAnswer(db, request, now = new Date()) {
   const kind = request.calendarKind;
@@ -55,7 +74,7 @@ async function calendarAnswer(db, request, now = new Date()) {
         return { answer: 'Which prayer time would you like: Fajr, Zuhr or Maghrib?', links };
       return {
         answer:
-          `Kemps Creek NSW 2178 — ${date} (Australia/Sydney local time):\n\n` +
+          `Kemps Creek NSW 2178 — ${readable(date)} (Australia/Sydney local time):\n\n` +
           keys.map((key) => labels[key] + ': ' + time(times[key])).join('\n') +
           '\n\nCalculated using the same method as the MWA prayer panel. These are prayer start times, not congregation times.' +
           (/^\d{2}-\d{2}$/.test(request.calendarDate)
@@ -78,7 +97,7 @@ async function calendarAnswer(db, request, now = new Date()) {
       if (!h.year) throw Error('Invalid conversion');
       return {
         answer:
-          `${date} Gregorian = ${h.day} ${C.HIJRI_MONTHS.find((m) => m.value === h.month).name} ${h.year} AH.\n\n` +
+          `${readable(date)} = ${h.day} ${C.HIJRI_MONTHS.find((m) => m.value === h.month).name} ${h.year} AH.\n\n` +
           disclaimer +
           (/^\d{2}-\d{2}$/.test(request.calendarDate)
             ? ' No year was given, so I used the next occurrence.'
@@ -87,14 +106,11 @@ async function calendarAnswer(db, request, now = new Date()) {
       };
     }
     if (kind === 'hijri-to-gregorian') {
-      const parts = /^(\d{4})-(\d{2})-(\d{2})$/.exec(request.calendarDate || '');
-      if (!parts)
-        return {
-          answer:
-            'Please include the Hijri day, month and year (AH), so I can use the correct MWA calendar settings.',
-          links
-        };
-      const [, year, month, day] = parts.map(Number);
+      const parts = /^(?:(\d{4})-)?(\d{2})-(\d{2})$/.exec(request.calendarDate || '');
+      if (!parts) return { answer: 'Which Islamic day and month would you like?', links };
+      const [month, day] = parts.slice(2).map(Number);
+      // Without a year, the next time that day comes round.
+      const year = Number(parts[1]) || nextHijriYear(month, day, overrides, now);
       if (
         year < 1200 ||
         year > 1600 ||
@@ -108,12 +124,12 @@ async function calendarAnswer(db, request, now = new Date()) {
             'That Hijri date is not valid in the MWA calendar. Please check its day, month and year.',
           links
         };
-      const g = C.adjustedIslamicToGregorian(year, month, day, overrides),
-        date = `${g.year}-${String(g.month).padStart(2, '0')}-${String(g.day).padStart(2, '0')}`;
+      const date = gregorianKey(year, month, day, overrides);
       return {
         answer:
-          `${day} ${C.HIJRI_MONTHS.find((m) => m.value === month).name} ${year} AH = ${date} Gregorian.\n\n` +
-          disclaimer,
+          `${day} ${C.HIJRI_MONTHS.find((m) => m.value === month).name} ${year} AH = ${readable(date)}.\n\n` +
+          disclaimer +
+          (Number(parts[1]) ? '' : ' No year was given, so I used the next occurrence.'),
         links
       };
     }

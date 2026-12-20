@@ -115,9 +115,9 @@ function prompt(entries, content) {
     `LOOKUPS: You do not know live facts. Request them in lookups (up to ${Lookups.MAX}, one per separate fact needed, otherwise an empty list). The server runs them and you will then write the reply from the results. When you request lookups, use answer only for any part of the question the lookups do not cover, or an empty string. Never state or guess a looked-up fact in answer. When a lookup below covers the question, such as how to join, fees or school times, always request it instead of only sending the visitor to a page.`,
     '- programme: date or time of a specific MWA programme. query is only its name in English letters (for "what time Milad on 30 November starts", Milad); date is the requested date if given.',
     '- programme-list: public programmes for period today, this-week or next-week (Monday to Sunday, Sydney).',
-    '- islamic-date: when a named Islamic occasion falls, such as "Birth of Imam Ali AS". query is its name in English letters (birth imam ali); year is an explicitly requested Hijri or Gregorian year, or 0.',
+    '- islamic-date: when a named Islamic occasion falls, such as "Birth of Imam Ali AS"; not for a day or month of the Islamic calendar. query is its name in English letters (birth imam ali); year is an explicitly requested Hijri or Gregorian year, or 0.',
     '- prayer: prayer times for Kemps Creek NSW only. For another place, explain this and ask whether Kemps Creek times would help. prayerName is fajr, zohrain (Zuhr), maghreb (Maghrib), asr, isha, sunrise, sunset or all; date is required and defaults to today.',
-    "- gregorian-to-hijri and hijri-to-gregorian: date is the SOURCE date only. A Hijri source needs the visitor's explicit Hijri year: 1 Ramadan 1448 is 1448-09-01. If the year is missing, ask for it instead.",
+    '- gregorian-to-hijri and hijri-to-gregorian: date is the SOURCE date only. Use hijri-to-gregorian for any Islamic day, month or new year: 1 Ramadan 1448 is 1448-09-01, the start of Muharram 1449 or Islamic new year 1449 is 1449-01-01. Without a Hijri year write only MM-DD, such as 09-01 for when Ramadan starts; the server finds the next one, so do not ask for the year.',
     '- membership: who can join MWA, fees, benefits and how to apply.',
     '- school: MWA Saturday School times, ages, subjects, fees and registration.',
     '- tutoring: MWA Tutoring times, year levels, subjects and enrolment.',
@@ -310,7 +310,7 @@ function parseAnswer(raw, entries) {
 }
 // Google sometimes takes ten seconds over a one-second job. A second request is then usually quicker,
 // and the first to reply is used.
-const SLOW_MS = 4000;
+const SLOW_MS = 2500;
 async function soonest(request, timeoutMs) {
   const deadline = AbortSignal.timeout(timeoutMs),
     stops = [],
@@ -613,8 +613,8 @@ async function handle(
     if (asking) {
       const { words, urdu } = heardIn(raw);
       input.message = words;
-      // Now and then Gemini writes spoken Urdu in Hindi script, which the visitor may not read.
-      if (urdu && HINDI_SCRIPT.test(words))
+      // Now and then Gemini writes spoken Urdu in Hindi script or English letters.
+      if (urdu && (HINDI_SCRIPT.test(words) || !URDU_SCRIPT.test(words)))
         input.message = await inUrduScript(words, { generateAnswer, env, token });
       input.urdu = urdu;
       if (!input.message) {

@@ -46,7 +46,7 @@ test('both conversions use saved app overrides and enforce month length', async 
     calendarKind: 'hijri-to-gregorian',
     calendarDate: '1448-09-01'
   });
-  assert.match(b.answer, /2027-02-10/);
+  assert.match(b.answer, /Wednesday,? 10 February 2027/);
   const c = await calendarAnswer(db([]), {
     calendarKind: 'hijri-to-gregorian',
     calendarDate: '1448-02-30'
@@ -63,4 +63,39 @@ test('calendar read errors never fall back to unadjusted dates', async () => {
     { calendarKind: 'gregorian-to-hijri', calendarDate: 'today' }
   );
   assert.match(result.answer, /could not read/);
+});
+
+test('an Islamic day without a year is the next one, and day 30 only where the month has it', async () => {
+  const ask = (calendarDate, at) =>
+    calendarAnswer(db([]), { calendarKind: 'hijri-to-gregorian', calendarDate }, new Date(at));
+  assert.match((await ask('01-01', '2026-12-20T02:00:00Z')).answer, /1 Muharram 1449 AH = .*2027/);
+  assert.match((await ask('01-01', '2027-07-20T02:00:00Z')).answer, /1 Muharram 1450 AH = .*2028/);
+  assert.match(
+    (await ask('12-30', '2026-12-20T02:00:00Z')).answer,
+    /30 Dhu al-Hijjah 14\d\d AH = /
+  );
+  assert.match((await ask('02-30', '2026-12-20T02:00:00Z')).answer, /not valid/);
+  assert.match((await ask('13-01', '2026-12-20T02:00:00Z')).answer, /not valid/);
+});
+test('Islamic days are recognised in the words people use, and occasions are left alone', () => {
+  const { hijriDay } = require('./mwa-ai-hijri');
+  for (const [said, month, day, year = 0] of [
+    ['first of muharram', 1, 1],
+    ['1st Muharram 1449', 1, 1, 1449],
+    ['Muhram', 1, 1],
+    ['start of Ramadan 1448', 9, 1, 1448],
+    ['Islamic New Year 1449', 1, 1, 1449],
+    ['15 Sha’ban', 8, 15],
+    ['tenth of Muharram', 1, 10],
+    ['12 Rabi al-Awwal', 3, 12],
+    ['20 Jumada al-Thani', 6, 20],
+    ['Dhul Hijjah', 12, 1],
+    ['18 Zilhaj', 12, 18],
+    ['Zilqad', 0],
+    ['یکم محرم ۱۴۴۹', 1, 1, 1449],
+    ['رمضان', 9, 1]
+  ])
+    assert.deepEqual(hijriDay(said), month ? { month, day, year } : null, said);
+  for (const name of ['birth imam ali', 'Ashura', 'Eid ul Fitr', 'birth imam hasan ramadan', ''])
+    assert.equal(hijriDay(name), null, name);
 });

@@ -1,6 +1,7 @@
 const C = require('./generated/calendar-runtime.cjs');
 const { dateKey, midnight } = require('./donation-records');
 const { resolveDate } = require('./mwa-ai-calendar');
+const { hijriDay, readable } = require('./mwa-ai-hijri');
 const programmeLink = {
   id: 'public-programmes',
   title: 'Open MWA programme calendar',
@@ -207,7 +208,9 @@ async function islamicSearch(db, value, now) {
       answer: 'Please specify a supported Gregorian year (1900–2100) or Hijri year (1200–1600 AH).',
       links: [islamicLink]
     };
-  const rows = matches(
+  // An Islamic day or month with a Gregorian year is worked out, whatever the list holds.
+  const plain = hijriDay(query);
+  const named = matches(
     snap.docs
       .map((d) => d.data())
       .filter(
@@ -223,6 +226,7 @@ async function islamicSearch(db, value, now) {
     query,
     (e) => e.name + ' ' + (e.category === 'Wiladat' ? 'birth' : '')
   );
+  const rows = plain ? [{ name: '', ...plain }] : named;
   if (!rows.length)
     return {
       answer:
@@ -249,7 +253,7 @@ async function islamicSearch(db, value, now) {
       );
     for (const occurrence of year ? occurrences : occurrences.slice(0, 1))
       results.push(
-        `${String(row.name).slice(0, 180)}\n${row.day} ${C.HIJRI_MONTHS.find((m) => m.value === row.month).name} ${occurrence.year} AH — ${formatDate(occurrence.date)}`
+        `${row.name ? String(row.name).slice(0, 180) + '\n' : ''}${row.day} ${C.HIJRI_MONTHS.find((m) => m.value === row.month).name} ${occurrence.year} AH — ${readable(occurrence.date)}`
       );
   }
   return {
