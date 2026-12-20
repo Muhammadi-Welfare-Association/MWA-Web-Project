@@ -1,6 +1,8 @@
 import test from 'node:test';
 import assert from 'node:assert/strict';
+import { readFileSync } from 'node:fs';
 import { createRequire } from 'node:module';
+import { loadCues } from './khadim-cues.mjs';
 import {
   createVoice,
   decodePcm,
@@ -72,4 +74,33 @@ test('the microphone is released if Khadim is closed while permission is asked',
   allow({ getTracks: () => [{ stop: () => stopped++ }] });
   assert.equal(await started, false);
   assert.equal(stopped, 1);
+});
+test('Khadim has short words to say at once, takes turns with them, and manages without', async () => {
+  const wav = encodeWav(new Float32Array(100).fill(0.5)),
+    fetch = async (path) =>
+      /-3/.test(path)
+        ? Promise.reject(Error('offline'))
+        : {
+            ok: true,
+            headers: new Headers({ 'content-type': 'audio/wav' }),
+            arrayBuffer: async () => wav.buffer
+          };
+  const cues = loadCues({ fetch });
+  assert.equal(cues.next('en'), null);
+  await new Promise(setImmediate);
+  const clip = cues.next('ur');
+  assert.equal(clip.rate, 24000);
+  assert.equal(decodePcm(clip.data).length, 100);
+  assert.equal(cues.next('other'), null);
+});
+test('Khadim’s short recordings are in the format his player uses', () => {
+  for (const language of ['en', 'ur'])
+    for (const i of [1, 2, 3]) {
+      const wav = readFileSync(
+        new URL(`./public/audio/khadim/${language}-${i}.wav`, import.meta.url)
+      );
+      assert.equal(wav.toString('latin1', 36, 40), 'data');
+      assert.equal(wav.readUInt32LE(24), 24000);
+      assert(wav.length / 48000 < 3.2);
+    }
 });

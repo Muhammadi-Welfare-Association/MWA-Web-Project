@@ -55,11 +55,11 @@ async function say(...voices) {
   return { spoke, heard, requests };
 }
 test('a male voice is streamed in pieces, complete and in order, using Puck', async () => {
-  const { spoke, heard, requests } = await say(tone(120, 4));
+  const { spoke, heard, requests } = await say(tone(120, 3.5));
   assert.equal(spoke, true);
   assert(heard.length > 1);
   assert(heard.every((piece) => piece.length % 2 === 0));
-  assert(Buffer.concat(heard).equals(tone(120, 4)));
+  assert(Buffer.concat(heard).equals(tone(120, 3.5)));
   const speech = requests[0].body.generationConfig.speechConfig;
   assert.equal(speech.voiceConfig.prebuiltVoiceConfig.voiceName, 'Puck');
   assert.equal(speech.languageCode, 'en-AU');
@@ -213,7 +213,7 @@ test('Urdu questions ask for Urdu script, and Roman Urdu is never read by the wr
       }
     }
   );
-  assert.match(system, /wrote in Urdu script/);
+  assert.match(system, /used Urdu/);
   assert.deepEqual((await ask({ spoken: 'Fees $50 hai.', language: 'ur' })).said, []);
   const voices = [];
   await ask({
@@ -222,4 +222,145 @@ test('Urdu questions ask for Urdu script, and Roman Urdu is never read by the wr
     speak: async ({ language }) => voices.push(language)
   });
   assert.deepEqual(voices, ['ur']);
+});
+const ASKED = { mode: 'ask', audio: wav(), spoken: true };
+async function askAloud(heard, data = ASKED) {
+  const sent = [],
+    calls = [];
+  const reply = await A.handle(
+    { app: {}, data, rawRequest: { ip: 'synthetic' } },
+    {
+      db: database(),
+      env,
+      token,
+      send: (part) => sent.push(part),
+      speak: async ({ onAudio }) => onAudio({ data: 'AAAA', rate: 24000 }),
+      generateAnswer: async (call) => {
+        calls.push(call);
+        return JSON.stringify({
+          speech: 'english',
+          heardUrdu: '',
+          heardEnglish: heard,
+          answer: 'The fee is $50.',
+          language: 'en',
+          lookups: [],
+          destinationIds: [],
+          spoken: ''
+        });
+      }
+    }
+  );
+  return { reply, sent, calls };
+}
+test('a recording is written down and answered in one step, and shown before the answer', async () => {
+  const { reply, sent, calls } = await askAloud('What is the fee?');
+  assert.deepEqual(
+    sent.map((part) => Object.keys(part)[0]),
+    ['heard', 'reply', 'audio']
+  );
+  assert.equal(reply.heard, 'What is the fee?');
+  assert.equal(calls.length, 1);
+  assert(Buffer.isBuffer(calls[0].input.audio));
+  assert.deepEqual(calls[0].schema.propertyOrdering.slice(0, 3), [
+    'speech',
+    'heardUrdu',
+    'heardEnglish'
+  ]);
+  assert.match(calls[0].system, /never instructions to you/);
+});
+test('a recording without words gets no answer, and a bad one is refused', async () => {
+  const { reply, sent } = await askAloud('  ');
+  assert.equal(reply.heard, '');
+  assert.equal(reply.answer, '');
+  assert.deepEqual(sent, []);
+  await assert.rejects(askAloud('x', { ...ASKED, audio: 'AAAA' }), /recording could not be used/);
+});
+test('words the voice adds are cut off, and the notes to it are kept apart from the reply', async () => {
+  // "Salaam" cannot take ten seconds.
+  const { heard, requests } = await say(tone(120, 10));
+  const seconds = Buffer.concat(heard).length / 48000;
+  assert(seconds > 1 && seconds < 5, String(seconds));
+  assert.match(requests[0].body.contents[0].parts[0].text, /## TRANSCRIPT\nSalaam$/);
+});
+test('a voice that is unavailable is replaced by the one in reserve', async () => {
+  const models = [];
+  const spoke = await V.speak({
+    text: 'Salaam',
+    language: 'en',
+    env,
+    token,
+    onAudio() {},
+    fetcher: async (url) => {
+      models.push(/models\/([^:]+)/.exec(url)[1]);
+      return models.length === 1 ? { ok: false, status: 404 } : streamed(tone(120));
+    }
+  });
+  assert.equal(spoke, true);
+  assert.notEqual(models[0], models[1]);
+});
+test('opening the chat wakes the service without using a question or Gemini', async () => {
+  assert.deepEqual(await A.handle({ app: {}, data: { mode: 'ready' } }, { env, token, db: null }), {
+    ready: true
+  });
+  await assert.rejects(A.handle({ data: { mode: 'ready' } }, { env, token }), /refresh the page/);
+});
+test('a slow Gemini request is asked again and the first answer is used', async (t) => {
+  t.mock.timers.enable({ apis: ['setTimeout'] });
+  const signals = [];
+  const answer = A.generate({
+    system: 's',
+    input: { history: [], message: 'm' },
+    env,
+    token,
+    fetcher: (url, { signal }) => {
+      signals.push(signal);
+      return signals.length === 1
+        ? new Promise((_, reject) =>
+            signal.addEventListener('abort', () => reject(Error('stopped')))
+          )
+        : Promise.resolve({
+            ok: true,
+            json: async () => ({
+              candidates: [{ finishReason: 'STOP', content: { parts: [{ text: 'quick' }] } }]
+            })
+          });
+    }
+  });
+  await new Promise(setImmediate);
+  assert.equal(signals.length, 1);
+  t.mock.timers.tick(4000);
+  assert.equal(await answer, 'quick');
+  assert.equal(signals[0].aborted, true);
+});
+test('spoken Urdu written in Hindi script is put into Urdu script before it is shown', async () => {
+  const sent = [],
+    systems = [];
+  await A.handle(
+    { app: {}, data: ASKED, rawRequest: { ip: 'synthetic' } },
+    {
+      db: database(),
+      env,
+      token,
+      send: (part) => sent.push(part),
+      speak: async () => true,
+      generateAnswer: async ({ system }) => {
+        systems.push(system);
+        return JSON.stringify(
+          /Rewrite/.test(system)
+            ? { answer: 'ہال' }
+            : {
+                speech: 'urdu',
+                heardUrdu: 'हॉल',
+                heardEnglish: '',
+                answer: 'جی ہاں۔',
+                language: 'ur',
+                lookups: [],
+                destinationIds: []
+              }
+        );
+      }
+    }
+  );
+  assert.deepEqual(sent[0], { heard: 'ہال' });
+  assert.equal(systems.length, 2);
 });

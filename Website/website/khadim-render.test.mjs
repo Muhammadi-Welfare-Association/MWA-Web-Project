@@ -85,13 +85,13 @@ test('Khadim opens with only a greeting, the question box, the microphone and a 
   const { default: MwaAssistant } = await load('MwaAssistant.jsx');
   const render = (voice) =>
     renderToStaticMarkup(React.createElement(MwaAssistant, { ask() {}, voice }));
-  for (const part of [/Ask by voice/, /your recording is sent to Google/]) {
+  for (const part of [/Hold to ask by voice, let go to send/, /your recording is sent to Google/]) {
     assert.match(render({}), part);
     assert.doesNotMatch(render(null), part);
   }
   assert.match(render({}), /How can I help you\?/);
   assert.match(render({}), /<summary>[^]*Questions go to Google AI[^]*Privacy[^]*<\/summary>/);
-  // Language and mute wait until the microphone is used; there are no task buttons or suggestions.
+  // Mute waits until the microphone is used; there are no language or task buttons.
   assert.doesNotMatch(render({}), /اردو|Mute voice|Book an event|Offer Niaz|Donate/);
 });
 test('each reply offers one main button: the guided form, or else the page', async () => {
