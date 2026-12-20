@@ -6,7 +6,7 @@ const root = path.dirname(fileURLToPath(import.meta.url));
 // Regenerated before every website build and functions deployment; do not edit output.
 await build({
   stdin: {
-    contents: `export {calculatePrayerTimes,MWA_LOCATION} from '../Centralised Calendar/src/utils/prayerTimes.js';export {HIJRI_MONTHS,getHijriParts,getHijriMonthLength,adjustedIslamicToGregorian} from '../Centralised Calendar/src/services/hijriService.js';`,
+    contents: `export {calculatePrayerTimes,MWA_LOCATION} from '../Centralised Calendar/src/utils/prayerTimes.js';export {HIJRI_MONTHS,getHijriParts,getHijriMonthLength,adjustedIslamicToGregorian} from '../Centralised Calendar/src/services/hijriService.js';export {audienceError,venueConflictReason} from '../Centralised Calendar/functions/venuePolicy.js';export {rangesConflict,resolveBufferHours} from '../Centralised Calendar/functions/conflictUtils.js';export {default as calendarPolicy} from '../Centralised Calendar/functions/calendarPolicy.json';`,
     resolveDir: root,
     loader: 'js'
   },

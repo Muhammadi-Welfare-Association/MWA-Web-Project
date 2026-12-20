@@ -1,6 +1,7 @@
 // Keeps the MWA Khadim chat in this browser tab only (#286). Guided form details are never saved.
 // A chat is restored only for the same signed-in person, or for a guest if a guest wrote it.
 import { safeAssistantHref } from './mwa-assistant-links.mjs';
+import { bookingDetails } from './mwa-assistant-actions.mjs';
 export const CHAT_KEY = 'mwa-khadim-chat';
 export const CHAT_IDLE_MS = 30 * 60 * 1000;
 const MAX_MESSAGES = 40;
@@ -14,7 +15,10 @@ function cleanMessage(message) {
     ...clean,
     links: list(message.links)
       .filter((l) => isText(l?.id, 80) && isText(l.title, 200) && safeAssistantHref(l.href))
-      .map(({ id, title, href }) => ({ id, title, href })),
+      .map(({ id, title, href, booking }) => {
+        const details = bookingDetails(booking);
+        return { id, title, href, ...(details && { booking: details }) };
+      }),
     cards: list(message.cards)
       .filter((c) => isText(c?.title, 200) && isText(c.text, 6000))
       .map(({ title, text }) => ({ title, text }))

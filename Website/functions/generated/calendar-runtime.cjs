@@ -1,8 +1,17 @@
 // Generated from canonical Calendar algorithms by sync-ai-calendar.mjs.
+var __create = Object.create;
 var __defProp = Object.defineProperty;
 var __getOwnPropDesc = Object.getOwnPropertyDescriptor;
 var __getOwnPropNames = Object.getOwnPropertyNames;
+var __getProtoOf = Object.getPrototypeOf;
 var __hasOwnProp = Object.prototype.hasOwnProperty;
+var __commonJS = (cb, mod) => function __require() {
+  try {
+    return mod || (0, cb[__getOwnPropNames(cb)[0]])((mod = { exports: {} }).exports, mod), mod.exports;
+  } catch (e) {
+    throw mod = 0, e;
+  }
+};
 var __export = (target, all) => {
   for (var name in all)
     __defProp(target, name, { get: all[name], enumerable: true });
@@ -15,7 +24,134 @@ var __copyProps = (to, from, except, desc) => {
   }
   return to;
 };
+var __toESM = (mod, isNodeMode, target) => (target = mod != null ? __create(__getProtoOf(mod)) : {}, __copyProps(
+  // If the importer is in node compatibility mode or this is not an ESM
+  // file that has been converted to a CommonJS file using a Babel-
+  // compatible transform (i.e. "__esModule" has not been set), then set
+  // "default" to the CommonJS "module.exports" for node compatibility.
+  isNodeMode || !mod || !mod.__esModule ? __defProp(target, "default", { value: mod, enumerable: true }) : target,
+  mod
+));
 var __toCommonJS = (mod) => __copyProps(__defProp({}, "__esModule", { value: true }), mod);
+
+// ../Centralised Calendar/functions/venuePolicy.js
+var require_venuePolicy = __commonJS({
+  "../Centralised Calendar/functions/venuePolicy.js"(exports2, module2) {
+    function venueKind(v) {
+      if (!v) return "other";
+      if (v.coversAllVenues === true || v.coversAllVenues !== false && /\b(entire|whole)\b/i.test(v.name || ""))
+        return "precinct";
+      if (/\bmain\s+hall\b/i.test(v.name || "")) return "main";
+      const match = String(v.name || "").match(/\bhall\s*([2-6])\b/i);
+      return match ? "hall" + match[1] : /\bshed\b/i.test(v.name || "") ? "shed" : "other";
+    }
+    function audienceError2(venue, audience = "family") {
+      return ["hall4", "hall5", "hall6"].includes(venueKind(venue)) && audience !== "ladies" ? "Halls 4, 5 and 6 are available for Ladies only programmes." : "";
+    }
+    function venueConflictReason2(a, b, va, vb) {
+      const ak = venueKind(va), bk = venueKind(vb), aa = a.audience || "family", ba = b.audience || "family";
+      if (ak === "precinct" || bk === "precinct") return "Entire MWA Precinct booking";
+      if (a.venueId === b.venueId) return "Existing booking at this venue";
+      const halls = ["main", "hall2", "hall3", "hall4", "hall5", "hall6"];
+      if (ak === "main" && aa === "ladies" && halls.includes(bk) || bk === "main" && ba === "ladies" && halls.includes(ak))
+        return "Ladies programme in Main Hall reserves all halls";
+      const downstairs = ["main", "hall2", "hall3"], lower = ["hall2", "hall3"];
+      if (downstairs.includes(ak) && aa === "ladies" && lower.includes(bk) && ba !== "ladies" || downstairs.includes(bk) && ba === "ladies" && lower.includes(ak) && aa !== "ladies")
+        return "Ladies programme downstairs restricts Halls 2 and 3 to ladies";
+      return "";
+    }
+    module2.exports = { venueKind, audienceError: audienceError2, venueConflictReason: venueConflictReason2 };
+  }
+});
+
+// ../Centralised Calendar/functions/conflictUtils.js
+var require_conflictUtils = __commonJS({
+  "../Centralised Calendar/functions/conflictUtils.js"(exports2, module2) {
+    function resolveBufferHours2(venueData) {
+      if (!venueData) return 0;
+      if (venueData.bufferHours !== void 0 && venueData.bufferHours !== null) {
+        const n = Number(venueData.bufferHours);
+        return Number.isFinite(n) ? n : 0;
+      }
+      if (venueData.bufferMinutes !== void 0 && venueData.bufferMinutes !== null) {
+        const n = Number(venueData.bufferMinutes);
+        return Number.isFinite(n) ? n / 60 : 0;
+      }
+      return 0;
+    }
+    function rangesOverlap(aStart, aEnd, bStart, bEnd) {
+      return aStart < bEnd && aEnd > bStart;
+    }
+    function rangesOverlapBuffered(candidateStart, candidateEnd, otherStart, otherEnd, bufferHours) {
+      const bufferMs = (Number(bufferHours) || 0) * 60 * 60 * 1e3;
+      const bufferedOtherEnd = new Date(otherEnd).getTime() + bufferMs;
+      return new Date(candidateStart).getTime() < bufferedOtherEnd && new Date(candidateEnd).getTime() > new Date(otherStart).getTime();
+    }
+    function rangesConflict2(a, b, bufferHours) {
+      const ba = a._buf !== void 0 ? a._buf : bufferHours;
+      const bb = b._buf !== void 0 ? b._buf : bufferHours;
+      return rangesOverlapBuffered(a.startAt, a.endAt, b.startAt, b.endAt, bb) || rangesOverlapBuffered(b.startAt, b.endAt, a.startAt, a.endAt, ba);
+    }
+    function isWholeSiteVenue(venue) {
+      if (!venue) return false;
+      if (venue.coversAllVenues === true) return true;
+      if (venue.coversAllVenues === false) return false;
+      return /\b(entire|whole)\b/i.test(String(venue.name || ""));
+    }
+    function computeConflictMap(events, bufferHours) {
+      const sorted = [...events].sort((x, y) => String(x.startAt).localeCompare(String(y.startAt)));
+      const map = new Map(sorted.map((e) => [e.id, []]));
+      let maxReach = -Infinity;
+      for (let i = 0; i < sorted.length; i += 1) {
+        const b = sorted[i];
+        const bStart = new Date(b.startAt).getTime();
+        const reach = (e) => new Date(e.endAt).getTime() + (Number(e._buf !== void 0 ? e._buf : bufferHours) || 0) * 36e5;
+        if (bStart >= maxReach) {
+          maxReach = Math.max(maxReach, reach(b));
+          continue;
+        }
+        for (let j = 0; j < i; j += 1) {
+          const a = sorted[j];
+          if (rangesConflict2(a, b, bufferHours)) {
+            map.get(a.id).push(b.id);
+            map.get(b.id).push(a.id);
+          }
+        }
+        maxReach = Math.max(maxReach, reach(b));
+      }
+      return map;
+    }
+    function computeAllConflicts(events, venues) {
+      const vById = new Map(venues.map((v) => [v.id, v]));
+      const active = events.filter((e) => e.venueId && e.startAt && e.endAt && ["pending", "confirmed"].includes(e.status)).map((e) => ({ ...e, _buf: resolveBufferHours2(vById.get(e.venueId)) })).sort((a, b) => Date.parse(a.startAt) - Date.parse(b.startAt));
+      const out = new Map(active.map((e) => [e.id, []]));
+      for (let i = 0; i < active.length; i++)
+        for (let j = i + 1; j < active.length; j++) {
+          const a = active[i], b = active[j];
+          if (Date.parse(b.startAt) >= Date.parse(a.endAt) + Math.max(0, a._buf) * 36e5) break;
+          if (require_venuePolicy().venueConflictReason(
+            a,
+            b,
+            vById.get(a.venueId),
+            vById.get(b.venueId)
+          ) && rangesConflict2(a, b, 0)) {
+            out.get(a.id).push(b.id);
+            out.get(b.id).push(a.id);
+          }
+        }
+      return out;
+    }
+    module2.exports = {
+      isWholeSiteVenue,
+      computeAllConflicts,
+      resolveBufferHours: resolveBufferHours2,
+      rangesOverlap,
+      rangesOverlapBuffered,
+      rangesConflict: rangesConflict2,
+      computeConflictMap
+    };
+  }
+});
 
 // <stdin>
 var stdin_exports = {};
@@ -23,9 +159,14 @@ __export(stdin_exports, {
   HIJRI_MONTHS: () => HIJRI_MONTHS,
   MWA_LOCATION: () => MWA_LOCATION,
   adjustedIslamicToGregorian: () => adjustedIslamicToGregorian,
+  audienceError: () => import_venuePolicy.audienceError,
   calculatePrayerTimes: () => calculatePrayerTimes,
+  calendarPolicy: () => calendarPolicy_default,
   getHijriMonthLength: () => getHijriMonthLength,
-  getHijriParts: () => getHijriParts
+  getHijriParts: () => getHijriParts,
+  rangesConflict: () => import_conflictUtils.rangesConflict,
+  resolveBufferHours: () => import_conflictUtils.resolveBufferHours,
+  venueConflictReason: () => import_venuePolicy.venueConflictReason
 });
 module.exports = __toCommonJS(stdin_exports);
 
@@ -259,12 +400,26 @@ function getHijriParts(gregorianDate, overrides = []) {
     return { year: 0, month: 0, day: 0 };
   }
 }
+
+// <stdin>
+var import_venuePolicy = __toESM(require_venuePolicy());
+var import_conflictUtils = __toESM(require_conflictUtils());
+
+// ../Centralised Calendar/functions/calendarPolicy.json
+var calendarPolicy_default = {
+  minimumPublicLeadHours: 6
+};
 // Annotate the CommonJS export names for ESM import in node:
 0 && (module.exports = {
   HIJRI_MONTHS,
   MWA_LOCATION,
   adjustedIslamicToGregorian,
+  audienceError,
   calculatePrayerTimes,
+  calendarPolicy,
   getHijriMonthLength,
-  getHijriParts
+  getHijriParts,
+  rangesConflict,
+  resolveBufferHours,
+  venueConflictReason
 });

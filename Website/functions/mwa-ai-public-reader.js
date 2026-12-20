@@ -10,6 +10,8 @@ const ranges = {
   events: ['startAt', ['>=', '<']],
   registrationListings: ['expiresAt', ['>']]
 };
+const MAX_VENUES = 101,
+  MAX_BOOKINGS = 501;
 const deny = () => {
   throw Error('MWA Khadim supports public information only');
 };
@@ -19,6 +21,51 @@ function publicReader(db) {
     async membershipInfo() {
       const { benefits, fees } = await require('./membership-public').info(db);
       return { benefits, fees };
+    },
+    // When venues are taken, as the public calendar shows. Only these fields are ever read.
+    async venueDiary(from, to) {
+      const snap = await db.collection('venues').limit(MAX_VENUES).get();
+      if (snap.size >= MAX_VENUES) throw Error('Too many venues to check');
+      const venues = snap.docs.map((doc) => {
+        const v = doc.data();
+        return {
+          id: doc.id,
+          name: v.name,
+          capacity: v.capacity,
+          coversAllVenues: v.coversAllVenues,
+          bufferHours: v.bufferHours,
+          bufferMinutes: v.bufferMinutes,
+          active: v.active !== false,
+          hireable: v.hireable !== false
+        };
+      });
+      // The calendar's own conflict query, venue by venue. A cut-off list is never trusted.
+      const diaries = await Promise.all(
+        venues.map((v) =>
+          db
+            .collection('events')
+            .where('venueId', '==', v.id)
+            .where('status', 'in', ['pending', 'confirmed'])
+            .where('startAt', '<', new Date(to).toISOString())
+            .where('endAt', '>', new Date(from).toISOString())
+            .orderBy('startAt')
+            .orderBy('endAt')
+            .select('venueId', 'audience', 'startAt', 'endAt')
+            .limit(MAX_BOOKINGS)
+            .get()
+        )
+      );
+      if (diaries.some((diary) => diary.size >= MAX_BOOKINGS))
+        throw Error('Too many bookings to check');
+      return {
+        venues,
+        bookings: diaries.flatMap((diary) =>
+          diary.docs.map((doc) => {
+            const { venueId, audience, startAt, endAt } = doc.data();
+            return { venueId, audience, startAt, endAt };
+          })
+        )
+      };
     },
     doc(path) {
       if (path !== 'calendarSettings/hijri') return deny();

@@ -57,7 +57,7 @@ const dateLabel = (value) =>
 const nextDay = (date) =>
   new Date(Date.parse(date + 'T12:00:00Z') + 86400000).toISOString().slice(0, 10);
 
-export default function KhadimPublicWorkflow({ kind, onClose }) {
+export default function KhadimPublicWorkflow({ kind, details, onClose }) {
   const [user, setUser] = useState(auth.currentUser);
   const authenticated = !!user && !user.isAnonymous && (user.emailVerified || !!user.phoneNumber);
   const authBoundEmail =
@@ -72,7 +72,7 @@ export default function KhadimPublicWorkflow({ kind, onClose }) {
     [proof, setProof] = useState(null),
     [phoneConfirmation, setPhoneConfirmation] = useState(null),
     [resendAt, setResendAt] = useState(0);
-  const [booking, setBooking] = useState(newBooking),
+  const [booking, setBooking] = useState(() => ({ ...newBooking(), ...details })),
     [offer, setOffer] = useState(newOffer),
     [venues, setVenues] = useState([]),
     [departments, setDepartments] = useState([]),
