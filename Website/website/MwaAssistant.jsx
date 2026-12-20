@@ -28,13 +28,13 @@ function AssistantName() {
 const voiceStatus = {
   starting: 'Allow the microphone when your browser asks…',
   holding: 'Listening… let go to send.',
-  recording: 'Listening… tap the red button to send.',
+  hint: 'Hold the microphone while you speak, then let go to send.',
   thinking: 'Let me check…',
   preparing: 'Preparing the spoken reply…',
   speaking: 'Speaking…'
 };
-// A press shorter than this is a tap: listening goes on until the next tap.
-const HOLD_MS = 350;
+// Too short to hold any words: a tap, so the visitor is shown how to use the button.
+const SHORTEST_MS = 350;
 const microphoneProblem = (problem) =>
   ({
     NotAllowedError:
@@ -90,7 +90,6 @@ export default function MwaAssistant({
     [error, setError] = useState(''),
     [workflow, setWorkflow] = useState(''),
     [voiceState, setVoiceState] = useState(''),
-    [language, setLanguage] = useState('en'),
     [muted, setMuted] = useState(false),
     [usedVoice, setUsedVoice] = useState(false);
   const dialog = useRef(null),
@@ -104,9 +103,11 @@ export default function MwaAssistant({
     spoken = useRef(false),
     listening = useRef(0),
     mute = useRef(false),
-    speaking = useRef('en'),
-    // When the microphone button went down, or 0 while it is up.
-    pressed = useRef(0),
+    // The language last used, so that his first words match it. Unknown until a question is heard.
+    tongue = useRef(''),
+    // True while the microphone button is held down.
+    pressed = useRef(false),
+    recordingSince = useRef(0),
     cues = useRef(null);
   function quiet() {
     listening.current++;
@@ -184,7 +185,7 @@ export default function MwaAssistant({
   }, [voice]);
   async function stopListening() {
     const current = listening.current;
-    pressed.current = 0;
+    pressed.current = false;
     setVoiceState('thinking');
     try {
       const audio = await voice.finish();
@@ -207,40 +208,38 @@ export default function MwaAssistant({
     setVoiceState('starting');
     setUsedVoice(true);
     try {
-      const started = await voice.record(
-        () => {
-          if (current === listening.current) stopListening();
-        },
-        () => pressed.current > 0
-      );
-      if (started && current === listening.current)
-        setVoiceState(pressed.current ? 'holding' : 'recording');
+      const started = await voice.record(() => {
+        if (current === listening.current) stopListening();
+      });
+      if (!started || current !== listening.current) return;
+      recordingSince.current = Date.now();
+      setVoiceState('holding');
     } catch (problem) {
       if (current !== listening.current) return;
       setVoiceState('');
       setError(microphoneProblem(problem));
     }
   }
-  const isListening = ['holding', 'recording'].includes(voiceState),
-    canPress = !['starting', 'holding'].includes(voiceState);
-  function press(event) {
-    if (event.button !== 0 || !event.isPrimary || !canPress) return;
-    event.currentTarget.setPointerCapture(event.pointerId);
-    if (voiceState === 'recording') return stopListening();
-    pressed.current = Date.now();
+  function holdMic() {
+    if (pressed.current) return;
+    pressed.current = true;
+    recordingSince.current = 0;
     startListening();
   }
-  function letGo(event) {
+  function releaseMic(finished) {
     if (!pressed.current) return;
+    pressed.current = false;
     // Phones allow sound only once the finger lifts.
     voice.unlock();
-    const held = Date.now() - pressed.current >= HOLD_MS;
-    pressed.current = 0;
-    if (voiceState !== 'holding') return;
-    // An interruption, such as the browser's own question, is not the visitor finishing.
-    if (held && event.type === 'pointerup') stopListening();
-    else setVoiceState('recording');
+    const since = recordingSince.current;
+    if (finished && since && Date.now() - since >= SHORTEST_MS) stopListening();
+    else {
+      // A tap, or let go while the browser asked for permission.
+      quiet();
+      setVoiceState('hint');
+    }
   }
+  const isTalkKey = (event) => event.key === ' ' || event.key === 'Enter';
   function toggleMute() {
     mute.current = !mute.current;
     setMuted(mute.current);
@@ -283,11 +282,19 @@ export default function MwaAssistant({
     };
     const player = aloud ? voice.play(quietEnd) : null;
     // A word at once, as a person would, while the answer is prepared.
-    const cue = audio && player && cues.current?.next(speaking.current);
-    if (cue) player.add(cue);
+    let cued = false;
+    const cue = () => {
+      if (cued || !audio || !player || !tongue.current) return;
+      cued = true;
+      const clip = cues.current?.next(tongue.current);
+      if (clip) player.add(clip);
+    };
+    cue();
     const write = (words) => {
       if (!words || !fresh()) return;
       text = words;
+      tongue.current = /[\u0600-\u06ff]/.test(words) ? 'ur' : 'en';
+      cue();
       setMessages((prev) => [...prev, { role: 'user', text }]);
     };
     if (!audio) write(text);
@@ -317,7 +324,7 @@ export default function MwaAssistant({
     try {
       const reply = await ask(
         {
-          ...(audio ? { mode: 'ask', audio, language: speaking.current } : { message: text }),
+          ...(audio ? { mode: 'ask', audio } : { message: text }),
           history,
           ...(aloud ? { spoken: true } : {})
         },
@@ -476,25 +483,6 @@ export default function MwaAssistant({
           >
             {voice && usedVoice && (
               <div className="mwa-ai-voice">
-                <div role="group" aria-label="Language you will speak">
-                  {[
-                    ['en', 'English'],
-                    ['ur', 'اردو']
-                  ].map(([id, label]) => (
-                    <button
-                      key={id}
-                      type="button"
-                      lang={id}
-                      aria-pressed={language === id}
-                      onClick={() => {
-                        speaking.current = id;
-                        setLanguage(id);
-                      }}
-                    >
-                      {label}
-                    </button>
-                  ))}
-                </div>
                 <button type="button" aria-pressed={muted} onClick={toggleMute}>
                   {muted ? (
                     <VolumeX size={16} aria-hidden="true" />
@@ -542,23 +530,31 @@ export default function MwaAssistant({
               {voice && (
                 <button
                   type="button"
-                  className={'mwa-ai-mic' + (isListening ? ' is-recording' : '')}
-                  aria-label={isListening ? 'Finish speaking and send' : 'Ask by voice'}
-                  title="Hold to talk and let go to send, or tap to start and tap to send"
-                  aria-disabled={voiceState === 'starting'}
+                  className={'mwa-ai-mic' + (voiceState === 'holding' ? ' is-recording' : '')}
+                  aria-label="Hold to ask by voice, let go to send"
+                  title="Hold to talk, let go to send"
                   onContextMenu={(event) => event.preventDefault()}
-                  onPointerDown={press}
-                  onPointerUp={letGo}
-                  onPointerCancel={letGo}
-                  onLostPointerCapture={letGo}
-                  onClick={(event) => {
-                    // Keyboards and screen readers press without a pointer.
-                    if (event.detail !== 0 || voiceState === 'starting') return;
-                    if (isListening) stopListening();
-                    else startListening();
+                  onPointerDown={(event) => {
+                    if (event.button !== 0 || !event.isPrimary) return;
+                    event.currentTarget.setPointerCapture(event.pointerId);
+                    holdMic();
                   }}
+                  onPointerUp={() => releaseMic(true)}
+                  onPointerCancel={() => releaseMic(false)}
+                  onLostPointerCapture={() => releaseMic(false)}
+                  onKeyDown={(event) => {
+                    if (!isTalkKey(event)) return;
+                    event.preventDefault();
+                    if (!event.repeat) holdMic();
+                  }}
+                  onKeyUp={(event) => {
+                    if (!isTalkKey(event)) return;
+                    event.preventDefault();
+                    releaseMic(true);
+                  }}
+                  onBlur={() => releaseMic(false)}
                 >
-                  {voiceState === 'recording' ? <Square size={22} /> : <Mic size={22} />}
+                  <Mic size={22} />
                 </button>
               )}
               <button type="submit" disabled={busy || !input.trim()} aria-label="Send question">

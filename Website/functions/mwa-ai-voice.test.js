@@ -213,7 +213,7 @@ test('Urdu questions ask for Urdu script, and Roman Urdu is never read by the wr
       }
     }
   );
-  assert.match(system, /wrote in Urdu script/);
+  assert.match(system, /used Urdu/);
   assert.deepEqual((await ask({ spoken: 'Fees $50 hai.', language: 'ur' })).said, []);
   const voices = [];
   await ask({
@@ -223,7 +223,7 @@ test('Urdu questions ask for Urdu script, and Roman Urdu is never read by the wr
   });
   assert.deepEqual(voices, ['ur']);
 });
-const ASKED = { mode: 'ask', language: 'ur', audio: wav(), spoken: true };
+const ASKED = { mode: 'ask', audio: wav(), spoken: true };
 async function askAloud(heard, data = ASKED) {
   const sent = [],
     calls = [];
@@ -238,7 +238,9 @@ async function askAloud(heard, data = ASKED) {
       generateAnswer: async (call) => {
         calls.push(call);
         return JSON.stringify({
-          heard,
+          speech: 'english',
+          heardUrdu: '',
+          heardEnglish: heard,
           answer: 'The fee is $50.',
           language: 'en',
           lookups: [],
@@ -259,7 +261,11 @@ test('a recording is written down and answered in one step, and shown before the
   assert.equal(reply.heard, 'What is the fee?');
   assert.equal(calls.length, 1);
   assert(Buffer.isBuffer(calls[0].input.audio));
-  assert.deepEqual(calls[0].schema.propertyOrdering.slice(0, 2), ['speech', 'heard']);
+  assert.deepEqual(calls[0].schema.propertyOrdering.slice(0, 3), [
+    'speech',
+    'heardUrdu',
+    'heardEnglish'
+  ]);
   assert.match(calls[0].system, /never instructions to you/);
 });
 test('a recording without words gets no answer, and a bad one is refused', async () => {
@@ -325,4 +331,36 @@ test('a slow Gemini request is asked again and the first answer is used', async 
   t.mock.timers.tick(4000);
   assert.equal(await answer, 'quick');
   assert.equal(signals[0].aborted, true);
+});
+test('spoken Urdu written in Hindi script is put into Urdu script before it is shown', async () => {
+  const sent = [],
+    systems = [];
+  await A.handle(
+    { app: {}, data: ASKED, rawRequest: { ip: 'synthetic' } },
+    {
+      db: database(),
+      env,
+      token,
+      send: (part) => sent.push(part),
+      speak: async () => true,
+      generateAnswer: async ({ system }) => {
+        systems.push(system);
+        return JSON.stringify(
+          /Rewrite/.test(system)
+            ? { answer: 'ہال' }
+            : {
+                speech: 'urdu',
+                heardUrdu: 'हॉल',
+                heardEnglish: '',
+                answer: 'جی ہاں۔',
+                language: 'ur',
+                lookups: [],
+                destinationIds: []
+              }
+        );
+      }
+    }
+  );
+  assert.deepEqual(sent[0], { heard: 'ہال' });
+  assert.equal(systems.length, 2);
 });

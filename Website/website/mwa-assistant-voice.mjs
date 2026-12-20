@@ -1,8 +1,6 @@
 // Microphone and playback for MWA Khadim (#287). Sound stays in page memory: it is never saved here.
 // Web Audio plays the reply, so no media source needs adding to the site's security policy.
 export const MAX_SECONDS = 20;
-// After a tap, rather than a hold, listening ends by itself after this much quiet.
-const PAUSE_MS = 1500;
 const RATE = 16000;
 export function voiceSupported(scope = globalThis) {
   return Boolean(
@@ -76,7 +74,7 @@ export function createVoice(scope = globalThis) {
     unlock,
     stopSpeaking,
     cancel,
-    async record(onDone, held = () => false) {
+    async record(onDone) {
       cancel();
       stopSpeaking();
       unlock();
@@ -96,27 +94,12 @@ export function createVoice(scope = globalThis) {
         recorder.ondataavailable = (event) => chunks.push(event.data);
         const ended = new Promise((resolve) => (recorder.onstop = resolve));
         recorder.start();
-        const timer = setTimeout(onDone, MAX_SECONDS * 1000),
-          input = context.createMediaStreamSource(stream),
-          meter = context.createAnalyser(),
-          level = new Float32Array(meter.fftSize);
-        input.connect(meter);
-        let heardAt = 0;
-        const watch = setInterval(() => {
-          meter.getFloatTimeDomainData(level);
-          if (held() || level.some((s) => Math.abs(s) > 0.04)) heardAt = Date.now();
-          else if (heardAt && Date.now() - heardAt > PAUSE_MS) {
-            clearInterval(watch);
-            onDone();
-          }
-        }, 100);
+        const timer = setTimeout(onDone, MAX_SECONDS * 1000);
         recording = {
           chunks,
           ended,
           release() {
             clearTimeout(timer);
-            clearInterval(watch);
-            input.disconnect();
             if (recorder.state !== 'inactive') recorder.stop();
             stopTracks();
           }
