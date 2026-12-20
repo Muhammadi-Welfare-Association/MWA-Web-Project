@@ -396,6 +396,7 @@ function cleanConfig(input) {
     footer: str(input.certificateTemplate?.footer || '', 120)
   };
   for (const value of Object.values(c.certificateTemplate))
+    // eslint-disable-next-line no-control-regex -- Reject control bytes in the public configuration text.
     if (/[\x00-\x1f\x7f<>]/.test(value))
       fail('Certificate wording contains unsupported characters.');
   c.prizes = uniqueRows(input.prizes || [], 50, (row) => ({

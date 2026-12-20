@@ -332,35 +332,37 @@ test('a slow Gemini request is asked again and the first answer is used', async 
   assert.equal(await answer, 'quick');
   assert.equal(signals[0].aborted, true);
 });
-test('spoken Urdu written in Hindi script is put into Urdu script before it is shown', async () => {
-  const sent = [],
-    systems = [];
-  await A.handle(
-    { app: {}, data: ASKED, rawRequest: { ip: 'synthetic' } },
-    {
-      db: database(),
-      env,
-      token,
-      send: (part) => sent.push(part),
-      speak: async () => true,
-      generateAnswer: async ({ system }) => {
-        systems.push(system);
-        return JSON.stringify(
-          /Rewrite/.test(system)
-            ? { answer: 'ہال' }
-            : {
-                speech: 'urdu',
-                heardUrdu: 'हॉल',
-                heardEnglish: '',
-                answer: 'جی ہاں۔',
-                language: 'ur',
-                lookups: [],
-                destinationIds: []
-              }
-        );
+test('spoken Urdu written in another script is put into Urdu script before it is shown', async () => {
+  for (const heardUrdu of ['हॉल', 'hall kab free hai']) {
+    const sent = [],
+      systems = [];
+    await A.handle(
+      { app: {}, data: ASKED, rawRequest: { ip: 'synthetic' } },
+      {
+        db: database(),
+        env,
+        token,
+        send: (part) => sent.push(part),
+        speak: async () => true,
+        generateAnswer: async ({ system }) => {
+          systems.push(system);
+          return JSON.stringify(
+            /Rewrite/.test(system)
+              ? { answer: 'ہال' }
+              : {
+                  speech: 'urdu',
+                  heardUrdu,
+                  heardEnglish: '',
+                  answer: 'جی ہاں۔',
+                  language: 'ur',
+                  lookups: [],
+                  destinationIds: []
+                }
+          );
+        }
       }
-    }
-  );
-  assert.deepEqual(sent[0], { heard: 'ہال' });
-  assert.equal(systems.length, 2);
+    );
+    assert.deepEqual(sent[0], { heard: 'ہال' });
+    assert.equal(systems.length, 2);
+  }
 });

@@ -25,6 +25,7 @@ async function prepare(task, file) {
     name.length > 160 ||
     name.startsWith('.') ||
     name.includes('..') ||
+    // eslint-disable-next-line no-control-regex -- Check filenames for control bytes before accepting a private file.
     /[\\/:\x00-\x1f\x7f]/.test(name) ||
     !allowed.has(extension) ||
     !task.formats.includes(extension)

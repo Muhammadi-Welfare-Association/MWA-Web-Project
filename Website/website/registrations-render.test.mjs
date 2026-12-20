@@ -339,7 +339,7 @@ test('Form Builder uses month-filtered selectable event and competition lists', 
   assert.match(source, /aria-pressed=/);
   const html = await fs.readFile(path.resolve(root, 'website/index.html'), 'utf8');
   assert.doesNotMatch(html, /<select id="niaz-event"/);
-  assert.match(html, /id="niaz-event" class="niaz-event-list" role="group"/);
+  assert.match(html, /id="niaz-event" class="niaz-event-list" role="radiogroup"/);
 });
 test('rich introductions render bold text while escaping markup and expose an accessible editor', () => {
   const runs = [

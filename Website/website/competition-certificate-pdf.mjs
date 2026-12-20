@@ -13,6 +13,7 @@ const label = (kind) =>
   })[kind] || 'MWA Certificate';
 const clean = (value) =>
   String(value || '')
+    // eslint-disable-next-line no-control-regex -- Strip control bytes before embedding text in the certificate PDF.
     .replace(/[\u0000-\u001f]/g, ' ')
     .trim();
 const colour = (value) => {

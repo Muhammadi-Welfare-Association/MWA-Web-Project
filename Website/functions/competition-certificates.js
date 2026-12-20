@@ -94,6 +94,7 @@ async function issue(
   if (!kinds.has(kind) || !valid(competitionId) || !valid(formId) || !entryValid(entryId))
     fail(400, 'Choose a certificate type and entry.');
   const name = normalizedName(recipientName);
+  // eslint-disable-next-line no-control-regex -- Reject control bytes in certificate recipient names.
   if (name.length < 2 || name.length > 160 || /[\x00-\x1f\x7f<>]/.test(name))
     fail(400, 'Enter the recipient name as it should appear on the certificate.');
   const reference = 'MWA-C-' + randomBytes(12).toString('hex').toUpperCase();

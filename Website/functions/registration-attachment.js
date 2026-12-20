@@ -68,6 +68,7 @@ async function prepare(value) {
     return {
       bytes,
       type: value.type,
+      // eslint-disable-next-line no-control-regex -- Strip control bytes and path separators from the original filename.
       name: value.name.trim().replace(/[\\/\x00-\x1f]/g, '_'),
       size: bytes.length,
       digest: createHash('sha256').update(bytes).digest('hex')
@@ -87,6 +88,7 @@ async function prepare(value) {
     return {
       bytes,
       type: value.type,
+      // eslint-disable-next-line no-control-regex -- Strip control bytes and path separators from the original filename.
       name: value.name.trim().replace(/[\\/\x00-\x1f]/g, '_'),
       size: bytes.length,
       digest: createHash('sha256').update(bytes).digest('hex'),

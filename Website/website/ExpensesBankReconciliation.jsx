@@ -1527,19 +1527,21 @@ export default function ExpensesBankReconciliation({
                             >
                               <Eye size={14} aria-hidden="true" /> View Rows
                             </button>
-                            {canManage && imp.status === 'completed' && (
-                              <button
-                                type="button"
-                                className="expenses-btn-sm"
-                                onClick={() => {
-                                  setVoidingImport(imp);
-                                  setVoidReason('');
-                                  setVoidError('');
-                                }}
-                              >
-                                <RotateCcw size={14} aria-hidden="true" /> Void
-                              </button>
-                            )}
+                            {canManage &&
+                              (imp.status === 'completed' || imp.status === 'staged') && (
+                                <button
+                                  type="button"
+                                  className="expenses-btn-sm"
+                                  onClick={() => {
+                                    setVoidingImport(imp);
+                                    setVoidReason('');
+                                    setVoidError('');
+                                  }}
+                                >
+                                  <RotateCcw size={14} aria-hidden="true" />{' '}
+                                  {imp.status === 'staged' ? 'Clean Up / Void' : 'Void'}
+                                </button>
+                              )}
                           </div>
                         </td>
                       </tr>

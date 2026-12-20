@@ -12,6 +12,6 @@ test('entry CSV keeps contact fields and neutralises spreadsheet formulas in ans
   ]);
   assert.match(csv, /Verified contact/);
   assert.match(csv, /entrant@example.org/);
-  assert.match(csv, /"'  =HYPERLINK\(""https:\/\/bad.example""\)"/);
+  assert.match(csv, /"' {2}=HYPERLINK\(""https:\/\/bad.example""\)"/);
   assert.match(csv, /"Hello, ""MWA"""/);
 });

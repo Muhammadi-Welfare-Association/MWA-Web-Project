@@ -1,7 +1,7 @@
 'use strict';
 const test = require('node:test'),
   assert = require('node:assert/strict');
-const { randomUUID, randomBytes, createHash } = require('node:crypto');
+const { randomUUID, createHash } = require('node:crypto');
 const sharp = require('sharp');
 const { initializeApp, deleteApp } = require('firebase-admin/app');
 const { getFirestore } = require('firebase-admin/firestore');
@@ -9,7 +9,7 @@ const Registration = require('./registrations-api');
 const Access = require('./competition-access');
 const Attempts = require('./competition-quiz-attempts');
 const Model = require('./competition-model');
-const Identity = require('./competition-identity');
+const Verification = require('./competition-verification');
 const EntryReview = require('./competition-entry-review');
 const JudgeSetup = require('./competition-judge-setup');
 const JudgeRegistration = require('./competition-judge-registration');
@@ -197,7 +197,7 @@ test(
 );
 
 test(
-  'four distinct competition entry flows remain isolated in real Firestore transactions',
+  'competition entry flows stay isolated, including an adult Logo winner and a minor Logo no-award decision',
   { skip: !process.env.FIRESTORE_EMULATOR_HOST },
   async () => {
     const app = initializeApp({ projectId: 'demo-mwa-competition-quiz' }, 'types-' + randomUUID()),
@@ -339,6 +339,19 @@ test(
           eligibility: { dateOfBirth: '1990-01-01' }
         }
       ];
+      const adultLogo = cases.find((item) => item.name === 'logo');
+      cases.push({
+        ...adultLogo,
+        name: 'logo-minor',
+        config: { ...logo, name: 'Synthetic Logo Competition — guardian and no award' },
+        eligibility: {
+          dateOfBirth: '2017-06-01',
+          guardianName: 'Synthetic Logo Guardian',
+          guardianEmail: 'logo-guardian@example.invalid',
+          guardianConsent: true
+        },
+        guardian: true
+      });
       const responsePaths = [],
         contexts = new Map();
       let photoContext;
@@ -371,20 +384,30 @@ test(
         ]);
         let guardianVerification = null;
         if (item.guardian) {
-          const challengeId = randomBytes(32).toString('base64url'),
-            sessionId = 'synthetic-guardian-session',
-            guardianRef = db.doc('_competitionGuardianChallenges/' + challengeId);
-          await guardianRef.set({
-            purpose: 'competition-guardian',
-            competitionId,
-            phase: item.phase,
-            method: 'email',
-            contact: item.eligibility.guardianEmail,
-            sessionIdHash: Identity.sessionHash(sessionId),
-            status: 'verified',
-            expiresAt: Date.now() + 600000,
-            verifiedAt: Date.now()
-          });
+          const sessionId = 'synthetic-guardian-session';
+          let message;
+          const { challengeId } = await Verification.startGuardian(
+            db,
+            {
+              competitionId,
+              phase: item.phase,
+              sessionId,
+              email: item.eligibility.guardianEmail
+            },
+            'synthetic-' + item.name,
+            secret,
+            async (mail) => {
+              message = mail;
+            }
+          );
+          assert.equal(message.to, item.eligibility.guardianEmail);
+          const code = message.body.match(/code: (\d{6})/)[1];
+          const proof = await Verification.confirmGuardian(
+            db,
+            { challengeId, sessionId, code },
+            secret
+          );
+          assert.equal(proof.verified, true);
           guardianVerification = { challengeId, sessionId };
         }
         const payload = {
@@ -424,11 +447,19 @@ test(
         assert.equal(response.competitionId, competitionId);
         assert.equal(response.competitionPhase, item.phase);
         if (item.name === 'recitation') assert.equal(response.eligibility.categoryId, 'adults');
-        if (item.name === 'children-art')
+        if (item.guardian) {
           assert.equal(response.guardianVerification.verifiedAt > 0, true);
+          const consumed = await db
+            .doc('_competitionGuardianChallenges/' + guardianVerification.challengeId)
+            .get();
+          assert.equal(consumed.data().status, 'consumed');
+        }
         if (item.name !== 'recitation') {
-          const key =
-            item.name === 'logo' ? 'entry' : item.name === 'children-art' ? 'art' : 'photo';
+          const key = item.name.startsWith('logo')
+            ? 'entry'
+            : item.name === 'children-art'
+              ? 'art'
+              : 'photo';
           assert(response.attachments[key]?.key);
           assert.equal(response.answers[key].data, undefined);
           assert.deepEqual(files.get(response.attachments[key].key), bytes);
@@ -443,7 +474,7 @@ test(
         if (item.name === 'photography') photoContext = { competitionId, formId, responseId };
         responsePaths.push(path);
       }
-      assert.equal(new Set(responsePaths).size, 4);
+      assert.equal(new Set(responsePaths).size, cases.length);
       const { competitionId, formId, responseId } = photoContext,
         actor = { uid: 'coordinator', email: 'coordinator@example.org' },
         canManage = () => true;
@@ -552,7 +583,7 @@ test(
         ).items[0].status,
         'valid'
       );
-      for (const name of ['recitation', 'children-art', 'logo']) {
+      for (const name of ['recitation', 'children-art', 'logo', 'logo-minor']) {
         const context = contexts.get(name),
           id = context.competitionId,
           form = context.formId,
@@ -588,7 +619,7 @@ test(
           assert.equal(marked.attendance.status, 'present');
         }
         await db.doc('competitions/' + id).update({ status: 'eligibility-review' });
-        const imageFieldId = name === 'recitation' ? '' : name === 'logo' ? 'entry' : 'art';
+        const imageFieldId = name === 'recitation' ? '' : name.startsWith('logo') ? 'entry' : 'art';
         const approvedPacket = await JudgeSetup.savePacket(
           db,
           actor,
@@ -647,13 +678,27 @@ test(
           id,
           {
             digest: calculated.result.digest,
-            selectedWinnerEntryIds: [entry],
-            reason: 'Synthetic mock approval'
+            noAward: name === 'logo-minor',
+            selectedWinnerEntryIds: name === 'logo-minor' ? [] : [entry],
+            reason:
+              name === 'logo-minor'
+                ? 'Synthetic committee no-award decision'
+                : 'Synthetic mock approval'
           },
           OWNER_EMAIL
         );
         await db.doc('competitions/' + id).update({ status: 'results-published' });
-        assert.deepEqual((await Results.current(db, id, true)).winnerEntryIds, [entry]);
+        const publishedResult = await Results.current(db, id, true);
+        if (name === 'logo-minor') {
+          assert.deepEqual(publishedResult, {
+            noAward: true,
+            rows: [],
+            winnerEntryId: null,
+            winnerEntryIds: []
+          });
+          continue;
+        }
+        assert.deepEqual(publishedResult.winnerEntryIds, [entry]);
         const issued = await Certificates.issue(
           db,
           actor,

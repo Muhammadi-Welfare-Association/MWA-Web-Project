@@ -1,5 +1,6 @@
 const cell = (value) => {
   const text = Array.isArray(value) ? value.join('; ') : String(value ?? '');
+  // eslint-disable-next-line no-control-regex -- Neutralise spreadsheet formulas even after leading control bytes.
   const safe = /^[\s\u0000-\u001f]*[=+@-]/.test(text) ? "'" + text : text;
   return '"' + safe.replaceAll('"', '""') + '"';
 };
