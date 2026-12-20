@@ -306,11 +306,11 @@ ${steps([
 ])}
 <h2>Talk to Khadim</h2>
 ${steps([
-  'Choose the language you will speak: <b>English</b> or <b>اردو</b>.',
-  'Press the microphone and allow it if your browser asks.',
-  'Speak for up to 20 seconds, then stop.',
-  'Your words appear. They are sent after 2 seconds. Tap them if you need to correct them.',
-  'Khadim answers in words and voice. Press <b>Stop</b> to end the voice, or <b>Mute voice</b> to read only.'
+  'Hold the microphone button. The first time, allow the microphone if your browser asks, then hold the button again.',
+  'Speak in English or Urdu for up to 20 seconds. Khadim recognises the language himself.',
+  'Let go to send your question.',
+  'Your words appear, and Khadim answers in words and voice. If he misheard, press <b>Stop</b> and ask again.',
+  'Press <b>Mute voice</b> to read only.'
 ])}
 ${table(
   ['Problem', 'What to do'],
@@ -325,7 +325,7 @@ ${table(
     ],
     [
       'Khadim did not hear any words',
-      'Speak closer to the phone, away from noise, and check the language.'
+      'Hold the button the whole time you speak, stay close to the phone and away from noise.'
     ],
     [
       'Khadim says it does not have access to the information',

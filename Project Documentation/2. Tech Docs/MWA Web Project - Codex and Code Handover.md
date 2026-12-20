@@ -19,8 +19,8 @@
 - **Security:** no new data, permission or Google service. Recordings stay in memory, use the same daily voice limits, and are treated as data, never instructions.
 - **Checks:** 79 Khadim function tests, website tests and production build; in headless Chrome at computer and phone sizes with a recorded microphone and real Gemini: hold, tap, Stop, the space bar, and dragging by mouse and touch. All 16 spoken questions, some mixing Urdu and English, were recognised and answered in the right language. The answer's sound was ready 3.6 to 6.9 seconds after letting go.
 - **Not verified:** real phones; the live first-request delay from browser verification (App Check).
-- **Outstanding:** `website.guide.mjs` still describes the language buttons and the 2-second wait and must be changed and approved by the owner before release.
-- **Next action:** owner's approval of the guide wording and the merge; then deploy `mwaAiChat` first and `hosting:website` second.
+- **Guide:** the owner approved new "Talk to Khadim" steps on 20 December 2026. `website.guide.mjs`, its PDF, `approvals.json` and `khadim-guides.json` are updated; no other guide changed. The build flags the venue guide because `mwa-ai-venues.js` gained the `BOOK` export in #315; its wording is still correct.
+- **Next action:** the owner approved merging and publishing. Once the checks pass: merge, deploy `mwaAiChat`, then `hosting:website`.
 
 ## Khadim walks in (Issue #315) — 20 December 2026
 
