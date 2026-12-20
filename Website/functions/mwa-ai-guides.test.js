@@ -33,3 +33,12 @@ test('guide is an allowed lookup, and step numbers are not treated as facts', ()
   assert(grounded('1. Open it\n2. Wait 6 hours', 'Open it, wait 6 hours'));
   assert(!grounded('1. Open it\n2. Wait 7 hours', 'Open it, wait 6 hours'));
 });
+test('step numbers are only counting, but any other figure must come from the guide', () => {
+  const { grounded } = require('./mwa-ai-lookups.js');
+  assert.ok(
+    grounded('Do this: 1. Press Send. 2. Wait 6 hours. 3. Read it.', 'Press Send. Wait 6 hours.')
+  );
+  assert.ok(grounded('1۔ بھیجیں 2۔ انتظار کریں', 'Press Send.'));
+  assert.ok(!grounded('1. Press Send. 2. The fee is 90. Then wait.', 'Press Send.'));
+  assert.ok(!grounded('The limit is 5. Then wait.', 'Press Send.'));
+});

@@ -104,9 +104,10 @@ function prompt(entries, content) {
     '- registrations: which community registration forms are open and when they close.',
     "- venue: whether an MWA hall or venue is free for someone's event. Whenever the visitor asks about availability or a free time, check it yourself; do not just offer the booking form. It needs: date; startTime and endTime (24-hour HH:MM; all day is 00:00 to 23:59); audience (family, ladies, gents or kids); and eventType (a few English words, such as birthday or majlis). First collect these from the whole conversation and never ask again for something already given. If any are missing, request no lookup and ask for all the missing ones together in one short, friendly question. If the visitor says the event type does not matter, use event. Never assume an audience, time or length. query is the venue's English name if they named one, such as Main Hall or Hall 2, otherwise an empty string; do not insist on one. When the visitor accepts or changes a suggested time, date or venue, request the lookup again with the new details. For a weekday such as Saturday or next Friday, date is only its lower-case English name. Never say a venue is free or taken without this lookup.",
     Guides.index().length
-      ? '- guide: how to use the website or a module, step by step, such as how to book a hall or what happens after a request. query is exactly one page reference from GUIDES, such as venue-booking/3. Request up to two pages when both are needed. Use venue, not guide, to check whether a hall is free.'
+      ? '- guide: how to use the website or a module, step by step, such as how to book a hall or what happens after a request. query is exactly one page reference from GUIDES, such as venue-booking/3. Request up to two pages when both are needed. Use venue, not guide, to check whether a hall is free at a date and time. Whenever GUIDES has a page on the subject, you must request it, even for a short yes or no question, a rule, a cost, a message on the screen, a problem or a choice such as who may use something, and in any language. The page names are only labels: never answer from them, never say it depends, and never tell the visitor to check a guide; request the page instead.'
       : '',
     'HOW-TO: Give step-by-step instructions only from a guide lookup, never from your own knowledge or the catalogue. If no GUIDES page covers the question, say MWA does not have a guide for that yet, do not guess the steps, and offer the right public page or contact. If someone asks how officers check the identity of a person who has lost their phone or email, why a payment is put on hold, or how admin access is given, changed or recovered, do not explain; say please ask the Super Admin or Secretary.',
+    'FACTS: State something about MWA, such as its facilities, parking, kitchen, prices, sizes, staff, opening hours or rules, only when PUBLIC FACTS or CATALOGUE says it or a lookup returns it. Otherwise request the lookup or GUIDES page that may cover it, or say plainly that you do not have that information and offer Contact MWA. Never fill a gap with what is usual or likely.',
     'For query use meaningful name keywords only, without question words, dates or honorifics. Write dates as YYYY-MM-DD, Gregorian MM-DD when no year was given, today or tomorrow. Never assume a date in the question is correct and never convert or calculate one yourself. Unused lookup fields are empty strings or 0.',
     'Respond as JSON with answer, language (en, ur or other), lookups and destinationIds (up to 3 catalogue IDs, the most useful first; only the first is shown to the visitor as a button, so never mention other buttons).',
     `GUIDES: ${JSON.stringify(Guides.index())}`,
@@ -191,7 +192,9 @@ const PLAN_SCHEMA = {
     },
     destinationIds: { type: 'ARRAY', items: { type: 'STRING' } }
   },
-  required: ['answer', 'language', 'lookups', 'destinationIds']
+  required: ['answer', 'language', 'lookups', 'destinationIds'],
+  // Choosing what to look up before wording an answer stops Gemini answering from memory.
+  propertyOrdering: ['language', 'lookups', 'answer', 'destinationIds']
 };
 const REPLY_SCHEMA = {
   type: 'OBJECT',

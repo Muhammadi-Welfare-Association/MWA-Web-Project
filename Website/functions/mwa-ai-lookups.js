@@ -105,8 +105,12 @@ function figures(value) {
 // True only when every clock time and number in the reply appears in the server's facts. Plain
 // numbers (never clock times) may also repeat the visitor's own question.
 function grounded(reply, facts, question = '') {
-  // The numbers in front of steps are only counting.
-  const said = figures(String(reply).replace(/^\s*\d{1,2}[.)]\s/gm, '')),
+  // The numbers in front of steps are only counting, on lines of their own or 1, 2, 3 in a sentence.
+  let step = 1;
+  const text = String(reply)
+    .replace(/(^|\s)(\d{1,2})[.)۔](?=\s)/g, (all, gap, n) => (+n === step ? (step++, gap) : all))
+    .replace(/^\s*\d{1,2}[.)]\s/gm, '');
+  const said = figures(text),
     known = figures(facts),
     numbers = new Set([...known.numbers, ...figures(question).numbers]);
   return (
