@@ -35,7 +35,7 @@ Publish is a separate, audited operation. Creation or configuration never publis
 
 | Fixture | Distinct behavior to demonstrate |
 | --- | --- |
-| Logo Design 2026–2027 | Draft; free Australian individual entry, one entry, minors' guardian consent, limited disclosed AI, private design uploads, anonymous weighted judging 70% plus optional public vote 30%, five shortlisted, EC approval, $1,000 award, winner deliverables and IP agreement. Target dates and all policy belong to configuration. |
+| Logo Design 2026–2027 | Draft; free Australian individual entry, one entry, minors' guardian consent, limited disclosed AI, private design uploads, anonymous weighted judging 100% in one round (no public vote, shortlisting or final-judging stage, per the owner's 21 December 2026 decision), EC approval, $1,000 award, winner deliverables and IP agreement. Target dates and all policy belong to configuration. |
 | Quran Recitation | In-person check-in, age categories, live mobile judging and category prizes. |
 | Photography | Image originals privately stored, safe approved public previews and verified voting. |
 | Islamic Knowledge Quiz | Timed attempts, question bank, automatic scoring and manual review exceptions. |

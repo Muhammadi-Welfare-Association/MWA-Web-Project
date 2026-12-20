@@ -54,7 +54,7 @@
     "evidence": "If AI was used, state the tools, purpose and personal creative contribution. AI detection alone does not disqualify an entry."
   },
   "fees": {"registration":0,"entry":0,"categoryFees":[],"refundPolicy":"Free entry."},
-  "stages": ["draft","coming-soon","submission-open","submission-closed","eligibility-review","initial-judging","shortlisting","final-judging","awaiting-approval","results-published","award-distribution","completed","archived","cancelled"],
+  "stages": ["draft","coming-soon","submission-open","submission-closed","eligibility-review","initial-judging","awaiting-approval","results-published","award-distribution","completed","archived","cancelled"],
   "assessment": {
     "anonymous": true,
     "minimumJudges": 1,

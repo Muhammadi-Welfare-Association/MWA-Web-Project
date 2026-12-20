@@ -14,6 +14,7 @@ The current editor exposes general information, schedule, eligibility, categorie
 
 - The opening date is 23 December 2026. The repository draft proposes 9:00 am Sydney time, a 15 February 2027 entry close at 11:59 pm, and a 28 February 2027 result announcement at 6:00 pm. Check those times against the approved schedule on the actual saved draft.
 - Use 100% judging and leave Community Voting out of the Logo workflow. Keep the option for the Super Admin to approve a no-award outcome with the committee's reason.
+- Use one judging round: Eligibility Review → Initial Judging → Awaiting Approval. Remove Shortlisting and Final Judging from the saved draft's workflow stages before publishing; they have no shortlist or second-round scoring behaviour, and the stage list cannot be changed after publication. Every approved entry needs a final score from at least the minimum number of judges before results can be calculated.
 - Confirm whether the proposed 28 February 2027 winner announcement should be tied to Laylatul Qadr A’maal; the draft does not assume these dates coincide.
 - Approve exact public terms, privacy/retention wording, guardian consent, AI disclosure, conflict rules, judges, EC endorsement and copyright assignment with the appropriate MWA decision makers.
 - Approve private file storage, preview and moderation policy before any submission window opens.

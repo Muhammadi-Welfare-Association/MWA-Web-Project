@@ -222,3 +222,34 @@ test('Logo draft opens on the requested Sydney date and proceeds without a votin
   assert.deepEqual([config.scoring.judging, config.scoring.voting], [100, 0]);
   assert.equal(L.publishReadiness(config, [], Date.parse('2026-12-20T00:00:00Z')), 'coming-soon');
 });
+
+test('Logo draft has one judging round with no shortlisting or final judging stage', () => {
+  const config = M.cleanConfig(require('./fixtures/logo-design-2026-2027.draft.json'));
+  assert.deepEqual(config.stages, [
+    'draft',
+    'coming-soon',
+    'submission-open',
+    'submission-closed',
+    'eligibility-review',
+    'initial-judging',
+    'awaiting-approval',
+    'results-published',
+    'award-distribution',
+    'completed',
+    'archived',
+    'cancelled'
+  ]);
+  const now = Date.parse('2027-02-20T00:00:00Z');
+  assert.throws(
+    () => L.advance(config, 'initial-judging', 'awaiting-approval', [], { now }),
+    /final judge assessment/
+  );
+  assert.equal(
+    L.advance(config, 'initial-judging', 'awaiting-approval', [], { now, finalScores: 1 }).to,
+    'awaiting-approval'
+  );
+  assert.throws(
+    () => L.advance(config, 'initial-judging', 'shortlisting', [], { now, finalScores: 1 }),
+    /configured next stage/
+  );
+});
