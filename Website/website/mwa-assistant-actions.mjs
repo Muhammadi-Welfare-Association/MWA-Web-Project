@@ -18,8 +18,29 @@ const enquiries = {
   cemetery: 'Cemetery services',
   aalim: 'Resident Aalim'
 };
-export function publicAction(id) {
-  if (id === 'book') return { kind: 'booking', label: 'Complete a public booking with Khadim' };
+const AUDIENCES = ['family', 'ladies', 'gents', 'kids'];
+// Event details the visitor gave in the chat, used only to fill in the booking panel.
+export function bookingDetails(value) {
+  const rules = {
+    title: (v) => v.length <= 80,
+    audience: (v) => AUDIENCES.includes(v),
+    venueId: (v) => /^[\w-]{1,128}$/.test(v),
+    date: (v) => /^\d{4}-\d{2}-\d{2}$/.test(v),
+    start: (v) => /^\d{2}:\d{2}$/.test(v),
+    end: (v) => /^\d{2}:\d{2}$/.test(v)
+  };
+  const details = Object.entries(rules)
+    .filter(([key, valid]) => typeof value?.[key] === 'string' && value[key] && valid(value[key]))
+    .map(([key]) => [key, value[key]]);
+  return details.length ? Object.fromEntries(details) : undefined;
+}
+export function publicAction(id, booking) {
+  if (id === 'book')
+    return {
+      kind: 'booking',
+      label: 'Complete a public booking with Khadim',
+      booking: bookingDetails(booking)
+    };
   if (id === 'niaz') return { kind: 'niaz', label: 'Submit a Niaz offer with Khadim' };
   if (id === 'forms') return { kind: 'registration', label: 'Complete a registration with Khadim' };
   if (id === 'appearance') return { kind: 'appearance', label: 'Adjust appearance with Khadim' };

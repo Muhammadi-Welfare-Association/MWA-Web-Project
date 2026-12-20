@@ -16,7 +16,7 @@ function AssistantName() {
 }
 const suggestions = [
   'I want to donate for Niaz',
-  'I want to book an event',
+  'Is a hall free for my event?',
   'Where can I find the Will Form?',
   'Help me change the text size',
   'What programmes are on this week?'
@@ -326,6 +326,7 @@ export default function MwaAssistant({
               <KhadimPublicWorkflow
                 key={workflow.kind}
                 kind={workflow.kind}
+                details={workflow.booking}
                 onClose={() => setWorkflow('')}
               />
             ) : (
@@ -387,7 +388,7 @@ export default function MwaAssistant({
                           <button
                             type="button"
                             className="mwa-ai-start-action"
-                            onClick={() => startWorkflow(publicAction(link.id))}
+                            onClick={() => startWorkflow(publicAction(link.id, link.booking))}
                           >
                             {publicAction(link.id).label}
                           </button>

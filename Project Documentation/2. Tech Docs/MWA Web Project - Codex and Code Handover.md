@@ -1,6 +1,22 @@
 > **MANDATORY MAINTENANCE INSTRUCTION — CODEX AND CODE**
 > Read this handover before changing the MWA project. After every code, configuration, database-rule, deployment, integration or documentation change, update this same file before handing work back to the user. Record what changed, why, affected files, checks and results, deployment/Git status, outstanding work and the next action. Update it even when work is incomplete or blocked, so another assistant can resume without this chat. Never mark planned work as implemented or an attempted deployment as successful. Keep credentials, donor/customer records and private email contents out of this file. Commit the handover with the associated changes when committing is authorised. Both assistants must preserve these instructions and maintain a single authoritative handover rather than separate competing copies.
 
+## Khadim checks venue availability (Issue #307) — 20 December 2026
+
+**State: built and tested on `feature/307-khadim-venue-availability`; draft PR; not merged or deployed. Real Gemini conversations are still to be checked.**
+
+**Real Gemini tests, 20 December 2026 (made-up bookings; English, Urdu, Roman Urdu): pass after three fixes.** Venue fields are now required in the schema, because Gemini dropped the finish time and event type when they were optional. First-step remarks are no longer passed to the wording step for venue and guide answers. Urdu and Roman Urdu each have a language rule (a vacant hall is never "مفت"). Still not tested: live bookings and phones.
+
+- **Owner's decisions (20 December 2026):** Khadim asks for whatever is missing (date, times, audience, type of event), then says available or not available and suggests free times. With no hall named, it lists every free hall that suits the event.
+- **How it works:** new lookup kind `venue` in `mwa-ai-lookups.js`, answered by `mwa-ai-venues.js`. `sync-ai-calendar.mjs` now also bundles the Calendar's own `venuePolicy.js`, `conflictUtils.js` and `calendarPolicy.json`, so rules are never copied. Pending requests count as taken; buffers, ladies-only rules and six hours' notice apply.
+- **Suggestions:** nearest free start before and after, same day and length, between 8 am and 11 pm (a default chosen here); then other free venues; then up to three dates within 14 days.
+- **Privacy:** `publicReader.venueDiary` reads only venue, audience, start and end of bookings. No title, organiser, contact or booking ID reaches Gemini or the visitor. A list cut off at 500 bookings is refused, never reported as free.
+- **Booking panel:** the `book` link carries the visitor's event details, checked by `bookingDetails()` in `mwa-assistant-actions.mjs`, and `KhadimPublicWorkflow` opens filled in. Verification, review and submission are unchanged.
+- **Also changed:** the starter suggestion "I want to book an event" is now "Is a hall free for my event?"; the "Book an event" button remains.
+- **Checks:** Website functions 511 pass, Website 225 pass, 0 fail (124 and 2 skipped; emulator suites run in CI); Calendar rule tests pass; format, lint (0 errors) and syntax pass; browser check showed the panel filled in. The booking query matches the existing `venueId, status, startAt, endAt` index.
+- **Not verified:** wording and follow-up questions from real Gemini in English, Urdu and Roman Urdu (Google sign-in expired); live bookings; real phones.
+- **Next action:** owner signs in to Google so the conversations can be tested; then review. Deploying needs approval: `mwaAiChat` first, then `hosting:website`. No rule, index or setting change.
+
 ## Khadim notices the Voice switch each time it opens (Issue #302) — 19 December 2026
 
 **State: live. PR #303 merged as `e59b289` and deployed to `hosting:website` with the owner's approval (version `9954b05d4569aeb4`; roll back to `2580478da6509c84`). Not yet confirmed on a real phone.** The page read `/api/khadim-status` only at load, so an open page showed no microphone after Voice was turned on. `mwa-assistant-mount.jsx` now checks again whenever Khadim opens (`mwa-assistant-status.mjs`); a failed check keeps the last known setting, and turning Voice off stops any listening. If Khadim itself was off at page load, a refresh is still needed. The admin message now says to open Khadim. No server, rule or setting change.

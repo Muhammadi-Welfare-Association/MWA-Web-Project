@@ -54,3 +54,12 @@ test('altered storage cannot add outside links or break the page', () => {
   assert.deepEqual(store.load(null), []);
   assert.deepEqual(createChatStore(null).load(null), []);
 });
+test('event details for the booking panel survive a page change; anything else is dropped', () => {
+  const { store } = setup();
+  const link = { id: 'book', title: 'Book', href: '/calendar/?action=new-booking' };
+  const booking = { audience: 'ladies', date: '2027-01-16' };
+  store.save(null, [
+    { role: 'model', text: 'x', links: [{ ...link, booking: { ...booking, contactName: 'x' } }] }
+  ]);
+  assert.deepEqual(store.load(null)[0].links, [{ ...link, booking }]);
+});

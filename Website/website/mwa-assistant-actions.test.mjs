@@ -1,6 +1,6 @@
 import test from 'node:test';
 import assert from 'node:assert/strict';
-import { publicAction } from './mwa-assistant-actions.mjs';
+import { bookingDetails, publicAction } from './mwa-assistant-actions.mjs';
 import catalogue from '../functions/mwa-ai-catalog.json' with { type: 'json' };
 
 test('Khadim offers controlled panels for every live public submission path', () => {
@@ -37,4 +37,21 @@ test('Khadim offers controlled panels for every live public submission path', ()
   assert.equal(publicAction('prayer'), null);
   assert.equal(publicAction('recurring-donation').mode, 'recurring_only');
   assert.equal(publicAction('donate-niaz').fund, 'Niaz Contribution');
+});
+test('a checked venue opens the booking panel filled in, and only with valid event details', () => {
+  const booking = {
+    title: 'Birthday',
+    audience: 'family',
+    venueId: 'main-hall',
+    date: '2027-01-16',
+    start: '18:00',
+    end: '23:00'
+  };
+  assert.deepEqual(publicAction('book', booking).booking, booking);
+  assert.equal(publicAction('book').booking, undefined);
+  assert.deepEqual(
+    bookingDetails({ ...booking, venueId: '../x', date: 'soon', contactEmail: 'a@b.invalid' }),
+    { title: 'Birthday', audience: 'family', start: '18:00', end: '23:00' }
+  );
+  assert.equal(bookingDetails({ audience: 'everyone', title: {} }), undefined);
 });

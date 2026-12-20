@@ -11,7 +11,8 @@ const KINDS = [
   'membership',
   'school',
   'tutoring',
-  'registrations'
+  'registrations',
+  'venue'
 ];
 const MAX = 3;
 const TITLES = {
@@ -24,6 +25,7 @@ const TITLES = {
 };
 const PERIODS = ['today', 'this-week', 'next-week'];
 const PRAYERS = ['all', 'fajr', 'zohrain', 'maghreb', 'asr', 'isha', 'sunrise', 'sunset'];
+const AUDIENCES = Object.keys(require('./mwa-ai-venues').AUDIENCES);
 const text = (value, size) => (typeof value === 'string' ? value.trim().slice(0, size) : '');
 function clean(lookups) {
   const seen = new Set();
@@ -35,7 +37,13 @@ function clean(lookups) {
       date: text(item.date, 20) || (item.kind === 'prayer' ? 'today' : ''),
       year: Number.isInteger(item.year) ? item.year : 0,
       prayerName: PRAYERS.includes(item.prayerName) ? item.prayerName : 'all',
-      period: PERIODS.includes(item.period) ? item.period : 'this-week'
+      period: PERIODS.includes(item.period) ? item.period : 'this-week',
+      ...(item.kind === 'venue' && {
+        startTime: text(item.startTime, 5),
+        endTime: text(item.endTime, 5),
+        audience: AUDIENCES.includes(item.audience) ? item.audience : '',
+        eventType: text(item.eventType, 80).replace(/[\r\n]+/g, ' ')
+      })
     }))
     .filter((item) => {
       const key = JSON.stringify(item);
@@ -63,11 +71,13 @@ async function one(reader, item, content, now) {
       { calendarKind: item.kind, calendarDate: item.date, prayerName: item.prayerName },
       now
     );
+  if (item.kind === 'venue') return require('./mwa-ai-venues').venueAnswer(reader, item, now);
   return require('./mwa-ai-public-info').infoAnswer(reader, item.kind, content, now);
 }
 async function run(reader, lookups, content, now = new Date()) {
   const results = await Promise.all(lookups.map((item) => one(reader, item, content, now)));
   return results.map((result, i) => ({
+    kind: lookups[i].kind,
     title: result.title || TITLES[lookups[i].kind],
     text: result.answer,
     links: result.links || []
@@ -101,4 +111,4 @@ function grounded(reply, facts, question = '') {
     ) && said.numbers.every((n) => numbers.has(n))
   );
 }
-module.exports = { KINDS, PERIODS, PRAYERS, MAX, clean, run, grounded };
+module.exports = { KINDS, PERIODS, PRAYERS, AUDIENCES, MAX, clean, run, grounded };
