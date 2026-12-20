@@ -21,14 +21,21 @@ test('only confirmed public MWA programmes appear, with bounded output', async (
       departmentName: 'MWA Programs',
       startAt: '2026-11-11T07:00:00Z'
     },
-    ...['private', 'pending', 'other', 'masked'].map((kind) => ({
+    ...['private', 'pending', 'other', 'cancelled'].map((kind) => ({
       title: 'SECRET ' + kind,
-      status: kind === 'pending' ? 'pending' : 'confirmed',
-      departmentName: kind === 'other' ? 'Venue' : 'MWA Programs',
+      status: kind === 'pending' || kind === 'cancelled' ? kind : 'confirmed',
+      departmentName: kind === 'private' || kind === 'other' ? 'Venue' : 'MWA Programs',
       visibility: kind === 'private' ? 'private' : 'public',
-      masked: kind === 'masked',
       startAt: '2026-11-11T07:00:00Z'
-    }))
+    })),
+    // The public calendar shows every confirmed MWA programme, whatever its saved visibility (#328).
+    {
+      title: 'Programme saved as private',
+      status: 'confirmed',
+      departmentName: 'MWA Programs',
+      visibility: 'private',
+      startAt: '2026-11-12T07:00:00Z'
+    }
   ];
   const query = {
     where() {
@@ -54,6 +61,7 @@ test('only confirmed public MWA programmes appear, with bounded output', async (
     new Date('2026-11-11T01:00:00Z')
   );
   assert.match(result.answer, /Public programme/);
+  assert.match(result.answer, /Programme saved as private/);
   assert.doesNotMatch(result.answer, /SECRET/);
   assert.match(result.answer, /6:00 pm/);
 });
@@ -67,4 +75,21 @@ test('query failures never masquerade as an empty calendar', async () => {
     'today'
   );
   assert.match(result.answer, /could not refresh/);
+});
+
+test('Khadim shows exactly the programmes the public calendar shows in full', () => {
+  const { projectPublicEvent } = require('../../Centralised Calendar/functions/publicProjection');
+  const { isPublicProgramme } = require('./mwa-ai-programme-details');
+  for (const status of ['confirmed', 'pending', 'cancelled', 'rejected'])
+    for (const departmentName of ['MWA Programs', ' mwa programs ', 'Venue Hire', undefined])
+      for (const visibility of ['public', 'private', undefined])
+        for (const masked of [true, undefined]) {
+          const e = { status, departmentName, visibility, masked };
+          const shown = projectPublicEvent(e, 'x');
+          assert.equal(
+            isPublicProgramme(e),
+            !!shown && !shown.masked && /^mwa programs$/i.test(String(departmentName).trim()),
+            JSON.stringify(e)
+          );
+        }
 });

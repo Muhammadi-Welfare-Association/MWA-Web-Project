@@ -1,4 +1,4 @@
-const { FIELDS, speaker, venue } = require('./mwa-ai-programme-details');
+const { FIELDS, speaker, venue, isPublicProgramme } = require('./mwa-ai-programme-details');
 const { dateKey, midnight } = require('./donation-records');
 function programmeWindow(period, now = new Date()) {
   const today = dateKey(now),
@@ -29,17 +29,7 @@ async function programmeAnswer(db, period, now = new Date()) {
       .select('title', 'startAt', 'status', 'departmentName', 'visibility', 'masked', ...FIELDS)
       .limit(201)
       .get();
-    const rows = snapshot.docs
-      .map((doc) => doc.data())
-      .filter(
-        (e) =>
-          e.status === 'confirmed' &&
-          !e.masked &&
-          e.visibility !== 'private' &&
-          String(e.departmentName || '')
-            .trim()
-            .toLowerCase() === 'mwa programs'
-      );
+    const rows = snapshot.docs.map((doc) => doc.data()).filter(isPublicProgramme);
     const label = period === 'today' ? 'today' : period === 'next-week' ? 'next week' : 'this week';
     const format = new Intl.DateTimeFormat('en-AU', {
       timeZone: 'Australia/Sydney',
