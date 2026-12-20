@@ -3,7 +3,8 @@ import { Minus, ArrowUp } from 'lucide-react';
 import KhadimFigure from './KhadimFigure.jsx';
 const key = 'mwa-khadim-launcher-v1',
   visitKey = 'mwa-khadim-arrived',
-  GREETING_TIME = 9000;
+  GREETING_TIME = 9000,
+  DRAG_START = 8;
 const clamp = (value) => Math.min(1, Math.max(0, value));
 export function readLauncherPreference() {
   try {
@@ -38,8 +39,7 @@ export default function FloatingLauncher({
 }) {
   const root = useRef(null),
     drag = useRef(null),
-    suppressClick = useRef(false),
-    holdTimer = useRef(null);
+    suppressClick = useRef(false);
   const [bounds, setBounds] = useState(null),
     [dragging, setDragging] = useState(false),
     [failed, setFailed] = useState(false),
@@ -76,7 +76,6 @@ export default function FloatingLauncher({
     return () => {
       observer.disconnect();
       window.removeEventListener('resize', measure);
-      clearTimeout(holdTimer.current);
     };
   }, []);
   useLayoutEffect(() => {
@@ -96,7 +95,6 @@ export default function FloatingLauncher({
     );
   function down(event) {
     if (event.button !== 0 || !event.isPrimary || !bounds) return;
-    clearTimeout(holdTimer.current);
     suppressClick.current = false;
     const box = root.current.getBoundingClientRect();
     const active = {
@@ -104,35 +102,26 @@ export default function FloatingLauncher({
       grab: { x: event.clientX - box.left, y: event.clientY - box.top },
       x: event.clientX,
       y: event.clientY,
-      ready: false,
-      cancelled: false
+      moving: false
     };
     drag.current = active;
     event.currentTarget.setPointerCapture(event.pointerId);
-    holdTimer.current = setTimeout(() => {
-      if (drag.current !== active || active.cancelled) return;
-      active.ready = true;
-      suppressClick.current = true;
-      setDragging(true);
-      setGreeting(false);
-    }, 550);
   }
   function move(event) {
     const active = drag.current;
     if (!active || active.id !== event.pointerId) return;
-    if (!active.ready) {
-      if (Math.hypot(event.clientX - active.x, event.clientY - active.y) > 10) {
-        clearTimeout(holdTimer.current);
-        active.cancelled = true;
-        suppressClick.current = true;
-      }
-      return;
+    if (!active.moving) {
+      // A finger is never quite still, so a small slip is still a tap.
+      if (Math.hypot(event.clientX - active.x, event.clientY - active.y) < DRAG_START) return;
+      active.moving = true;
+      suppressClick.current = true;
+      setDragging(true);
+      setGreeting(false);
     }
     carry(active, event.clientX, event.clientY);
   }
   function end(event) {
     if (drag.current?.id !== event.pointerId) return;
-    clearTimeout(holdTimer.current);
     drag.current = null;
     setDragging(false);
     if (event.currentTarget.hasPointerCapture(event.pointerId))
@@ -194,7 +183,7 @@ export default function FloatingLauncher({
         aria-label="Ask MWA Khadim for help"
         aria-haspopup="dialog"
         aria-expanded={open}
-        title="Tap to ask MWA Khadim. Press and hold to move him, or use Alt + arrow keys."
+        title="Tap to ask MWA Khadim. Drag to move him, or use Alt + arrow keys."
         onContextMenu={(event) => event.preventDefault()}
         onPointerDown={down}
         onPointerMove={move}

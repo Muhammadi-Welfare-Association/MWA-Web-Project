@@ -27,8 +27,30 @@
   - `npm --prefix Website/functions test`: 532 passed, 124 skipped, 0 failed (including 3 new round-2 regression tests covering all 6 open PR #319 review threads).
   - `firebase emulators:exec --only firestore --project demo-mwa "node --test ../Website/functions/expensesSchema.emulator.test.js ../Website/functions/expensesPayments.emulator.test.js ../Website/functions/expensesBankImports.emulator.test.js"`: 3/3 passed.
   - `VITE_MWA_AI_ENABLED=false npm --prefix Website run build`: verified in round 1; no frontend files changed in round 2.
-- **Git / Deployment status:** Pushed round-2 review-fix commit to `fix/291-expenses-bank-payments-events` (PR `#319`) and resolved all 6 open review threads. Not merged; zero live Firebase/production deployments executed.
-- **Next action:** Wait for CI/CodeQL re-run and owner re-review/approval on PR `#319` before merging into `main`. Note: when deploying, deploy `firestore:indexes` (new `_expensesUat_payments` / `expensePayments` pagination indexes) alongside `functions:mwa-website` and `hosting:website`.
+- **Git / Deployment status:** Reconciled with `origin/main` (`351ee1b`), pushed to `fix/291-expenses-bank-payments-events` (PR `#319`), and resolved all 22 review threads (0 open) to trigger a fresh CI & CodeQL Security Scan run. Not merged; zero live Firebase/production deployments executed.
+- **Next action:** Confirm CI/CodeQL are green and wait for owner review/approval on PR `#319` before merging into `main`. Note: when deploying, deploy `firestore:indexes` (new `_expensesUat_payments` / `expensePayments` pagination indexes) alongside `functions:mwa-website` and `hosting:website`.
+
+## Faster, livelier Khadim: hold to talk and drag at once (Issue #318) — 20 December 2026
+
+**State: live from `main` `e82159f` with the owner's approval (PR #320). Deployed `mwaAiChat` (revision `mwaaichat-00028-gab`), then `hosting:website` (version `091d3d7174d5daf6`; roll back to `341b9c8a5c213774`, and `mwaAiChat` from `9229b9b`). Checked live with an Urdu recording in place of the microphone: the language was recognised with no button, and the spoken answer began after 5.0 seconds.**
+
+- **Why:** the owner found him slow to answer, slow to speak and impossible to drag. Measured: about 112 words a minute in English, and 10 to 11 seconds from the end of a question to his first word.
+- **Owner's decisions:** recording 2 (English) and recording 4 (Urdu); hold the microphone to talk and let go to send, and nothing else: a tap only shows how. No language buttons, because he recognises English and Urdu himself. The two-second pause before sending is gone.
+- **Hold to talk:** a press under 0.35 seconds, or a release while the browser asks for permission, sends nothing and shows "Hold the microphone while you speak". Holding Space or Enter works the same way.
+- **Language:** Gemini names the language first and writes the words in a separate field for each, so mixed sentences stay in the right script. Hindi script is rewritten in Urdu script before it is shown.
+- **One step:** `mwaAiChat` mode `ask` takes the recording and streams `heard`, `reply`, then `audio`. The first Gemini call writes the question down and plans the answer. Mode `listen` stays for pages opened before the release. Mode `ready` wakes the service as the chat opens and uses no question or Gemini call.
+- **Stop** also drops a question still being answered. "Let me check" is one of six short recordings in `public/audio/khadim/`, made once in his voice. It plays at once in the language last used; for the first question it waits until the language is known.
+- **Slow Gemini:** the chat request is sent again after 4 seconds, and the first answer is used.
+- **Voice fault found and fixed:** with the earlier prompt, short lines often came back with invented words or the notes read aloud. Notes and words now sit under separate headings, and sound longer than the words could take is cut off.
+- **Voices:** English `gemini-3.1-flash-tts-preview`, with `gemini-2.5-flash-tts` in reserve; Urdu stays on `gemini-2.5-flash-tts`, because the newer model was too high. Both are Puck. The pitch check stays; an opening of 150 Hz or less may start after 1.6 seconds of sound.
+- **Scripts:** an answer with a word in another script, such as Bengali, is worded again.
+- **Dragging:** he follows after 8 pixels of movement. A shaky tap still opens the chat.
+- **Security:** no new data, permission or Google service. Recordings stay in memory, use the same daily voice limits, and are treated as data, never instructions.
+- **Checks:** 79 Khadim function tests, website tests and production build; in headless Chrome at computer and phone sizes with a recorded microphone and real Gemini: hold, tap, Stop, the space bar, and dragging by mouse and touch. All 16 spoken questions, some mixing Urdu and English, were recognised and answered in the right language. The answer's sound was ready 3.6 to 6.9 seconds after letting go.
+- **Not verified:** real phones; the live first-request delay from browser verification (App Check).
+- **Guide:** the owner approved new "Talk to Khadim" steps on 20 December 2026. `website.guide.mjs`, its PDF, `approvals.json` and `khadim-guides.json` are updated; no other guide changed. The build flags the venue guide because `mwa-ai-venues.js` gained the `BOOK` export in #315; its wording is still correct.
+- **Seen:** Google is sometimes slow for a minute or so; two of six test answers then took 13 to 14 seconds, and one parking question fell back to "Here is the current MWA information". A mixed question was once shown in English letters, though answered in Urdu. Possible follow-ups: start the second request after 2.5 seconds instead of 4, and rewrite that case in Urdu script too.
+- **Next action:** the owner tries holding, speaking in both languages and dragging on an iPhone.
 
 ## Khadim walks in (Issue #315) — 20 December 2026
 
