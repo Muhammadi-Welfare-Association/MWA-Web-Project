@@ -80,14 +80,30 @@ test('saving a Khadim switch says clearly what was saved', async () => {
   assert.match(say({ voiceEnabled: false }, true, false), /Voice is off/);
   assert.match(say({ enabled: false }, false, true), /Khadim is off/);
 });
-test('the microphone, language buttons and voice notice appear only when voice is available', async () => {
+test('Khadim opens with only a greeting, the question box, the microphone and a short notice', async () => {
   const { default: MwaAssistant } = await load('MwaAssistant.jsx');
   const render = (voice) =>
     renderToStaticMarkup(React.createElement(MwaAssistant, { ask() {}, voice }));
-  for (const part of [/Ask by voice/, /اردو/, /Mute voice/, /your recording is sent to Google/]) {
+  for (const part of [/Ask by voice/, /your recording is sent to Google/]) {
     assert.match(render({}), part);
     assert.doesNotMatch(render(null), part);
   }
+  assert.match(render({}), /How can I help you\?/);
+  assert.match(render({}), /<summary>[^]*Questions go to Google AI[^]*Privacy[^]*<\/summary>/);
+  // Language and mute wait until the microphone is used; there are no task buttons or suggestions.
+  assert.doesNotMatch(render({}), /اردو|Mute voice|Book an event|Offer Niaz|Donate/);
+});
+test('each reply offers one main button: the guided form, or else the page', async () => {
+  const { MainButton } = await load('MwaAssistant.jsx');
+  const show = (...links) => renderToStaticMarkup(React.createElement(MainButton, { links }));
+  const book = { id: 'book', title: 'Open event booking form', href: '/calendar/' };
+  const school = { id: 'school', title: 'MWA Saturday School', href: '/saturday-school/' };
+  assert.equal(show(book, school).match(/<(a|button)/g).length, 1);
+  assert.match(show(book, school), /<button[^]*Book a venue/);
+  assert.match(show(school, book), /<a href="\/saturday-school\/"/);
+  assert.match(show({ id: 'contact', title: 'Contact', href: '/#contact' }), /Send an enquiry/);
+  assert.equal(show({ id: 'x', title: 'x', href: 'https://evil.example/' }), '');
+  assert.equal(show(), '');
 });
 test('joining rules and steps given to Khadim match the public Membership page', async () => {
   const { JOIN_RULES } = await load('membership-join-rules.js'),

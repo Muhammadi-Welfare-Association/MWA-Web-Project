@@ -38,20 +38,19 @@ export function publicAction(id, booking) {
   if (id === 'book')
     return {
       kind: 'booking',
-      label: 'Complete a public booking with Khadim',
+      label: 'Book a venue',
       booking: bookingDetails(booking)
     };
-  if (id === 'niaz') return { kind: 'niaz', label: 'Submit a Niaz offer with Khadim' };
-  if (id === 'forms') return { kind: 'registration', label: 'Complete a registration with Khadim' };
-  if (id === 'appearance') return { kind: 'appearance', label: 'Adjust appearance with Khadim' };
+  if (id === 'niaz') return { kind: 'niaz', label: 'Offer Niaz' };
+  if (id === 'forms') return { kind: 'registration', label: 'Register' };
+  if (id === 'appearance') return { kind: 'appearance', label: 'Change colours or text size' };
   if (id === 'donate' || id === 'recurring-donation' || donationFunds[id])
     return {
       kind: 'donation',
       fund: donationFunds[id] || '',
       mode: id === 'recurring-donation' ? 'recurring_only' : 'one_off',
-      label: 'Prepare a donation with Khadim'
+      label: 'Donate'
     };
-  if (enquiries[id])
-    return { kind: 'contact', topic: enquiries[id], label: 'Send an enquiry with Khadim' };
+  if (enquiries[id]) return { kind: 'contact', topic: enquiries[id], label: 'Send an enquiry' };
   return null;
 }
