@@ -126,15 +126,13 @@ async function reviewBallots(db, competitionId, after = '') {
   }
   const snap = await query.limit(51).get();
   return {
-    items: snap.docs
-      .slice(0, 50)
-      .map((doc) => ({
-        id: doc.id,
-        entryId: doc.data().entryId,
-        createdAt: doc.data().createdAt,
-        valid: doc.data().valid === true,
-        invalidationReason: doc.data().invalidationReason || ''
-      })),
+    items: snap.docs.slice(0, 50).map((doc) => ({
+      id: doc.id,
+      entryId: doc.data().entryId,
+      createdAt: doc.data().createdAt,
+      valid: doc.data().valid === true,
+      invalidationReason: doc.data().invalidationReason || ''
+    })),
     next: snap.size > 50 ? snap.docs[49].id : null
   };
 }

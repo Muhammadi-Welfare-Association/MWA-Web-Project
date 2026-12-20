@@ -201,6 +201,10 @@ test('published public wording is versioned, audited and restricted to Super Adm
       instructions: 'First instructions',
       terms: 'First terms',
       contactEmail: 'admin@muhammadiwelfare.org.au',
+      schedule: {
+        submissionOpen: new Date(Date.now() + 3_600_000).toISOString(),
+        submissionClose: new Date(Date.now() + 86_400_000).toISOString()
+      },
       stages: ['draft', 'coming-soon', 'submission-open']
     };
   const created = await call('/create', { config: full }),

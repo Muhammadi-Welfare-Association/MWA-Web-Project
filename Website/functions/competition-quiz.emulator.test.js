@@ -360,15 +360,13 @@ test(
           fields: item.fields
         };
         await Promise.all([
-          db
-            .doc('competitions/' + competitionId)
-            .set({
-              config: item.config,
-              status,
-              revision: 1,
-              configVersion: 1,
-              publicVisibility: true
-            }),
+          db.doc('competitions/' + competitionId).set({
+            config: item.config,
+            status,
+            revision: 1,
+            configVersion: 1,
+            publicVisibility: true
+          }),
           db.doc('registrationForms/' + formId).set(form)
         ]);
         let guardianVerification = null;

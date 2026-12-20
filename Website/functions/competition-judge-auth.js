@@ -78,11 +78,9 @@ async function handle(req, res, { db, getAuth, origins, secret, verifyAppCheck, 
     await verifyAppCheck(req.get('X-Firebase-AppCheck') || '');
     return res.json(await start(db, getAuth(), req.body, req.ip, secret, sendEmail));
   } catch (error) {
-    return res
-      .status(error.status || 503)
-      .json({
-        error: error.status ? error.message : 'Judging sign-in is temporarily unavailable.'
-      });
+    return res.status(error.status || 503).json({
+      error: error.status ? error.message : 'Judging sign-in is temporarily unavailable.'
+    });
   }
 }
 module.exports = { start, handle };
