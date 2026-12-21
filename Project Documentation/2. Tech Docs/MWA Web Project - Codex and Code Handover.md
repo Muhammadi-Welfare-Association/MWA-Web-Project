@@ -11,6 +11,17 @@
 - **Change:** CSS only, in `Website/website/mobile-menu.css`. At 1200px and wider, `.header-identity` is placed absolutely at the bottom right of `.header-in`, as one small line under the buttons (`email · Admin: Super Admin`; several identities side by side). Long emails are cut with an ellipsis at 260px; the full text stays in the tooltip. Below 1200px nothing changes: the details are shown in the mobile menu's account section.
 - **Checks:** built site previewed locally with sample signed-in details at 1280px and 1560px, light and dark: buttons sit together and the line fits above the navigation divider. Not checked with a real admin sign-in.
 - **Deploy (needs owner approval):** `hosting:website` only.
+## Form Builder: share a form by link without listing it publicly (Issue #349, branch `feature/349-unlisted-forms`) — 21 December 2026 (Claude Code cloud session)
+
+**State: built and tested on the branch; PR open for review. Not merged or deployed.**
+
+- **Problem:** the single "Publish in Registrations until expiry" box both opened a form (and its Copy link / WhatsApp / Text message share box) and listed it in the public Registrations panel, which MWA Khadim also reads. A form couldn't be shared privately by link.
+- **Change (owner decisions):** two settings. **Open for responses until expiry** opens the form and enables sharing. **Also show in the public Registrations list** (nested, only while open) adds it to `registrationListings`. New forms start unlisted (link only). Existing published forms have no `listed` field and stay listed; older clients that don't send `listed` keep the earlier behaviour.
+- **Admin list status:** Draft, Open · link only, Open · listed, Expired; competition forms still show Published.
+- **Files:** `Website/functions/registrations-api.js` (`listed` validation, `isListed()`, version record), `registrations-api.test.js`; `Website/website/FormBuilder.jsx`, `RegistrationShare.jsx`, `registrations.css`. Direct links (`/registrations/?form=<id>`) read `registrationForms`, so they work for unlisted forms. No rules or index changes.
+- **Checks:** Website tests 246/246, Website functions 649/649 (emulator suites in CI), Prettier and ESLint clean (no errors), Website build passes. The editor screen was not checked in a browser (it needs an admin sign-in).
+- **Deploy (needs owner approval):** `functions:mwa-website:websiteCmsApi` (serves `/api/registrations`) first, then `hosting:website`. Until then the live Form Builder behaves as before.
+- **Related:** the Tutoring and Saturday School forms can be opened by link only and their links pasted into the CMS. A 2400×1200 MWA Tutoring poster was made for the tutoring form (not stored in the repo).
 
 ## Expenses: two payment indexes removed so index deploys work (Issue #338) — 21 December 2026 (Claude Code, local PC)
 
