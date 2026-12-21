@@ -34,12 +34,13 @@
 
 ## Khadim names Sister Iram Rizvi for ladies and kids programmes (Issue #345) — 22 December 2026
 
-**State: built on `feature/345-ladies-kids-contact`. Not merged or deployed.**
+**State: live. Merged with the owner's approval (PR #346, `main` `ac83e96`), and `mwaAiChat` deployed on 22 December 2026 from `main` `d8a3cca` (later commits touch only registrations and Expenses code, which Khadim does not use). The website was not redeployed.**
 
 - **Owner's instruction:** for any ladies or kids programme, contact Sister Iram Rizvi, unless the programme's details name someone.
 - **Change:** one sentence added to `MWA_CONTACTS` in `mwa-ai.js`. Programme results already say who a programme is for ("For: ladies only", "For: kids only"), so Khadim can tell which contact applies. It covers anything about such a programme, including Niaz and reciters; other programmes keep the #333 contacts.
-- **Checks:** Khadim function tests. To be checked with real questions on the live site after deploy.
-- **Next action:** owner's approval to merge and deploy `mwaAiChat` only.
+- **Checks:** Khadim function tests. Asked on the live site after deploy: Niaz for a ladies majlis gave Sister Iram Rizvi; Niaz for Dua e Kumail still gave Salman Kazmi with the Sponsor Niaz page.
+- **Seen during the live check:** asked about "Thursday's Dua e Kumail" on Tuesday 22 December, Khadim took Thursday as 23 December (a Wednesday) and showed the past 17 December entry. Not yet fixed.
+- **Next action:** the owner approved planning a Khadim notes page in Tools & Automation (access: the `tools-automation` module, no separate permission); the contacts and parking fact are to move into it. Roll back by redeploying `mwaAiChat` from `2b614aa`.
 
 ## Khadim gives MWA's contacts for Niaz, event bookings and reciters (Issue #333) — 21 December 2026
 
