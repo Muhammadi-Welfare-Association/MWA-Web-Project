@@ -42,6 +42,25 @@ function listing(form, id) {
     expiresAt: form.expiresAt
   };
 }
+const MAX_NOTIFY_EMAILS = 3;
+/** Addresses that receive a full copy of each new response (#357). Admin-only; never public. */
+function notifyEmails(value) {
+  if (value === undefined || value === null || value === '') return [];
+  const list = Array.isArray(value) ? value : String(value).split(/[,;\s]+/);
+  const clean = [
+    ...new Set(
+      list
+        .map((item) => (typeof item === 'string' ? item.trim().toLowerCase() : ''))
+        .filter(Boolean)
+    )
+  ];
+  if (clean.length > MAX_NOTIFY_EMAILS)
+    throw fault(400, 'Enter no more than 3 email addresses for response emails.');
+  for (const address of clean)
+    if (address.length > 254 || !/^[^\s@,;<>"]+@[^\s@,;<>"]+\.[^\s@,;<>"]+$/.test(address))
+      throw fault(400, 'Enter valid email addresses for response emails.');
+  return clean;
+}
 function open(form, time = Date.now()) {
   return form?.published === true && form.expiresAt > new Date(time).toISOString();
 }
@@ -199,6 +218,9 @@ async function save(db, id, input, actor, posterStorage, reauthorize) {
     throw fault(400, 'Choose registration or submission for a linked competition form.');
   if (form.competitionId && form.published && !form.competitionPhase)
     throw fault(400, 'Choose the competition stage before publishing this form.');
+  form.notifyEmails = notifyEmails(input.notifyEmails);
+  if (form.notifyEmails.length && form.competitionId)
+    throw fault(400, 'Competition forms use competition notifications, not response emails.');
   const ref = db.doc('registrationForms/' + id);
   let uploadedKey, store, cleanupRef, uploadIntent, image;
   if (input.posterUpload) {
@@ -1087,4 +1109,4 @@ async function handle(
     });
   }
 }
-module.exports = { handle, save, submit, adminFor, open, isListed };
+module.exports = { handle, save, submit, adminFor, open, isListed, notifyEmails };

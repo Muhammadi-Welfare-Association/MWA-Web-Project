@@ -49,6 +49,7 @@ const newDraft = () => ({
   published: false,
   // #349: new forms are shared by link only until an admin lists them publicly.
   listed: false,
+  notifyEmails: '',
   fields: templateFields(FORM_TEMPLATES[0])
 });
 export default function FormBuilder() {
@@ -810,6 +811,33 @@ export default function FormBuilder() {
               />
             </label>
 
+            {!draft.competitionId && (
+              <>
+                <label>
+                  Email each response to (optional)
+                  <input
+                    type="text"
+                    inputMode="email"
+                    autoComplete="off"
+                    maxLength={800}
+                    placeholder="e.g. tutoring@muhammadiwelfare.org.au"
+                    value={
+                      Array.isArray(draft.notifyEmails)
+                        ? draft.notifyEmails.join(', ')
+                        : draft.notifyEmails || ''
+                    }
+                    onChange={(event) => update('notifyEmails', event.target.value)}
+                  />
+                </label>
+                <p>
+                  Each new response is emailed in full (every question and answer, with its
+                  reference number) to these addresses from the MWA mailbox. Up to 3 addresses,
+                  separated by commas. Uploaded files are listed by name; download them here. Leave
+                  blank to send no emails. Use only MWA mailboxes, as the emails hold personal
+                  details.
+                </p>
+              </>
+            )}
             <label>
               Expiry date (Sydney)
               <input

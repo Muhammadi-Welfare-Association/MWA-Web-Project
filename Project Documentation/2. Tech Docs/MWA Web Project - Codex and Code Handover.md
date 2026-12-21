@@ -3,6 +3,18 @@
 
 > **Competition Management handoff for Code:** [Continue the Logo Competition release](#code-takeover-for-the-logo-competition--21-december-2026-sydney).
 
+## Form Builder: email each response in full (Issue #357, branch `feature/357-form-response-emails`) — 21 December 2026 (Claude Code cloud session)
+
+**State: built and tested on the branch; PR open for review. Not merged or deployed.** PR #350 (Issue #349, link-only forms) was merged into main as `8f4e038` with the owner's approval ("Merge only"); not deployed.
+
+- **Owner request:** Form Builder sent no email on submission. Each response should be emailed in full (not a summary), with the recipient set per form in Form Builder; first use is MWA Tutoring to tutoring@muhammadiwelfare.org.au. Owner chose HTML email over PDF.
+- **Form setting:** `notifyEmails` on `registrationForms/{id}`, edited as **Email each response to (optional)** in the form editor. Up to 3 addresses, comma separated, lower-cased and de-duplicated (`notifyEmails()` in `registrations-api.js`). Blank sends nothing. Rejected on competition forms. Admin-only: public endpoints use `listing()` and never return it.
+- **Sending:** new Firestore trigger `registrationResponseEmail` (`Website/functions/index.js`, `onDocumentCreated registrationForms/{formId}/responses/{responseId}`, retry on, mail secrets) calls `registration-response-email.js` `deliver()`. It builds an HTML and plain-text email from the response's own field copy: every question and answer in order, reference, Sydney submission time, a link to Form Builder. Subject: `New response: <form title> (<reference>)`, no answers. Uploaded images and PDFs are listed by name and size, not attached (size limits; download from Form Builder).
+- **Delivery safety:** each address is sent through `enquiries-gmail.sendServiceNotice` with new service `registrations` (intent docs in `_registrationResponseNotices/`, rules deny all client access). Key `registration-response:<form>:<response>:<address>`; a retry finds an already-sent message by Message-ID. A send that may already have gone out is logged (`needs a mailbox check`) and never repeated; a send that never started is retried by the trigger.
+- **Not added:** no environment flag. The per-form address is the switch. Emails also send in any project where a form has addresses (UAT included).
+- **Checks:** Website tests 246/246, Website functions 653/653 (new `registration-response-email.test.js`: address rules, full content and escaping, one keyed message per address, no-recipient and competition skips, uncertain send not repeated), Prettier clean, ESLint no errors, build passes. Sample email rendered for the owner. Not sent for real: needs the deployed mailbox.
+- **Deploy (needs owner approval):** `firestore:rules` (Centralised Calendar), then `functions:mwa-website:websiteCmsApi,functions:mwa-website:registrationResponseEmail`, then `hosting:website`. After deploy: add the tutoring address to the MWA Tutoring form and submit one test response.
+
 ## Registration form page: smaller title when the form has a poster (Issue #355, branch `feature/355-poster-form-title`) — 21 December 2026 (Claude Code cloud session)
 
 **State: built and checked on the branch; PR open for review. Not merged or deployed.**

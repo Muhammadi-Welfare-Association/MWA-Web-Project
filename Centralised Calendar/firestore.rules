@@ -169,6 +169,7 @@ service cloud.firestore {
     match /_membershipNotificationOutbox/{path=**} { allow read, write: if false; }
     match /_membershipNotificationLog/{path=**} { allow read, write: if false; }
     match /_membershipServiceNotices/{path=**} { allow read, write: if false; }
+    match /_registrationResponseNotices/{path=**} { allow read, write: if false; }
     match /_membershipImportBatches/{path=**} { allow read, write: if false; }
     match /_membershipImportHistory/{path=**} { allow read, write: if false; }
     match /_membershipImportKeys/{path=**} { allow read, write: if false; }

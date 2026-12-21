@@ -607,6 +607,24 @@ exports.communityContactNotice = firestore.onDocumentCreated(
     );
   }
 );
+// #357: emails each new Form Builder response in full to the addresses set on its form.
+// A retry never blindly resends: the mail service reconciles each address by its own key.
+exports.registrationResponseEmail = firestore.onDocumentCreated(
+  {
+    document: 'registrationForms/{formId}/responses/{responseId}',
+    region: 'australia-southeast1',
+    retry: true,
+    maxInstances: 3,
+    secrets: require('./enquiries-gmail').mailSecrets
+  },
+  async (event) => {
+    await require('./registration-response-email').deliver(
+      db,
+      event.params.formId,
+      event.params.responseId
+    );
+  }
+);
 exports.onNiazEventChanged = firestore.onDocumentWritten(
   { document: 'events/{eventId}', region: 'australia-southeast1', retry: true },
   async (event) => {
