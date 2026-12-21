@@ -22,6 +22,10 @@ function text(value, label, max, required = false) {
     throw fault(400, 'Check ' + label + '.');
   return value.trim();
 }
+// Shown in the public Registrations list (and so to MWA Khadim): open, listed and not a competition.
+function isListed(form) {
+  return form?.published === true && form.listed !== false && !form.competitionId;
+}
 function listing(form, id) {
   const description = form.description || '',
     descriptionRuns = Array.isArray(form.descriptionRuns)
@@ -144,6 +148,10 @@ async function save(db, id, input, actor, posterStorage, reauthorize) {
   const expiresAt = new Date(midnight(nextDay)).toISOString();
   if (typeof input.published !== 'boolean')
     throw fault(400, 'Choose whether to publish this form.');
+  // #349: an open form can be shared by link only. Older clients don't send `listed`; they keep
+  // the earlier behaviour, where every published form is listed.
+  if (input.listed !== undefined && typeof input.listed !== 'boolean')
+    throw fault(400, 'Choose whether to show this form in the public Registrations list.');
   if (input.posterSize !== undefined && !['small', 'medium', 'large'].includes(input.posterSize))
     throw fault(400, 'Choose a valid poster size.');
   if (
@@ -175,6 +183,7 @@ async function save(db, id, input, actor, posterStorage, reauthorize) {
     competitionId: text(input.competitionId ?? '', 'the linked competition', 80),
     competitionPhase: text(input.competitionPhase ?? '', 'the competition phase', 20),
     published: input.published,
+    listed: input.listed !== false,
     fields
   };
   if (form.eventId && form.competitionId)
@@ -307,11 +316,12 @@ async function save(db, id, input, actor, posterStorage, reauthorize) {
         expiryDate: record.expiryDate,
         expiresAt: record.expiresAt,
         published: record.published,
+        listed: record.listed,
         recordedAt: record.updatedAt,
         recordedBy: actor.uid
       });
       const publicRef = db.doc('registrationListings/' + id);
-      if (record.published && !record.competitionId) tx.set(publicRef, listing(record, id));
+      if (isListed(record)) tx.set(publicRef, listing(record, id));
       else tx.delete(publicRef);
       audit(
         db,
@@ -1077,4 +1087,4 @@ async function handle(
     });
   }
 }
-module.exports = { handle, save, submit, adminFor, open };
+module.exports = { handle, save, submit, adminFor, open, isListed };
