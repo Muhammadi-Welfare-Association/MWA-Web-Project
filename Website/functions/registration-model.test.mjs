@@ -189,3 +189,52 @@ test('Form Builder accepts up to 50 questions and the Saturday School template v
   assert.equal(errors.father_family_name, 'This answer is required.');
   assert.equal(errors.father_given_name, undefined);
 });
+test('shared Form Builder accepts only bounded PDF document answers', () => {
+  const fields = cleanFields([
+    { ...makeField('document', 'statement'), label: 'Statement', required: true }
+  ]);
+  assert.deepEqual(
+    validateAnswers(fields, {
+      statement: { name: 'statement.pdf', type: 'application/pdf', data: 'JVBERi0=' }
+    }),
+    {}
+  );
+  assert.match(
+    validateAnswers(fields, {
+      statement: { name: 'statement.pdf', type: 'image/png', data: 'JVBERi0=' }
+    }).statement,
+    /PDF/
+  );
+  assert.throws(() =>
+    cleanFields([
+      makeField('document', 'one'),
+      makeField('document', 'two'),
+      makeField('document', 'three')
+    ])
+  );
+});
+
+test('conditional questions require an earlier choice and reject hidden submitted answers', () => {
+  const fields = cleanFields([
+    { ...makeField('radio', 'minor'), label: 'Under 18?', options: ['Yes', 'No'], required: true },
+    {
+      ...makeField('text', 'guardian'),
+      label: 'Guardian name',
+      required: true,
+      showWhen: { fieldId: 'minor', equals: 'Yes' }
+    }
+  ]);
+  assert.deepEqual(validateAnswers(fields, { minor: 'No' }), {});
+  assert.deepEqual(validateAnswers(fields, { minor: 'Yes', guardian: 'Parent' }), {});
+  assert.equal(validateAnswers(fields, { minor: 'Yes' }).guardian, 'This answer is required.');
+  assert.match(validateAnswers(fields, { minor: 'No', guardian: 'Parent' }).guardian, /hidden/);
+  assert.throws(() => cleanFields([{ ...fields[1] }, fields[0]]), /earlier/);
+  assert.throws(
+    () =>
+      cleanFields([
+        { ...fields[0] },
+        { ...fields[1], showWhen: { fieldId: 'minor', equals: 'Maybe' } }
+      ]),
+    /match a choice/
+  );
+});

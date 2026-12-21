@@ -4,9 +4,16 @@ const { resolveAdmin } = require('./moduleAccess');
 const { requireAppCheck } = require('./app-check-gate');
 const { OWNER_EMAIL } = require('./adminAccess');
 const { midnight, validDate, publicEvent, eventList } = require('./donation-records');
-const { bumpSourceVersionTx, bumpFormsVersionTx } = require('./insights-state');
+const { bumpSourceVersionTx, formsVersionRef } = require('./insights-state');
 const Poster = require('./registration-poster');
 const { extractClientIp } = require('./clientIp');
+const Attachment = require('./registration-attachment');
+const CompetitionIdentity = require('./competition-identity');
+const CompetitionAccess = require('./competition-access');
+const CompetitionEligibility = require('./competition-eligibility');
+const CompetitionQuiz = require('./competition-quiz');
+const QuizAttempts = require('./competition-quiz-attempts');
+const FormTargets = require('./form-targets');
 const model = import('./registration-model.mjs');
 const fault = (status, message) => Object.assign(Error(message), { status });
 const hash = (value) => createHash('sha256').update(value).digest('hex');
@@ -74,7 +81,7 @@ function exportCutoff(value) {
   return value;
 }
 function responseData(id, data) {
-  const { digest, originalAnswers, ...response } = data;
+  const { digest, originalAnswers, attachments, ...response } = data;
   return { id, ...response };
 }
 async function editResponse(db, formId, responseId, input, actor) {
@@ -96,10 +103,10 @@ async function editResponse(db, formId, responseId, input, actor) {
       throw fault(409, 'This response changed. Reload responses before editing it again.');
     for (const field of current.fields)
       if (
-        field.type === 'consent' &&
+        ['consent', 'image', 'document'].includes(field.type) &&
         JSON.stringify(current.answers[field.id]) !== JSON.stringify(input.answers[field.id])
       )
-        throw fault(400, 'Submitted consent cannot be changed by an admin.');
+        throw fault(400, 'Submitted consent and attachments cannot be changed by an admin.');
     const errors = (await model).validateAnswers(current.fields, input.answers);
     if (Object.keys(errors).length) throw fault(400, Object.values(errors)[0]);
     const changedFields = current.fields
@@ -166,18 +173,23 @@ async function save(db, id, input, actor, posterStorage, reauthorize) {
     expiresAt,
     eventId: text(input.eventId ?? '', 'the linked event', 128),
     competitionId: text(input.competitionId ?? '', 'the linked competition', 80),
+    competitionPhase: text(input.competitionPhase ?? '', 'the competition phase', 20),
     published: input.published,
     fields
   };
+  if (form.eventId && form.competitionId)
+    throw fault(400, 'Choose either an event or a competition.');
   if (form.eventId && !/^[A-Za-z0-9_-]{1,128}$/.test(form.eventId))
     throw fault(400, 'Choose a valid calendar event.');
   if (form.competitionId && !/^[A-Za-z0-9_-]{1,80}$/.test(form.competitionId))
     throw fault(400, 'Choose a valid competition.');
-  if (form.competitionId && form.published)
-    throw fault(
-      400,
-      'Competition forms must stay unpublished until the competition participant workflow is enabled.'
-    );
+  if (
+    (form.competitionPhase && !['registration', 'submission'].includes(form.competitionPhase)) ||
+    (form.competitionPhase && !form.competitionId)
+  )
+    throw fault(400, 'Choose registration or submission for a linked competition form.');
+  if (form.competitionId && form.published && !form.competitionPhase)
+    throw fault(400, 'Choose the competition stage before publishing this form.');
   const ref = db.doc('registrationForms/' + id);
   let uploadedKey, store, cleanupRef, uploadIntent, image;
   if (input.posterUpload) {
@@ -223,8 +235,11 @@ async function save(db, id, input, actor, posterStorage, reauthorize) {
       // Form Builder access must not expose private calendar bookings.
       if (event && !publicEvent(event.data(), form.eventId))
         throw fault(400, 'Choose a confirmed public calendar event.');
-      if (form.competitionId && (!competition?.exists || competition.data().status !== 'draft'))
-        throw fault(400, 'Choose an existing draft competition.');
+      if (
+        form.competitionId &&
+        (!competition?.exists || !['draft', 'coming-soon'].includes(competition.data().status))
+      )
+        throw fault(400, 'Competition forms can be edited only before entries open.');
       for (const linked of [competition, oldCompetition])
         if (
           linked &&
@@ -234,8 +249,17 @@ async function save(db, id, input, actor, posterStorage, reauthorize) {
           throw fault(403, 'Competition Management access is required for this form.');
       if ((current.exists ? current.data().revision : 0) !== input.revision)
         throw fault(409, 'This form changed. Reopen it before saving.');
-      if (current.data()?.competitionId && form.published)
-        throw fault(400, 'Competition forms must stay unpublished.');
+      if (
+        current.data()?.competitionId &&
+        current.data().competitionId !== form.competitionId &&
+        oldCompetition &&
+        !['draft', 'coming-soon'].includes(oldCompetition.data().status)
+      )
+        throw fault(409, 'This form is already part of a competition accepting entries.');
+      const formsVersion = await (!current.exists
+        ? tx.get(formsVersionRef(db))
+        : Promise.resolve(null));
+      await FormTargets.claim(tx, db, id, current.data(), form);
       const previous = current.data()?.poster,
         alt = input.posterAlt !== undefined ? input.posterAlt.trim() : previous?.alt || '',
         poster = input.removePoster
@@ -262,11 +286,32 @@ async function save(db, id, input, actor, posterStorage, reauthorize) {
         updatedAt: new Date().toISOString(),
         updatedBy: actor.uid
       };
-      if (!current.exists) await bumpFormsVersionTx(tx, db);
+      if (formsVersion)
+        tx.set(formsVersionRef(db), {
+          generation: (formsVersion.data()?.generation || 0) + 1,
+          updatedAt: new Date().toISOString()
+        });
       if (uploadIntent) tx.delete(uploadIntent);
       tx.set(ref, record);
+      tx.create(db.doc('registrationFormVersions/' + id + '/versions/' + String(record.revision)), {
+        formId: id,
+        revision: record.revision,
+        title: record.title,
+        description: record.description,
+        descriptionRuns: record.descriptionRuns,
+        purpose: record.purpose,
+        fields: record.fields,
+        eventId: record.eventId,
+        competitionId: record.competitionId,
+        competitionPhase: record.competitionPhase,
+        expiryDate: record.expiryDate,
+        expiresAt: record.expiresAt,
+        published: record.published,
+        recordedAt: record.updatedAt,
+        recordedBy: actor.uid
+      });
       const publicRef = db.doc('registrationListings/' + id);
-      if (record.published) tx.set(publicRef, listing(record, id));
+      if (record.published && !record.competitionId) tx.set(publicRef, listing(record, id));
       else tx.delete(publicRef);
       audit(
         db,
@@ -301,7 +346,7 @@ async function save(db, id, input, actor, posterStorage, reauthorize) {
   }
   return { form: saved.form };
 }
-async function submit(db, id, input, ip) {
+async function submit(db, id, input, ip, attachmentStorage, competitionSecurity = {}) {
   if (
     !input ||
     !Number.isSafeInteger(input.revision) ||
@@ -314,67 +359,354 @@ async function submit(db, id, input, ip) {
     !input.answers ||
     typeof input.answers !== 'object' ||
     Array.isArray(input.answers) ||
-    Buffer.byteLength(JSON.stringify(input.answers)) > 80000
+    Buffer.byteLength(JSON.stringify(input.answers)) > 14000000
   )
     throw fault(400, 'Check the size and format of your answers.');
   const responseId = hash(id + ':' + input.requestId),
-    digest = hash(JSON.stringify({ revision: input.revision, answers: input.answers }));
+    digest = hash(
+      JSON.stringify({
+        revision: input.revision,
+        answers: input.answers,
+        eligibility: input.eligibility,
+        guardianVerification: input.guardianVerification
+      })
+    );
   const formRef = db.doc('registrationForms/' + id),
     ref = formRef.collection('responses').doc(responseId);
   const rateRef = db.doc(
     '_registrationRateLimits/' + hash(ip + ':' + Math.floor(Date.now() / 900000))
   );
   const reference = 'MWA-R-' + responseId.slice(0, 12).toUpperCase();
-  await db.runTransaction(async (tx) => {
-    const [formSnap, existing, limit] = await Promise.all([
-      tx.get(formRef),
-      tx.get(ref),
-      tx.get(rateRef)
-    ]);
-    if (existing.exists) {
-      if (existing.data().digest !== digest)
-        throw fault(
-          409,
-          'This submission reference was already used. Reload before sending different answers.'
-        );
-      return;
+  const [formBefore, existingBefore, rateBefore] = await Promise.all([
+    formRef.get(),
+    ref.get(),
+    rateRef.get()
+  ]);
+  if (existingBefore.exists) {
+    if (existingBefore.data().digest !== digest)
+      throw fault(
+        409,
+        'This submission reference was already used. Reload before sending different answers.'
+      );
+    return { reference };
+  }
+  const form = formBefore.data();
+  if (!formBefore.exists || !open(form))
+    throw fault(410, 'This form is closed or no longer available.');
+  if (form.revision !== input.revision)
+    throw fault(409, 'The form changed. Reload it and review your answers.');
+  let competition = null,
+    identity = null,
+    challengeRef = null,
+    participantRef = null,
+    sessionIdHash = null;
+  if (form.competitionId) {
+    ({ competition, identity, challengeRef, participantRef, sessionIdHash } =
+      await CompetitionAccess.verify(db, form, {
+        proof: input.verification,
+        authorization: competitionSecurity.authorization,
+        getAuth: competitionSecurity.getAuth,
+        secret: competitionSecurity.secret
+      }));
+  }
+  const judgeExclusionRef = competition
+    ? CompetitionAccess.judgeExclusionRef(db, form.competitionId, competition.config, identity)
+    : null;
+  if (judgeExclusionRef) CompetitionAccess.rejectAssignedJudge(await judgeExclusionRef.get());
+  if ((rateBefore.data()?.count || 0) >= 10)
+    throw fault(429, 'Too many forms were submitted recently. Please try again later.');
+  const errors = (await model).validateAnswers(form.fields, input.answers);
+  if (Object.keys(errors).length) throw fault(400, Object.values(errors)[0]);
+  if (identity) CompetitionAccess.validateContactAnswers(form.fields, input.answers, identity);
+  const eligibility = competition
+    ? CompetitionEligibility.validate(competition.config, input.eligibility)
+    : null;
+  const selectedCategory = eligibility?.categoryId
+    ? competition.config.categories.find((row) => row.id === eligibility.categoryId)
+    : null;
+  const categoryCountRef = selectedCategory
+    ? db.doc(
+        'competitionCategoryCounts/' + form.competitionId + '/categories/' + selectedCategory.id
+      )
+    : null;
+  const categoryPersonRef = selectedCategory
+    ? db.doc(
+        'competitionCategoryParticipants/' +
+          form.competitionId +
+          '/people/' +
+          CompetitionIdentity.participantId(
+            competitionSecurity.secret,
+            form.competitionId,
+            selectedCategory.id,
+            identity.method + '\0' + identity.contact
+          )
+      )
+    : null;
+  let guardianRef = null,
+    guardianSessionHash = null;
+  if (eligibility?.minor && eligibility.guardianConsent) {
+    if (identity?.method === 'email' && eligibility.guardianEmail === identity.contact)
+      throw fault(400, 'Use a separate parent or guardian email address.');
+    const guardianProof = input.guardianVerification;
+    if (
+      !guardianProof ||
+      typeof guardianProof.challengeId !== 'string' ||
+      !/^[A-Za-z0-9_-]{40,50}$/.test(guardianProof.challengeId)
+    )
+      throw fault(403, 'Verify the parent or guardian email before submitting.');
+    guardianSessionHash = CompetitionIdentity.sessionHash(guardianProof.sessionId);
+    guardianRef = db.doc('_competitionGuardianChallenges/' + guardianProof.challengeId);
+    if (
+      !CompetitionEligibility.challengeValid((await guardianRef.get()).data(), {
+        competitionId: form.competitionId,
+        phase: form.competitionPhase,
+        email: eligibility.guardianEmail,
+        sessionIdHash: guardianSessionHash
+      })
+    )
+      throw fault(403, 'Guardian verification expired or does not match. Verify again.');
+  }
+  const fileFields = form.fields.filter(
+    (field) =>
+      ['image', 'document'].includes(field.type) &&
+      input.answers[field.id] != null &&
+      input.answers[field.id] !== ''
+  );
+  if (
+    fileFields.length > 4 ||
+    fileFields.some((field) => typeof input.answers[field.id]?.data !== 'string')
+  )
+    throw fault(400, 'Choose up to two images and two PDFs for this form.');
+  const safeAnswers = { ...input.answers },
+    attachments = {},
+    uploaded = [];
+  const store = fileFields.length ? attachmentStorage || Attachment.storage() : null;
+  try {
+    for (const field of fileFields) {
+      const prepared = await Attachment.prepare(input.answers[field.id]),
+        objectKey = Attachment.key(id, responseId, field.id);
+      await store.put(objectKey, prepared);
+      uploaded.push(objectKey);
+      attachments[field.id] = {
+        key: objectKey,
+        digest: prepared.digest,
+        name: prepared.name,
+        type: prepared.type,
+        size: prepared.size
+      };
+      safeAnswers[field.id] = {
+        fileId: prepared.digest,
+        name: prepared.name,
+        type: prepared.type,
+        size: prepared.size,
+        ...(prepared.width ? { width: prepared.width, height: prepared.height } : {})
+      };
     }
-    const form = formSnap.data();
-    if (!formSnap.exists || !open(form))
-      throw fault(410, 'This form is closed or no longer available.');
-    if (form.revision !== input.revision)
-      throw fault(409, 'The form changed. Reload it and review your answers.');
-    const errors = (await model).validateAnswers(form.fields, input.answers);
-    if (Object.keys(errors).length) throw fault(400, Object.values(errors)[0]);
-    if ((limit.data()?.count || 0) >= 10)
-      throw fault(429, 'Too many forms were submitted recently. Please try again later.');
-    const answers = Object.fromEntries(
-      form.fields
-        .filter((field) => Object.hasOwn(input.answers, field.id))
-        .map((field) => [field.id, input.answers[field.id]])
-    );
-    await bumpSourceVersionTx(tx, db, id);
-    // Optional membership consent box (#282); unticked stores nothing.
-    const membershipConsent = require('./membership-consent').capture(input);
-    tx.create(ref, {
-      ...(membershipConsent ? { membershipConsent } : {}),
-      reference,
-      digest,
-      answers,
-      fields: form.fields,
-      formTitle: form.title,
-      purpose: form.purpose,
-      eventId: form.eventId,
-      revision: form.revision,
-      createdAt: new Date().toISOString()
+    let created = false;
+    await db.runTransaction(async (tx) => {
+      created = false;
+      const [formSnap, existing, limit] = await Promise.all([
+        tx.get(formRef),
+        tx.get(ref),
+        tx.get(rateRef)
+      ]);
+      const competitionSnap = competition
+          ? await tx.get(db.doc('competitions/' + form.competitionId))
+          : null,
+        challengeSnap = challengeRef ? await tx.get(challengeRef) : null,
+        participantSnap = participantRef ? await tx.get(participantRef) : null,
+        guardianSnap = guardianRef ? await tx.get(guardianRef) : null,
+        categoryCountSnap = categoryCountRef ? await tx.get(categoryCountRef) : null,
+        categoryPersonSnap = categoryPersonRef ? await tx.get(categoryPersonRef) : null,
+        judgeExclusionSnap = judgeExclusionRef ? await tx.get(judgeExclusionRef) : null;
+      if (existing.exists) {
+        if (existing.data().digest !== digest)
+          throw fault(
+            409,
+            'This submission reference was already used. Reload before sending different answers.'
+          );
+        return;
+      }
+      const current = formSnap.data();
+      if (!formSnap.exists || !open(current))
+        throw fault(410, 'This form is closed or no longer available.');
+      if (current.revision !== input.revision)
+        throw fault(409, 'The form changed. Reload it and review your answers.');
+      if (competition) {
+        const active = competitionSnap?.data(),
+          maxEntries = active?.config?.eligibility?.maxEntries || 1;
+        if (
+          !CompetitionIdentity.phaseOpen(active, current.competitionPhase) ||
+          !(active.configVersion > 0)
+        )
+          throw fault(410, 'This competition is not accepting entries.');
+        if (active.config?.eligibility?.excludeAssignedJudges) {
+          if (!judgeExclusionRef) throw fault(403, 'Verify your email to enter this competition.');
+          CompetitionAccess.rejectAssignedJudge(judgeExclusionSnap);
+        }
+        if (
+          challengeRef &&
+          !CompetitionIdentity.challengeValid(challengeSnap?.data(), {
+            competitionId: current.competitionId,
+            phase: current.competitionPhase,
+            method: identity.method,
+            selectedContact: identity.contact,
+            sessionIdHash
+          })
+        )
+          throw fault(403, 'Your contact verification expired. Verify again.');
+        const checked = CompetitionEligibility.validate(active.config, input.eligibility);
+        if (
+          checked?.guardianConsent &&
+          identity?.method === 'email' &&
+          checked.guardianEmail === identity.contact
+        )
+          throw fault(400, 'Use a separate parent or guardian email address.');
+        if (
+          guardianRef &&
+          (!checked?.guardianConsent ||
+            !CompetitionEligibility.challengeValid(guardianSnap?.data(), {
+              competitionId: current.competitionId,
+              phase: current.competitionPhase,
+              email: checked.guardianEmail,
+              sessionIdHash: guardianSessionHash
+            }))
+        )
+          throw fault(403, 'Guardian verification expired or does not match. Verify again.');
+        if (checked?.guardianConsent && !guardianRef)
+          throw fault(403, 'Verify the parent or guardian email before submitting.');
+        const activeCategory = checked?.categoryId
+          ? active.config.categories.find((row) => row.id === checked.categoryId)
+          : null;
+        if (
+          checked?.categoryId !== eligibility?.categoryId ||
+          !!activeCategory !== !!selectedCategory
+        )
+          throw fault(409, 'The competition categories changed. Reload before submitting.');
+        if (activeCategory) {
+          const categoryCount = participantSnap?.data()?.categoryCounts?.[activeCategory.id] || 0;
+          const categoryMax = activeCategory.eligibilityOverride?.maxEntries ?? maxEntries;
+          if (categoryCount >= categoryMax)
+            throw fault(409, 'The entry limit for this category has been reached.');
+          if (
+            activeCategory.participantLimit != null &&
+            !categoryPersonSnap?.exists &&
+            (categoryCountSnap?.data()?.count || 0) >= activeCategory.participantLimit
+          )
+            throw fault(409, 'This category is full.');
+        } else if ((participantSnap?.data()?.count || 0) >= maxEntries)
+          throw fault(409, 'The entry limit for this verified contact has been reached.');
+      }
+      const quizAttempt = competition
+        ? await QuizAttempts.getForSubmit(
+            tx,
+            db,
+            current.competitionId,
+            id,
+            participantRef,
+            competitionSnap.data().config,
+            Date.now()
+          )
+        : null;
+      if ((limit.data()?.count || 0) >= 10)
+        throw fault(429, 'Too many forms were submitted recently. Please try again later.');
+      const answers = Object.fromEntries(
+        current.fields
+          .filter((field) => Object.hasOwn(safeAnswers, field.id))
+          .map((field) => [field.id, safeAnswers[field.id]])
+      );
+      await bumpSourceVersionTx(tx, db, id);
+      const membershipConsent = require('./membership-consent').capture(input);
+      tx.create(ref, {
+        ...(membershipConsent ? { membershipConsent } : {}),
+        reference,
+        digest,
+        answers,
+        attachments,
+        fields: current.fields,
+        formTitle: current.title,
+        purpose: current.purpose,
+        eventId: current.eventId,
+        competitionId: current.competitionId || '',
+        competitionPhase: current.competitionPhase || '',
+        competitionConfigVersion: competitionSnap?.data()?.configVersion || 0,
+        contactVerification: identity,
+        eligibility: competition
+          ? CompetitionEligibility.validate(competitionSnap.data().config, input.eligibility)
+          : null,
+        guardianVerification: guardianRef
+          ? { challengeId: guardianRef.id, verifiedAt: guardianSnap.data().verifiedAt }
+          : null,
+        revision: current.revision,
+        termsRevision: current.revision,
+        automaticScore:
+          competitionSnap?.data()?.config?.method === 'online-assessment'
+            ? CompetitionQuiz.score(competitionSnap.data().config, current, answers)
+            : null,
+        createdAt: new Date().toISOString()
+      });
+      if (participantRef) {
+        const previous = participantSnap.data() || {},
+          categoryCounts = { ...(previous.categoryCounts || {}) };
+        if (eligibility?.categoryId)
+          categoryCounts[eligibility.categoryId] =
+            (categoryCounts[eligibility.categoryId] || 0) + 1;
+        tx.set(participantRef, {
+          count: (previous.count || 0) + 1,
+          categoryCounts,
+          competitionId: current.competitionId,
+          phase: current.competitionPhase,
+          updatedAt: new Date().toISOString()
+        });
+        tx.create(participantRef.collection('entries').doc(responseId), {
+          competitionId: current.competitionId,
+          phase: current.competitionPhase,
+          formId: id,
+          responseId,
+          reference,
+          createdAt: new Date().toISOString()
+        });
+      }
+      if (categoryPersonRef && !categoryPersonSnap.exists) {
+        tx.create(categoryPersonRef, {
+          competitionId: current.competitionId,
+          categoryId: eligibility.categoryId,
+          createdAt: new Date().toISOString()
+        });
+        tx.set(categoryCountRef, {
+          count: (categoryCountSnap.data()?.count || 0) + 1,
+          updatedAt: new Date().toISOString()
+        });
+      }
+      QuizAttempts.finish(tx, quizAttempt, Date.now());
+      if (challengeRef) tx.update(challengeRef, { status: 'consumed', consumedAt: Date.now() });
+      if (guardianRef) tx.update(guardianRef, { status: 'consumed', consumedAt: Date.now() });
+      tx.set(rateRef, {
+        count: (limit.data()?.count || 0) + 1,
+        expiresAt: new Date(Date.now() + 3600000)
+      });
+      created = true;
     });
-    tx.set(rateRef, {
-      count: (limit.data()?.count || 0) + 1,
-      expiresAt: new Date(Date.now() + 3600000)
-    });
-  });
-  return { reference };
+    if (!created && store)
+      for (const objectKey of uploaded)
+        try {
+          await store.remove(objectKey);
+        } catch (cleanupError) {
+          console.error('Registration duplicate attachment cleanup pending:', cleanupError.name);
+        }
+    return { reference };
+  } catch (error) {
+    if (store)
+      for (const objectKey of uploaded)
+        try {
+          await store.remove(objectKey);
+        } catch (cleanupError) {
+          console.error('Registration attachment cleanup pending:', cleanupError.name);
+        }
+    throw error;
+  }
 }
+
 async function page(collection, query, after) {
   if (after) {
     if (typeof after !== 'string' || !/^[A-Za-z0-9_-]{1,128}$/.test(after))
@@ -387,7 +719,11 @@ async function page(collection, query, after) {
     docs = snap.docs.slice(0, 50);
   return { docs, next: snap.size > 50 ? docs.at(-1).id : null };
 }
-async function handle(req, res, { db, getAuth, origins, posterStorage, appCheck }) {
+async function handle(
+  req,
+  res,
+  { db, getAuth, origins, posterStorage, appCheck, attachmentStorage, competitionSecret }
+) {
   try {
     const path = req.path.replace(/^\/api\/registrations/, '').replace(/\/$/, '') || '/';
     if (req.method !== 'GET' && (!origins.has(req.get('Origin')) || !req.is('application/json')))
@@ -406,7 +742,13 @@ async function handle(req, res, { db, getAuth, origins, posterStorage, appCheck 
       const [, id, action] = publicMatch;
       if (action === '/submit' && req.method === 'POST') {
         await requireAppCheck(req, 'REGISTRATIONS', 'registrations.submit', fault, appCheck);
-        return res.status(201).json(await submit(db, id, req.body, extractClientIp(req)));
+        return res.status(201).json(
+          await submit(db, id, req.body, extractClientIp(req), attachmentStorage, {
+            authorization: req.get('Authorization'),
+            getAuth,
+            secret: competitionSecret
+          })
+        );
       }
       if (action === '/poster' && req.method === 'GET') {
         const ref = db.doc('registrationForms/' + id),
@@ -428,6 +770,22 @@ async function handle(req, res, { db, getAuth, origins, posterStorage, appCheck 
           form = snap.data();
         if (!snap.exists || !open(form))
           throw fault(410, 'This form is closed or no longer available.');
+        let quiz = null;
+        if (form.competitionId) {
+          const access = await CompetitionAccess.verify(db, form, {
+            proof: req.query,
+            authorization: req.get('Authorization'),
+            getAuth,
+            secret: competitionSecret
+          });
+          quiz = await QuizAttempts.start(
+            db,
+            form.competitionId,
+            id,
+            access.participantRef,
+            access.competition.config
+          );
+        }
         let event = null;
         if (form.eventId) {
           const linked = await db.doc('events/' + form.eventId).get();
@@ -443,7 +801,8 @@ async function handle(req, res, { db, getAuth, origins, posterStorage, appCheck 
             fields: form.fields,
             revision: form.revision,
             event
-          }
+          },
+          ...(quiz ? { quiz } : {})
         });
       }
       throw fault(405, 'Method not allowed.');
@@ -570,6 +929,23 @@ async function handle(req, res, { db, getAuth, origins, posterStorage, appCheck 
         throw fault(403, 'This form is not assigned to you.');
     }
 
+    const adminFile =
+      /^\/admin\/([a-f0-9-]{36})\/responses\/([a-f0-9]{64})\/files\/([A-Za-z0-9_-]{1,128})$/.exec(
+        path
+      );
+    if (adminFile && req.method === 'GET') {
+      if (actor.viewer) throw fault(403, 'Form Builder access is required.');
+      const [, formId, responseId, fieldId] = adminFile,
+        doc = await db.doc('registrationForms/' + formId + '/responses/' + responseId).get(),
+        file = doc.data()?.attachments?.[fieldId];
+      if (!doc.exists || !file) throw fault(404, 'Attachment not found.');
+      const bytes = await (attachmentStorage || Attachment.storage()).get(file.key);
+      res.set('Cache-Control', 'private, no-store');
+      res.set('X-Content-Type-Options', 'nosniff');
+      res.set('Content-Type', 'application/octet-stream');
+      res.set('Content-Disposition', 'attachment; filename="mwa-submission-image"');
+      return res.send(bytes);
+    }
     const adminPoster = /^\/admin\/([a-f0-9-]{36})\/poster$/.exec(path);
     if (adminPoster && req.method === 'GET') {
       const ref = db.doc('registrationForms/' + adminPoster[1]),
@@ -587,10 +963,36 @@ async function handle(req, res, { db, getAuth, origins, posterStorage, appCheck 
       res.set('Content-Type', 'image/webp');
       return res.send(bytes);
     }
-    if (path === '/admin/events' && req.method === 'GET')
+    if (path === '/admin/events' && req.method === 'GET') {
+      if (req.query.eventId) {
+        const eventId = text(req.query.eventId, 'the event reference', 128, true),
+          snap = await db.doc('events/' + eventId).get(),
+          event = publicEvent(snap.data(), eventId);
+        return res.json({ items: event ? [event] : [], more: false });
+      }
+      if (req.query.month)
+        return res.json(
+          await FormTargets.events(
+            db,
+            req.query.month,
+            req.query.currentFormId ? String(req.query.currentFormId) : ''
+          )
+        );
       return res.json({
         items: await eventList(db, text(req.query.date, 'the event date', 10, true))
       });
+    }
+    if (path === '/admin/competition-targets' && req.method === 'GET') {
+      if (!actor.modules?.includes('competitions'))
+        throw fault(403, 'Competition Management access is required.');
+      return res.json(
+        await FormTargets.competitions(
+          db,
+          actor,
+          req.query.currentFormId ? String(req.query.currentFormId) : ''
+        )
+      );
+    }
     if (path === '/admin' && req.method === 'GET') {
       const collection = db.collection('registrationForms');
       const { docs, next } = await page(

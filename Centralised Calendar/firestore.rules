@@ -88,7 +88,25 @@ service cloud.firestore {
 
     // Forms and responses are served by the scoped registration API only.
     match /registrationForms/{path=**} { allow read, write: if false; }
+    match /_registrationFormTargets/{path=**} { allow read, write: if false; }
+    match /registrationFormVersions/{path=**} { allow read, write: if false; }
     // Competition drafts, templates and future participant records are API-only.
+    match /_competitionVerificationChallenges/{path=**} { allow read, write: if false; }
+    match /_competitionGuardianChallenges/{path=**} { allow read, write: if false; }
+    match /_competitionVerificationLimits/{path=**} { allow read, write: if false; }
+    match /_competitionJudgeAuthLimits/{path=**} { allow read, write: if false; }
+    match /_competitionParticipantIndex/{path=**} { allow read, write: if false; }
+    match /_competitionQuizAttempts/{path=**} { allow read, write: if false; }
+    match /competitionCategoryCounts/{path=**} { allow read, write: if false; }
+    match /competitionCategoryParticipants/{path=**} { allow read, write: if false; }
+    match /competitionEntryVersions/{path=**} { allow read, write: if false; }
+    match /competitionDeliverables/{path=**} { allow read, write: if false; }
+    match /competitionPrizeClearances/{path=**} { allow read, write: if false; }
+    match /competitionCertificates/{path=**} { allow read, write: if false; }
+    match /competitionCertificateReferences/{path=**} { allow read, write: if false; }
+    match /competitionCertificateChecks/{path=**} { allow read, write: if false; }
+    match /competitionNotificationSettings/{path=**} { allow read, write: if false; }
+    match /competitionNotificationOutbox/{path=**} { allow read, write: if false; }
     match /competitions/{path=**} { allow read, write: if false; }
     match /competitionTemplates/{path=**} { allow read, write: if false; }
     match /competitionConfigs/{path=**} { allow read, write: if false; }
@@ -96,6 +114,8 @@ service cloud.firestore {
     match /competitionSubmissions/{path=**} { allow read, write: if false; }
     match /competitionVotes/{path=**} { allow read, write: if false; }
     match /competitionAssessments/{path=**} { allow read, write: if false; }
+    match /competitionJudgeAssignments/{path=**} { allow read, write: if false; }
+    match /competitionJudgingPackets/{path=**} { allow read, write: if false; }
     match /competitionResults/{path=**} { allow read, write: if false; }
     // Niaz reads and writes use privacy/role-scoped trusted API handlers.
     match /niazSponsors/{path=**} { allow read, write: if false; }

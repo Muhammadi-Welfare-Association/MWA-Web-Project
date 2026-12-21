@@ -3,6 +3,13 @@ import { useAuth } from '@calendar/contexts/AuthContext.jsx';
 import { auth } from '@calendar/firebase/firebase.js';
 import AdminBackButton from '@calendar/components/AdminBackButton.jsx';
 import CompetitionConfigurationDetails from './CompetitionConfigurationDetails.jsx';
+import CompetitionEntryReview from './CompetitionEntryReview.jsx';
+import CompetitionJudgingSetup from './CompetitionJudgingSetup.jsx';
+import CompetitionResultsAdmin from './CompetitionResultsAdmin.jsx';
+import CompetitionVoteReview from './CompetitionVoteReview.jsx';
+import CompetitionQuizSetup from './CompetitionQuizSetup.jsx';
+import CompetitionFormPreview from './CompetitionFormPreview.jsx';
+import CompetitionNotificationSettings from './CompetitionNotificationSettings.jsx';
 import { toCompetitionLocal, fromCompetitionLocal } from './competition-time.mjs';
 import { Copy, Plus, Save, FileStack } from 'lucide-react';
 import './competition-admin.css';
@@ -35,11 +42,13 @@ const base = () => ({
     maxEntries: 1,
     guardianConsent: false,
     membershipVerification: false,
+    excludeAssignedJudges: false,
     declarations: [],
     customRules: ''
   },
   categories: [],
   form: { registration: [], submission: [] },
+  quiz: { questions: [] },
   ai: { policy: 'not-applicable', permitted: '', prohibited: '', evidence: '' },
   fees: { registration: 0, entry: 0, categoryFees: [], refundPolicy: '' },
   stages: ['draft', 'registration-open', 'registration-closed', 'completed'],
@@ -51,10 +60,12 @@ const base = () => ({
     automatic: 0,
     tieRule: 'approver-decision',
     winnerCount: 1,
-    automaticPublish: false
+    automaticPublish: false,
+    allowNoAward: false
   },
   prizes: [],
   deliverables: [],
+  certificateTemplate: { message: '', signatoryName: '', signatoryTitle: '', footer: '' },
   terms: ''
 });
 const types = [
@@ -78,6 +89,7 @@ async function api(path, options = {}) {
   const user = auth.currentUser;
   if (!user) throw Error('Sign in again.');
   const response = await fetch('/api/competitions' + path, {
+      cache: 'no-store',
       ...options,
       headers: {
         Authorization: 'Bearer ' + (await user.getIdToken()),
@@ -88,10 +100,11 @@ async function api(path, options = {}) {
   if (!response.ok) throw Error(data.error || 'Competition request failed.');
   return data;
 }
-function CompetitionForms({ id, canBuild }) {
+function CompetitionForms({ id, canBuild, eligibility }) {
   const [forms, setForms] = useState([]),
     [error, setError] = useState(''),
-    [busy, setBusy] = useState(false);
+    [busy, setBusy] = useState(false),
+    [previewFormId, setPreviewFormId] = useState('');
   useEffect(() => {
     if (!id) return;
     let active = true;
@@ -129,11 +142,21 @@ function CompetitionForms({ id, canBuild }) {
               {forms.map((form) => (
                 <li key={form.id}>
                   <strong>{form.title}</strong>
-                  <span>Unpublished draft · closes {form.expiryDate}</span>
+                  <span>
+                    {form.competitionPhase
+                      ? form.competitionPhase.replace('-', ' ')
+                      : 'Stage not selected'}{' '}
+                    · {form.published ? 'Prepared' : 'Draft'} · closes {form.expiryDate}
+                  </span>
                   {canBuild && (
-                    <a className="btn alt" href={url + '&form=' + encodeURIComponent(form.id)}>
-                      Edit in Form Builder
-                    </a>
+                    <>
+                      <button type="button" onClick={() => setPreviewFormId(form.id)}>
+                        Preview visitor form
+                      </button>
+                      <a className="btn alt" href={url + '&form=' + encodeURIComponent(form.id)}>
+                        Edit in Form Builder
+                      </a>
+                    </>
                   )}
                 </li>
               ))}
@@ -149,6 +172,14 @@ function CompetitionForms({ id, canBuild }) {
             <p>Form Builder permission is required to create or edit forms.</p>
           )}
         </>
+      )}
+      {previewFormId && (
+        <CompetitionFormPreview
+          competitionId={id}
+          formId={previewFormId}
+          eligibility={eligibility}
+          onClose={() => setPreviewFormId('')}
+        />
       )}
     </section>
   );
@@ -183,13 +214,18 @@ function Select({ label, value, onChange, choices }) {
 export default function CompetitionAdmin() {
   const session = useAuth(),
     allowed = session.isAdmin && session.canAccess('competitions');
+  const [wording, setWording] = useState({ description: '', instructions: '', terms: '' }),
+    [publishName, setPublishName] = useState(''),
+    [showPublishConfirm, setShowPublishConfirm] = useState(false);
   const [items, setItems] = useState([]),
     [draft, setDraft] = useState(null),
     [step, setStep] = useState('general'),
     [busy, setBusy] = useState(false),
     [error, setError] = useState(''),
     [notice, setNotice] = useState(''),
-    [preview, setPreview] = useState(false);
+    [preview, setPreview] = useState(false),
+    [dirty, setDirty] = useState(false),
+    [nextStage, setNextStage] = useState('');
   async function load() {
     if (!allowed) return;
     setBusy(true);
@@ -218,8 +254,17 @@ export default function CompetitionAdmin() {
     try {
       const data = await api('/detail?id=' + encodeURIComponent(id));
       setDraft(data);
+      setWording({
+        description: data.config.description,
+        instructions: data.config.instructions,
+        terms: data.config.terms
+      });
       setStep('general');
       setPreview(false);
+      setDirty(false);
+      setNextStage('');
+      setPublishName('');
+      setShowPublishConfirm(false);
     } catch (e) {
       setError(e.message);
     } finally {
@@ -236,6 +281,7 @@ export default function CompetitionAdmin() {
       if (!config || typeof config !== 'object' || Array.isArray(config))
         throw Error('Choose a valid JSON configuration.');
       setDraft({ config: { ...base(), ...config }, revision: 0, status: 'draft' });
+      setDirty(true);
       setStep('review');
       setNotice(
         'Configuration loaded locally. Review and create the unpublished draft to save it.'
@@ -247,9 +293,11 @@ export default function CompetitionAdmin() {
     }
   }
   function change(key, value) {
+    setDirty(true);
     setDraft((current) => ({ ...current, config: { ...current.config, [key]: value } }));
   }
   function nested(section, key, value) {
+    setDirty(true);
     setDraft((current) => ({
       ...current,
       config: { ...current.config, [section]: { ...current.config[section], [key]: value } }
@@ -279,8 +327,25 @@ export default function CompetitionAdmin() {
       if (path === '/template') setNotice('Reusable template saved.');
       else {
         setDraft(data);
+        setWording({
+          description: data.config.description,
+          instructions: data.config.instructions,
+          terms: data.config.terms
+        });
+        setDirty(false);
+        setNextStage('');
+        setPublishName('');
+        setShowPublishConfirm(false);
         setNotice(
-          path === '/save' ? 'Draft saved. It remains unpublished.' : 'Unpublished draft created.'
+          path === '/save'
+            ? 'Draft saved. It remains unpublished.'
+            : path === '/publish'
+              ? 'Competition published in its first configured stage.'
+              : path === '/wording'
+                ? 'Public wording updated and versioned.'
+                : path === '/advance'
+                  ? 'Competition stage updated.'
+                  : 'Unpublished draft created.'
         );
         await load();
       }
@@ -307,8 +372,9 @@ export default function CompetitionAdmin() {
           <div className="eyebrow">MWA · ADMINISTRATION</div>
           <h1>Competition Management</h1>
           <p>
-            Configure competitions as unpublished drafts. Public registration, judging, voting and
-            publishing are not yet enabled.
+            Configure and review competitions. Entries require a published form and an open
+            competition stage; judging and voting require approved entries and the configured
+            stages. Results still require approval.
           </p>
         </div>
         <div className="competition-actions">
@@ -317,6 +383,7 @@ export default function CompetitionAdmin() {
             disabled={busy}
             onClick={() => {
               setDraft({ config: base(), revision: 0, status: 'draft' });
+              setDirty(false);
               setStep('general');
               setError('');
               setNotice('');
@@ -374,11 +441,17 @@ export default function CompetitionAdmin() {
               ['eligibility', 'Eligibility'],
               ['categories', 'Categories'],
               ['forms', 'Forms'],
+              ['entries', 'Entry review'],
+              ['judging-setup', 'Judging setup'],
+              ['quiz', 'Quiz answers'],
               ['participation', 'Participation'],
               ['assessment', 'Assessment'],
               ['criteria', 'Criteria & voting'],
+              ['vote-review', 'Vote review'],
+              ['notifications', 'Notifications'],
               ['workflow', 'Workflow'],
-              ['awards', 'Awards'],
+              ['awards', 'Prizes (manual)'],
+              ['results', 'Results'],
               ['review', 'Review']
             ].map(([key, label]) => (
               <button
@@ -395,13 +468,60 @@ export default function CompetitionAdmin() {
             <CompetitionConfigurationDetails
               section={step}
               config={c}
-              onChange={(config) => setDraft((current) => ({ ...current, config }))}
+              onChange={(config) => {
+                setDirty(true);
+                setDraft((current) => ({ ...current, config }));
+              }}
             />
           )}
           {step === 'forms' && (
-            <CompetitionForms id={draft.id} canBuild={session.canAccess('form-builder')} />
+            <CompetitionForms
+              id={draft.id}
+              canBuild={session.canAccess('form-builder')}
+              eligibility={c.eligibility}
+            />
           )}
-          {step === 'general' && (
+          {step === 'entries' && (
+            <CompetitionEntryReview
+              competitionId={draft.id}
+              method={c.method}
+              categories={c.categories}
+              api={api}
+            />
+          )}
+          {step === 'judging-setup' && (
+            <CompetitionJudgingSetup competitionId={draft.id} api={api} />
+          )}
+          {step === 'vote-review' && draft.id && (
+            <CompetitionVoteReview competition={draft} api={api} />
+          )}
+          {step === 'results' && draft.id && (
+            <CompetitionResultsAdmin competition={draft} api={api} isSuperAdmin={session.isOwner} />
+          )}
+          {step === 'notifications' && (
+            <CompetitionNotificationSettings
+              competitionId={draft.id}
+              api={api}
+              isSuperAdmin={session.isOwner}
+            />
+          )}
+          {step === 'quiz' && (
+            <CompetitionQuizSetup
+              competitionId={draft.id}
+              config={c}
+              onChange={(config) => {
+                setDirty(true);
+                setDraft((current) => ({ ...current, config }));
+              }}
+              api={api}
+            />
+          )}
+          {step === 'general' && draft.status !== 'draft' && (
+            <div className="competition-review">
+              <p>The published configuration is locked. To correct public wording, use Review.</p>
+            </div>
+          )}
+          {step === 'general' && draft.status === 'draft' && (
             <div className="competition-grid">
               <Input
                 label="Competition name"
@@ -551,6 +671,14 @@ export default function CompetitionAdmin() {
                 />{' '}
                 Verify membership
               </label>
+              <label>
+                <input
+                  type="checkbox"
+                  checked={c.eligibility.excludeAssignedJudges === true}
+                  onChange={(e) => nested('eligibility', 'excludeAssignedJudges', e.target.checked)}
+                />{' '}
+                Exclude appointed judges (verified email required)
+              </label>
               <label className="competition-field wide">
                 <span>Additional eligibility rules</span>
                 <textarea
@@ -560,7 +688,15 @@ export default function CompetitionAdmin() {
               </label>
             </div>
           )}
-          {step === 'participation' && (
+          {step === 'participation' && draft.status !== 'draft' && (
+            <div className="competition-review">
+              <p>
+                The published participation settings and terms are locked. To correct public
+                wording, use Review.
+              </p>
+            </div>
+          )}
+          {step === 'participation' && draft.status === 'draft' && (
             <div className="competition-grid">
               <Select
                 label="AI policy"
@@ -610,8 +746,8 @@ export default function CompetitionAdmin() {
                 <textarea value={c.terms} onChange={(e) => change('terms', e.target.value)} />
               </label>
               <p className="wide">
-                Fees entered here do not activate payment. Public registration and submission remain
-                under development.
+                Fees entered here do not activate payment. Paid entry remains unavailable until
+                payment integration is ready.
               </p>
             </div>
           )}
@@ -692,9 +828,17 @@ export default function CompetitionAdmin() {
                 value={c.scoring.winnerCount}
                 onChange={(v) => nested('scoring', 'winnerCount', Number(v))}
               />
+              <label className="competition-field">
+                <span>Allow the committee to publish a no-award decision</span>
+                <input
+                  type="checkbox"
+                  checked={c.scoring.allowNoAward === true}
+                  onChange={(event) => nested('scoring', 'allowNoAward', event.target.checked)}
+                />
+              </label>
               <p className="wide">
-                Weights must total 100%. Assessment, verification and calculation workflows are
-                still under development.
+                Weights must total 100%. Scores are entered by accepted judges. Automatic quiz
+                answers are configured in Quiz answers.
               </p>
             </div>
           )}
@@ -715,25 +859,190 @@ export default function CompetitionAdmin() {
                 {c.scoring.automatic}%.
               </p>
               <p>
-                This preview is visible only to authorised administrators. No public page is created
-                by saving.
+                {draft.status === 'draft'
+                  ? 'This preview is visible only to authorised administrators. No public page is created by saving.'
+                  : 'This competition is public. Wording corrections create a new configuration version; existing entries retain their recorded version.'}
               </p>
+              {draft.status !== 'draft' && session.isOwner && (
+                <div className="competition-wording">
+                  <label className="competition-field">
+                    <span>Public description</span>
+                    <textarea
+                      value={wording.description}
+                      onChange={(event) =>
+                        setWording((current) => ({ ...current, description: event.target.value }))
+                      }
+                    />
+                  </label>
+                  <label className="competition-field">
+                    <span>Public instructions</span>
+                    <textarea
+                      value={wording.instructions}
+                      onChange={(event) =>
+                        setWording((current) => ({ ...current, instructions: event.target.value }))
+                      }
+                    />
+                  </label>
+                  <label className="competition-field">
+                    <span>Public terms</span>
+                    <textarea
+                      value={wording.terms}
+                      onChange={(event) =>
+                        setWording((current) => ({ ...current, terms: event.target.value }))
+                      }
+                    />
+                  </label>
+                  <button
+                    type="button"
+                    disabled={
+                      busy ||
+                      !wording.description.trim() ||
+                      !wording.instructions.trim() ||
+                      !wording.terms.trim()
+                    }
+                    onClick={() =>
+                      action('/wording', {
+                        id: draft.id,
+                        revision: draft.revision,
+                        confirmName: c.name,
+                        ...wording
+                      })
+                    }
+                  >
+                    Save public wording
+                  </button>
+                </div>
+              )}
             </div>
           )}
           <div className="competition-actions">
-            <button
-              type="button"
-              disabled={busy}
-              onClick={() =>
-                action(draft.id ? '/save' : '/create', {
-                  id: draft.id,
-                  revision: draft.revision,
-                  config: c
-                })
-              }
-            >
-              <Save size={17} /> {draft.id ? 'Save draft' : 'Create draft'}
-            </button>
+            {draft.status === 'draft' && (
+              <button
+                type="button"
+                disabled={busy}
+                onClick={() =>
+                  action(draft.id ? '/save' : '/create', {
+                    id: draft.id,
+                    revision: draft.revision,
+                    config: c
+                  })
+                }
+              >
+                <Save size={17} /> {draft.id ? 'Save draft' : 'Create draft'}
+              </button>
+            )}
+            {draft.id && draft.status === 'draft' && session.isOwner && (
+              <button
+                type="button"
+                disabled={busy || dirty}
+                onClick={() => {
+                  setPublishName('');
+                  setShowPublishConfirm(true);
+                }}
+              >
+                Publish competition
+              </button>
+            )}
+            {draft.id && draft.status !== 'draft' && session.isOwner && (
+              <>
+                <select
+                  aria-label="Next competition stage"
+                  value={nextStage}
+                  onChange={(event) => setNextStage(event.target.value)}
+                >
+                  <option value="">Next stage</option>
+                  {c.stages
+                    .slice(c.stages.indexOf(draft.status) + 1, c.stages.indexOf(draft.status) + 2)
+                    .filter((stage) =>
+                      [
+                        'coming-soon',
+                        'registration-open',
+                        'registration-closed',
+                        'submission-open',
+                        'submission-closed',
+                        'eligibility-review',
+                        'preliminary-assessment',
+                        'initial-judging',
+                        'shortlisting',
+                        'community-voting',
+                        'live-assessment',
+                        'final-judging',
+                        'awaiting-approval',
+                        'results-published',
+                        'award-distribution',
+                        'completed',
+                        'archived'
+                      ].includes(stage)
+                    )
+                    .map((stage) => (
+                      <option key={stage} value={stage}>
+                        {stage.replaceAll('-', ' ')}
+                      </option>
+                    ))}
+                </select>
+                <button
+                  type="button"
+                  disabled={busy}
+                  onClick={() => {
+                    const next = nextStage;
+                    if (
+                      next &&
+                      window.confirm('Move this competition to ' + next.replaceAll('-', ' ') + '?')
+                    )
+                      action('/advance', {
+                        id: draft.id,
+                        revision: draft.revision,
+                        next,
+                        reason: ''
+                      });
+                  }}
+                >
+                  Advance stage
+                </button>
+              </>
+            )}
+            {showPublishConfirm && draft.id && draft.status === 'draft' && (
+              <div
+                className="competition-publish-confirm"
+                role="group"
+                aria-label="Confirm competition publication"
+              >
+                <p>
+                  This makes the competition public. Type its exact name to confirm:{' '}
+                  <strong>{c.name}</strong>
+                </p>
+                <Input
+                  label="Competition name to publish"
+                  value={publishName}
+                  onChange={setPublishName}
+                />
+                <button
+                  type="button"
+                  disabled={busy || dirty || publishName !== c.name}
+                  onClick={() =>
+                    action('/publish', {
+                      id: draft.id,
+                      revision: draft.revision,
+                      confirmName: publishName
+                    })
+                  }
+                >
+                  Confirm publication
+                </button>
+                <button
+                  type="button"
+                  onClick={() => {
+                    setPublishName('');
+                    setShowPublishConfirm(false);
+                  }}
+                >
+                  Cancel
+                </button>
+              </div>
+            )}
+            {dirty && draft.id && draft.status === 'draft' && (
+              <span role="status">Save draft changes before publishing.</span>
+            )}
             {draft.id && (
               <>
                 <button

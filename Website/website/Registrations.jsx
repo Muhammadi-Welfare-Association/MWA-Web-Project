@@ -3,7 +3,7 @@ import MembershipConsentBox from './MembershipConsentBox.jsx';
 import { consentFields } from './membership-consent-prompt.js';
 import React, { useEffect, useRef, useState } from 'react';
 import { registrationApi, expiryLabel, isFormOpen } from './registration-client.js';
-import { validateAnswers } from '../functions/registration-model.mjs';
+import { validateAnswers, fieldVisible } from '../functions/registration-model.mjs';
 import RegistrationFields from './RegistrationFields.jsx';
 import { RegistrationIntroduction } from './RegistrationIntroduction.jsx';
 import RegistrationPoster from './RegistrationPoster.jsx';
@@ -261,7 +261,12 @@ export default function Registrations() {
                         answers={answers}
                         errors={errors}
                         onChange={(key, value) =>
-                          setAnswers((current) => ({ ...current, [key]: value }))
+                          setAnswers((current) => {
+                            const next = { ...current, [key]: value };
+                            for (const field of form.fields)
+                              if (!fieldVisible(field, next)) delete next[field.id];
+                            return next;
+                          })
                         }
                       />
                       <MembershipConsentBox

@@ -80,10 +80,37 @@ test('the full logo draft fixture validates but cannot publish itself', () => {
   const c = M.cleanConfig(logo);
   assert.equal(c.name, 'MWA Logo Design Competition');
   assert.equal(c.fees.entry, 0);
-  assert.equal(c.form.registration.length, 6);
+  assert.equal(c.eligibility.excludeAssignedJudges, true);
+  assert.equal(c.form.registration.length, 3);
   assert.equal(c.form.submission.length, 6);
-  assert.equal(c.deliverables.length, 7);
+  assert.equal(c.deliverables.length, 9);
   assert.equal(c.scoring.automaticPublish, false);
+  assert.deepEqual(
+    c.deliverables
+      .filter((item) => ['transparent-png', 'high-resolution-jpg', 'favicon-ico'].includes(item.id))
+      .map((item) => item.formats),
+    [['png'], ['jpg', 'jpeg'], ['ico']]
+  );
+});
+test('certificate wording is configurable and validated', () => {
+  const c = M.cleanConfig({
+    ...minimal(),
+    certificateTemplate: {
+      message: 'For service to the community',
+      signatoryName: 'MWA President',
+      signatoryTitle: 'President',
+      footer: 'Issued by MWA'
+    }
+  });
+  assert.equal(c.certificateTemplate.message, 'For service to the community');
+  assert.throws(
+    () => M.cleanConfig({ ...minimal(), certificateTemplate: { message: '<script>' } }),
+    /unsupported/
+  );
+  assert.throws(
+    () => M.cleanConfig({ ...minimal(), certificateTemplate: { footer: 'x'.repeat(251) } }),
+    /text fields/
+  );
 });
 test('invalid weights, duplicate fields and unsafe conditions are rejected', () => {
   assert.throws(
