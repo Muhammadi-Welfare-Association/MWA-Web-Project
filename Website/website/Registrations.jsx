@@ -168,7 +168,11 @@ export default function Registrations() {
       ? document.querySelector('img.official-logo')?.getAttribute('src')
       : '';
   return (
-    <section className="registrations-page wrap">
+    <section
+      className={
+        'registrations-page wrap' + (id && form?.poster && !reference ? ' has-poster' : '')
+      }
+    >
       {!shared && (
         <AdminBackButton
           label={returnTo ? returnTo.label : id ? 'All registrations' : 'Back to Home'}
