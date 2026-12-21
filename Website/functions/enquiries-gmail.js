@@ -633,7 +633,7 @@ async function sendServiceNotice(
     service = 'niaz'
   }
 ) {
-  if (!['niaz', 'membership'].includes(service))
+  if (!['niaz', 'membership', 'registrations'].includes(service))
     throw C.fault(400, 'Choose a supported notice service.');
   const token = await tokenFor(db),
     messageId = C.rfcId('service-' + C.hash(key));
@@ -644,7 +644,11 @@ async function sendServiceNotice(
   if (found.messages?.length) return { gmailId: found.messages[0].id, reconciled: true };
   const raw = C.rawEmail({ to, subject, body, html, messageId, unsubscribeUrl });
   const intent = db.doc(
-    (service === 'membership' ? '_membershipServiceNotices/' : '_niazServiceNotices/') + C.hash(key)
+    (service === 'membership'
+      ? '_membershipServiceNotices/'
+      : service === 'registrations'
+        ? '_registrationResponseNotices/'
+        : '_niazServiceNotices/') + C.hash(key)
   );
   const firstAttempt = await db.runTransaction(async (tx) => {
     const current = await tx.get(intent);
