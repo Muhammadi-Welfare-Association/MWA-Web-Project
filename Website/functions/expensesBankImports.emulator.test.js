@@ -44,7 +44,7 @@ test(
       await upsertBankAccount(db, {
         actor: treasurer,
         accountId,
-        label: `MWA Emulator Account ${runId}`,
+        label: `MWA Emulator Account run${runId}`,
         institution: 'CBA',
         maskedSuffix: '7890',
         defaultPreset: 'cba_netbank_csv',
