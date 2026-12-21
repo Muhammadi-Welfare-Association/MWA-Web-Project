@@ -303,7 +303,7 @@ Issue #300 is live: PR #301 merged as `de89434` and deployed to `hosting:website
 
 ## Events & Bookings: PDF event pick list and repeat-series clash choices (Issues #272, #273, branch `feature/272-273-calendar-pdf-list-and-series-clashes`) — 18 December 2026 (Claude Code cloud session)
 
-**Status:** merged to main via PR #274 (`01335e0`) after the owner approved the screens; the linked-venue follow-up is Issue #275 on branch `feature/275-series-keep-both-venue-rule`. Not deployed: ships with the Membership deployment.
+**Status: live.** Merged to main via PR #274 (`01335e0`) after the owner approved the screens. The linked-venue follow-up (Issue #275) merged via PR #276 (`8a024b5`) on 18 December 2026 with the owner's approval; branches deleted. Both are in `main` `538ccf9`, which was fully released on 19 December 2026 (Issue #298: 41 Calendar functions, then `hosting:website`), so this work did not wait for Membership. Not yet checked by an admin on the live site.
 
 **#272 — Download calendar (PDF), monthly, admin only**
 - The count line ("15 event(s) in December … Only confirmed events are listed.") is replaced by an **Events in this PDF** list: date, start time and title, each with a tick box (all ticked by default), All/None buttons and "N of M selected".
@@ -325,7 +325,7 @@ Issue #300 is live: PR #301 merged as `de89434` and deployed to `hosting:website
 
 **Checks:** Calendar app tests 106/106, Calendar functions tests 211/211 (emulator suites run in CI), Prettier clean, ESLint 0 errors (no new warnings), Calendar build passes. Screens were checked in a local preview with sample data (desktop and mobile).
 
-**Deploy order (with Membership):** Calendar functions first (`firebase deploy --only functions` in `Centralised Calendar` — at least `previewRecurringBooking` and `createRecurringBooking`), then hosting. The new UI needs the new preview fields, so hosting must not go out before these functions.
+**Deploy order (done in the #298 release; kept for rollbacks):** Calendar functions first (`firebase deploy --only functions` in `Centralised Calendar` — at least `previewRecurringBooking` and `createRecurringBooking`), then hosting. The new UI needs the new preview fields, so hosting must not go out before these functions.
 
 ## Workspace Rule Update (`/learn` GitHub Issue Assignee & Checklist Tick-Off, Issue #267) — 18 December 2026 (Antigravity)
 
