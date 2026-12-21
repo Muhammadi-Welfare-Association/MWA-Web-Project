@@ -3,6 +3,15 @@
 
 > **Competition Management handoff for Code:** [Continue the Logo Competition release](#code-takeover-for-the-logo-competition--21-december-2026-sydney).
 
+## Expenses: two payment indexes removed so index deploys work (Issue #338) — 21 December 2026 (Claude Code, local PC)
+
+**State: on branch `fix/338-payment-indexes`, PR open for review. Not merged; no index deployed.**
+
+- **Problem:** during the #324 release, `firestore:indexes` from `main` failed with HTTP 400 "this index is not necessary" on `_expensesUat_payments (createdAt DESC, __name__ DESC)`, added by #291 (PR #319). The `expensePayments` twin is redundant too. The failure blocks every index on `main` from deploying; nothing was applied.
+- **Change:** removed those two entries from `Centralised Calendar/firestore.indexes.json` (96 → 94). The `status ASC, createdAt DESC, __name__ DESC` paging indexes stay; the unfiltered newest-first query uses Firestore's automatic single-field index.
+- **Checks:** JSON parses; Prettier clean; `expensesPayments.test.js` 7/7; `firebase deploy --only firestore:indexes --dry-run` against the project passed (dry run only). The real index deploy is the only test of Firestore accepting the file.
+- **After merge (needs owner approval):** deploy `firestore:indexes` from `main`. Four indexes are then expected to be created: the two Expenses status paging indexes, `ballots (entryId, valid)` and `competitionNotificationOutbox (state, nextAttempt)`. No live index is deleted (no `--force`). Epic #170 lists #338.
+
 ## Khadim gives MWA's contacts for Niaz, event bookings and reciters (Issue #333) — 21 December 2026
 
 **State: live. Merged with the owner's approval (PR #334, `main` `2b614aa`), and `mwaAiChat` deployed from it on 21 December 2026. The website was not redeployed, so the Expenses changes on `main` remain unreleased.** The first deploy attempt stopped before upload (code took over 10 s to load on a busy computer); it passed with `FUNCTIONS_DISCOVERY_TIMEOUT=60`.
