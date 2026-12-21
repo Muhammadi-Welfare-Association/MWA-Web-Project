@@ -3,6 +3,15 @@
 
 > **Competition Management handoff for Code:** [Continue the Logo Competition release](#code-takeover-for-the-logo-competition--21-december-2026-sydney).
 
+## Header: signed-in details below the buttons (Issue #351, branch `fix/351-header-identity-below`) — 21 December 2026 (Claude Code cloud session)
+
+**State: built and checked on the branch; PR open for review. Not merged or deployed.**
+
+- **Problem (owner screenshot):** on desktop the signed-in details (`HeaderIdentity`: admin email and role, and the My MWA identity) sat in the button row, between My MWA and Admin Sign out.
+- **Change:** CSS only, in `Website/website/mobile-menu.css`. At 1200px and wider, `.header-identity` is placed absolutely at the bottom right of `.header-in`, as one small line under the buttons (`email · Admin: Super Admin`; several identities side by side). Long emails are cut with an ellipsis at 260px; the full text stays in the tooltip. Below 1200px nothing changes: the details are shown in the mobile menu's account section.
+- **Checks:** built site previewed locally with sample signed-in details at 1280px and 1560px, light and dark: buttons sit together and the line fits above the navigation divider. Not checked with a real admin sign-in.
+- **Deploy (needs owner approval):** `hosting:website` only.
+
 ## Expenses: two payment indexes removed so index deploys work (Issue #338) — 21 December 2026 (Claude Code, local PC)
 
 **State: on branch `fix/338-payment-indexes`, PR open for review. Not merged; no index deployed.**
