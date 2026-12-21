@@ -64,23 +64,37 @@ export function RegistrationList({ panel = false }) {
         </p>
       )}
       {!busy && !error && !visible.length && <p>No registrations are open at the moment.</p>}
-      {visible.map((form) => (
-        <a
-          key={form.id}
-          className="registration-list-item"
-          href={'/registrations/?form=' + form.id}
-        >
-          <strong>{form.title}</strong>
-          <RegistrationIntroduction
-            description={form.description}
-            descriptionRuns={form.descriptionRuns}
-            className="registration-introduction-content"
-            as="span"
-          />
-          <small>Closes {expiryLabel(form.expiryDate)} (Sydney)</small>
-          <b>Open form &rarr;</b>
-        </a>
-      ))}
+      {visible.map((form) =>
+        panel ? (
+          // #353: the Home panel shows a compact row per form; details are on the form page.
+          <a
+            key={form.id}
+            className="registration-list-item is-compact"
+            href={'/registrations/?form=' + form.id}
+          >
+            <strong>{form.title}</strong>
+            <span className="registration-list-arrow" aria-hidden="true">
+              &rarr;
+            </span>
+          </a>
+        ) : (
+          <a
+            key={form.id}
+            className="registration-list-item"
+            href={'/registrations/?form=' + form.id}
+          >
+            <strong>{form.title}</strong>
+            <RegistrationIntroduction
+              description={form.description}
+              descriptionRuns={form.descriptionRuns}
+              className="registration-introduction-content"
+              as="span"
+            />
+            <small>Closes {expiryLabel(form.expiryDate)} (Sydney)</small>
+            <b>Open form &rarr;</b>
+          </a>
+        )
+      )}
       {busy && <p role="status">Loading registrations...</p>}
       {next && (
         <button type="button" className="btn alt small" disabled={busy} onClick={() => load(next)}>
@@ -168,7 +182,11 @@ export default function Registrations() {
       ? document.querySelector('img.official-logo')?.getAttribute('src')
       : '';
   return (
-    <section className="registrations-page wrap">
+    <section
+      className={
+        'registrations-page wrap' + (id && form?.poster && !reference ? ' has-poster' : '')
+      }
+    >
       {!shared && (
         <AdminBackButton
           label={returnTo ? returnTo.label : id ? 'All registrations' : 'Back to Home'}
