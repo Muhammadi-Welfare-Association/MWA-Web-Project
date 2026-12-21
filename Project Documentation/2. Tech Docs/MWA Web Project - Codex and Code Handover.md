@@ -3,6 +3,13 @@
 
 > **Competition Management handoff for Code:** [Continue the Logo Competition release](#code-takeover-for-the-logo-competition--21-december-2026-sydney).
 
+## Home Registrations panel: compact title-only rows (Issue #353, branch `feature/353-compact-registrations-panel`) — 21 December 2026 (Claude Code cloud session)
+
+**State: built and checked on the branch; PR open for review. Not merged or deployed.**
+
+- **Owner request (screenshot):** each open form in the Home page Registrations panel was a large card (title, introduction, closing date, "Open form →"). It should be a small panel with only the title; details come after clicking.
+- **Change:** `RegistrationList` in `Website/website/Registrations.jsx` renders a compact row (title and an arrow, linking to `/registrations/?form=<id>`) when `panel` is set; styles `.registration-list-item.is-compact` in `registrations.css`. The full `/registrations/` list and the form page are unchanged.
+- **Checks:** Website tests 246/246; built site previewed with two sample listings (API mocked) in light, dark and mobile.
 ## Header: signed-in details below the buttons (Issue #351, branch `fix/351-header-identity-below`) — 21 December 2026 (Claude Code cloud session)
 
 **State: built and checked on the branch; PR open for review. Not merged or deployed.**
