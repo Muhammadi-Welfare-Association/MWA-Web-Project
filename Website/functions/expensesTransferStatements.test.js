@@ -35,10 +35,9 @@ function extractVectorPdfText(pdfBuffer) {
     else if (raw[dataStart] === 0x0a) dataStart += 1;
     const end = raw.indexOf(endMarker, dataStart);
     if (end === -1) break;
-    let sliceEnd = end;
-    if (raw[sliceEnd - 1] === 0x0a) sliceEnd -= 1;
-    if (raw[sliceEnd - 1] === 0x0d) sliceEnd -= 1;
-    const compressed = raw.subarray(dataStart, sliceEnd);
+    // Keep the line break before `endstream`: inflate ignores trailing bytes, but trimming a
+    // CR/LF that is really the last compressed byte truncates the stream (about 1 run in 256).
+    const compressed = raw.subarray(dataStart, end);
     try {
       const content = zlib.inflateSync(compressed).toString('latin1');
       const hexRegex = /<([0-9a-fA-F]{2,})>\s*Tj/g;
