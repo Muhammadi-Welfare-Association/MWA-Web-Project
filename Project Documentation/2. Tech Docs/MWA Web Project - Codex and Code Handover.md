@@ -15,6 +15,14 @@
 - **Checks:** Website tests 246/246, Website functions 653/653 (new `registration-response-email.test.js`: address rules, full content and escaping, one keyed message per address, no-recipient and competition skips, uncertain send not repeated), Prettier clean, ESLint no errors, build passes. Sample email rendered for the owner. Not sent for real: needs the deployed mailbox.
 - **Deploy (needs owner approval):** `firestore:rules` (Centralised Calendar), then `functions:mwa-website:websiteCmsApi,functions:mwa-website:registrationResponseEmail`, then `hosting:website`. After deploy: add the tutoring address to the MWA Tutoring form and submit one test response.
 
+## Header: signed-in details below the buttons (Issue #351, branch `fix/351-header-identity-below`) — 21 December 2026 (Claude Code cloud session)
+
+**State: built and checked on the branch; PR open for review. Not merged or deployed.**
+
+- **Problem (owner screenshot):** on desktop the signed-in details (`HeaderIdentity`: admin email and role, and the My MWA identity) sat in the button row, between My MWA and Admin Sign out.
+- **Change:** CSS only, in `Website/website/mobile-menu.css`. At 1200px and wider, `.header-identity` is placed absolutely at the bottom right of `.header-in`, as one small line under the buttons (`email · Admin: Super Admin`; several identities side by side). Long emails are cut with an ellipsis at 260px; the full text stays in the tooltip. Below 1200px nothing changes: the details are shown in the mobile menu's account section.
+- **Checks:** built site previewed locally with sample signed-in details at 1280px and 1560px, light and dark: buttons sit together and the line fits above the navigation divider. Not checked with a real admin sign-in.
+- **Deploy (needs owner approval):** `hosting:website` only.
 ## Form Builder: share a form by link without listing it publicly (Issue #349, branch `feature/349-unlisted-forms`) — 21 December 2026 (Claude Code cloud session)
 
 **State: built and tested on the branch; PR open for review. Not merged or deployed.**
