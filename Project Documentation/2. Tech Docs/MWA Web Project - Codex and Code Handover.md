@@ -12,6 +12,15 @@
 - **Checks:** JSON parses; Prettier clean; `expensesPayments.test.js` 7/7; `firebase deploy --only firestore:indexes --dry-run` against the project passed (dry run only). The real index deploy is the only test of Firestore accepting the file.
 - **After merge (needs owner approval):** deploy `firestore:indexes` from `main`. Four indexes are then expected to be created: the two Expenses status paging indexes, `ballots (entryId, valid)` and `competitionNotificationOutbox (state, nextAttempt)`. No live index is deleted (no `--force`). Epic #170 lists #338.
 
+## Khadim names Sister Iram Rizvi for ladies and kids programmes (Issue #345) — 22 December 2026
+
+**State: built on `feature/345-ladies-kids-contact`. Not merged or deployed.**
+
+- **Owner's instruction:** for any ladies or kids programme, contact Sister Iram Rizvi, unless the programme's details name someone.
+- **Change:** one sentence added to `MWA_CONTACTS` in `mwa-ai.js`. Programme results already say who a programme is for ("For: ladies only", "For: kids only"), so Khadim can tell which contact applies. It covers anything about such a programme, including Niaz and reciters; other programmes keep the #333 contacts.
+- **Checks:** Khadim function tests. To be checked with real questions on the live site after deploy.
+- **Next action:** owner's approval to merge and deploy `mwaAiChat` only.
+
 ## Khadim gives MWA's contacts for Niaz, event bookings and reciters (Issue #333) — 21 December 2026
 
 **State: live. Merged with the owner's approval (PR #334, `main` `2b614aa`), and `mwaAiChat` deployed from it on 21 December 2026. The website was not redeployed, so the Expenses changes on `main` remain unreleased.** The first deploy attempt stopped before upload (code took over 10 s to load on a busy computer); it passed with `FUNCTIONS_DISCOVERY_TIMEOUT=60`.
