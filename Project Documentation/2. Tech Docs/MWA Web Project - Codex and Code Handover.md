@@ -1,7 +1,7 @@
 > **MANDATORY MAINTENANCE INSTRUCTION — CODEX AND CODE**
 > Read this handover before changing the MWA project. After every code, configuration, database-rule, deployment, integration or documentation change, update this same file before handing work back to the user. Record what changed, why, affected files, checks and results, deployment/Git status, outstanding work and the next action. Update it even when work is incomplete or blocked, so another assistant can resume without this chat. Never mark planned work as implemented or an attempted deployment as successful. Keep credentials, donor/customer records and private email contents out of this file. Commit the handover with the associated changes when committing is authorised. Both assistants must preserve these instructions and maintain a single authoritative handover rather than separate competing copies.
 
-> **Competition Management handoff for Code:** [Continue the Logo Competition release](#code-takeover-for-the-logo-competition--21-december-2026-sydney).
+> **Competition Management handoff for Code:** [Continue the Logo Competition release](#code-takeover-for-the-logo-competition--21-december-2026-sydney). PR #326 is merged to `main` (`eeb270c`); next is the approved targeted deploy (step 4).
 
 ## Khadim gives MWA's contacts for Niaz, event bookings and reciters (Issue #333) — 21 December 2026
 
@@ -6034,10 +6034,19 @@ Keep updating this same file after each Code change or deployment. The administr
 
 ### Step 2: Logo uses one judging round — 21 December 2026 (Claude Code, local PC)
 
-**State: committed on `feature/324-competition-release` (PR #326). Not deployed; the hosted official draft is unchanged.**
+**State: merged to `main` (PR #326, see step 3 below). Not deployed; the hosted official draft is unchanged.**
 
 - **Decision (owner, 21 December 2026):** remove Shortlisting and Final Judging from the official Logo competition. They have no behaviour (no shortlist, and locked final scores cannot be rescored in a second round), and stages cannot change after publication. Logo workflow is now Draft → Coming Soon → Submission Open → Submission Closed → Eligibility Review → Initial Judging → Awaiting Approval → Results Published → Award Distribution → Completed → Archived, with Cancelled available. The terms keep "Five designs may be shortlisted initially" (permissive wording; no app shortlist).
 - **Files:** `Website/functions/fixtures/logo-design-2026-2027.draft.json` (stages), `Website/functions/competition-lifecycle.test.js` (new test pinning the Logo stage list: Initial Judging advances straight to Awaiting Approval only after a final score, and Shortlisting is refused), `Project Documentation/3. Modules/Competition Management/Competition Management - Administrator Guide.md` (review item: remove the two stages from the saved draft before publishing) and `... - Architecture and Delivery Plan.md` (Logo row). The generic engine still supports both stages for other competitions.
 - **Checks:** competition unit tests 100 (98 passed, 2 emulator-only skipped, 0 failed); Firestore emulator competition/registration suite 14/14; ESLint and Prettier clean on the changed test. The fixture JSON was already outside Prettier's checked files and was left in its existing layout.
 - **Still to do on the hosted draft (step 6):** the saved official draft does not inherit this template. Remove Community Voting, Shortlisting and Final Judging from its Workflow stages in Competition Management before publishing.
 - **Next action:** CI on the pushed commit, then review/merge of PR #326 (step 3) and deployment approval (step 4).
+
+### Step 3: PR #326 merged — 21 December 2026 (Claude Code, local PC)
+
+**State: Competition Management is on `main` (merge commit `eeb270c`, from head `f7720d8`). Nothing deployed: hosted functions, rules, indexes and website are unchanged, and `GET /api/competitions/public` is still expected to return 401 until step 4.**
+
+- **Approval:** the owner approved merging once CI passed. All required checks were green on `f7720d8` (Hygiene & Production Build, Frontend Unit & SSR Render Tests, Cloud Functions & Firestore Emulator Tests, CodeQL) and GitHub reported the PR clean and mergeable. Merged with a merge commit; the branch `feature/324-competition-release` was kept.
+- **Issue:** #324 closed by the PR. It is not listed in any parent Epic checklist.
+- **Unreleased on `main`:** besides the competition module, the Expenses website changes noted in the #333 entry are still undeployed, so a `hosting:website` deploy in step 4 releases them too.
+- **Next action (step 4, needs explicit owner approval):** check `websiteCmsApi` can read `BOOKING_OTP_HMAC_KEY` (metadata only), record the live function and Hosting versions for rollback, then a targeted deploy from the machine holding the git-ignored functions env file: Firestore rules and indexes, `websiteCmsApi` and `hosting:website` only, without the competition notification worker or triggers and without `--force`.
