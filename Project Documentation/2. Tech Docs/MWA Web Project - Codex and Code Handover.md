@@ -10,6 +10,13 @@
 - **Owner feedback:** when a form has a poster, the 52px page title above it competes with the poster's own heading and looks messy.
 - **Change:** `Registrations.jsx` adds `has-poster` to `.registrations-page` when an open form (not the thank-you view) has a poster. In `registrations.css` that class sets the title to `clamp(22px,2.6vw,30px)`, lets the poster frame follow the image height (no empty box on mobile), and gives the image rounded corners and a thin border. Size caps stay: small 180px, medium 300px, large 420px. Forms without a poster are unchanged.
 - **Checks:** Website tests pass; built site previewed with the MWA Tutoring poster (API mocked) at 1440px and 390px.
+## Header: signed-in details below the buttons (Issue #351, branch `fix/351-header-identity-below`) — 21 December 2026 (Claude Code cloud session)
+
+**State: built and checked on the branch; PR open for review. Not merged or deployed.**
+
+- **Problem (owner screenshot):** on desktop the signed-in details (`HeaderIdentity`: admin email and role, and the My MWA identity) sat in the button row, between My MWA and Admin Sign out.
+- **Change:** CSS only, in `Website/website/mobile-menu.css`. At 1200px and wider, `.header-identity` is placed absolutely at the bottom right of `.header-in`, as one small line under the buttons (`email · Admin: Super Admin`; several identities side by side). Long emails are cut with an ellipsis at 260px; the full text stays in the tooltip. Below 1200px nothing changes: the details are shown in the mobile menu's account section.
+- **Checks:** built site previewed locally with sample signed-in details at 1280px and 1560px, light and dark: buttons sit together and the line fits above the navigation divider. Not checked with a real admin sign-in.
 - **Deploy (needs owner approval):** `hosting:website` only.
 ## Form Builder: share a form by link without listing it publicly (Issue #349, branch `feature/349-unlisted-forms`) — 21 December 2026 (Claude Code cloud session)
 
