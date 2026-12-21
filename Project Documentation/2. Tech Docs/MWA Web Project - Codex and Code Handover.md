@@ -3,6 +3,13 @@
 
 > **Competition Management handoff for Code:** [Continue the Logo Competition release](#code-takeover-for-the-logo-competition--21-december-2026-sydney).
 
+## Registration form page: smaller title when the form has a poster (Issue #355, branch `feature/355-poster-form-title`) — 21 December 2026 (Claude Code cloud session)
+
+**State: built and checked on the branch; PR open for review. Not merged or deployed.**
+
+- **Owner feedback:** when a form has a poster, the 52px page title above it competes with the poster's own heading and looks messy.
+- **Change:** `Registrations.jsx` adds `has-poster` to `.registrations-page` when an open form (not the thank-you view) has a poster. In `registrations.css` that class sets the title to `clamp(22px,2.6vw,30px)`, lets the poster frame follow the image height (no empty box on mobile), and gives the image rounded corners and a thin border. Size caps stay: small 180px, medium 300px, large 420px. Forms without a poster are unchanged.
+- **Checks:** Website tests pass; built site previewed with the MWA Tutoring poster (API mocked) at 1440px and 390px.
 ## Home Registrations panel: compact title-only rows (Issue #353, branch `feature/353-compact-registrations-panel`) — 21 December 2026 (Claude Code cloud session)
 
 **State: built and checked on the branch; PR open for review. Not merged or deployed.**
