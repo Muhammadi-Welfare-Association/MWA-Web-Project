@@ -87,9 +87,9 @@ function publicContent(record) {
 }
 // Facts MWA has confirmed that are not shown on a page.
 const MWA_FACTS = ['There is ample parking at the MWA venue.'];
-// Whom to contact, from the project owner (#333). A contact named in a programme's details comes first.
+// Whom to contact, from the project owner (#333, #345). A contact named in a programme's details comes first.
 const MWA_CONTACTS =
-  'Unless a programme’s details name someone else: for Niaz contact Salman Kazmi; for event bookings contact Azeem Zaidi; for reciters contact Qamber Rizvi.';
+  'Unless a programme’s details name someone else: for Niaz contact Salman Kazmi; for event bookings contact Azeem Zaidi; for reciters contact Qamber Rizvi. For a ladies or kids programme, contact Sister Iram Rizvi for anything about it, including Niaz and reciters.';
 // MWA's own wording for anything Khadim cannot find.
 const UNKNOWN = {
   en: "Sorry, I don't have access to this information. Kindly contact the MWA team directly.",

@@ -430,6 +430,10 @@ test("what Khadim cannot find gets MWA's own sentence and the contact button fir
   for (const { system } of calls) assert.ok(system.includes(sorry));
   assert.match(calls[0].system, /MWA FACTS: There is ample parking at the MWA venue\./);
   assert.match(calls[0].system, /MWA CONTACTS: .*for Niaz contact Salman Kazmi/);
+  assert.match(
+    calls[0].system,
+    /MWA CONTACTS: .*ladies or kids programme, contact Sister Iram Rizvi/
+  );
   const other = await converse('Maghrib is at 8:23 pm.', two);
   assert.notEqual(other.result.links[0].id, 'contact');
 });
