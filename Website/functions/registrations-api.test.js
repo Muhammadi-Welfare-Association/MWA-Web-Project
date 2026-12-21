@@ -87,6 +87,34 @@ test('form saves normalize legacy introductions and persist validated rich-text 
     Object.hasOwn(records.get('registrationListings/' + noPoster.form.id), 'poster'),
     false
   );
+  // #349: an open form can be link-only; it is not listed publicly but still opens by link.
+  const unlisted = await A.save(db, randomUUID(), { ...base, listed: false }, actor);
+  assert.equal(unlisted.form.listed, false);
+  assert.equal(records.has('registrationListings/' + unlisted.form.id), false);
+  assert.equal(A.open(unlisted.form, Date.parse('2027-04-04T00:00:00Z')), true);
+  assert.equal(
+    records.get('registrationFormVersions/' + unlisted.form.id + '/versions/1').listed,
+    false
+  );
+  const relisted = await A.save(
+    db,
+    unlisted.form.id,
+    { ...base, revision: 1, listed: true },
+    actor
+  );
+  assert.equal(relisted.form.listed, true);
+  assert.equal(records.has('registrationListings/' + unlisted.form.id), true);
+  await A.save(db, unlisted.form.id, { ...base, revision: 2, listed: false }, actor);
+  assert.equal(records.has('registrationListings/' + unlisted.form.id), false);
+  assert.equal(saved.form.listed, true, 'older clients that omit listed keep listing');
+  await assert.rejects(
+    A.save(db, randomUUID(), { ...base, listed: 'yes' }, actor),
+    (error) => error.status === 400
+  );
+  assert.equal(A.isListed({ published: true }), true);
+  assert.equal(A.isListed({ published: true, listed: false }), false);
+  assert.equal(A.isListed({ published: false, listed: true }), false);
+  assert.equal(A.isListed({ published: true, competitionId: 'c' }), false);
   const competitionId = 'competition-draft';
   await assert.rejects(
     A.save(db, randomUUID(), { ...base, competitionId, published: true }, actor),

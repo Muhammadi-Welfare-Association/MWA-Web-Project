@@ -47,6 +47,8 @@ const newDraft = () => ({
   competitionId: '',
   competitionPhase: '',
   published: false,
+  // #349: new forms are shared by link only until an admin lists them publicly.
+  listed: false,
   fields: templateFields(FORM_TEMPLATES[0])
 });
 export default function FormBuilder() {
@@ -248,8 +250,10 @@ export default function FormBuilder() {
           : data.form.published
             ? data.form.competitionId
               ? 'Competition form prepared. It opens only when the competition stage opens.'
-              : 'Form published in Registrations until its expiry date.'
-            : 'Draft saved. It is not listed publicly.'
+              : data.form.listed === false
+                ? 'Form open until its expiry date. Share it with the link below; it is not listed publicly.'
+                : 'Form open and listed in Registrations until its expiry date.'
+            : 'Draft saved. It is not open or listed publicly.'
       );
       await load();
     } catch (problem) {
@@ -652,7 +656,15 @@ export default function FormBuilder() {
                 <h2>{form.title}</h2>
                 {!viewer && (
                   <p>
-                    {!form.published ? 'Draft' : isFormOpen(form) ? 'Published' : 'Expired'}{' '}
+                    {!form.published
+                      ? 'Draft'
+                      : !isFormOpen(form)
+                        ? 'Expired'
+                        : form.competitionId
+                          ? 'Published'
+                          : form.listed !== false
+                            ? 'Open · listed'
+                            : 'Open · link only'}{' '}
                     &middot; Closes {expiryLabel(form.expiryDate)}
                   </p>
                 )}
@@ -1018,11 +1030,25 @@ export default function FormBuilder() {
               />
               {draft.competitionId
                 ? 'Publish for the linked competition stage'
-                : 'Publish in Registrations until expiry'}
+                : 'Open for responses until expiry'}
             </label>
+            {!draft.competitionId && (
+              <label className="registration-check registration-check-sub">
+                <input
+                  type="checkbox"
+                  checked={draft.published && draft.listed !== false}
+                  disabled={!draft.published}
+                  onChange={(event) => update('listed', event.target.checked)}
+                />
+                Also show in the public Registrations list
+              </label>
+            )}
             <p>
-              Uncheck and save to close and hide a form. Existing responses are retained. Editing a
-              published form requires visitors to reload before submitting.
+              {draft.competitionId
+                ? 'Uncheck and save to close and hide a form.'
+                : 'An open form can be shared with its link once saved. Leave the second box unticked to share it privately; tick it to list it publicly in Registrations, where MWA Khadim can also mention it. Untick the first box and save to close the form.'}{' '}
+              Existing responses are retained. Editing an open form requires visitors to reload
+              before submitting.
             </p>
             <div className="registration-actions">
               <button type="submit" className="btn">
