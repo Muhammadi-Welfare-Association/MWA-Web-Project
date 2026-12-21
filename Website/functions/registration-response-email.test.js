@@ -54,7 +54,7 @@ test('the email holds every question and answer in form order, escaped, with no 
   assert.match(rows[5].answer, /ali\.png \(200 KB\)\. Download it from Form Builder/);
   assert.match(m.html, /Ali &lt;script&gt;/);
   assert.match(m.html, /Notes &lt;b&gt;/);
-  assert.doesNotMatch(m.html, /<script>/);
+  assert.doesNotMatch(m.html, /<\s*script\b/i);
   assert.match(m.html, /No answer/);
   assert.match(m.body, /Reference: MWA-R-ABCDEF123456/);
   assert.match(m.body, /22 December 2026/);
