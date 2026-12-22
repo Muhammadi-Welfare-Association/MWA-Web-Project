@@ -3,6 +3,13 @@
 
 > **Competition Management handoff for Code:** [Continue the Logo Competition release](#code-takeover-for-the-logo-competition--21-december-2026-sydney).
 
+## Saturday School: clear Register button once a form is connected (Issue #385, branch `fix/385-saturday-school-register`) — 22 December 2026
+
+- **Why:** the owner could not find a way to register. The live CMS field `saturday_school_enquiry_form` was empty, so the buttons opened the contact form.
+- **Change:** with a form saved in Website CMS, the page's two buttons and the home card read "Register for Saturday School"; with none they keep "Registration enquiry". Tutoring is unchanged. Files: `learning-links.mjs`, `learning-pages.js`, `learning-pages.test.mjs`.
+- **Owner step:** paste the form's link in Website CMS → Learning · MWA Saturday School page. The owner said they will do this.
+- **Deploy:** hosting only; not deployed. The Learning guide still says "Registration enquiry" and needs a small update for approval.
+
 ## Notification Settings: editable Send to lists, new staff alerts, Admin Console size scale (Issue #384, branch `feature/384-notification-send-to`) — 22 December 2026
 
 **State: PR open, not merged or deployed.**

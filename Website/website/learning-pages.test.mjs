@@ -6,6 +6,7 @@ import { fileURLToPath } from 'node:url';
 import {
   formBuilderId,
   learningEnquiryHref,
+  learningEnquiryLabel,
   registrationReturn,
   listLines,
   LEARNING_PAGES
@@ -15,6 +16,17 @@ const dir = path.dirname(fileURLToPath(import.meta.url));
 const read = (file) => fs.readFileSync(path.join(dir, file), 'utf8');
 const json = (file) => JSON.parse(read(file));
 const id = '0f8fad5b-d9cb-469f-a165-70867728950e';
+
+test('the Saturday School button offers registration only once a form is connected', () => {
+  const label = (page, value) => learningEnquiryLabel(page, value, 'Enquire');
+  assert.equal(
+    label('saturday-school', '/registrations/?form=' + id),
+    'Register for Saturday School'
+  );
+  assert.equal(label('saturday-school', ''), 'Enquire');
+  assert.equal(label('saturday-school', 'not a form'), 'Enquire');
+  assert.equal(label('tutoring', id), 'Enquire');
+});
 
 test('enquiry links use only a Form Builder form ID, otherwise the page contact topic', () => {
   for (const value of [

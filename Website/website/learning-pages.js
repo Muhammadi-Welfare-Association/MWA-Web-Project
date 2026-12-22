@@ -1,5 +1,10 @@
 import defaults from '../shared/learning-pages.json';
-import { LEARNING_PAGES, learningEnquiryHref, listLines } from './learning-links.mjs';
+import {
+  LEARNING_PAGES,
+  learningEnquiryHref,
+  learningEnquiryLabel,
+  listLines
+} from './learning-links.mjs';
 import './service-pages.css';
 import './learning-pages.css';
 
@@ -65,6 +70,12 @@ function updateEnquiryLinks() {
     if (!config) continue;
     const href = learningEnquiryHref(id, value(config.formKey));
     if (link.getAttribute('href') !== href) link.setAttribute('href', href);
+    // Once a form is connected the button says so, instead of offering an enquiry (#385).
+    const label = learningEnquiryLabel(id, value(config.formKey), config.enquire) + ' ',
+      text = link.firstChild;
+    if (text?.nodeType === 3 && link.querySelector('span')) {
+      if (text.data !== label) text.data = label;
+    } else if (link.textContent !== label + '↗') link.textContent = label + '↗';
   }
 }
 window.addEventListener('mwa-content-rendered', updateEnquiryLinks);
