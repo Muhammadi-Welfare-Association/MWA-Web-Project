@@ -8,6 +8,7 @@ import RegistrationFields from './RegistrationFields.jsx';
 import { RegistrationIntroduction } from './RegistrationIntroduction.jsx';
 import RegistrationPoster from './RegistrationPoster.jsx';
 import { registrationReturn } from './learning-links.mjs';
+import { serviceReturn } from './service-contact.mjs';
 import './registrations.css';
 
 export function RegistrationList({ panel = false }) {
@@ -108,7 +109,8 @@ export default function Registrations() {
   const params = new URLSearchParams(location.search),
     id = params.get('form'),
     shared = !!id && params.get('shared') === '1',
-    returnTo = id ? registrationReturn(params.get('from')) : null;
+    from = params.get('from'),
+    returnTo = id ? registrationReturn(from) || serviceReturn(from) : null;
   const [form, setForm] = useState(null),
     [answers, setAnswers] = useState({}),
     [errors, setErrors] = useState({}),
