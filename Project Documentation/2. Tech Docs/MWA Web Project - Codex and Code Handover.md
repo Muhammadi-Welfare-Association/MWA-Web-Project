@@ -1110,6 +1110,15 @@ User-approved `/learn` proposal updating the MWA workspace governance rules (doc
   - Rules agreed: PDF made fresh on each download, not stored; members see only receipts for their own membership; payer copies stay email-only; test receipts only for synthetic test members; voided receipts cannot be downloaded; not attached to emails. Same switch as own payment history.
   - Checks: PDF unit tests 3/3 and existing receipt tests passed; emulator tests (new own-receipts test, guest payments with the officer PDF) passed; render tests passed; project tests 21/176/100/428/208 passed; format, syntax, lint (0 errors), build passed; a sample PDF was checked by eye. Full emulator suites left to CI.
   - Known: names in non-Latin scripts are left out of the PDF (standard font), though the emailed copy keeps them.
+### 21 December 2026 — Released: no second Google window when adding a mobile (Issue #330)
+
+- **Superseded on 22 December 2026** by the full release of `main` `0850a37`, which includes this fix and PR #319 with its functions and indexes. Kept as history; do not use the roll-back version below for the current site.
+- **State: live, with the project owner's approval.** `hosting:website` only, deployed on 21 December 2026 from local branch `release/330-hosting`: the last website release `e82159f` plus the #330 fix (`dc706db`, cherry-picked). No function, rule, index or switch changed.
+- **Why not from `main`:** `main` also holds the Expenses screens from PR #319, which need their own `functions:mwa-website` and `firestore:indexes` release by the Expenses developer. They were not published.
+- **Checked before:** a rebuild of `e82159f` matched the live site file for file, apart from the build timestamp. The new build changed only `MyMwa`, `community-auth` and that timestamp.
+- **Checked after:** the live site serves the new build (`index-CzZ7t2wq.js`), including the new button wording, and the My MWA sign-in page loads with no errors. Not tried with a real Google sign-in and SMS; the owner will try it.
+- **Roll back:** Hosting version `091d3d7174d5daf6` (the release from `e82159f`).
+
 ### 21 December 2026 — My MWA: no second Google window right after a Google sign-in (Issue #330)
 
 - The project owner asked why **Text me a code** opened Google straight after registering. Cause: anyone signed in with Google had to confirm with Google again before adding a mobile. Agreed fix: skip it for a Google sign-in made on the same page in the last 5 minutes.
