@@ -1,7 +1,15 @@
 // Reads the guides and decides which ones MWA Khadim may use (#310). One source makes the PDF and
 // Khadim's answers, and only a guide whose exact wording was approved is ever published.
 import { createHash } from 'node:crypto';
-import { existsSync, readFileSync, readdirSync } from 'node:fs';
+import {
+  copyFileSync,
+  existsSync,
+  mkdirSync,
+  readFileSync,
+  readdirSync,
+  rmSync,
+  writeFileSync
+} from 'node:fs';
 import { dirname, join, resolve } from 'node:path';
 import { fileURLToPath, pathToFileURL } from 'node:url';
 import { WORKFLOWS } from './workflows.mjs';
@@ -107,7 +115,55 @@ export function forKhadim(guides, approvals, folder = here) {
         }))
     }));
 }
+// Wide charts and tables slide sideways inside their own box, so a phone page never does.
+const scroller = (label, html) =>
+  `<div class="help-scroll" role="region" aria-label="${label}" tabindex="0">${html}</div>`;
+/** A guide page for the screen: the approved words, charts and pictures, unchanged. */
+export const forScreen = (html) =>
+  html
+    .replace(/<svg class="flow"[\s\S]*?<\/svg>/g, (svg) => scroller('Chart', svg))
+    .replace(/<table[\s\S]*?<\/table>/g, (table) => scroller('Table', table))
+    .replaceAll('src="screens/', 'loading="lazy" src="/help-data/screens/');
+/** What the Help Centre shows: the brief is the guide's own first page without its contents list. */
+export function forHelpCentre(guides, approvals, audience, folder = here) {
+  return guides
+    .filter((g) => g.audience === audience && state(g, approvals, folder) === 'approved')
+    .map((guide) => ({
+      id: guide.id,
+      name: guide.name,
+      sub: guide.pages[0].sub || '',
+      approvedOn: approvals[guide.id].on,
+      brief: forScreen(guide.pages[0].body.replace(/<h2>Contents<\/h2>\s*<nav[\s\S]*?<\/nav>/, '')),
+      pages: guide.pages
+        .slice(1)
+        .map(({ title, body }, i) => ({ page: i + 2, title, body: forScreen(body) }))
+    }));
+}
+export const helpPictures = (guides, approvals) =>
+  [
+    ...new Set(
+      guides
+        .filter((g) => state(g, approvals) === 'approved')
+        .flatMap((g) => g.pages.flatMap((p) => [...p.body.matchAll(/src="screens\/([^"]+)"/g)]))
+        .map((m) => m[1])
+    )
+  ].sort();
+/** Writes everything made from approved words; the PDFs are drawn by build.mjs. */
+export function writeWords(guides, approvals) {
+  const json = (value) => JSON.stringify(value, null, 2) + '\n';
+  writeFileSync(paths.khadim, json(forKhadim(guides, approvals)));
+  rmSync(paths.help, { recursive: true, force: true });
+  mkdirSync(join(paths.help, 'screens'), { recursive: true });
+  for (const audience of ['public', 'officers'])
+    writeFileSync(
+      join(paths.help, audience + '.json'),
+      json(forHelpCentre(guides, approvals, audience))
+    );
+  for (const name of helpPictures(guides, approvals))
+    copyFileSync(join(here, 'screens', name), join(paths.help, 'screens', name));
+}
 export const paths = {
+  help: join(here, '../website/public/help-data'),
   khadim: join(here, '../functions/generated/khadim-guides.json'),
   published: join(here, '../website/public/guides'),
   drafts: join(here, 'drafts')

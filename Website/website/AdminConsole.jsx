@@ -17,7 +17,8 @@ import {
   ClipboardList,
   ArrowUpRight,
   Images,
-  Trophy
+  Trophy,
+  LifeBuoy
 } from 'lucide-react';
 
 export const adminModules = [
@@ -139,6 +140,14 @@ export const adminModules = [
     icon: ClipboardList,
     description: 'Explore indexed registration counts and historical trends.',
     href: '/admin-login?module=form-insights'
+  },
+  {
+    id: 'help-centre',
+    everyone: true,
+    name: 'Help Centre',
+    icon: LifeBuoy,
+    description: 'Read the guides for the modules you can open.',
+    href: '/admin-login?module=help-centre'
   }
 ];
 
@@ -161,8 +170,9 @@ export default function AdminConsole({ email }) {
         accessExpiryDate && <p>Access expires at the end of {accessExpiryDate} (Sydney time).</p>
       )}
       <div className="admin-module-grid">
-        {adminModules.map(({ id, access, name, icon: Icon, description, href }) => {
+        {adminModules.map(({ id, everyone, access, name, icon: Icon, description, href }) => {
           const allowed =
+            everyone ||
             (access || [id]).some(canAccess) ||
             (id === 'niaz' && (canAccess('niaz-read') || canAccess('niaz-finance')));
           const live = !!href;

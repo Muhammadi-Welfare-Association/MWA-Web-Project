@@ -5,10 +5,15 @@
 
 ## Help Centre: public guides page and an Admin Console module (Issue #392, branch `feature/392-help-centre`) — 22 December 2026
 
-**State: planned, waiting for the owner to confirm the plan. No code yet.**
+**State: built and tested on the branch; not merged, not deployed.**
 
-- **Decided:** officer guides are shown by module access (not locked; exact PDF links and Khadim's officer answers stay as they are). Brief comes from each guide's approved first page; detailed shows every page on screen plus the PDF.
-- **Facts:** 21 approved guides, 6 public and 15 for officers. Officer PDFs are publicly reachable by exact link and contain steps only.
+- **Decided:** officer guides are shown by module access (not locked; exact PDF links, the Help Centre data files and Khadim's officer answers are readable by anyone). Brief is each guide's approved first page without its contents list; detailed shows every page on screen, plus the PDF.
+- **Public page:** `/help-centre/`, linked in the footer under Explore MWA. Seven public guides only.
+- **Admin Console:** `/admin-login?module=help-centre`, a card for every signed-in officer, with no new permission. `website/help-access.mjs` maps the 14 officer guides to module permissions; any one opens the guide. A new officer guide must be added there (a test fails otherwise).
+- **Files:** `website/HelpCentre.jsx`, `help-access.mjs`, `help-centre.css`, `help-centre.test.mjs`; routes in `firebase-bridge.jsx`, `index.html`, `AdminEntry.jsx`, `admin-entry-route.mjs`; card in `AdminConsole.jsx`.
+- **Data:** `guides/build.mjs` also writes `website/public/help-data/` from approved guides through `writeWords` in `guides/content.mjs`. Never edit it by hand. An edited guide leaves the Help Centre until it is approved again.
+- **Checked:** 261 website tests, production build, and all 125 guide pages at 375px and 1280px (no page overflow, clipped chart box or text under 12px). **Not checked:** the signed-in Admin Console page with a real officer account.
+- **Next:** merge and publish `hosting:website` and `hosting:calendar` after approval. No rules or functions change.
 
 ## Release record: five help guides (Issue #390, PR #391) — 22 December 2026
 
