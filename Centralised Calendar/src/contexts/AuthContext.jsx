@@ -166,7 +166,13 @@ export function AuthProvider({ children }) {
 
   // Check every signed-in account against the admin allowlist (server-side) once per session.
   useEffect(() => {
-    if (!user || linking.current || syncedUid.current === user.uid) return;
+    if (
+      !user ||
+      linking.current ||
+      syncedUid.current === user.uid ||
+      window.location.pathname.replace(/\/$/, '') === '/competitions/judge'
+    )
+      return;
     syncedUid.current = user.uid;
     runSync();
   }, [user]);

@@ -23,6 +23,7 @@ const RegistrationList = lazy(() =>
   import('./Registrations.jsx').then((module) => ({ default: module.RegistrationList }))
 );
 const MediaHubPage = lazy(() => import('./MediaHubPage.jsx'));
+const CompetitionPublic = lazy(() => import('./CompetitionPublic.jsx'));
 import './contact-form.js';
 import { schemes, defaults, applyAppearance, normaliseSettings } from '../shared/appearance.js';
 import './firebase-website.css';
@@ -139,6 +140,7 @@ if (location.pathname.replace(/\/$/, '') === '/enquiries') {
 const niazRoute = location.pathname.replace(/\/$/, '') === '/niaz';
 const expensesRoute = /^\/expenses(?:\/|$)/.test(location.pathname);
 const registrationsRoute = location.pathname.replace(/\/$/, '') === '/registrations';
+const competitionsRoute = /^\/competitions(?:\/|$)/.test(location.pathname);
 const mediaRoute =
   /^\/media(?:\/|$)/.test(location.pathname) || location.pathname.replace(/\/$/, '') === '/gallery';
 if (mediaRoute) {
@@ -147,6 +149,13 @@ if (mediaRoute) {
   root.id = 'media-root';
   document.querySelector('#main').after(root);
   document.querySelector('.skip')?.setAttribute('href', '#media-main');
+}
+if (competitionsRoute) {
+  document.querySelector('#main').hidden = true;
+  const root = document.createElement('div');
+  root.id = 'competitions-root';
+  document.querySelector('#main').after(root);
+  document.querySelector('.skip')?.setAttribute('href', '#competitions-main');
 }
 if (registrationsRoute) {
   document.querySelector('#main').hidden = true;
@@ -281,6 +290,8 @@ function WebsiteSession() {
       {registrationsRoute &&
         createPortal(<Registrations />, document.querySelector('#registrations-main'))}
       {expensesRoute && createPortal(<ExpensesEntry />, document.querySelector('#expenses-main'))}
+      {competitionsRoute &&
+        createPortal(<CompetitionPublic />, document.querySelector('#competitions-root'))}
       {mediaRoute && createPortal(<MediaHubPage />, document.querySelector('#media-root'))}
       {location.pathname === '/' &&
         createPortal(

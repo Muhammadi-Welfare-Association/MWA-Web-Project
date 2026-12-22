@@ -1,0 +1,149 @@
+'use strict';
+// #357: each new Form Builder response is emailed in full to the addresses set on its form.
+// Sent through the MWA mailbox by the same service as membership notices: one message per
+// address per response, reconciled by its own key, so a retry never sends it twice.
+const C = require('./enquiries-core');
+
+const FORM_BUILDER_URL =
+  'https://refreshed.muhammadiwelfare.org.au/admin-login?module=form-builder';
+
+function sydneyTime(iso) {
+  const time = Date.parse(iso);
+  if (!Number.isFinite(time)) return '';
+  return new Intl.DateTimeFormat('en-AU', {
+    timeZone: 'Australia/Sydney',
+    dateStyle: 'long',
+    timeStyle: 'short'
+  }).format(new Date(time));
+}
+function displayDate(value) {
+  if (!/^\d{4}-\d{2}-\d{2}$/.test(value)) return String(value);
+  return new Intl.DateTimeFormat('en-AU', { timeZone: 'UTC', dateStyle: 'long' }).format(
+    new Date(value + 'T00:00:00Z')
+  );
+}
+function fileSize(bytes) {
+  if (!Number.isFinite(bytes)) return '';
+  return bytes >= 1048576 ? (bytes / 1048576).toFixed(1) + ' MB' : Math.ceil(bytes / 1024) + ' KB';
+}
+/** One answer as plain text lines (no HTML). */
+function answerText(field, value) {
+  if (value == null || value === '' || (Array.isArray(value) && !value.length)) return '';
+  if (field.type === 'consent') return value === true ? 'Agreed' : 'Not agreed';
+  if (field.type === 'image' || field.type === 'document') {
+    if (!value || typeof value !== 'object') return '';
+    const size = fileSize(value.size);
+    return `File: ${value.name || 'uploaded file'}${size ? ' (' + size + ')' : ''}. Download it from Form Builder.`;
+  }
+  if (Array.isArray(value)) return value.map(String).join('\n');
+  if (field.type === 'date') return displayDate(value);
+  return String(value);
+}
+/** Questions and answers in form order, from the response's own copy of the fields. */
+function rows(response) {
+  const fields = Array.isArray(response.fields) ? response.fields : [],
+    answers = response.answers || {};
+  return fields.map((field) => ({
+    label: String(field.label || field.id || 'Question'),
+    answer: answerText(field, answers[field.id])
+  }));
+}
+function compose(form, response, formId) {
+  const title = String(response.formTitle || form.title || 'MWA form'),
+    reference = String(response.reference || ''),
+    submitted = sydneyTime(response.createdAt),
+    list = rows(response),
+    esc = C.escapeHtml;
+  const subject = `New response: ${title}${reference ? ' (' + reference + ')' : ''}`;
+  const text = [
+    `A new response was submitted to "${title}".`,
+    '',
+    `Reference: ${reference}`,
+    `Submitted: ${submitted} (Sydney time)`,
+    '',
+    ...list.flatMap((row) => [row.label, row.answer || '(no answer)', '']),
+    `View all responses in Form Builder: ${FORM_BUILDER_URL}`,
+    '',
+    'This email holds personal information. Keep it private and delete it when no longer needed.',
+    '',
+    'Muhammadi Welfare Association'
+  ].join('\n');
+  const cell = 'padding:12px 16px;border-bottom:1px solid #e3ebe7;vertical-align:top;';
+  const html = `<!doctype html><html><body style="margin:0;background:#f3f7f5;font-family:Arial,Helvetica,sans-serif;color:#173a30">
+<table role="presentation" width="100%" cellpadding="0" cellspacing="0" style="background:#f3f7f5;padding:24px 12px"><tr><td align="center">
+<table role="presentation" width="100%" cellpadding="0" cellspacing="0" style="max-width:680px;background:#ffffff;border:1px solid #dce7e2;border-radius:14px;overflow:hidden">
+<tr><td style="background:#16604a;color:#ffffff;padding:20px 24px">
+<div style="font-size:11px;letter-spacing:.12em;text-transform:uppercase;opacity:.85">Muhammadi Welfare Association · Form Builder</div>
+<div style="font-size:22px;font-weight:bold;margin-top:6px">${esc(title)}</div>
+<div style="font-size:13px;margin-top:6px;opacity:.9">New response</div>
+</td></tr>
+<tr><td style="padding:16px 24px;background:#f7faf9;border-bottom:1px solid #e3ebe7;font-size:14px">
+<strong>Reference:</strong> ${esc(reference)}<br><strong>Submitted:</strong> ${esc(submitted)} (Sydney time)
+</td></tr>
+<tr><td style="padding:4px 8px 8px">
+<table role="presentation" width="100%" cellpadding="0" cellspacing="0" style="font-size:14px;line-height:1.5">
+${list
+  .map(
+    (row, index) =>
+      `<tr><td style="${cell}width:38%;color:#4a6b61;font-weight:bold">${index + 1}. ${esc(row.label)}</td><td style="${cell}white-space:pre-wrap">${row.answer ? esc(row.answer) : '<span style="color:#8aa39b">No answer</span>'}</td></tr>`
+  )
+  .join('\n')}
+</table></td></tr>
+<tr><td style="padding:18px 24px 22px;font-size:13px;color:#4a6b61">
+<a href="${FORM_BUILDER_URL}" style="display:inline-block;background:#16604a;color:#ffffff;text-decoration:none;padding:10px 16px;border-radius:999px;font-weight:bold">Open Form Builder</a>
+<p style="margin:14px 0 0">This email holds personal information. Keep it private and delete it when it is no longer needed. Uploaded files are not attached; download them from Form Builder.</p>
+</td></tr>
+</table></td></tr></table></body></html>`;
+  return { subject, body: text, html, key: `registration-response:${formId}:` };
+}
+/**
+ * Sends the response to each address on its form. Returns what happened per address.
+ * A delivery that may already have gone out is never repeated: it is logged for a check.
+ */
+async function deliver(
+  db,
+  formId,
+  responseId,
+  { send = require('./enquiries-gmail').sendServiceNotice } = {}
+) {
+  const [formSnap, responseSnap] = await Promise.all([
+    db.doc('registrationForms/' + formId).get(),
+    db.doc('registrationForms/' + formId + '/responses/' + responseId).get()
+  ]);
+  const form = formSnap.data(),
+    response = responseSnap.data();
+  if (!form || !response) return { skipped: 'missing' };
+  if (form.competitionId || response.competitionId) return { skipped: 'competition' };
+  const recipients = Array.isArray(form.notifyEmails)
+    ? form.notifyEmails.filter((address) => typeof address === 'string' && address.includes('@'))
+    : [];
+  if (!recipients.length) return { skipped: 'no-recipients' };
+  const message = compose(form, response, formId),
+    results = [];
+  let retry = null;
+  for (const to of recipients) {
+    try {
+      const sent = await send(db, {
+        to,
+        subject: message.subject,
+        body: message.body,
+        html: message.html,
+        key: message.key + responseId + ':' + C.email(to),
+        service: 'registrations'
+      });
+      results.push({ to, state: sent?.reconciled ? 'already-sent' : 'sent' });
+    } catch (error) {
+      if (error.deliveryUncertain) {
+        console.error('Registration response email needs a mailbox check:', formId, responseId);
+        results.push({ to, state: 'check' });
+      } else {
+        retry = retry || error;
+        results.push({ to, state: 'retry' });
+      }
+    }
+  }
+  // Nothing uncertain is resent: a retry only repeats addresses whose send never started.
+  if (retry) throw retry;
+  return { results };
+}
+module.exports = { compose, rows, answerText, deliver, FORM_BUILDER_URL };

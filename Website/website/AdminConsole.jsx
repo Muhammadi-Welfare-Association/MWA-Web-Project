@@ -130,7 +130,7 @@ export const adminModules = [
     id: 'competitions',
     name: 'Competition Management',
     icon: Trophy,
-    description: 'Configure and review competition drafts. Public participation is coming later.',
+    description: 'Manage competitions, entries, judging, voting and approved winners.',
     href: '/admin-login?module=competitions'
   },
   {

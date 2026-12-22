@@ -1,15 +1,127 @@
 > **MANDATORY MAINTENANCE INSTRUCTION — CODEX AND CODE**
 > Read this handover before changing the MWA project. After every code, configuration, database-rule, deployment, integration or documentation change, update this same file before handing work back to the user. Record what changed, why, affected files, checks and results, deployment/Git status, outstanding work and the next action. Update it even when work is incomplete or blocked, so another assistant can resume without this chat. Never mark planned work as implemented or an attempted deployment as successful. Keep credentials, donor/customer records and private email contents out of this file. Commit the handover with the associated changes when committing is authorised. Both assistants must preserve these instructions and maintain a single authoritative handover rather than separate competing copies.
 
+> **Competition Management handoff for Code:** [Continue the Logo Competition release](#code-takeover-for-the-logo-competition--21-december-2026-sydney).
+
+## Form Builder: standalone forms with no connection (Issue #367, branch `fix/364-standalone-forms`) — 22 December 2026 (Claude Code cloud session)
+
+**State: built and tested on the branch; PR open for review. Not merged or deployed.**
+
+- **Problem (owner):** a new form could not be saved without linking an event or competition ("Choose an event or competition for this form."), so the MWA Saturday School registration form could not be created. The server already allowed unlinked forms.
+- **Change:** `FormTargetPicker.jsx` adds **No connection (standalone form)** to "Connect this form" (new forms still choose explicitly; existing unlinked forms show it). `FormBuilder.jsx` drops the client-side check. No server change.
+- **Also recorded:** PRs #350, #352, #354, #356, #358, #360 and #363 were merged on 21 December with owner approval; the owner reports another session deployed them (Form Builder shows "Open · link only").
+- **Checks:** Website tests 247/247, build passes, ESLint no errors.
+- **Deploy (needs owner approval):** `hosting:website` only.
+
+## Khadim works out weekday dates on the server (Issue #369, branch `fix/369-weekday-dates`) — 22 December 2026
+
+**State: built and tested on the branch; PR open for review. Not merged or deployed.**
+
+- **Seen live:** on Tuesday 22 December 2026, "Thursday's Dua e Kumail" was taken as 23 December (a Wednesday), and the past 17 December entry was shown. The first step's AI had worked out the date itself.
+- **Fix:** the plan prompt now asks for a weekday only as its lower-case English name (thursday), including "this Friday", "next Sunday" and Urdu weekday names. `resolveDate` in `mwa-ai-calendar.js` turns it into the next such day in Sydney, today included, for prayer, date and programme lookups. Venue checks already did this; they now also accept `this-`/`next-` forms.
+- **Effect on the live case:** Thursday becomes 24 December. There is no Dua e Kumail that day (the Bibi Zainab majlis is), so Khadim gives the next one, 31 December, instead of the past 17 December.
+- **Checks:** Khadim function tests 93/93, including new weekday and Thursday tests. Real questions to be asked on the live site after deploy.
+- **Deploy (needs owner approval):** `functions:mwa-website:mwaAiChat` only.
+
+## Full release of `main` `0850a37` (Khadim notes and all merged work) — 22 December 2026 (Claude Code, local PC)
+
+**State: live. Deployed with the owner's approval ("Yes please deploy everything, other chat updates will also be deployed"). Every "Not merged or deployed" note below for work merged into `main` up to `0850a37` is superseded by this entry.** Includes #364 (Khadim notes), #357 (form response emails), #355, #353, #351, #349, #338, #330, #324 (Competition functions), #319/#291 (Expenses) and the Khadim work already live.
+
+- **1. `firestore:rules,firestore:indexes`** from `Centralised Calendar`: rules compiled and released; indexes deployed (the #338 fix let them through). No index was deleted.
+- **2. `functions:mwa-website`** from `Website`: the first run stopped before changing anything ("Pass the --force option to deploy functions with a failure policy", for three new retrying triggers). Before forcing, the live list was compared with `functions/index.js`: 40 live, 44 in source, none live-only, so nothing could be deleted. Rerun with `--force`: 44 functions succeeded, including new `registrationResponseEmail`, `competitionNotificationWorker`, `competitionDeliverableNotice` and `competitionCertificateNotice`. Competition notices stay suppressed until an officer enables them (`defaultSettings.enabled: false`); form response emails go only to addresses set on a form.
+- **3. `hosting:website,hosting:calendar`** after `scripts/setup-env.mjs --env=prod` and `npm run build`: 189 files (59 new). The live home page serves the new `assets/index-DB87sndc.js`, matching `dist`. The Calendar's own functions were unchanged since the last release and were not deployed.
+- **Live checks:** `/api/khadim-status` returns `{enabled:true, voice:true}`; `/api/khadim-notes` refuses an anonymous request (401). Khadim on the live site: "Is there parking, and who do I contact for reciters?" gave ample parking and Qamber Rizvi, from the starting notes.
+- **Not yet checked live:** saving a note in the Admin Console. The browser here is not signed in as an officer; the owner is to add a test note on Tools & Automation → MWA Khadim and ask Khadim about it. #357 still needs its form address set and a test response.
+- **Rollback:** Hosting through the Firebase console's release history; functions by redeploying from `d67ee9f` (Khadim) or the previous release commit `e82159f` for the rest.
+
+## Khadim notes: officers edit Khadim's facts and contacts (Issue #364, branch `feature/364-khadim-notes`) — 22 December 2026
+
+**State: live. Merged with the owner's approval (PR #365, `main` `0850a37`) and deployed in the full release above.**
+
+- **Owner request:** update what Khadim says (contacts, parking and similar facts) without a code change and deploy. Access: anyone with the existing `tools-automation` module; no new permission. Not taught from public chat, because anyone could feed him false information.
+- **Server:** new `Website/functions/mwa-ai-notes.js` and route `/api/khadim-notes` (GET/POST, same origin, JSON and ID-token checks as `/api/khadim-settings`). Saved in `_mwaAiSettings/notes` (server-only under the existing default-deny rules; no rules change) as `{notes:[{id,text,enabled}], revision, updatedAt, updatedBy}`. Revision check (409 on stale saves) and one `auditLog` entry per save (`khadim.notes_saved`, with a readable summary and before/after notes).
+- **Limits and guard:** up to 50 notes of 300 characters. Saving is refused for a digit run of 12 or more (card or bank numbers; phone numbers have at most 11) or words such as BSB, IBAN, card number, account number. Phone numbers and emails are allowed; the page says notes are public.
+- **Khadim:** `mwa-ai.js` no longer has `MWA_FACTS` or `MWA_CONTACTS`. Each question reads the enabled notes alongside `websiteContent/main` and gives them as `MWA NOTES` to the planning and reply steps. A contact in a programme's details still comes first. Unreadable notes mean no notes rather than a failed question.
+- **Starting notes:** until notes are first saved, the five previous fixed facts are used (parking; Salman Kazmi for Niaz; Azeem Zaidi for event bookings; Qamber Rizvi for reciters; Sister Iram Rizvi for ladies or kids programmes). The first save stores them, so behaviour does not change at release.
+- **Admin Console:** new `Centralised Calendar/src/components/KhadimNotes.jsx`, shown under the switches on Tools & Automation → MWA Khadim: edit, switch off, delete, add, save, undo, unsaved-changes notice and last-saved time.
+- **Not changed:** the Tools guide (`Website/guides/tools.guide.mjs`) does not yet describe notes; changed guides go to the owner for approval before Khadim uses them.
+- **Checks:** Website tests 247 passed, 2 skipped; Admin Team owner/read-only render (Website 2/2, Calendar 1/1); Khadim function tests 91/91 (new `mwa-ai-notes.test.js`: starting notes, save and audit, stale save, access refused, limits, card and bank refusals, phones and emails allowed); Calendar tests 107/107; Admin Console build passes; ESLint shows only earlier warnings. The page needs sign-in and the live API, so it was checked by render tests, not in a browser.
+- **Deploy (needs owner approval):** `functions:mwa-website:mwaAiChat` and `functions:mwa-website:websiteCmsApi` (route), plus Hosting for the Admin Console. Hosting would also release the Expenses and other changes already on `main`. After deploy: add a test note on the live site, confirm Khadim uses it, then remove it.
+
+## Form Builder: email each response in full (Issue #357, branch `feature/357-form-response-emails`) — 21 December 2026 (Claude Code cloud session)
+
+**State: built and tested on the branch; PR open for review. Not merged or deployed.** PR #350 (Issue #349, link-only forms) was merged into main as `8f4e038` with the owner's approval ("Merge only"); not deployed.
+
+- **Owner request:** Form Builder sent no email on submission. Each response should be emailed in full (not a summary), with the recipient set per form in Form Builder; first use is MWA Tutoring to tutoring@muhammadiwelfare.org.au. Owner chose HTML email over PDF.
+- **Form setting:** `notifyEmails` on `registrationForms/{id}`, edited as **Email each response to (optional)** in the form editor. Up to 3 addresses, comma separated, lower-cased and de-duplicated (`notifyEmails()` in `registrations-api.js`). Blank sends nothing. Rejected on competition forms. Admin-only: public endpoints use `listing()` and never return it.
+- **Sending:** new Firestore trigger `registrationResponseEmail` (`Website/functions/index.js`, `onDocumentCreated registrationForms/{formId}/responses/{responseId}`, retry on, mail secrets) calls `registration-response-email.js` `deliver()`. It builds an HTML and plain-text email from the response's own field copy: every question and answer in order, reference, Sydney submission time, a link to Form Builder. Subject: `New response: <form title> (<reference>)`, no answers. Uploaded images and PDFs are listed by name and size, not attached (size limits; download from Form Builder).
+- **Delivery safety:** each address is sent through `enquiries-gmail.sendServiceNotice` with new service `registrations` (intent docs in `_registrationResponseNotices/`, rules deny all client access). Key `registration-response:<form>:<response>:<address>`; a retry finds an already-sent message by Message-ID. A send that may already have gone out is logged (`needs a mailbox check`) and never repeated; a send that never started is retried by the trigger.
+- **Not added:** no environment flag. The per-form address is the switch. Emails also send in any project where a form has addresses (UAT included).
+- **Checks:** Website tests 246/246, Website functions 653/653 (new `registration-response-email.test.js`: address rules, full content and escaping, one keyed message per address, no-recipient and competition skips, uncertain send not repeated), Prettier clean, ESLint no errors, build passes. Sample email rendered for the owner. Not sent for real: needs the deployed mailbox.
+- **Deploy (needs owner approval):** `firestore:rules` (Centralised Calendar), then `functions:mwa-website:websiteCmsApi,functions:mwa-website:registrationResponseEmail`, then `hosting:website`. After deploy: add the tutoring address to the MWA Tutoring form and submit one test response.
+
+## Registration form page: smaller title when the form has a poster (Issue #355, branch `feature/355-poster-form-title`) — 21 December 2026 (Claude Code cloud session)
+
+**State: built and checked on the branch; PR open for review. Not merged or deployed.**
+
+- **Owner feedback:** when a form has a poster, the 52px page title above it competes with the poster's own heading and looks messy.
+- **Change:** `Registrations.jsx` adds `has-poster` to `.registrations-page` when an open form (not the thank-you view) has a poster. In `registrations.css` that class sets the title to `clamp(22px,2.6vw,30px)`, lets the poster frame follow the image height (no empty box on mobile), and gives the image rounded corners and a thin border. Size caps stay: small 180px, medium 300px, large 420px. Forms without a poster are unchanged.
+- **Checks:** Website tests pass; built site previewed with the MWA Tutoring poster (API mocked) at 1440px and 390px.
+## Home Registrations panel: compact title-only rows (Issue #353, branch `feature/353-compact-registrations-panel`) — 21 December 2026 (Claude Code cloud session)
+
+**State: built and checked on the branch; PR open for review. Not merged or deployed.**
+
+- **Owner request (screenshot):** each open form in the Home page Registrations panel was a large card (title, introduction, closing date, "Open form →"). It should be a small panel with only the title; details come after clicking.
+- **Change:** `RegistrationList` in `Website/website/Registrations.jsx` renders a compact row (title and an arrow, linking to `/registrations/?form=<id>`) when `panel` is set; styles `.registration-list-item.is-compact` in `registrations.css`. The full `/registrations/` list and the form page are unchanged.
+- **Checks:** Website tests 246/246; built site previewed with two sample listings (API mocked) in light, dark and mobile.
+## Header: signed-in details below the buttons (Issue #351, branch `fix/351-header-identity-below`) — 21 December 2026 (Claude Code cloud session)
+
+**State: built and checked on the branch; PR open for review. Not merged or deployed.**
+
+- **Problem (owner screenshot):** on desktop the signed-in details (`HeaderIdentity`: admin email and role, and the My MWA identity) sat in the button row, between My MWA and Admin Sign out.
+- **Change:** CSS only, in `Website/website/mobile-menu.css`. At 1200px and wider, `.header-identity` is placed absolutely at the bottom right of `.header-in`, as one small line under the buttons (`email · Admin: Super Admin`; several identities side by side). Long emails are cut with an ellipsis at 260px; the full text stays in the tooltip. Below 1200px nothing changes: the details are shown in the mobile menu's account section.
+- **Checks:** built site previewed locally with sample signed-in details at 1280px and 1560px, light and dark: buttons sit together and the line fits above the navigation divider. Not checked with a real admin sign-in.
+- **Deploy (needs owner approval):** `hosting:website` only.
+## Form Builder: share a form by link without listing it publicly (Issue #349, branch `feature/349-unlisted-forms`) — 21 December 2026 (Claude Code cloud session)
+
+**State: built and tested on the branch; PR open for review. Not merged or deployed.**
+
+- **Problem:** the single "Publish in Registrations until expiry" box both opened a form (and its Copy link / WhatsApp / Text message share box) and listed it in the public Registrations panel, which MWA Khadim also reads. A form couldn't be shared privately by link.
+- **Change (owner decisions):** two settings. **Open for responses until expiry** opens the form and enables sharing. **Also show in the public Registrations list** (nested, only while open) adds it to `registrationListings`. New forms start unlisted (link only). Existing published forms have no `listed` field and stay listed; older clients that don't send `listed` keep the earlier behaviour.
+- **Admin list status:** Draft, Open · link only, Open · listed, Expired; competition forms still show Published.
+- **Files:** `Website/functions/registrations-api.js` (`listed` validation, `isListed()`, version record), `registrations-api.test.js`; `Website/website/FormBuilder.jsx`, `RegistrationShare.jsx`, `registrations.css`. Direct links (`/registrations/?form=<id>`) read `registrationForms`, so they work for unlisted forms. No rules or index changes.
+- **Checks:** Website tests 246/246, Website functions 649/649 (emulator suites in CI), Prettier and ESLint clean (no errors), Website build passes. The editor screen was not checked in a browser (it needs an admin sign-in).
+- **Deploy (needs owner approval):** `functions:mwa-website:websiteCmsApi` (serves `/api/registrations`) first, then `hosting:website`. Until then the live Form Builder behaves as before.
+- **Related:** the Tutoring and Saturday School forms can be opened by link only and their links pasted into the CMS. A 2400×1200 MWA Tutoring poster was made for the tutoring form (not stored in the repo).
+
+## Expenses: two payment indexes removed so index deploys work (Issue #338) — 21 December 2026 (Claude Code, local PC)
+
+**State: on branch `fix/338-payment-indexes`, PR open for review. Not merged; no index deployed.**
+
+- **Problem:** during the #324 release, `firestore:indexes` from `main` failed with HTTP 400 "this index is not necessary" on `_expensesUat_payments (createdAt DESC, __name__ DESC)`, added by #291 (PR #319). The `expensePayments` twin is redundant too. The failure blocks every index on `main` from deploying; nothing was applied.
+- **Change:** removed those two entries from `Centralised Calendar/firestore.indexes.json` (96 → 94). The `status ASC, createdAt DESC, __name__ DESC` paging indexes stay; the unfiltered newest-first query uses Firestore's automatic single-field index.
+- **Checks:** JSON parses; Prettier clean; `expensesPayments.test.js` 7/7; `firebase deploy --only firestore:indexes --dry-run` against the project passed (dry run only). The real index deploy is the only test of Firestore accepting the file.
+- **After merge (needs owner approval):** deploy `firestore:indexes` from `main`. Four indexes are then expected to be created: the two Expenses status paging indexes, `ballots (entryId, valid)` and `competitionNotificationOutbox (state, nextAttempt)`. No live index is deleted (no `--force`). Epic #170 lists #338.
+
+## Khadim names Sister Iram Rizvi for ladies and kids programmes (Issue #345) — 22 December 2026
+
+**State: live. Merged with the owner's approval (PR #346, `main` `ac83e96`), and `mwaAiChat` deployed on 22 December 2026 from `main` `d8a3cca` (later commits touch only registrations and Expenses code, which Khadim does not use). The website was not redeployed.**
+
+- **Owner's instruction:** for any ladies or kids programme, contact Sister Iram Rizvi, unless the programme's details name someone.
+- **Change:** one sentence added to `MWA_CONTACTS` in `mwa-ai.js`. Programme results already say who a programme is for ("For: ladies only", "For: kids only"), so Khadim can tell which contact applies. It covers anything about such a programme, including Niaz and reciters; other programmes keep the #333 contacts.
+- **Checks:** Khadim function tests. Asked on the live site after deploy: Niaz for a ladies majlis gave Sister Iram Rizvi; Niaz for Dua e Kumail still gave Salman Kazmi with the Sponsor Niaz page.
+- **Seen during the live check:** asked about "Thursday's Dua e Kumail" on Tuesday 22 December, Khadim took Thursday as 23 December (a Wednesday) and showed the past 17 December entry. Not yet fixed.
+- **Next action:** the owner approved planning a Khadim notes page in Tools & Automation (access: the `tools-automation` module, no separate permission); the contacts and parking fact are to move into it. Roll back by redeploying `mwaAiChat` from `2b614aa`.
+
 ## Khadim gives MWA's contacts for Niaz, event bookings and reciters (Issue #333) — 21 December 2026
 
-**State: built on `feature/333-mwa-contacts`. Not merged or deployed.**
+**State: live. Merged with the owner's approval (PR #334, `main` `2b614aa`), and `mwaAiChat` deployed from it on 21 December 2026. The website was not redeployed, so the Expenses changes on `main` remain unreleased.** The first deploy attempt stopped before upload (code took over 10 s to load on a busy computer); it passed with `FUNCTIONS_DISCOVERY_TIMEOUT=60`.
 
 - **Owner's instruction:** when a programme's details name no one, for Niaz contact Salman Kazmi, for event bookings Azeem Zaidi, for reciters Qamber Rizvi. Names only; no numbers or emails were given or added.
 - **Change:** `MWA_CONTACTS` in `mwa-ai.js`, given to both the first step and the reply step. A contact written in a programme's details still comes first. The programme cards are unchanged.
-- **Checks:** Khadim function tests. Real Gemini questions could not be run beforehand because the Google sign-in on this computer had expired; to be checked on the live site after deploy.
+- **Checks:** Khadim function tests. Real Gemini questions could not be run beforehand (local Google sign-in expired), so they were asked on the live site after deploy: Niaz gave Salman Kazmi, booking the hall gave Azeem Zaidi, and an Urdu question about reciting at a majlis gave Qamber Rizvi.
 - **To change a name:** edit `MWA_CONTACTS` and redeploy `mwaAiChat`.
-- **Next action:** owner's approval to merge and deploy `mwaAiChat` only.
+- **Next action:** none. Roll back by redeploying `mwaAiChat` from `fcfd63f`.
 
 ## Khadim shows every programme the calendar shows (Issue #328) — 21 December 2026
 
@@ -292,7 +404,7 @@ Issue #300 is live: PR #301 merged as `de89434` and deployed to `hosting:website
 
 ## Events & Bookings: PDF event pick list and repeat-series clash choices (Issues #272, #273, branch `feature/272-273-calendar-pdf-list-and-series-clashes`) — 18 December 2026 (Claude Code cloud session)
 
-**Status:** merged to main via PR #274 (`01335e0`) after the owner approved the screens; the linked-venue follow-up is Issue #275 on branch `feature/275-series-keep-both-venue-rule`. Not deployed: ships with the Membership deployment.
+**Status: live.** Merged to main via PR #274 (`01335e0`) after the owner approved the screens. The linked-venue follow-up (Issue #275) merged via PR #276 (`8a024b5`) on 18 December 2026 with the owner's approval; branches deleted. Both are in `main` `538ccf9`, which was fully released on 19 December 2026 (Issue #298: 41 Calendar functions, then `hosting:website`), so this work did not wait for Membership. Not yet checked by an admin on the live site.
 
 **#272 — Download calendar (PDF), monthly, admin only**
 - The count line ("15 event(s) in December … Only confirmed events are listed.") is replaced by an **Events in this PDF** list: date, start time and title, each with a tick box (all ticked by default), All/None buttons and "N of M selected".
@@ -314,7 +426,7 @@ Issue #300 is live: PR #301 merged as `de89434` and deployed to `hosting:website
 
 **Checks:** Calendar app tests 106/106, Calendar functions tests 211/211 (emulator suites run in CI), Prettier clean, ESLint 0 errors (no new warnings), Calendar build passes. Screens were checked in a local preview with sample data (desktop and mobile).
 
-**Deploy order (with Membership):** Calendar functions first (`firebase deploy --only functions` in `Centralised Calendar` — at least `previewRecurringBooking` and `createRecurringBooking`), then hosting. The new UI needs the new preview fields, so hosting must not go out before these functions.
+**Deploy order (done in the #298 release; kept for rollbacks):** Calendar functions first (`firebase deploy --only functions` in `Centralised Calendar` — at least `previewRecurringBooking` and `createRecurringBooking`), then hosting. The new UI needs the new preview fields, so hosting must not go out before these functions.
 
 ## Workspace Rule Update (`/learn` GitHub Issue Assignee & Checklist Tick-Off, Issue #267) — 18 December 2026 (Antigravity)
 
@@ -5987,3 +6099,64 @@ Added private certificate issue, list, participant retrieval and revocation rout
 - Audited related calendar selection layouts. Added minimum-width and long-name wrapping safeguards to the recurring delete choices, booking form columns and event-merge selection panels. Files: `Centralised Calendar/src/components/BookingModal.jsx`, `Centralised Calendar/src/styles.css`, `Centralised Calendar/src/components/event-merge.css`.
 - Verification: the complete Website and embedded Calendar production build passed, including JSX compilation. `git diff --check` passed. Firebase `hosting:website` deployment to `project-7a4fb531-414f-4ade-88e` completed and released. A local static visual preview could not be reached by the isolated browser, and an authenticated series conflict was not created in production; visual confirmation of the dialog at desktop and mobile widths remains. No booking records or existing decisions were changed.
 - Git: layout fix and handover committed as `eebb454` and pushed successfully to `origin/feature/niaz-inline-sponsor` using the MWA GitHub account. The unrelated modified `MWA Notification Review Matrix.xlsx` stays unstaged and untouched. The branch is not merged to `main`.
+
+## Competition Management integration and Logo rehearsal — Issue #324
+
+Release work is isolated in the `feature/324-competition-release` worktree, based on current main `351ee1b`, with competition source from `22d9b33`. The original MWA checkout has separate Niaz edits and was not changed. The public competition endpoints returned an admin-sign-in response immediately before this work. No production deployment, mock publication, email submission, prize payment or official draft edit has been made.
+
+User confirmed **23 December 2026** opening and **no public vote** for the official Logo Competition. The repository draft uses 09:00 Sydney as a proposed opening time, keeps the previous 15 February 2027 23:59 submission close and 28 February 2027 18:00 announcement for confirmation, removes the voting stage, and uses 100% judge scoring. Existing hosted documents do not inherit new defaults; inspect and edit the actual draft and accompanying public terms before publishing. A no-award outcome is available when enabled in the published scoring settings. Only the Super Admin can approve it, with an audited reason that is private. Prize settlement remains manual.
+
+Integration: preserve current App Check, ordinary registration consent and Form Insights source-version updates while bringing forward the scoped competition routes, attachment handling, judge lifecycle, public results and relevant rules/indexes. A published competition's scheduled stages require valid entry/voting windows before it can leave draft. The Today carousel's third card is named Registrations & Competitions, highlights the closest closing currently open public contest, and keeps the existing registration URL.
+
+Launch acceptance: create a separate test record and linked test form, verify adult and minor/guardian contact, confirm private artwork upload and review, have an assigned judge complete conflict declaration and scoring, and publish both a winning test outcome and a no-award test outcome in independent records. Also check ordinary registration, unpublished privacy, and signed-out contest access. A local emulator uses synthetic records, not hosted Gmail or R2. Confirm official schedule, EC terms and invited judges, review the release PR, and get explicit deployment/publication approval. The official draft must remain private until those steps are complete.
+
+Local checkpoint: 26/26 focused lifecycle, eligibility, result, vote and fixture tests passed, including the judge-only schedule and no-award decision. The first wider test started before the dependency install completed and could not load the AWS SDK. The SDK resolved after installation advanced and the widened suite was restarted. The initial Firebase CLI emulator attempt timed out before port 8080 was available. A direct local-only retry on a different port was initiated. The app still requires a complete hosted rehearsal before release, including accepted judge email and real test artwork storage.
+
+PR #326 is open as a draft for Issue #324. In the first post-install backend run, 108 tests passed, three emulator tests skipped, and one older wording fixture failed because it omitted a submission window now required by the publication gate. Added future dates to the fixture and reran the Competition API file: 5/5 passed. The first integrated build overlapped dependency extraction and couldn't resolve core-js files. The direct Firestore retry opened 127.0.0.1:8284 and the competition/standard registrations transaction tests were started; do not treat that as a hosted result. Review and release remain pending.
+
+### Verification and rehearsal — 21 December 2026 (Sydney)
+
+Updated draft PR #326's branch against main `520977f`, preserving the four new Expenses payment indexes alongside all competition indexes. The previous GitHub run on `14bd303` passed CodeQL and Cloud Functions/Firestore Emulator, including both competition transaction suites. Fixed the frontend assertion for the retained Niaz radio group and eight lint errors. Control-character checks still reject or neutralise the same inputs. Updated the administrator guide for the competition form, Today link, judge access, and winner/no-award approval.
+
+Final local checks with the current main changes: integrated Website and embedded Calendar build passed using demo configuration. Website unit/SSR suite had 245 passed, two skipped and zero failures. Prettier passed. ESLint reported zero errors and 194 warnings. Staged diff passed git diff --check. Local Firestore emulator suite passed 14/14. The expanded rehearsal used distinct synthetic competition IDs and covered adult Logo submission, reviewed private mock artwork, judge scoring, approved winner publication, minor Logo guardian code verification with an in-memory mail stub, guardian proof consumption, and approved no-award publication with no public rankings or reason. The suite also exercised ordinary Form Builder persistence, privacy and concurrent deduplication. It made no hosted Firebase, Gmail or R2 calls.
+
+### Code takeover for the Logo Competition — 21 December 2026 (Sydney)
+
+The owner asked Code to take over the remaining work. Continue [Issue #324](https://github.com/Muhammadi-Welfare-Association/MWA-Web-Project/issues/324) on `feature/324-competition-release`, [PR #326](https://github.com/Muhammadi-Welfare-Association/MWA-Web-Project/pull/326). It is **open, marked ready for review, and was mergeable**. The last verified application head was `056a2e4`, reconciled against `main` `520977f`. Fetch current main and the PR branch before acting. Use an isolated checkout and preserve the separate Niaz edits in the original working tree. Use this document as the single shared handover.
+
+**Verified.** On `056a2e4`, [GitHub CI](https://github.com/Muhammadi-Welfare-Association/MWA-Web-Project/actions/runs/50677442852) passed Hygiene & Production Build, Frontend Unit & SSR Render Tests, and Cloud Functions & Firestore Emulator Tests. [CodeQL](https://github.com/Muhammadi-Welfare-Association/MWA-Web-Project/actions/runs/50677442848) passed. Full local `npm test` with normal Windows temp paths passed 1,233 tests, skipped 162, and had zero failures. The separately run Firestore emulator rehearsal passed 14/14, including the adult Logo winner, minor/guardian Logo no-award decision, private mock artwork and ordinary registration regressions. Neither synthetic email delivery nor mock file storage verifies the hosted services.
+
+**Hosted state.** The existing Firebase project is `project-7a4fb531-414f-4ade-88e`. Read-only checks found `websiteCmsApi` active in `australia-southeast1` and the website Hosting site `mwa-community-web`. The hosted `GET https://refreshed.muhammadiwelfare.org.au/api/competitions/public` still returned HTTP 401 with "Admin sign-in required". The release branch has not been merged or deployed. No real entry, external invitation, payment or prize operation was performed, and the official hosted Logo draft was not edited or published. Hosted rehearsal approval was requested and is unrecorded here. Treat branch review, hosted deployment approval and official publication approval as separate gates.
+
+**Next actions for Code**
+
+1. Confirm current PR checks and review. Merge only after authorised review/approval and use the approved resulting revision for deployment. Record the deployed baseline, rollback versions, target project and actual function/Hosting revisions in this handover. Explicitly confirm approval to deploy and rehearse on the existing project. Keep the deploy targeted to the merged Firestore rules/indexes, `mwa-website:websiteCmsApi` and `hosting:website`. Assess whether newly added optional notification workers are required for this release before enabling or deploying them. Preserve live configuration and existing App Check requirements.
+2. Smoke-test the public directory and a published test detail while signed out, and confirm drafts and private responses stay inaccessible. Use a fresh, visibly labelled test competition with Sydney dates permitting a prompt rehearsal, one linked test Form Builder form, no real prize, and controlled test accounts. The expired November mock is historical evidence and should not be reused as the rehearsal.
+3. Rehearse adult entry, minor entry and separate guardian verification, controlled Gmail delivery, private R2 artwork upload/download, eligibility decisions, invited judge sign-in, conflict declaration, anonymised scoring, Super Admin approval, and public winner/no-award results. Exercise ordinary registrations and the Today card, and confirm the direct public link opens signed out. Keep record IDs and redacted results in the handover. Use test data and avoid real prize settlement.
+4. Inspect the actual saved official Logo draft and linked visitor form. The owner's recorded decisions are **23 December 2026 opening** and **no public voting**, so use **100% judging** and remove the community voting stage and wording from the official record. The template proposes 09:00 Sydney on 23 December, 23:59 on 15 February 2027 for submissions to close, and 18:00 on 28 February 2027 to announce the result. Confirm those times, terms, judges and EC sign-off. Verify the correct existing draft and linked form before creating another. Save and reopen the draft, complete the linked form and preview it, and check that the form expiry covers the submission window.
+5. Once hosted rehearsal and approvals are complete, publish the official competition and advance to **Submission Open** when the approved window starts. Check the public directory, direct URL and Today card, and confirm the form opens in a signed-out browser. Record the real URL, stage, timestamps and checks in this handover. Obtain authorisation before communicating the official link on MWA's behalf.
+
+Keep updating this same file after each Code change or deployment. The administrator guide in `Project Documentation/3. Modules/Competition Management/` describes the operator workflow.
+
+### Code review and step 1: branch brought up to date with main — 21 December 2026 (Claude Code, local PC)
+
+**State: merge commit on `feature/324-competition-release` (PR #326). No application code changed. Nothing deployed, merged to `main`, published or sent.** Work was done in a new, separate checkout `C:\Users\sajja\MWA-competition-324`; the other local checkouts (on `feature/333-mwa-contacts` and `feature/330-google-recent-mobile`) were not touched.
+
+- **Merge:** merged `origin/main` `38c25f2` (Khadim #328, My MWA #330 and their release records), then `2b614aa` (Khadim contacts #334, merged during this work), into the branch. The only conflict each time was the top of this handover; both entries were kept. After the second merge, `Website/functions` tests and the competition emulator tests were rerun (#334 changes only `mwa-ai.js` and its test).
+- **Checks on the merged tree (Node 24.14.1, `setup-env:test` demo values, no live services):** `npm run build` passed. `npm test` across all five packages: 1,397 tests, 1,235 passed, 162 skipped (emulator-only), 0 failed. ESLint 0 errors, 194 warnings (unchanged). Prettier clean. Local Firestore emulator (`demo-mwa-competition`): `competition-quiz.emulator.test.js`, `registration-competition-publish.test.js` and `registrations-api.test.js` passed 14/14. GitHub CI result on the pushed merge is recorded separately once it finishes.
+- **Code review findings (read-only review of the whole module, 21 December).** The entry, verification, guardian, private-upload, rules and Super Admin gates were found sound. Open issues:
+  - **Judging (fix before judging opens, server-only):** (1) a finalised score is locked, so if a judging packet is edited after a judge finalised it, that score is silently ignored and the judge cannot rescore (`competition-assessments.js` save; `competition-results.js` packet-revision filter). The "audited correction" the error message mentions does not exist. (2) `judgeAggregate` in `competition-engine.js` fails the whole result calculation when any approved entry lacks the minimum final scores. (3) Shortlisting and Final Judging stages have no behaviour (no shortlist, no second-round scoring). (4) Appointing a judge does not check whether that email already entered. (5) Re-inviting a judge clears their declared conflict text, which is not kept elsewhere.
+  - **Decide before publishing (stages and judging settings are fixed at publication; only description, instructions and terms can change afterwards):** whether the official Logo keeps the Shortlisting/Final Judging stages (recommendation: remove them), and whether public results should list every entry's rank or only the winner.
+  - **Other:** "My competition entries" email-link sign-in is probably signed straight out by the shared `AuthContext` admin check (only `/competitions/judge` is exempt); entry itself does not use this sign-in, so confirm in the hosted rehearsal. Dormant certificate, winner-file, prize-clearance and voting routes remain reachable in `websiteCmsApi`; the scheduled notification worker and two new triggers should not be deployed for this release. Only the creator and the Super Admin can manage a competition. Age is self-declared and several email addresses allow several entries; coordinator review is the safeguard.
+- **Agreed plan (user confirmed step 1):** (1) bring the branch up to date and retest — done here; (2) apply the stage decision to the Logo template; (3) review and merge PR #326; (4) targeted deploy (rules/indexes, `websiteCmsApi`, `hosting:website`) after confirming `websiteCmsApi` can read `BOOKING_OTP_HMAC_KEY` and recording rollback versions — needs explicit approval; (5) hosted rehearsal on a fresh test competition with the owner's test inboxes; (6) correct and publish the official Logo draft as Coming Soon, then advance to Submission Open at or after 09:00 Sydney on 23 December. Judging fixes (1)–(5) above and the My Entries sign-in follow in a later PR before judging.
+- **Next action:** confirm CI on the pushed merge, then step 2 after the owner's stage decision.
+
+### Step 2: Logo uses one judging round — 21 December 2026 (Claude Code, local PC)
+
+**State: committed on `feature/324-competition-release` (PR #326). Not deployed; the hosted official draft is unchanged.**
+
+- **Decision (owner, 21 December 2026):** remove Shortlisting and Final Judging from the official Logo competition. They have no behaviour (no shortlist, and locked final scores cannot be rescored in a second round), and stages cannot change after publication. Logo workflow is now Draft → Coming Soon → Submission Open → Submission Closed → Eligibility Review → Initial Judging → Awaiting Approval → Results Published → Award Distribution → Completed → Archived, with Cancelled available. The terms keep "Five designs may be shortlisted initially" (permissive wording; no app shortlist).
+- **Files:** `Website/functions/fixtures/logo-design-2026-2027.draft.json` (stages), `Website/functions/competition-lifecycle.test.js` (new test pinning the Logo stage list: Initial Judging advances straight to Awaiting Approval only after a final score, and Shortlisting is refused), `Project Documentation/3. Modules/Competition Management/Competition Management - Administrator Guide.md` (review item: remove the two stages from the saved draft before publishing) and `... - Architecture and Delivery Plan.md` (Logo row). The generic engine still supports both stages for other competitions.
+- **Checks:** competition unit tests 100 (98 passed, 2 emulator-only skipped, 0 failed); Firestore emulator competition/registration suite 14/14; ESLint and Prettier clean on the changed test. The fixture JSON was already outside Prettier's checked files and was left in its existing layout.
+- **Still to do on the hosted draft (step 6):** the saved official draft does not inherit this template. Remove Community Voting, Shortlisting and Final Judging from its Workflow stages in Competition Management before publishing.
+- **Next action:** CI on the pushed commit, then review/merge of PR #326 (step 3) and deployment approval (step 4).

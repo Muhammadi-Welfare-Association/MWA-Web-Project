@@ -2,6 +2,7 @@ const { resolveAdmin } = require('./moduleAccess');
 const { initializeApp } = require('firebase-admin/app');
 const { getFirestore } = require('firebase-admin/firestore');
 const { getAuth } = require('firebase-admin/auth');
+const { getAppCheck } = require('firebase-admin/app-check');
 const { onRequest } = require('firebase-functions/v2/https');
 const { defineSecret } = require('firebase-functions/params');
 const { validateContent } = require('./validateContent');
@@ -25,6 +26,7 @@ async function editorFor(req, moduleId = 'website-cms') {
 
 const posterAccessKey = defineSecret('MWA_R2_ACCESS_KEY_ID'),
   posterSecretKey = defineSecret('MWA_R2_SECRET_ACCESS_KEY');
+const competitionOtpKey = defineSecret('BOOKING_OTP_HMAC_KEY');
 const galleryAccessKey = defineSecret('MWA_GALLERY_R2_ACCESS_KEY_ID'),
   gallerySecretKey = defineSecret('MWA_GALLERY_R2_SECRET_ACCESS_KEY');
 exports.galleryUploadApi = onRequest(
@@ -262,7 +264,13 @@ exports.websiteCmsApi = onRequest(
   {
     region: 'australia-southeast1',
     maxInstances: 3,
-    secrets: [posterAccessKey, posterSecretKey, galleryAccessKey, gallerySecretKey]
+    secrets: [
+      posterAccessKey,
+      posterSecretKey,
+      galleryAccessKey,
+      gallerySecretKey,
+      competitionOtpKey
+    ]
   },
   async (req, res) => {
     res.set('Cache-Control', 'no-store');
@@ -294,6 +302,8 @@ exports.websiteCmsApi = onRequest(
         return require('./mwa-ai-settings').status(db, res);
       if (req.path.replace(/\/$/, '') === '/api/khadim-settings')
         return require('./mwa-ai-settings').handle(req, res, { db, getAuth, origins });
+      if (req.path.replace(/\/$/, '') === '/api/khadim-notes')
+        return require('./mwa-ai-notes').handle(req, res, { db, getAuth, origins });
       if (/^\/api\/my-mwa(?:\/|$)/.test(req.path))
         return require('./my-mwa-api').handle(req, res, { db, getAuth, origins });
       if (req.path.replace(/\/$/, '') === '/api/membership-info')
@@ -318,9 +328,74 @@ exports.websiteCmsApi = onRequest(
       if (req.path === '/api/youtube-feed' && req.method === 'GET')
         return require('./youtube-feed').serve(db, res);
       if (/^\/api\/registrations(?:\/|$)/.test(req.path))
-        return require('./registrations-api').handle(req, res, { db, getAuth, origins });
+        return require('./registrations-api').handle(req, res, {
+          db,
+          getAuth,
+          origins,
+          competitionSecret: competitionOtpKey.value()
+        });
+      if (/^\/api\/competitions\/judge-auth(?:\/|$)/.test(req.path))
+        return require('./competition-judge-auth').handle(req, res, {
+          db,
+          getAuth,
+          origins,
+          secret: competitionOtpKey.value(),
+          verifyAppCheck: async (token) => {
+            if (!token)
+              throw Object.assign(Error('Refresh the page to complete the MWA security check.'), {
+                status: 403
+              });
+            try {
+              await getAppCheck().verifyToken(token);
+            } catch {
+              throw Object.assign(Error('The MWA security check could not be verified.'), {
+                status: 403
+              });
+            }
+          },
+          sendEmail: (mail) => require('./enquiries-gmail').sendServiceNotice(db, mail)
+        });
+      if (/^\/api\/competitions\/verify(?:\/|$)/.test(req.path))
+        return require('./competition-verification').handle(req, res, {
+          db,
+          getAuth,
+          origins,
+          secret: competitionOtpKey.value(),
+          verifyAppCheck: async (token) => {
+            if (!token)
+              throw Object.assign(Error('Refresh the page to complete the MWA security check.'), {
+                status: 403
+              });
+            try {
+              await getAppCheck().verifyToken(token);
+            } catch {
+              throw Object.assign(Error('The MWA security check could not be verified.'), {
+                status: 403
+              });
+            }
+          },
+          sendEmail: (mail) => require('./enquiries-gmail').sendServiceNotice(db, mail)
+        });
       if (/^\/api\/competitions(?:\/|$)/.test(req.path))
-        return require('./competitions-api').handle(req, res, { db, getAuth, origins });
+        return require('./competitions-api').handle(req, res, {
+          db,
+          getAuth,
+          origins,
+          competitionSecret: competitionOtpKey.value(),
+          verifyAppCheck: async (token) => {
+            if (!token)
+              throw Object.assign(Error('Refresh the page to complete the MWA security check.'), {
+                status: 403
+              });
+            try {
+              await getAppCheck().verifyToken(token);
+            } catch {
+              throw Object.assign(Error('The MWA security check could not be verified.'), {
+                status: 403
+              });
+            }
+          }
+        });
       if (/^\/api\/niaz(?:\/|$)/.test(req.path))
         return require('./niaz-api').handle(req, res, { db, getAuth, origins });
       if (/^\/api\/enquiries(?:\/|$)/.test(req.path))
@@ -531,6 +606,24 @@ exports.communityContactNotice = firestore.onDocumentCreated(
     // A retry never blindly resends: the mail service reconciles by this notice's own key.
     await require('./community-contact-change').deliver(db, event.params.noticeId, (message) =>
       require('./enquiries-gmail').sendServiceNotice(db, { ...message, service: 'membership' })
+    );
+  }
+);
+// #357: emails each new Form Builder response in full to the addresses set on its form.
+// A retry never blindly resends: the mail service reconciles each address by its own key.
+exports.registrationResponseEmail = firestore.onDocumentCreated(
+  {
+    document: 'registrationForms/{formId}/responses/{responseId}',
+    region: 'australia-southeast1',
+    retry: true,
+    maxInstances: 3,
+    secrets: require('./enquiries-gmail').mailSecrets
+  },
+  async (event) => {
+    await require('./registration-response-email').deliver(
+      db,
+      event.params.formId,
+      event.params.responseId
     );
   }
 );
@@ -751,6 +844,51 @@ exports.communityRecordRegistration = communityRecorder(
   'registrationForms/{formId}/responses/{responseId}',
   'registration-response'
 );
+
+exports.competitionNotificationWorker = require('firebase-functions/v2/scheduler').onSchedule(
+  {
+    schedule: 'every 5 minutes',
+    region: 'australia-southeast1',
+    timeoutSeconds: 240,
+    maxInstances: 1,
+    concurrency: 1
+  },
+  () => require('./competition-notifications').run(db)
+);
+exports.competitionDeliverableNotice = firestore.onDocumentWritten(
+  {
+    document: 'competitionDeliverables/{competitionId}/entries/{entryId}/items/{deliverableId}',
+    region: 'australia-southeast1',
+    retry: true
+  },
+  async (event) => {
+    await require('./competition-notifications').queueDeliverable(
+      db,
+      event.params.competitionId,
+      event.params.entryId,
+      event.params.deliverableId,
+      event.data.before.data(),
+      event.data.after.data()
+    );
+  }
+);
+exports.competitionCertificateNotice = firestore.onDocumentWritten(
+  {
+    document: 'competitionCertificates/{competitionId}/entries/{entryId}/items/{kind}',
+    region: 'australia-southeast1',
+    retry: true
+  },
+  async (event) => {
+    await require('./competition-notifications').queueCertificate(
+      db,
+      event.params.competitionId,
+      event.params.entryId,
+      event.params.kind,
+      event.data.before.data(),
+      event.data.after.data()
+    );
+  }
+);
 exports.registrationInsightsIndex = firestore.onDocumentWritten(
   {
     document: 'registrationForms/{formId}/responses/{responseId}',
@@ -760,6 +898,13 @@ exports.registrationInsightsIndex = firestore.onDocumentWritten(
   async (event) => {
     const insights = require('./form-insights'),
       state = require('./insights-state');
+    await require('./competition-notifications').queueEntry(
+      db,
+      event.params.formId,
+      event.params.responseId,
+      event.data.before.data(),
+      event.data.after.data()
+    );
     await state.recordSourceChange(db, event.params.formId);
     if ((await db.doc('_insightsState/config').get()).data()?.enabled === true)
       await insights.indexResponse(db, event.params.formId, event.params.responseId);

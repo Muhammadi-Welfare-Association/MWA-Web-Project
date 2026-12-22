@@ -11,7 +11,8 @@
   "contactEmail": "admin@muhammadiwelfare.org.au",
   "timezone": "Australia/Sydney",
   "schedule": {
-    "announcement": "2026-12-15T09:00:00+11:00",
+    "announcement": "2026-12-23T09:00:00+11:00",
+    "submissionOpen": "2026-12-23T09:00:00+11:00",
     "submissionClose": "2027-02-15T23:59:00+11:00",
     "winnerAnnouncement": "2027-02-28T18:00:00+11:00"
   },
@@ -22,6 +23,7 @@
     "maxEntries": 1,
     "guardianConsent": true,
     "membershipVerification": false,
+    "excludeAssignedJudges": true,
     "declarations": [
       "I am not an MWA Executive Committee member or appointed judge.",
       "I have declared any relevant conflict of interest.",
@@ -34,10 +36,7 @@
     "registration": [
       {"id":"fullName","type":"text","label":"Full name","required":true},
       {"id":"email","type":"email","label":"Email address","required":true},
-      {"id":"mobile","type":"phone","label":"Mobile number","required":true},
-      {"id":"isMinor","type":"radio","label":"Are you under 18?","required":true,"options":["Yes","No"]},
-      {"id":"guardianName","type":"text","label":"Parent or guardian name","required":true,"showWhen":{"fieldId":"isMinor","equals":"Yes"}},
-      {"id":"guardianConsent","type":"consent","label":"Parent or guardian consent","required":true,"showWhen":{"fieldId":"isMinor","equals":"Yes"}}
+      {"id":"mobile","type":"phone","label":"Mobile number","required":true}
     ],
     "submission": [
       {"id":"entry","type":"image","label":"Your logo design","required":true,"helpText":"Digital and scanned hand-drawn artwork accepted."},
@@ -55,7 +54,7 @@
     "evidence": "If AI was used, state the tools, purpose and personal creative contribution. AI detection alone does not disqualify an entry."
   },
   "fees": {"registration":0,"entry":0,"categoryFees":[],"refundPolicy":"Free entry."},
-  "stages": ["draft","coming-soon","submission-open","submission-closed","eligibility-review","initial-judging","shortlisting","community-voting","final-judging","awaiting-approval","results-published","award-distribution","completed","archived","cancelled"],
+  "stages": ["draft","coming-soon","submission-open","submission-closed","eligibility-review","initial-judging","awaiting-approval","results-published","award-distribution","completed","archived","cancelled"],
   "assessment": {
     "anonymous": true,
     "minimumJudges": 1,
@@ -68,17 +67,19 @@
       {"id":"simplicity","name":"Simplicity and recognisability","weight":10}
     ]
   },
-  "voting": {"enabled":true,"method":"one-per-person","limit":1,"verification":true},
-  "scoring": {"judging":70,"voting":30,"automatic":0,"tieRule":"approver-decision","winnerCount":1,"automaticPublish":false},
+  "voting": {"enabled":false,"method":"one-per-person","limit":1,"verification":true},
+  "scoring": {"judging":100,"voting":0,"automatic":0,"tieRule":"approver-decision","winnerCount":1,"automaticPublish":false,"allowNoAward":true},
   "prizes": [{"id":"winner","name":"Winner","type":"cash","value":1000,"conditions":"Eligibility, originality, technical deliverables, IP assignment, EC approval, and copyright/trade mark checks must be completed. MWA may withhold the prize if standards are not met."}],
   "deliverables": [
     {"id":"svg","name":"SVG scalable vector master","description":"Preserve proportions.","required":true,"formats":["svg"]},
     {"id":"source","name":"Editable vector source","description":"AI, EPS or equivalent.","required":true,"formats":["ai","eps"]},
     {"id":"printpdf","name":"Print-ready vector PDF","description":"Include artwork at 300 PPI at intended physical size.","required":true,"formats":["pdf"]},
-    {"id":"raster","name":"Raster exports","description":"Transparent PNG, high-resolution JPG, ICO favicon and suitable 16–4096 pixel exports; retain proportions.","required":true,"formats":["png","jpg","ico"]},
+    {"id":"transparent-png","name":"Transparent PNG","description":"Full-resolution transparent artwork; preserve proportions.","required":true,"formats":["png"]},
+    {"id":"high-resolution-jpg","name":"High-resolution JPG","description":"High-resolution raster artwork; preserve proportions.","required":true,"formats":["jpg","jpeg"]},
+    {"id":"favicon-ico","name":"ICO favicon","description":"Provide a multi-size favicon.","required":true,"formats":["ico"]},
     {"id":"variants","name":"Logo variants","description":"Full colour, monochrome, black and white; horizontal, vertical and compact; light and dark backgrounds.","required":true,"formats":["pdf"]},
     {"id":"brandguide","name":"Brand specifications","description":"HEX, RGB and CMYK colours; fonts and licences; minimum size and clear space.","required":true,"formats":["pdf"]},
     {"id":"ip","name":"Signed intellectual property assignment","description":"Required only from the selected winner before prize release.","required":true,"formats":["pdf"]}
   ],
-  "terms": "Free entry. One individual entry per participant. Australian community; all ages in one category. Minors require parent or guardian consent. EC members and judges cannot enter; EC members' families may enter. Professional designers may enter. Original work and AI disclosure are required. Judging is anonymous. Five designs may be shortlisted initially. Judges' scores count 70% and verified community votes 30%. EC endorsement is required before results are announced. MWA may decide not to select a winner if entries do not meet the required standard. The selected winner must provide approved technical deliverables and sign an intellectual property assignment before the AUD 1,000 prize is released. MWA may arrange professional digitisation of a winning hand-drawn design."
+  "terms": "Free entry. One individual entry per participant. Australian community; all ages in one category. Minors require parent or guardian consent. EC members and judges cannot enter; EC members' families may enter. Professional designers may enter. Original work and AI disclosure are required. Judging is anonymous. Five designs may be shortlisted initially. Judges' scores determine the ranking. There is no public voting. EC endorsement is required before results are announced. MWA may decide not to select a winner if entries do not meet the required standard. The selected winner must provide approved technical deliverables and sign an intellectual property assignment before the AUD 1,000 prize is released. MWA may arrange professional digitisation of a winning hand-drawn design."
 }

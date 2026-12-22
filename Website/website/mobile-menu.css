@@ -16,3 +16,5 @@
 .header-identity strong{font-size:12px}.header-identity small{font-size:11px;color:var(--muted)}
 .mwa-mobile-menu .header-identity{display:grid;gap:10px;margin:0 0 10px}.mwa-mobile-menu .header-identity>span{max-width:none}
 .mwa-mobile-menu .header-identity strong{font-size:14px;white-space:normal;overflow-wrap:anywhere}.mwa-mobile-menu .header-identity small{font-size:12px}
+/* #351: on desktop the signed-in details sit as one small line below the header buttons, not between them. */
+@media(min-width:1200px){.header .header-in{position:relative}.header .header-in .header-identity{position:absolute;right:0;bottom:5px;display:flex;gap:16px;margin:0;line-height:1.2}.header .header-in .header-identity>span{display:flex;align-items:baseline;gap:5px;max-width:none}.header .header-in .header-identity strong{max-width:260px;font-size:11.5px;font-weight:600;color:var(--ink)}.header .header-in .header-identity small{font-size:11px}.header .header-in .header-identity small::before{content:"·";margin-inline-end:5px}}

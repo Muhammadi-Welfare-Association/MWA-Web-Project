@@ -64,7 +64,7 @@ test('generic category, criteria, stage and award controls render', () => {
     ['categories', 'Under 12'],
     ['criteria', 'Originality'],
     ['workflow', 'Submission Open'],
-    ['awards', 'Editable source']
+    ['awards', 'First prize']
   ]) {
     const html = renderToStaticMarkup(
       React.createElement(Editor, { section, config, onChange: () => {} })

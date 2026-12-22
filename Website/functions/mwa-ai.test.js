@@ -148,7 +148,7 @@ const lookup = (kind, extra = {}) => ({
   period: 'this-week',
   ...extra
 });
-async function converse(reply, lookups, language = 'en') {
+async function converse(reply, lookups, language = 'en', db = database()) {
   const calls = [];
   const result = await A.handle(
     {
@@ -157,7 +157,7 @@ async function converse(reply, lookups, language = 'en') {
       rawRequest: { ip: 'synthetic' }
     },
     {
-      db: database(),
+      db,
       env: { MWA_AI_ENABLED: 'true' },
       now: () => new Date('2026-12-18T02:00:00Z'),
       generateAnswer: async (request) => {
@@ -265,10 +265,10 @@ test('a named guide page is opened, a wrong figure gets one more try, and the pa
     assert.equal(calls.length, 3);
     // The whole guide is read, not only the page that was named first.
     assert.match(calls[1].input.message, /Wait 6 hours/);
-    // The owner's contacts reach the reply step as well as the first step (#333).
+    // Officers' notes reach the reply step as well as the first step (#333, #364).
     assert.match(
       calls[1].input.message,
-      /MWA CONTACTS: .*Niaz contact Salman Kazmi.*event bookings contact Azeem Zaidi.*reciters contact Qamber Rizvi/
+      /MWA NOTES: .*Niaz, contact Salman Kazmi.*event bookings, contact Azeem Zaidi.*reciters, contact Qamber Rizvi/
     );
     assert.match(calls[2].system, /number that is not in RESULTS/);
     assert.equal(result.answer, 'Wait 6 hours.');
@@ -378,7 +378,11 @@ test('sign-in never reads admin team/grants or injects private module knowledge 
         }
       }
     );
-    assert.deepEqual(db.reads, ['_mwaAiSettings/main', 'websiteContent/main']);
+    assert.deepEqual(db.reads, [
+      '_mwaAiSettings/main',
+      'websiteContent/main',
+      '_mwaAiSettings/notes'
+    ]);
     assert.deepEqual(result.links, []);
     assert.match(system, /restriction is identical/);
     // Only the titles of approved guides may name an admin module, and they are the same for everyone.
@@ -428,8 +432,28 @@ test("what Khadim cannot find gets MWA's own sentence and the contact button fir
   const { result, calls } = await converse(sorry, two);
   assert.equal(result.links[0].id, 'contact');
   for (const { system } of calls) assert.ok(system.includes(sorry));
-  assert.match(calls[0].system, /MWA FACTS: There is ample parking at the MWA venue\./);
-  assert.match(calls[0].system, /MWA CONTACTS: .*for Niaz contact Salman Kazmi/);
+  // Until officers first save notes, Khadim uses the starting notes (#364).
+  assert.match(calls[0].system, /MWA NOTES[^\n]*\n- There is ample parking at the MWA venue\./);
+  assert.match(calls[0].system, /\n- For Niaz, contact Salman Kazmi\./);
+  assert.match(calls[0].system, /\n- For a ladies or kids programme, contact Sister Iram Rizvi/);
   const other = await converse('Maghrib is at 8:23 pm.', two);
   assert.notEqual(other.result.links[0].id, 'contact');
+});
+test('saved Khadim notes replace the starting notes and a note turned off is not used (#364)', async () => {
+  const db = database();
+  db.data.set('_mwaAiSettings/notes', {
+    revision: 1,
+    notes: [
+      { id: 'a', text: 'The kitchen is closed in January.', enabled: true },
+      { id: 'b', text: 'For Niaz, contact Test Person.', enabled: false }
+    ]
+  });
+  const { calls } = await converse('Maghrib is at 8:23 pm.', two, 'en', db);
+  assert.match(calls[0].system, /\n- The kitchen is closed in January\./);
+  assert.doesNotMatch(calls[0].system, /Test Person|Salman Kazmi/);
+  assert.match(calls[1].input.message, /MWA NOTES: "- The kitchen is closed in January\."/);
+  const empty = database();
+  empty.data.set('_mwaAiSettings/notes', { revision: 2, notes: [] });
+  const none = await converse('Maghrib is at 8:23 pm.', two, 'en', empty);
+  assert.match(none.calls[0].system, /MWA NOTES[^\n]*\n\(none\)/);
 });

@@ -24,6 +24,7 @@ import {
 } from './RegistrationIntroduction.jsx';
 import RegistrationPoster from './RegistrationPoster.jsx';
 import RegistrationShare from './RegistrationShare.jsx';
+import FormTargetPicker from './FormTargetPicker.jsx';
 import { registrationApi, expiryLabel, isFormOpen } from './registration-client.js';
 import {
   filterResponses,
@@ -31,6 +32,8 @@ import {
   responseAnswer,
   responseName
 } from './registration-response-model.mjs';
+import { importCompetitionQuestions } from './competition-form-import.mjs';
+import { toCompetitionLocal } from './competition-time.mjs';
 import './registrations.css';
 const DEFAULT_PURPOSE = 'Your answers will be used by MWA to organise this activity.';
 const newDraft = () => ({
@@ -42,7 +45,11 @@ const newDraft = () => ({
   expiryDate: '',
   eventId: '',
   competitionId: '',
+  competitionPhase: '',
   published: false,
+  // #349: new forms are shared by link only until an admin lists them publicly.
+  listed: false,
+  notifyEmails: '',
   fields: templateFields(FORM_TEMPLATES[0])
 });
 export default function FormBuilder() {
@@ -96,6 +103,34 @@ export default function FormBuilder() {
     active = useRef(false),
     draftGeneration = useRef(0);
   active.current = allowed;
+  async function downloadImage(formId, responseId, fieldId, fileName) {
+    setError('');
+    try {
+      const user = auth.currentUser;
+      if (!user) throw Error('Sign in again to download this image.');
+      const result = await fetch(
+        '/api/registrations/admin/' + formId + '/responses/' + responseId + '/files/' + fieldId,
+        { headers: { Authorization: 'Bearer ' + (await user.getIdToken()) }, cache: 'no-store' }
+      );
+      if (!result.ok) {
+        const data = await result.json();
+        throw Error(data.error || 'The image could not be downloaded.');
+      }
+      const blob = await result.blob(),
+        url = URL.createObjectURL(blob),
+        link = document.createElement('a');
+      link.href = url;
+      link.download =
+        'MWA-submission-' +
+        responseId.slice(0, 12) +
+        '-' +
+        String(fileName || 'image.png').replace(/[^A-Za-z0-9._-]/g, '_');
+      link.click();
+      setTimeout(() => URL.revokeObjectURL(url), 60000);
+    } catch (problem) {
+      setError(problem.message);
+    }
+  }
   const api = (path, options) => {
     if (viewer && /^\/[a-f0-9-]{36}\/(responses|export)/.test(path)) {
       const revision = responseForm?.grantRevision;
@@ -212,8 +247,12 @@ export default function FormBuilder() {
         data.posterCleanupPending
           ? 'Form saved, but old poster cleanup is pending. Contact the MWA administrator.'
           : data.form.published
-            ? 'Form published in Registrations until its expiry date.'
-            : 'Draft saved. It is not listed publicly.'
+            ? data.form.competitionId
+              ? 'Competition form prepared. It opens only when the competition stage opens.'
+              : data.form.listed === false
+                ? 'Form open until its expiry date. Share it with the link below; it is not listed publicly.'
+                : 'Form open and listed in Registrations until its expiry date.'
+            : 'Draft saved. It is not open or listed publicly.'
       );
       await load();
     } catch (problem) {
@@ -436,6 +475,51 @@ export default function FormBuilder() {
     setError('');
     setNotice('');
   }
+  async function importCompetitionDraft() {
+    if (!competitionId || draft?.id || busy) return;
+    if (
+      draft.fields.some((field) => !['name', 'email', 'phone'].includes(field.id)) &&
+      !confirm('Replace the unsaved questions with this competition draft?')
+    )
+      return;
+    setBusy(true);
+    setError('');
+    setNotice('');
+    try {
+      const user = auth.currentUser;
+      if (!user) throw Error('Sign in again.');
+      const response = await fetch(
+          '/api/competitions/detail?id=' + encodeURIComponent(competitionId),
+          { headers: { Authorization: 'Bearer ' + (await user.getIdToken()) }, cache: 'no-store' }
+        ),
+        body = await response.json();
+      if (!response.ok) throw Error(body.error || 'Competition could not be opened.');
+      const config = body.config,
+        fields = importCompetitionQuestions(config),
+        description = (config.instructions || '').slice(0, 2000),
+        closing = config.schedule?.submissionClose || config.schedule?.registrationClose || null,
+        expiryDate = closing ? toCompetitionLocal(closing, config.timezone).slice(0, 10) : '';
+      setDraft((current) => ({
+        ...current,
+        competitionId,
+        title: (config.name + ' entry').slice(0, 160),
+        description,
+        descriptionRuns: description ? [{ text: description, bold: false }] : [],
+        purpose: 'Manage registration, entries and eligibility for this MWA competition.',
+        expiryDate,
+        competitionPhase: 'submission',
+        fields,
+        published: false
+      }));
+      setNotice(
+        'Draft questions imported. Review every question, consent text and closing date before saving. This form remains unpublished.'
+      );
+    } catch (problem) {
+      setError(problem.message);
+    } finally {
+      setBusy(false);
+    }
+  }
   function choosePoster(event) {
     const file = event.target.files?.[0],
       ticket = ++posterRequest.current,
@@ -571,7 +655,15 @@ export default function FormBuilder() {
                 <h2>{form.title}</h2>
                 {!viewer && (
                   <p>
-                    {!form.published ? 'Draft' : isFormOpen(form) ? 'Published' : 'Expired'}{' '}
+                    {!form.published
+                      ? 'Draft'
+                      : !isFormOpen(form)
+                        ? 'Expired'
+                        : form.competitionId
+                          ? 'Published'
+                          : form.listed !== false
+                            ? 'Open · listed'
+                            : 'Open · link only'}{' '}
                     &middot; Closes {expiryLabel(form.expiryDate)}
                   </p>
                 )}
@@ -588,7 +680,7 @@ export default function FormBuilder() {
                   >
                     Responses
                   </button>
-                  {!viewer && isFormOpen(form) && (
+                  {!viewer && isFormOpen(form) && !form.competitionId && (
                     <a className="text-link" href={'/registrations/?form=' + form.id}>
                       Open public form
                     </a>
@@ -611,6 +703,25 @@ export default function FormBuilder() {
           <fieldset disabled={busy}>
             <legend>{draft.id ? 'Edit form' : 'New form'}</legend>
             <RegistrationShare form={items.find((form) => form.id === draft.id) || {}} />
+            <FormTargetPicker
+              key={draft.id || 'new-' + draftGeneration.current}
+              draft={draft}
+              onChange={(patch) => setDraft((current) => ({ ...current, ...patch }))}
+              api={api}
+              canLinkCompetition={session.canAccess('competitions')}
+            />
+            {competitionId && session.canAccess('competitions') && !draft.id && (
+              <section className="registration-card">
+                <h2>Use competition draft questions</h2>
+                <p>
+                  Bring registration and entry questions into this shared Form Builder. Review
+                  consent wording and dates before saving.
+                </p>
+                <button type="button" className="btn alt" onClick={importCompetitionDraft}>
+                  Import draft questions
+                </button>
+              </section>
+            )}
             <label>
               Form title
               <input
@@ -697,35 +808,33 @@ export default function FormBuilder() {
                 onChange={(event) => update('purpose', event.target.value)}
               />
             </label>
-            {session.canAccess('competitions') && (
-              <section className="registration-card">
-                <h2>Link a competition (optional)</h2>
-                <p>
-                  Choose an accessible competition draft. Linked competition forms stay unpublished
-                  until its participant workflow is ready.
-                </p>
+
+            {!draft.competitionId && (
+              <>
                 <label>
-                  Competition
-                  <select
-                    value={draft.competitionId || ''}
-                    onChange={(event) => {
-                      update('competitionId', event.target.value);
-                      if (event.target.value) update('published', false);
-                    }}
-                  >
-                    <option value="">No competition</option>
-                    {competitions.map((item) => (
-                      <option key={item.id} value={item.id}>
-                        {item.name}
-                      </option>
-                    ))}
-                    {draft.competitionId &&
-                      !competitions.some((item) => item.id === draft.competitionId) && (
-                        <option value={draft.competitionId}>Current competition</option>
-                      )}
-                  </select>
+                  Email each response to (optional)
+                  <input
+                    type="text"
+                    inputMode="email"
+                    autoComplete="off"
+                    maxLength={800}
+                    placeholder="e.g. tutoring@muhammadiwelfare.org.au"
+                    value={
+                      Array.isArray(draft.notifyEmails)
+                        ? draft.notifyEmails.join(', ')
+                        : draft.notifyEmails || ''
+                    }
+                    onChange={(event) => update('notifyEmails', event.target.value)}
+                  />
                 </label>
-              </section>
+                <p>
+                  Each new response is emailed in full (every question and answer, with its
+                  reference number) to these addresses from the MWA mailbox. Up to 3 addresses,
+                  separated by commas. Uploaded files are listed by name; download them here. Leave
+                  blank to send no emails. Use only MWA mailboxes, as the emails hold personal
+                  details.
+                </p>
+              </>
             )}
             <label>
               Expiry date (Sydney)
@@ -740,75 +849,7 @@ export default function FormBuilder() {
               Required for every form. Responses close at midnight after this date, including
               daylight-saving changes.
             </p>
-            <section className="registration-card">
-              <h2>Link a calendar event (optional)</h2>
-              <p>
-                Choose a date to find confirmed public calendar events. Linking does not create,
-                change or reserve a booking.
-              </p>
-              <label>
-                Event date
-                <input
-                  type="date"
-                  value={eventDate}
-                  onChange={(event) => {
-                    const value = event.target.value;
-                    eventRequest.current++;
-                    setEventBusy(false);
-                    setEventDate(value);
-                    setEvents([]);
-                    setEventSearched(false);
-                    if (value) findEvents(value);
-                  }}
-                />
-              </label>
-              {eventBusy && <p role="status">Finding events…</p>}
-              {eventSearched && !events.length && (
-                <p role="status">No confirmed public events were found on this date.</p>
-              )}
-              {events.length > 0 && (
-                <fieldset className="event-choice-list">
-                  <legend>Events on this date</legend>
-                  {events.map((item) => (
-                    <label className="event-choice" key={item.id}>
-                      <input
-                        type="radio"
-                        name="form-linked-event"
-                        value={item.id}
-                        checked={draft.eventId === item.id}
-                        onChange={() => update('eventId', item.id)}
-                      />
-                      <span>
-                        <strong>{item.title}</strong>
-                        <small>
-                          {new Date(item.startAt).toLocaleTimeString('en-AU', {
-                            timeZone: 'Australia/Sydney',
-                            hour: '2-digit',
-                            minute: '2-digit'
-                          })}
-                        </small>
-                      </span>
-                    </label>
-                  ))}
-                </fieldset>
-              )}
-              {draft.eventId ? (
-                <p>
-                  Linked programme:{' '}
-                  {events.find((event) => event.id === draft.eventId)?.title ||
-                    'Existing calendar programme'}{' '}
-                  <button
-                    type="button"
-                    className="btn alt small"
-                    onClick={() => update('eventId', '')}
-                  >
-                    Remove link
-                  </button>
-                </p>
-              ) : (
-                <p>Standalone form: no calendar event linked.</p>
-              )}
-            </section>
+
             <section className="registration-card">
               <h2>Start with a template</h2>
               <p>
@@ -888,6 +929,61 @@ export default function FormBuilder() {
                   />
                   Required
                 </label>
+                {draft.fields
+                  .slice(0, index)
+                  .some((previous) =>
+                    ['select', 'radio', 'checkboxes'].includes(previous.type)
+                  ) && (
+                  <>
+                    <label>
+                      Show this question when
+                      <select
+                        value={field.showWhen?.fieldId || ''}
+                        onChange={(event) =>
+                          change(field.id, {
+                            showWhen: event.target.value
+                              ? { fieldId: event.target.value, equals: '' }
+                              : null
+                          })
+                        }
+                      >
+                        <option value="">Always show</option>
+                        {draft.fields
+                          .slice(0, index)
+                          .filter((previous) =>
+                            ['select', 'radio', 'checkboxes'].includes(previous.type)
+                          )
+                          .map((previous) => (
+                            <option key={previous.id} value={previous.id}>
+                              {previous.label}
+                            </option>
+                          ))}
+                      </select>
+                    </label>
+                    {field.showWhen && (
+                      <label>
+                        Selected answer
+                        <select
+                          value={field.showWhen.equals}
+                          onChange={(event) =>
+                            change(field.id, {
+                              showWhen: { ...field.showWhen, equals: event.target.value }
+                            })
+                          }
+                        >
+                          <option value="">Choose answer</option>
+                          {draft.fields
+                            .find((previous) => previous.id === field.showWhen.fieldId)
+                            ?.options.map((option) => (
+                              <option key={option} value={option}>
+                                {option}
+                              </option>
+                            ))}
+                        </select>
+                      </label>
+                    )}
+                  </>
+                )}
                 <div className="registration-actions">
                   <button
                     type="button"
@@ -956,14 +1052,29 @@ export default function FormBuilder() {
               <input
                 type="checkbox"
                 checked={draft.published}
-                disabled={!!draft.competitionId}
                 onChange={(event) => update('published', event.target.checked)}
               />
-              Publish in Registrations until expiry
+              {draft.competitionId
+                ? 'Publish for the linked competition stage'
+                : 'Open for responses until expiry'}
             </label>
+            {!draft.competitionId && (
+              <label className="registration-check registration-check-sub">
+                <input
+                  type="checkbox"
+                  checked={draft.published && draft.listed !== false}
+                  disabled={!draft.published}
+                  onChange={(event) => update('listed', event.target.checked)}
+                />
+                Also show in the public Registrations list
+              </label>
+            )}
             <p>
-              Uncheck and save to close and hide a form. Existing responses are retained. Editing a
-              published form requires visitors to reload before submitting.
+              {draft.competitionId
+                ? 'Uncheck and save to close and hide a form.'
+                : 'An open form can be shared with its link once saved. Leave the second box unticked to share it privately; tick it to list it publicly in Registrations, where MWA Khadim can also mention it. Untick the first box and save to close the form.'}{' '}
+              Existing responses are retained. Editing an open form requires visitors to reload
+              before submitting.
             </p>
             <div className="registration-actions">
               <button type="submit" className="btn">
@@ -1151,12 +1262,14 @@ export default function FormBuilder() {
             >
               <h3>Edit {editingResponse.reference}</h3>
               <p>
-                Correct answers using the original questions. Submitted consent cannot be changed.
-                Corrections are recorded against your admin account.
+                Correct answers using the original questions. Submitted consent and images cannot be
+                changed. Corrections are recorded against your admin account.
               </p>
               <fieldset disabled={busy}>
                 <RegistrationFields
-                  fields={editingResponse.fields.filter((field) => field.type !== 'consent')}
+                  fields={editingResponse.fields.filter(
+                    (field) => !['consent', 'image'].includes(field.type)
+                  )}
                   answers={editingResponse.answers}
                   errors={answerErrors}
                   onChange={(id, value) =>
@@ -1202,7 +1315,7 @@ export default function FormBuilder() {
                       ...current,
                       answers: Object.fromEntries(
                         current.fields
-                          .filter((field) => field.type === 'consent')
+                          .filter((field) => ['consent', 'image'].includes(field.type))
                           .map((field) => [field.id, current.answers[field.id]])
                       )
                     }));
@@ -1262,6 +1375,24 @@ export default function FormBuilder() {
                         {field.type === 'consent' && (
                           <p className="registration-terms">{field.terms}</p>
                         )}
+                        {field.type === 'image' &&
+                          !viewer &&
+                          response.answers[field.id]?.fileId && (
+                            <button
+                              type="button"
+                              className="btn alt small"
+                              onClick={() =>
+                                downloadImage(
+                                  responseForm.id,
+                                  response.id,
+                                  field.id,
+                                  response.answers[field.id]?.name
+                                )
+                              }
+                            >
+                              Download private image
+                            </button>
+                          )}
                       </dd>
                     </React.Fragment>
                   ))}

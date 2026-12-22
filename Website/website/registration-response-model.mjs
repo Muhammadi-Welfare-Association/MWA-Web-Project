@@ -1,6 +1,8 @@
 export function responseAnswer(field, value) {
   if (value == null || value === '') return '';
   if (field.type === 'consent') return value === true ? 'Agreed' : 'Not agreed';
+  if (field.type === 'image')
+    return typeof value === 'object' && value.name ? value.name : 'Image attached';
   return Array.isArray(value) ? value.join(', ') : String(value);
 }
 export function responseName(response) {
