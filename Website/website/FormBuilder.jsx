@@ -232,8 +232,6 @@ export default function FormBuilder() {
     setError('');
     setNotice('');
     try {
-      if (!draft.id && !draft.eventId && !draft.competitionId)
-        throw Error('Choose an event or competition for this form.');
       const fields = cleanFields(draft.fields),
         introduction = cleanIntroduction(draft.description, draft.descriptionRuns);
       setBusy(true);
