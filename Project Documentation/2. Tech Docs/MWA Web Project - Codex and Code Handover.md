@@ -3,6 +3,19 @@
 
 > **Competition Management handoff for Code:** [Continue the Logo Competition release](#code-takeover-for-the-logo-competition--21-december-2026-sydney).
 
+## Help guides: five to match the live site (Issue #390, branch `docs/390-guide-updates`) — 22 December 2026
+
+**State: all five approved by the Project Owner on 22 December 2026 and recorded in `approvals.json`. Merge and publishing approved; the release entry records when it is live.**
+
+- **Competition Management:** rewritten (5 pages plus cover): draft and rules; form, publishing and stages; entry review and emails; judges and packets; results, prizes and reuse. `covers` now includes the entry review, judging, results and email screens and `competition-lifecycle.js`.
+- **Tools and Automation:** "Notification settings" is now two pages: Send to lists, and automatic emails (locked until Membership launches).
+- **Contact and Enquiries:** new page on topic routing, replying from a team mailbox and keeping the admin@ copy.
+- **Saturday School and Tutoring:** "Register for Saturday School" button; tutoring contact is tutoring@ (matches Website CMS).
+- **Using the Website:** checked, no wording change needed. The covered files changed for the icon panel (#376) and Khadim voice (#318), whose steps the guide already describes. Approved again as it is.
+- **Khadim test questions** updated for the new topics.
+- **Next:** merge, then publish hosting and `mwaAiChat`.
+- **Seen on the live site:** `/api/competitions/public` lists only the TEST Logo mock (stage `submission-open`, dates ended 15 December). The official Logo Competition, planned to open 23 December 2026, is not public. Publishing and each stage change are manual Super Admin steps.
+
 ## Release record: Notification Settings and Saturday School button (Issues #384, #385) — 22 December 2026
 
 **State: merged and live.** PR #387 (`71a2ab0`) and PR #386 (`0b1f36b`), approved by the owner. This supersedes the "not merged or deployed" state in both entries below.
