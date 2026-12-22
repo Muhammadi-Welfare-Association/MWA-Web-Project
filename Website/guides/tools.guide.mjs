@@ -86,6 +86,28 @@ ${ask(
 <p>Write down the exact question and answer. They are needed to correct it. Often the mistake is on the website itself, and changing the website also corrects Khadim.</p>`
   },
   {
+    title: 'Khadim notes',
+    flows: ['khadim'],
+    body: `
+<p>Notes are short facts and contacts that Khadim can share, such as whom to contact for Niaz.</p>
+${steps([
+  'Open <b>Tools &amp; Automation</b>, then <b>MWA Khadim</b>, and scroll to <b>Khadim notes</b>.',
+  'Write one fact per note, such as “For Niaz, contact Salman Kazmi.” English or Urdu both work.',
+  'Press <b>Save notes</b>. Khadim uses them from the next question.'
+])}
+${table(
+  ['To…', 'Do this'],
+  [
+    ['Add a fact', '<b>Add a note</b>, write it, then <b>Save notes</b>'],
+    ['Pause a fact', 'Switch it to <b>Turned off</b>, then <b>Save notes</b>'],
+    ['Remove a fact', '<b>Delete</b>, then <b>Save notes</b>'],
+    ['Discard changes', '<b>Undo changes</b>']
+  ]
+)}
+${card('Notes are public', '<p>Khadim may repeat them to anyone. Add a phone number or email only if that person has agreed. Never add card, bank or member details; card and bank numbers are refused.</p>', 'warn')}
+<p>A contact named in a programme’s details is given before your notes. Up to 50 notes of 300 characters. Every save is shown in the Audit log.</p>`
+  },
+  {
     title: 'Audit log and Admin team',
     flows: ['audit', 'team'],
     body: `

@@ -457,3 +457,7 @@ test('saved Khadim notes replace the starting notes and a note turned off is not
   const none = await converse('Maghrib is at 8:23 pm.', two, 'en', empty);
   assert.match(none.calls[0].system, /MWA NOTES[^\n]*\n\(none\)/);
 });
+test('the reply step says when a programme is not on the asked date before giving the next (#371)', async () => {
+  const { calls } = await converse('Maghrib is at 8:23 pm.', two);
+  assert.match(calls[1].system, /not on that date, then give the date found; never begin with yes/);
+});
