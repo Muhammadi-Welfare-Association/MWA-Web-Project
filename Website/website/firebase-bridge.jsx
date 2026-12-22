@@ -23,6 +23,7 @@ const RegistrationList = lazy(() =>
   import('./Registrations.jsx').then((module) => ({ default: module.RegistrationList }))
 );
 const MediaHubPage = lazy(() => import('./MediaHubPage.jsx'));
+const HelpCentre = lazy(() => import('./HelpCentre.jsx'));
 const CompetitionPublic = lazy(() => import('./CompetitionPublic.jsx'));
 import './contact-form.js';
 import { schemes, defaults, applyAppearance, normaliseSettings } from '../shared/appearance.js';
@@ -150,6 +151,14 @@ if (mediaRoute) {
   root.id = 'media-root';
   document.querySelector('#main').after(root);
   document.querySelector('.skip')?.setAttribute('href', '#media-main');
+}
+const helpRoute = location.pathname.replace(/\/$/, '') === '/help-centre';
+if (helpRoute) {
+  document.querySelector('#main').hidden = true;
+  const main = document.createElement('main');
+  main.id = 'help-main';
+  document.querySelector('#main').after(main);
+  document.querySelector('.skip')?.setAttribute('href', '#help-main');
 }
 if (competitionsRoute) {
   document.querySelector('#main').hidden = true;
@@ -293,6 +302,7 @@ function WebsiteSession() {
       {expensesRoute && createPortal(<ExpensesEntry />, document.querySelector('#expenses-main'))}
       {competitionsRoute &&
         createPortal(<CompetitionPublic />, document.querySelector('#competitions-root'))}
+      {helpRoute && createPortal(<HelpCentre />, document.querySelector('#help-main'))}
       {mediaRoute && createPortal(<MediaHubPage />, document.querySelector('#media-root'))}
       {location.pathname === '/' &&
         createPortal(

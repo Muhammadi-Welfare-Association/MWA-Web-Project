@@ -31,7 +31,7 @@
     "name": "Competition Management",
     "audience": "officers",
     "approvedBy": "Project Owner",
-    "approvedOn": "2026-12-22",
+    "approvedOn": "2026-12-23",
     "topics": [
       {
         "page": 2,
@@ -43,7 +43,7 @@
         "page": 3,
         "title": "Link the form and publish",
         "about": "Link the entry form; Review and save; Publish a competition and move it through its stages",
-        "text": "Link the entry form\n1. Save the draft, then open Forms and press Create form in Form Builder. You need the Form Builder module.\n2. Write the questions, choose registration or submission, and set an expiry date after entries close.\n3. Publish the form. Visitors reach it only from the competition page, while entries are open.\n4. Press Preview visitor form to see what people will see.\nPublish\n1. Open Review and read everything with the coordinator.\n2. Ask the Super Admin to press Publish competition and type its exact name.\nMost settings lock when you publish\nAfterwards only the description, instructions and terms can be corrected, by the Super Admin in Review. Check the stages, dates, judging and prizes first.\nMove through the stages\nThis is a common order. Awaiting Approval comes between judging and results.\nStages do not move by themselves\nOn the opening day the Super Admin chooses the next stage and presses Advance stage. Entries open only when the stage is open and the date has arrived. They stop at the closing date.\nThe competition page is at /competitions/ on the website. A competition that is open also shows on the home page under Today. Copy its address for flyers."
+        "text": "Link the entry form\n1. Save the draft, then open Forms and press Create form in Form Builder. You need the Form Builder module.\n2. Write the questions, choose registration or submission, and set an expiry date after entries close.\n3. Publish the form. Visitors reach it only from the competition page, while entries are open.\n4. Press Preview visitor form to see what people will see.\nPublish\n1. Open Review and read everything with the coordinator.\n2. Ask the Super Admin to press Publish competition and type its exact name.\n3. Publishing does not open entries. On the opening day, ask the Super Admin to choose the next stage and press Advance stage.\nMost settings lock when you publish\nAfterwards only the description, instructions and terms can be corrected, by the Super Admin in Review. Check the stages, dates, judging and prizes first.\nMove through the stages\nThis is a common order. Awaiting Approval comes between judging and results.\nStages do not move by themselves\nOn the opening day the Super Admin chooses the next stage and presses Advance stage. Entries open only when the stage is open and the date has arrived. They stop at the closing date.\nThe competition page is at /competitions/ on the website. A competition that is open also shows on the home page under Today. Copy its address for flyers."
       },
       {
         "page": 4,
@@ -643,13 +643,13 @@
     "name": "Tools and Automation",
     "audience": "officers",
     "approvedBy": "Project Owner",
-    "approvedOn": "2026-12-22",
+    "approvedOn": "2026-12-23",
     "topics": [
       {
         "page": 2,
         "title": "Who gets each alert",
         "about": "Choose who receives staff alerts: the Send to lists",
-        "text": "When someone books, writes to MWA or offers Niaz, a team gets an email alert. The Send to lists decide who gets it. Only the Super Admin can change a list.\nChange a list\n1. Open Tools & Automation, then Notification Settings.\n2. Find the module, then the Send to list, and press Edit.\n3. Type an email address. Press Add an email for another, up to 5.\n4. To take one away, press the × beside it.\n5. Press Save list. The next alert uses the new list.\nSend to list: What its alerts are about: If the list is empty\nBookings team: New requests, cancellations, the list of waiting requests, moon-sighting changes: events@ and admin@\nNiaz team: New sponsorship requests and programme reminders: The Niaz coordinators\nGeneral enquiries: General enquiries, community feedback and volunteering: info@\nTutoring enquiries: The Tutoring topic: tutoring@\nSaturday School enquiries: The Saturday School topic: school@\nMembership enquiries: The Membership topic: secretary@\nDonations team: Each donation, once online donations are live: treasurer@\nMembership officers: New applications, once Membership launches: secretary@\nChoose addresses with care\nAlerts can include names and contact details. Add only people who should see them. Check the spelling, because a wrong address sends private details to a stranger.\nNiaz alerts are sent only when emails are switched on in Niaz Administration. Other officers see how many addresses a list has, not the addresses. The audit log shows who changed a list."
+        "text": "When someone books, writes to MWA or offers Niaz, a team gets an email alert. The Send to lists decide who gets it. Only the Super Admin can change a list.\nChange a list\n1. Only the Super Admin can do this. Open Tools & Automation, then Notification Settings.\n2. Find the module, then the Send to list, and press Edit.\n3. Type an email address. Press Add an email for another, up to 5.\n4. To take one away, press the × beside it.\n5. Press Save list. The next alert uses the new list.\nSend to list: What its alerts are about: If the list is empty\nBookings team: New requests, cancellations, the list of waiting requests, moon-sighting changes: events@ and admin@\nNiaz team: New sponsorship requests and programme reminders: The Niaz coordinators\nGeneral enquiries: General enquiries, community feedback and volunteering: info@\nTutoring enquiries: The Tutoring topic: tutoring@\nSaturday School enquiries: The Saturday School topic: school@\nMembership enquiries: The Membership topic: secretary@\nDonations team: Each donation, once online donations are live: treasurer@\nMembership officers: New applications, once Membership launches: secretary@\nChoose addresses with care\nAlerts can include names and contact details. Add only people who should see them. Check the spelling, because a wrong address sends private details to a stranger.\nNiaz alerts are sent only when emails are switched on in Niaz Administration. Other officers see how many addresses a list has, not the addresses. The audit log shows who changed a list."
       },
       {
         "page": 3,

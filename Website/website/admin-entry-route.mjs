@@ -18,6 +18,8 @@ export function adminReturnTarget(value) {
     )
   )
     return value;
+  if (/^\/admin-login\?module=help-centre(&guide=[a-z-]{1,40}(&page=\d{1,2})?)?$/.test(value))
+    return value;
   if (value === '/admin-login?module=niaz&tools=notifications') return value;
   if (/^\/tools-automation\/\?tab=(team|audit|notifications)$/.test(value)) return value;
   if (

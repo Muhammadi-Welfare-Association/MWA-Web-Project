@@ -3,6 +3,26 @@
 
 > **Competition Management handoff for Code:** [Continue the Logo Competition release](#code-takeover-for-the-logo-competition--21-december-2026-sydney).
 
+## Help Centre: public guides page and an Admin Console module (Issue #392, branch `feature/392-help-centre`) — 22 December 2026
+
+**State: built and tested on the branch; not merged, not deployed.**
+
+- **Decided:** officer guides are shown by module access (not locked; exact PDF links, the Help Centre data files and Khadim's officer answers are readable by anyone). Brief is each guide's approved first page without its contents list; detailed shows every page on screen, plus the PDF.
+- **Public page:** `/help-centre/`, linked in the footer under Explore MWA. Seven public guides only.
+- **Admin Console:** `/admin-login?module=help-centre`, a card for every signed-in officer, with no new permission. `website/help-access.mjs` maps the 14 officer guides to module permissions; any one opens the guide. A new officer guide must be added there (a test fails otherwise).
+- **Files:** `website/HelpCentre.jsx`, `help-access.mjs`, `help-centre.css`, `help-centre.test.mjs`; routes in `firebase-bridge.jsx`, `index.html`, `AdminEntry.jsx`, `admin-entry-route.mjs`; card in `AdminConsole.jsx`.
+- **Data:** `guides/build.mjs` also writes `website/public/help-data/` from approved guides through `writeWords` in `guides/content.mjs`. Never edit it by hand. An edited guide leaves the Help Centre until it is approved again.
+- **Checked:** 261 website tests, production build, and all 125 guide pages at 375px and 1280px (no page overflow, clipped chart box or text under 12px). **Not checked:** the signed-in Admin Console page with a real officer account.
+- **Guide steps approved by the owner, 23 December 2026:** Competitions now has the **Advance stage** step after publishing; Tools and Automation says in step 1 that only the Super Admin can change a Send to list.
+- **Next:** the owner approved merging and publishing `hosting:website`, `hosting:calendar` and `mwaAiChat` (its guide text changed). No rules change.
+
+## Release record: five help guides (Issue #390, PR #391) — 22 December 2026
+
+**State: live.** `main` `81f7179`: `hosting:website`, `hosting:calendar` and `mwaAiChat`. Both site addresses serve `index-D4dbrZCG.js`, and the five live PDFs match the approved files.
+
+- **Khadim checked live** on four questions (competition entries, Niaz alerts, replying from a team mailbox, Saturday School registration): correct guide and steps each time.
+- **Gap:** for "How do I open a competition for entries?" he stops at publishing and leaves out **Advance stage**. For the Niaz alerts he does not say that only the Super Admin can edit the list. Both facts are in the guides; the steps should carry them.
+
 ## Expenses VS-13 — Bank Reconciliation Part 3: Partial, Grouped & Split Debit Allocations + Per-Line Reversals (Issue #186 / PR #388) — 22 December 2026 (Antigravity)
 
 **State: implemented, locally verified (format, lint, syntax, Website unit/SSR, Functions unit/HTTP RBAC/SoD, 4/4 Firestore Emulator suites & production build all green), rebased onto `origin/main` (`78b2526`, which includes merged PR `#373` / `#185` `VS-12`), and approved by owner for squash merge into `main` once CI & CodeQL pass. Not deployed.** Third slice of Milestone 4 Epic `#170` (`VS-11`..`VS-14`). Also closed already-merged `#178` (`VS-5`, PR `#213`) & Epic `#168`, and ticked off `#177`/`#178`/`#179` in `#166`.

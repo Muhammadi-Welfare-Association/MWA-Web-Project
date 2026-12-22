@@ -78,4 +78,4 @@ try {
 } finally {
   rmSync(temp, { recursive: true, force: true, maxRetries: 5, retryDelay: 200 });
 }
-writeFileSync(G.paths.khadim, JSON.stringify(G.forKhadim(guides, approvals), null, 2) + '\n');
+G.writeWords(guides, approvals);
