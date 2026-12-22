@@ -51,6 +51,13 @@ const {
   listBankImportsWorkspace,
   listBankTransactions
 } = require('./expensesBankImports');
+const {
+  listReconciliationQueue,
+  confirmBankReconciliation,
+  unlinkBankReconciliation,
+  excludeBankTransaction,
+  unexcludeBankTransaction
+} = require('./expensesReconciliation');
 
 const ALLOWED_AUDIT_ENTITY_TYPES = new Set([
   'all',
@@ -809,6 +816,183 @@ async function handle(req, res, { db, getAuth, origins, payeeKey = null, env = p
         env
       });
       return res.json({
+        ...result,
+        environment
+      });
+    }
+
+    if (subPath === '/reconciliation/queue') {
+      if (req.method !== 'GET') return res.status(405).json({ error: 'Method not allowed.' });
+      const str = (v) => (typeof v === 'string' && v.trim() ? v.trim() : null);
+      const limit = Number.parseInt(String(req.query?.limit ?? '200'), 10);
+      const queue = await listReconciliationQueue(db, principal, {
+        bankAccountId: str(req.query?.bankAccountId),
+        financialYear: str(req.query?.financialYear),
+        search: str(req.query?.search),
+        limit: Number.isFinite(limit) ? limit : 200,
+        env
+      });
+      return res.json({
+        ...queue,
+        environment
+      });
+    }
+
+    if (subPath === '/reconciliation/confirm') {
+      if (req.method !== 'POST') return res.status(405).json({ error: 'Method not allowed.' });
+      if (!origin || !origins.has(origin)) {
+        return res.status(403).json({ error: 'Request origin is not allowed.' });
+      }
+      if (!req.is('application/json')) {
+        return res.status(415).json({ error: 'Use a JSON request body.' });
+      }
+      const body = req.body && typeof req.body === 'object' ? req.body : {};
+      const expectedBankTxVersion =
+        body.expectedBankTxVersion === null || body.expectedBankTxVersion === undefined
+          ? null
+          : Number(body.expectedBankTxVersion);
+      if (
+        expectedBankTxVersion !== null &&
+        (!Number.isInteger(expectedBankTxVersion) || expectedBankTxVersion < 1)
+      ) {
+        return res
+          .status(400)
+          .json({ error: 'expectedBankTxVersion must be a positive integer or null.' });
+      }
+      const expectedTargetVersion =
+        body.expectedTargetVersion === null || body.expectedTargetVersion === undefined
+          ? null
+          : Number(body.expectedTargetVersion);
+      if (
+        expectedTargetVersion !== null &&
+        (!Number.isInteger(expectedTargetVersion) || expectedTargetVersion < 1)
+      ) {
+        return res
+          .status(400)
+          .json({ error: 'expectedTargetVersion must be a positive integer or null.' });
+      }
+      const result = await confirmBankReconciliation(db, {
+        actor: principal,
+        bankTransactionId: body.bankTransactionId,
+        targetType: body.targetType,
+        targetId: body.targetId,
+        expectedBankTxVersion,
+        expectedTargetVersion,
+        note: body.note || '',
+        idempotencyKey: body.idempotencyKey || null,
+        env
+      });
+      return res.json({
+        ok: true,
+        ...result,
+        environment
+      });
+    }
+
+    if (subPath === '/reconciliation/unlink') {
+      if (req.method !== 'POST') return res.status(405).json({ error: 'Method not allowed.' });
+      if (!origin || !origins.has(origin)) {
+        return res.status(403).json({ error: 'Request origin is not allowed.' });
+      }
+      if (!req.is('application/json')) {
+        return res.status(415).json({ error: 'Use a JSON request body.' });
+      }
+      const body = req.body && typeof req.body === 'object' ? req.body : {};
+      const expectedBankTxVersion =
+        body.expectedBankTxVersion === null || body.expectedBankTxVersion === undefined
+          ? null
+          : Number(body.expectedBankTxVersion);
+      if (
+        expectedBankTxVersion !== null &&
+        (!Number.isInteger(expectedBankTxVersion) || expectedBankTxVersion < 1)
+      ) {
+        return res
+          .status(400)
+          .json({ error: 'expectedBankTxVersion must be a positive integer or null.' });
+      }
+      const result = await unlinkBankReconciliation(db, {
+        actor: principal,
+        bankTransactionId: body.bankTransactionId,
+        reason: body.reason,
+        expectedBankTxVersion,
+        idempotencyKey: body.idempotencyKey || null,
+        env
+      });
+      return res.json({
+        ok: true,
+        ...result,
+        environment
+      });
+    }
+
+    if (subPath === '/reconciliation/exclude') {
+      if (req.method !== 'POST') return res.status(405).json({ error: 'Method not allowed.' });
+      if (!origin || !origins.has(origin)) {
+        return res.status(403).json({ error: 'Request origin is not allowed.' });
+      }
+      if (!req.is('application/json')) {
+        return res.status(415).json({ error: 'Use a JSON request body.' });
+      }
+      const body = req.body && typeof req.body === 'object' ? req.body : {};
+      const expectedBankTxVersion =
+        body.expectedBankTxVersion === null || body.expectedBankTxVersion === undefined
+          ? null
+          : Number(body.expectedBankTxVersion);
+      if (
+        expectedBankTxVersion !== null &&
+        (!Number.isInteger(expectedBankTxVersion) || expectedBankTxVersion < 1)
+      ) {
+        return res
+          .status(400)
+          .json({ error: 'expectedBankTxVersion must be a positive integer or null.' });
+      }
+      const result = await excludeBankTransaction(db, {
+        actor: principal,
+        bankTransactionId: body.bankTransactionId,
+        category: body.category,
+        reason: body.reason,
+        expectedBankTxVersion,
+        idempotencyKey: body.idempotencyKey || null,
+        env
+      });
+      return res.json({
+        ok: true,
+        ...result,
+        environment
+      });
+    }
+
+    if (subPath === '/reconciliation/unexclude') {
+      if (req.method !== 'POST') return res.status(405).json({ error: 'Method not allowed.' });
+      if (!origin || !origins.has(origin)) {
+        return res.status(403).json({ error: 'Request origin is not allowed.' });
+      }
+      if (!req.is('application/json')) {
+        return res.status(415).json({ error: 'Use a JSON request body.' });
+      }
+      const body = req.body && typeof req.body === 'object' ? req.body : {};
+      const expectedBankTxVersion =
+        body.expectedBankTxVersion === null || body.expectedBankTxVersion === undefined
+          ? null
+          : Number(body.expectedBankTxVersion);
+      if (
+        expectedBankTxVersion !== null &&
+        (!Number.isInteger(expectedBankTxVersion) || expectedBankTxVersion < 1)
+      ) {
+        return res
+          .status(400)
+          .json({ error: 'expectedBankTxVersion must be a positive integer or null.' });
+      }
+      const result = await unexcludeBankTransaction(db, {
+        actor: principal,
+        bankTransactionId: body.bankTransactionId,
+        reason: body.reason,
+        expectedBankTxVersion,
+        idempotencyKey: body.idempotencyKey || null,
+        env
+      });
+      return res.json({
+        ok: true,
         ...result,
         environment
       });
