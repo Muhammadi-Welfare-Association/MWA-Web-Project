@@ -3,6 +3,20 @@
 
 > **Competition Management handoff for Code:** [Continue the Logo Competition release](#code-takeover-for-the-logo-competition--21-december-2026-sydney).
 
+## Guide updates approved: Form Builder, Registrations, Expenses, Website CMS, My MWA, Venue booking (Issue #377, branch `docs/377-guide-updates`) — 22 December 2026 (Claude Code, local PC)
+
+**State: approved by the Project Owner in chat on 22 December 2026; PR #382 open. Not merged or deployed.**
+
+- **Why:** the guide builder flagged seven guides whose covered screens changed since the 20 December approval.
+- **Form Builder:** templates first (#375), Connect this form (event, competition or standalone), link-only vs listed forms (Open · link only / Open · listed), Share form on the card, Email each response to, image and PDF upload questions, Show this question when, saving returns to the list, and the Website CMS box for the Tutoring and Saturday School form link. Closing a form moved to page 4 so page 3 fits.
+- **Registrations:** link-only forms, conditional questions, picture and PDF questions with their error messages.
+- **Expenses:** Clean Up / Void for a half-finished import; Load more payments.
+- **Website CMS:** where to paste the Tutoring and Saturday School form link.
+- **My MWA, Venue booking:** only behind-the-scenes changes; re-approved unchanged.
+- **Not done:** Competitions still says drafts only, but the module now has public entry, judging, voting, results, certificates and prizes; it needs a full rewrite with the competition coordinator. After #380 merges, the Learning and Website guides will be flagged because `learning-pages.js` and `service-pages.js` changed for visual reasons only; they need re-approval as they are.
+- **Checks:** every PDF read page by page; guide tests 9 passed. Only the six approved PDFs, `approvals.json` and `functions/generated/khadim-guides.json` change.
+- **Deploy:** hosting (PDFs) and `mwaAiChat` (Khadim's guide text).
+
 ## Form Builder: templates first for new forms, back to the list after saving (Issue #375, branch `feature/375-form-templates-first`) — 22 December 2026 (Claude Code, local PC)
 
 **State: built and tested on the branch; PR open for review. Not merged or deployed.**
