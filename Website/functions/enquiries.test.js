@@ -613,7 +613,8 @@ test(
           ['info@muhammadiwelfare.org.au', false],
           ['tutoring@muhammadiwelfare.org.au', false],
           ['school@muhammadiwelfare.org.au', false],
-          ['secretary@muhammadiwelfare.org.au', false]
+          ['secretary@muhammadiwelfare.org.au', false],
+          ['aalim@muhammadiwelfare.org.au', false]
         ]
       );
       assert.ok(status.teamMailboxes.every((m) => !/token|secret/i.test(JSON.stringify(m.topics))));
