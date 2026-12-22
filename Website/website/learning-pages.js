@@ -13,8 +13,8 @@ const PAGES = {
     enquire: 'Enquire about tutoring',
     subjectsId: 'tutoring-subjects-title',
     cards: [
-      { eyebrow: 'PRIMARY', title: 'primary_title', list: 'primary_subjects' },
-      { eyebrow: 'HIGH SCHOOL', title: 'high_title', list: 'high_subjects' }
+      { eyebrow: 'PRIMARY', title: 'primary_title', list: 'primary_subjects', icon: 'pencil' },
+      { eyebrow: 'HIGH SCHOOL', title: 'high_title', list: 'high_subjects', icon: 'cap' }
     ],
     explore: [
       ['/saturday-school/', 'MWA Saturday School ↗'],
@@ -29,9 +29,9 @@ const PAGES = {
     enquire: 'Registration enquiry',
     subjectsId: 'saturday-school-subjects-title',
     cards: [
-      { eyebrow: 'QURAN', title: 'quran_title', list: 'quran_topics' },
-      { eyebrow: 'ISLAMIC STUDIES', title: 'islamic_title', list: 'islamic_topics' },
-      { eyebrow: 'URDU', title: 'urdu_title', list: 'urdu_topics' }
+      { eyebrow: 'QURAN', title: 'quran_title', list: 'quran_topics', icon: 'book' },
+      { eyebrow: 'ISLAMIC STUDIES', title: 'islamic_title', list: 'islamic_topics', icon: 'moon' },
+      { eyebrow: 'URDU', title: 'urdu_title', list: 'urdu_topics', icon: 'pen' }
     ],
     letter: true,
     explore: [
@@ -41,6 +41,16 @@ const PAGES = {
     ]
   }
 };
+// Line icons in the style of the home page's service cards (#376).
+const ICON_PATHS = {
+  book: '<path d="M4 5.5c2.5-1 5-1 8 .8 3-1.8 5.5-1.8 8-.8v13c-2.5-1-5-1-8 .8-3-1.8-5.5-1.8-8-.8Z"/><path d="M12 6.3v13"/>',
+  moon: '<path d="M15.5 4.5a7.5 7.5 0 1 0 4 12.8 6 6 0 1 1-4-12.8Z"/><path d="m17.5 7 .6 1.4 1.4.6-1.4.6-.6 1.4-.6-1.4-1.4-.6 1.4-.6Z"/>',
+  pen: '<path d="M4 20h4L19 9a2.8 2.8 0 0 0-4-4L4 16Z"/><path d="m13.5 6.5 4 4"/>',
+  pencil: '<path d="M5 19l1-4L16 5l3 3L9 18Z"/><path d="M14 7l3 3"/><path d="M4 21h16"/>',
+  cap: '<path d="m2.5 9 9.5-4.5L21.5 9 12 13.5Z"/><path d="M6.5 11v4.5c3 2.4 8 2.4 11 0V11"/><path d="M21.5 9v5"/>'
+};
+const icon = (name) =>
+  `<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.3" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true">${ICON_PATHS[name] || ''}</svg>`;
 const content = () => window.MWA_PUBLIC_CONTENT || {};
 const value = (key) => {
   const text = content()[key];
@@ -73,8 +83,8 @@ export function pageMarkup(id) {
       `<a class="${cls}" data-learning-enquire="${id}" href="${escapeAttr(fallback)}">${c.enquire} <span aria-hidden="true">↗</span></a>`;
   const cards = c.cards
     .map(
-      (card) =>
-        `<article class="tutoring-subject-card"><div class="eyebrow">${card.eyebrow}</div><h3 data-learning="${p + card.title}"></h3><ul data-learning-list="${p + card.list}"></ul></article>`
+      (card, i) =>
+        `<article class="tutoring-subject-card"><div class="subject-art"><span class="service-art-number">${String(i + 1).padStart(2, '0')}</span>${icon(card.icon)}</div><div class="subject-body"><div class="eyebrow">${card.eyebrow}</div><h3 data-learning="${p + card.title}"></h3><ul data-learning-list="${p + card.list}"></ul></div></article>`
     )
     .join('');
   const letter = c.letter

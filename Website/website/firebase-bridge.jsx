@@ -29,6 +29,7 @@ import { schemes, defaults, applyAppearance, normaliseSettings } from '../shared
 import './firebase-website.css';
 import './website-polish.css';
 import './home-sections.css';
+import './type-scale.css';
 import './website-polish.js';
 import { initMobileMenu } from './mobile-menu.js';
 import './solar-panel.js';
