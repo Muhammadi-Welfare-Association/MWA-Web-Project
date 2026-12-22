@@ -801,7 +801,7 @@ test('ExpensesBankReconciliation renders upload wizard & canonical Bank Register
   assert.ok(bankTab);
   assert.equal(bankTab.live, true);
   assert.equal(bankTab.liveInSlice, 'VS-11');
-  assert.equal(BANK_RECONCILIATION_SUBVIEWS.length, 3);
+  assert.equal(BANK_RECONCILIATION_SUBVIEWS.length, 4);
   assert.equal(BANK_PRESET_META.cba_netbank_csv.primary, true);
   assert.equal(BANK_PRESET_META.cba_commbiz.supportsXlsx, true);
   assert.equal(BANK_IMPORT_STATUS_META.voided.label, 'Voided');
@@ -898,6 +898,99 @@ test('ExpensesBankReconciliation renders upload wizard & canonical Bank Register
   assert.match(trRegisterHtml, /-\$143\.50/);
   assert.match(trRegisterHtml, /\$5,006\.50/);
   assert.match(trRegisterHtml, /Credit \/ Deposit \(Non-Expense\)/);
+
+  // VS-12 Reconciliation Queue SSR render (Treasurer vs Auditor read-only)
+  const sampleQueue = {
+    canManage: true,
+    counts: {
+      totalDebits: 1,
+      suggested: 1,
+      suggestedCents: 14350,
+      unmatched: 0,
+      unmatchedCents: 0,
+      reconciled: 0,
+      reconciledCents: 0,
+      excluded: 0,
+      excludedCents: 0
+    },
+    queues: {
+      suggested: [
+        {
+          id: 'btx-1',
+          bankAccountId: 'cba-operating',
+          bankAccountLabel: 'MWA CBA Operating Account',
+          transactionDate: '2026-12-18',
+          amountCents: -14350,
+          absAmountCents: 14350,
+          narrative: 'Transfer to xx6789 CommBank app EXP-FY2026-27-0009',
+          reconciliationStatus: 'unmatched',
+          financialYear: 'FY2026-27',
+          version: 1,
+          suggestions: [
+            {
+              targetType: 'payment',
+              targetId: 'pay-9',
+              version: 1,
+              status: 'initiated',
+              paymentNumber: 'PAY-FY2026-27-0009',
+              paymentReference: 'EXP-FY2026-27-0009',
+              paymentDate: '2026-12-18',
+              amountCents: 14350,
+              payeeDisplayLabel: 'Ali Raza',
+              claimCount: 1,
+              claimNumbers: ['EXP-FY2026-27-0009'],
+              score: 100,
+              confidence: 'high',
+              exactAmount: true,
+              factors: [
+                { key: 'exact_amount', label: 'Exact amount', points: 55 },
+                { key: 'reference_match', label: 'Ref match (EXP-FY2026-27-0009)', points: 30 }
+              ]
+            }
+          ],
+          allocations: []
+        }
+      ],
+      unmatched: [],
+      reconciled: [],
+      excluded: []
+    },
+    manualCandidates: { payments: [], claims: [] }
+  };
+
+  const trQueueHtml = renderToStaticMarkup(
+    React.createElement(ExpensesBankReconciliation, {
+      api: noopApi,
+      principal: trPrincipal,
+      initialWorkspace: sampleWorkspace,
+      initialTransactions: sampleTransactions,
+      initialQueue: sampleQueue,
+      initialSubView: 'reconciliation_queue'
+    })
+  );
+  assert.match(trQueueHtml, /Suggested Matches/);
+  assert.match(trQueueHtml, /Partially Matched/);
+  assert.match(trQueueHtml, /High · 100%/);
+  assert.match(trQueueHtml, /PAY-FY2026-27-0009/);
+  assert.match(trQueueHtml, /Confirm Match/);
+  assert.match(trQueueHtml, /Split \/ Grouped Allocate/);
+  assert.match(trQueueHtml, /Exclude Non-Expense/);
+
+  const audQueueHtml = renderToStaticMarkup(
+    React.createElement(ExpensesBankReconciliation, {
+      api: noopApi,
+      principal: audPrincipal,
+      initialWorkspace: { ...sampleWorkspace, canManage: false },
+      initialTransactions: sampleTransactions,
+      initialQueue: { ...sampleQueue, canManage: false },
+      initialSubView: 'reconciliation_queue'
+    })
+  );
+  assert.match(audQueueHtml, /Read-only oversight mode/);
+  assert.match(audQueueHtml, /PAY-FY2026-27-0009/);
+  assert.doesNotMatch(audQueueHtml, /Confirm Match/);
+  assert.doesNotMatch(audQueueHtml, /Split \/ Grouped Allocate/);
+  assert.doesNotMatch(audQueueHtml, /Exclude Non-Expense/);
 
   // Auditor read-only oversight SSR render (hides Upload Statement Wizard)
   const audRegisterHtml = renderToStaticMarkup(

@@ -23,6 +23,58 @@
 - **Khadim checked live** on four questions (competition entries, Niaz alerts, replying from a team mailbox, Saturday School registration): correct guide and steps each time.
 - **Gap:** for "How do I open a competition for entries?" he stops at publishing and leaves out **Advance stage**. For the Niaz alerts he does not say that only the Super Admin can edit the list. Both facts are in the guides; the steps should carry them.
 
+## Expenses VS-13 — Bank Reconciliation Part 3: Partial, Grouped & Split Debit Allocations + Per-Line Reversals (Issue #186 / PR #388) — 22 December 2026 (Antigravity)
+
+**State: implemented, locally verified (format, lint, syntax, Website unit/SSR, Functions unit/HTTP RBAC/SoD, 4/4 Firestore Emulator suites & production build all green), rebased onto `origin/main` (`78b2526`, which includes merged PR `#373` / `#185` `VS-12`), and approved by owner for squash merge into `main` once CI & CodeQL pass. Not deployed.** Third slice of Milestone 4 Epic `#170` (`VS-11`..`VS-14`). Also closed already-merged `#178` (`VS-5`, PR `#213`) & Epic `#168`, and ticked off `#177`/`#178`/`#179` in `#166`.
+
+- **GitHub Issue / PR:** `#186` / PR `#388` (*[P0][Expenses VS-13] Bank Reconciliation Part 3 — Partial, grouped & split debit allocations + reversal workflow UI*, assigned to `abulhasanlakhani`, Milestone `2 · Expenses v0.2`, labels `task`, `area:website`, `area:functions`, `area:design-system`, `priority:p0-active-release`, `area:finance`).
+- **`/grill-me` Decisions Confirmed & Implemented:**
+  1. **Stacked branching & rebase:** Developed on `feature/186-expenses-vs13-split-reconciliation` and rebased cleanly onto `origin/main` (`78b2526`) after PR `#373` (`#185` `VS-12`) squash-merged.
+  2. **Split / grouped / instalment allocation engine (`POST /api/expenses/reconciliation/allocate`):** Treasurer-only (`bank.import_reconcile`, SoD-locked), idempotent, optimistic version-checked Firestore transaction supporting **1 debit → many claims**, **many debits → 1 claim (instalments)**, and **claim + non-expense `splitAdjustments[]`** (e.g. bank fee / transfer / other stored on `bankTransaction`, keeping `reconciliationAllocations` pure claim records). Strictly rejects over-allocating a bank debit or claim by even `1c` (`400 over-allocation-bank-debit` / `400 over-allocation-claim`). Transitions debits to `partially_matched` or `reconciled`, advances claims to `partially_paid` / `reconciled` (queuing `CLAIM_PAID` on full reconciliation), and writes `financeAudit`.
+  3. **Granular per-line reversal & `Partially Matched` queue:** Extended `POST /api/expenses/reconciliation/unlink` to support reversing a single `allocationId` or `adjustmentId` as well as **Unlink All** (mandatory reason + `financeAudit`), recalculating `bankTransaction` (`unmatched`/`partially_matched`/`reconciled`) and restoring affected claim(s)/payment(s) non-destructively. Added dedicated **`Partially Matched`** filter pill, interactive **Split / Grouped Allocate** drawer with live integer-cents remaining balance bar, and per-line **Reverse Line** buttons in `ExpensesBankReconciliation.jsx` (read-only for President/Secretary/Auditor).
+- **Affected Files:**
+  - `Website/functions/expensesReconciliation.js`, `Website/functions/expenses-api.js`
+  - `Website/functions/expensesReconciliation.test.js`, `Website/functions/expensesReconciliation.emulator.test.js`
+  - `Website/website/expenses-model.mjs`, `Website/website/ExpensesBankReconciliation.jsx`, `Website/website/expenses-entry.test.mjs`
+- **Verification:**
+  - `npm run format:check`: passed.
+  - `npm run lint`: 0 errors (0 warnings in touched files).
+  - `npm run lint:syntax`: passed across all 5 packages.
+  - `npm --prefix Website test`: passed (including `VS-13` `Partially Matched` & `Split / Grouped Allocate` Treasurer/Auditor SSR render checks).
+  - `node --test Website/functions/expensesReconciliation.test.js`: 4/4 passed (including 1→many + bank fee split, many→1 instalments, `1c` over-allocation `400` guards, per-line claim & adjustment reversals, HTTP RBAC/SoD).
+  - Firestore Emulator suite (`expensesSchema`, `expensesPayments`, `expensesBankImports`, `expensesReconciliation`): 4/4 passed.
+  - `VITE_MWA_AI_ENABLED=false npm --prefix Website run build`: both Website and Calendar bundles built cleanly.
+- **Git / Deployment status:** Rebased onto `origin/main` (`78b2526`) and approved by owner for squash merge into `main` (PR `#388`, closes `#186`). Zero live Firebase/production deployments executed.
+- **Next action:** Proceed to `/grill-me` for `#187` (`VS-14` Monthly reconciliation & overdue-approval reminder worker + Health Banner).
+
+## Expenses VS-12 — Bank Reconciliation Part 2: Multi-Factor Auto-Matching & Suggested / Unmatched Queues (Issue #185 / PR #373) — 22 December 2026 (Antigravity)
+
+**State: implemented, verified (5/5 CI & CodeQL green on PR `#373`), reconciled with `origin/main` (`81f7179`), and approved by owner for squash merge into `main`. Not deployed.** Second slice of Milestone 4 Epic `#170` (`VS-11`..`VS-14`).
+
+- **GitHub Issue:** `#185` (*[P0][Expenses VS-12] Bank Reconciliation Part 2 — Multi-factor auto-matching & Suggested / Unmatched debit queues UI*, assigned to `abulhasanlakhani`, Milestone `2 · Expenses v0.2`, labels `task`, `area:website`, `area:functions`, `area:design-system`, `priority:p0-active-release`, `area:finance`).
+- **`/grill-me` Decisions Confirmed & Implemented:**
+  1. **Matching targets & lifecycle on confirm:** Auto-matcher scores and allows 1-click confirmation against both **recorded Payments** (`initiated`/`allocated`, including multi-claim EFT batches) and **direct eligible Claims** (`payable`, `payment_initiated`, `partially_paid`, `paid` with remaining unreconciled cents, including acquittals, excluding claims already covered by an open payment). Confirming atomically creates `reconciliationAllocations`, advances `bankTransaction` (`reconciled`), linked `expensePayment` (`reconciled`), and linked claim(s) (`reconciled` when fully matched, queuing `CLAIM_PAID` if transitioning from pre-paid status), enforcing exact integer-cents conservation (`400 amount-mismatch` on variance; split/partial allocations remain scoped to `#186` / `VS-13`).
+  2. **Live deterministic scoring (`GET /api/expenses/reconciliation/queue`):** Computed live on read (no stale persisted `suggested` status): exact integer cents (`+55`), EFT reference / payment number / claim number / invoice ref token hit (`+30`), payee/supplier/claimant name token overlap (up to `+15`), and Sydney date proximity (`<=3d: +15`, `<=7d: +10`, `<=14d: +5`), capped at `100` (`High >= 80`, `Medium 50..79`, threshold `50`).
+  3. **Audited Treasurer mutations (`bank.import_reconcile`, SoD-locked):** Shipped `POST /api/expenses/reconciliation/confirm`, `POST /api/expenses/reconciliation/unlink` (mandatory reason; marks `reconciliationAllocations` `reversed` and restores prior payment & claim statuses), `POST /api/expenses/reconciliation/exclude` (preset category + mandatory reason), and `POST /api/expenses/reconciliation/unexclude` (restore to `unmatched` with mandatory reason), all with idempotency, optimistic version guards, and `financeAudit`. Read-only queue access granted to President, Secretary, and Auditor (`claims.read_all`); Super Admin without Treasurer remains SoD-blocked (`403 super-admin-sod-blocked`).
+  4. **UI (`ExpensesBankReconciliation.jsx` + `expenses-model.mjs` + `expenses.css`):** Added **`Reconciliation Queue`** as the primary default sub-view (when active debits exist) alongside `Bank Register (All)`, `Upload Statement Wizard`, and `Import History & Accounts`, with 4 filter pills (`Suggested Matches`, `Unmatched Debits` with searchable manual match picker, `Reconciled` with Unlink modal, and `Excluded` with Restore modal) and the Non-Expense Exclusion modal.
+- **Affected Files:**
+  - `Website/functions/expensesReconciliation.js` (new)
+  - `Website/functions/expenses-api.js`
+  - `Website/functions/expensesReconciliation.test.js` (new)
+  - `Website/functions/expensesReconciliation.emulator.test.js` (new)
+  - `Website/functions/package.json`
+  - `Website/website/expenses-model.mjs`, `Website/website/ExpensesBankReconciliation.jsx`, `Website/website/expenses.css`, `Website/website/expenses-entry.test.mjs`
+- **Verification:**
+  - `npm run format:check`: passed.
+  - `npm run lint`: 0 errors (0 warnings in touched/new files).
+  - `npm run lint:syntax`: passed across all 5 packages.
+  - `npm --prefix Website test`: passed (including `VS-12` Treasurer & Auditor read-only SSR render tests).
+  - `node --test Website/functions/expensesReconciliation.test.js`: 3/3 passed (scoring, full confirm/unlink/exclude/unexclude lifecycle, exact-cents/open-payment guards, HTTP RBAC/SoD).
+  - `firebase emulators:exec --config "Centralised Calendar/firebase.json" --only firestore --project demo-mwa "node --test Website/functions/expensesSchema.emulator.test.js Website/functions/expensesPayments.emulator.test.js Website/functions/expensesBankImports.emulator.test.js Website/functions/expensesReconciliation.emulator.test.js"`: 4/4 passed.
+  - `VITE_MWA_AI_ENABLED=false npm --prefix Website run build`: both Website and embedded Calendar bundles built cleanly.
+- **Git / Deployment status:** Reconciled with `origin/main` (`81f7179`) and approved for squash merge into `main` (PR `#373`, closes `#185`). Zero live Firebase/production deployments executed.
+- **Next action:** Merge PR `#388` (`#186` / `VS-13`) next after rebasing onto `main`, then proceed to `/grill-me` for `#187` (`VS-14`).
+
 ## Help guides: five to match the live site (Issue #390, branch `docs/390-guide-updates`) — 22 December 2026
 
 **State: all five approved by the Project Owner on 22 December 2026 and recorded in `approvals.json`. Merge and publishing approved; the release entry records when it is live.**
