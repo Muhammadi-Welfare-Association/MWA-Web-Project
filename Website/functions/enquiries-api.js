@@ -72,7 +72,10 @@ async function submit(db, input, ip) {
       count: (limit.data()?.count || 0) + 1,
       expiresAt: new Date(Date.now() + 3600000)
     });
-    tx.create(db.doc('enquiryOutbox/new_' + id), C.notifyJob(thread, id, 'New website enquiry'));
+    tx.create(
+      db.doc('enquiryOutbox/new_' + id),
+      C.notifyJob(thread, id, 'New website enquiry', clean.body)
+    );
     C.audit(db, tx, null, id, 'enquiry.submitted', 'Website contact form');
   });
   return { reference };
