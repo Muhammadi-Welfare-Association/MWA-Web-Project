@@ -584,3 +584,18 @@ test('shared form route omits website registration navigation without changing t
     delete globalThis.location;
   }
 });
+test('a new form shows the templates first, and a successful save returns to the list (#375)', async () => {
+  const { readFile } = await import('node:fs/promises');
+  const source = await readFile(new URL('./FormBuilder.jsx', import.meta.url), 'utf8');
+  const editor = source.slice(source.indexOf('<form onSubmit={save}'));
+  assert.ok(editor.indexOf('{!draft.id && templateChoice}') < editor.indexOf('<FormTargetPicker'));
+  assert.ok(
+    editor.indexOf('{draft.id && templateChoice}') > editor.indexOf('Expiry date (Sydney)')
+  );
+  const save = source.slice(
+    source.indexOf('async function save('),
+    source.indexOf('async function showResponses(')
+  );
+  assert.match(save, /setDraft\(null\)/);
+  assert.doesNotMatch(save, /setDraft\(data\.form\)/);
+});

@@ -32,6 +32,26 @@
 - **Deploy (needs owner approval):** `functions:mwa-website:enquiriesMailWorker,functions:mwa-website:websiteCmsApi` (`websiteCmsApi` serves `/api/enquiries`; it still binds no mail secrets), then `hosting:website`. After deploy: send a Tutoring test enquiry from an address you control, reply from tutoring@ keeping admin@, and check the dashboard.
 - **Next:** owner review of the PR. Later: create the team mailbox secrets and switch on reading (option A); review the Enquiries guide.
 
+## One type scale and designer panels on the shared page template (Issue #376, branch `feature/376-type-scale-design`) — 22 December 2026 (Claude Code, local PC)
+
+**State: built and checked in a local preview; PR open for review. Not merged or deployed.** The branch also carries the #375 Form Builder commit, so merge #375 first.
+
+- **Owner feedback:** Saturday School and Tutoring looked plain; heading and body sizes were hard to tell apart across the site (for example registration form section headings were 14px under 15px text, page titles ranged 44–102px, and home-page small print was 9–11px).
+- **Type scale (`Website/website/type-scale.css`, imported last in `firebase-bridge.jsx`):** page title `clamp(38px,4.4vw,60px)`, compact title (forms, My MWA, admin) `clamp(30px,3.4vw,44px)`, section heading `clamp(28px,3vw,40px)`, card heading `clamp(21px,2vw,26px)`, form section heading 19px bold, intro `clamp(17px,1.6vw,20px)`, body and inputs 16px, labels 15px semi-bold, small print 14px, buttons 14px, eyebrows 12px. Rules start with `html:root` to win over lazily loaded module CSS; the small-text floor uses a doubled dummy id in `:is()` to beat id-based home rules. Home page sizes are unchanged except text under 12px. Header brand subtitle, header giving pill and the Khadim name badge were left at their sizes to protect the one-row header.
+- **Designer panels (`service-pages.css`, `learning-pages.js`, `service-pages.js`):** rounded hero panel with ring decorations; facts and contact panels with the home page's 80px leaf corner; subject cards with a numbered icon panel (new line icons for Quran, Islamic Studies, Urdu, Primary, High School); body and contact on a soft green band; the Principal's letter as a panel; rounded Explore cards. Service pages without a photo (e.g. Counselling) copy their home-page icon panel into the hero.
+- **Checks:** Website tests 250 passed, 2 skipped (new `website/type-scale.test.mjs`: loads last, nothing under 12px, ordered levels). Local preview at 1024px and 375px: Saturday School, Counselling, the Tutoring registration form (legends 19px, labels 15px, inputs 16px, buttons 14px) and the home page (no visible text under 12px apart from the three header items above; no sideways overflow on the phone). The Admin Console (Calendar app) has its own styles and is not covered by this scale.
+- **Tables (owner screenshot: the Niaz Sponsorship History "Details" button split as "Detai / ls"):** cause was `overflow-wrap:anywhere` on `.niaz-table td` and `.niaz-page .btn` (also used on membership tables). `type-scale.css` and `Centralised Calendar/src/styles.css` now set table cells to `overflow-wrap:break-word` (splits only a word too long for its own line), keep buttons, badges, status, chip, pill and tag elements and headings on one line, and size an action-only column to its buttons. Admin tables already scroll sideways inside their wrappers on phones. Checked with a copy of the Niaz table in the local preview: "Details", the date and "approved" stay whole. Admin screens need an officer sign-in, so they were not opened in a browser. Calendar tests 107 passed; Calendar build passes.
+- **Next:** review, merge after #375, then publish hosting with owner approval.
+
+## Form Builder: templates first for new forms, back to the list after saving (Issue #375, branch `feature/375-form-templates-first`) — 22 December 2026 (Claude Code, local PC)
+
+**State: built and tested on the branch; PR open for review. Not merged or deployed.**
+
+- **Owner feedback:** the template choice came far down a new form, so officers could not tell templates exist; after saving, the editor stayed open instead of returning to the Form Builder home.
+- **Change (`Website/website/FormBuilder.jsx`):** "Start with a template" is now a set of template cards (name and number of questions) shown first for a new form, above the connection picker, title and settings. Editing an existing form shows it lower, as before, since a template replaces questions. A successful save clears the editor, scrolls to the top and shows the saved message above the list, where each form card has its share link. A failed save stays in the editor with the error. Card styles in `registrations.css`.
+- **Checks:** Website tests 248 passed, 2 skipped, including a new source-order test. The editor needs an officer sign-in, so it was not checked in a browser.
+- **Deploy:** Hosting, with the owner's approval (requested together with #376).
+
 ## Form Builder: standalone forms with no connection (Issue #367, branch `fix/364-standalone-forms`) — 22 December 2026 (Claude Code cloud session)
 
 **State: live. Merged into `main` as `d1c0a92` (PR #368) and released to Hosting on 22 December 2026 with the #371 guide (see that entry), with the owner's approval.**

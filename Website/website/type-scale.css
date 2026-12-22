@@ -1,0 +1,223 @@
+/* One type scale for the whole website (#376). Each level is clearly larger than the next, and
+   nothing is smaller than 12px. The home page keeps its own sizes, except text that was too small to
+   read. Rules start with html:root so they win over module styles that load later. */
+:root {
+  --t-title: clamp(38px, 4.4vw, 60px);
+  --t-title-compact: clamp(30px, 3.4vw, 44px);
+  --t-section: clamp(28px, 3vw, 40px);
+  --t-card: clamp(21px, 2vw, 26px);
+  --t-sub: 19px;
+  --t-lead: clamp(17px, 1.6vw, 20px);
+  --t-body: 16px;
+  --t-label: 15px;
+  --t-small: 14px;
+  --t-eyebrow: 12px;
+}
+
+/* Page titles: content pages, then form, account and admin pages. */
+html:root :is(.service-hero h1, .mwa-media-hero-copy h1) {
+  font-size: var(--t-title);
+  line-height: 1.08;
+}
+html:root
+  :is(
+    .registrations-page:not(.has-poster) > h1,
+    .membership-admin > h1,
+    .admin-console > h1,
+    .admin-auth-intro h1,
+    .admin-welcome h1
+  ) {
+  font-size: var(--t-title-compact);
+  line-height: 1.12;
+}
+
+/* Section headings. */
+html:root
+  :is(
+    .service-prose h2,
+    .service-more h2,
+    .tutoring-subjects-head h2,
+    .learning-letter h2,
+    .mwa-media-section-head h2
+  ) {
+  font-size: var(--t-section);
+  line-height: 1.15;
+}
+
+/* Card and panel headings. */
+html:root :is(.service-contact h2, .tutoring-subject-card h3, .mwa-media-channel strong) {
+  font-size: var(--t-card);
+  line-height: 1.25;
+}
+
+/* Introductions and body text on content pages. */
+html:root :is(.service-lead, .mwa-media-hero-copy p) {
+  font-size: var(--t-lead);
+  line-height: 1.6;
+}
+html:root
+  :is(
+    .service-prose p,
+    .service-prose li,
+    .service-contact p,
+    .tutoring-steps li,
+    .tutoring-subject-card li,
+    .tutoring-subjects-head p,
+    .membership-page-rules li,
+    .membership-page-fees p,
+    .tutoring-facts dd,
+    .registrations-page > p
+  ) {
+  font-size: var(--t-body);
+}
+
+html:root .service-prose .service-opening {
+  font-size: var(--t-lead);
+  line-height: 1.7;
+}
+
+/* Forms: public registration, Niaz, sign-in and the Form Builder. */
+html:root :is(.registration-card h2, .registration-responses > h2, .registration-editor > h2) {
+  font-size: 22px;
+  line-height: 1.3;
+}
+html:root .registration-editor > fieldset > legend:not(.registration-sr-only) {
+  font-size: var(--t-card);
+  font-weight: 600;
+}
+html:root
+  :is(
+    .registration-answer legend,
+    .event-choice-list legend,
+    .contact-verification legend,
+    .registration-editor fieldset fieldset > legend
+  ):not(.registration-sr-only) {
+  font-size: var(--t-sub);
+  font-weight: 650;
+  line-height: 1.35;
+}
+html:root
+  :is(
+    .registration-answer > label,
+    .registration-editor label,
+    .registrations-page label,
+    .contact-fields label,
+    .field > label,
+    .mwa-admin-auth label
+  ) {
+  font-size: var(--t-label);
+  font-weight: 600;
+}
+html:root :is(.registration-check, .registration-check span, label.registration-check) {
+  font-size: var(--t-label);
+  font-weight: 400;
+}
+html:root
+  :is(.registrations-page, .registration-editor, .mwa-admin-auth, .form-builder)
+  :is(input, select, textarea) {
+  font-size: var(--t-body);
+}
+html:root
+  :is(
+    .registration-answer p,
+    .registration-card p,
+    .niaz-hint,
+    .niaz-message p,
+    .contact-hint,
+    .my-mwa-auth-options p
+  ) {
+  font-size: var(--t-label);
+}
+html:root :is(.registration-answer .registration-help, .registration-terms, .event-choice small) {
+  font-size: var(--t-small);
+}
+html:root .mwa-admin-auth :is(.login-sub, .login-lede, .login-alt, .login-link-note, .login-err) {
+  font-size: var(--t-small);
+}
+
+/* Admin home. */
+html:root .admin-module h2 {
+  font-size: 19px;
+}
+html:root .admin-module p {
+  font-size: var(--t-small);
+}
+html:root .admin-module-status {
+  font-size: var(--t-eyebrow);
+}
+
+/* Buttons and labels in capitals. */
+html:root .btn {
+  font-size: var(--t-small);
+}
+html:root .btn.small {
+  font-size: 13px;
+}
+html:root :is(.eyebrow, .section-eyebrow) {
+  font-size: var(--t-eyebrow);
+  letter-spacing: 0.14em;
+}
+
+/* Text that was too small to read (9–11px), mostly on the home page and footer. The doubled id in
+   :is() only raises the rule's priority above page rules that use ids such as #services. */
+html:root
+  :is(
+    #mwa-type-floor#mwa-type-floor,
+    .notice span,
+    .notice a,
+    .resource p,
+    .footer-location,
+    .footer-column h4,
+    .footer-bottom span,
+    .hero-note,
+    .panel-kicker span,
+    .panel-footnote,
+    .panel-date-label,
+    .deck-hint,
+    .deck-footer span,
+    .calendar-weekdays span,
+    .today-label,
+    .tiny,
+    .tiny a,
+    .pathway-footer span,
+    .doc-icon,
+    .panel-actions .text-link,
+    .mwa-media-channel small,
+    main small
+  ) {
+  font-size: 12px;
+}
+
+/* Tables: no word, date, button, badge or heading breaks in the middle (#376). Cells use break-word,
+   which splits only a word too long for its own line, such as a web address.
+   The action column keeps the width its buttons need; long text in other cells still wraps. */
+html:root
+  :is(td, th)
+  :is(
+    button,
+    .btn,
+    a.btn,
+    [class*='badge'],
+    [class*='status'],
+    [class*='chip'],
+    [class*='pill'],
+    [class*='tag']
+  ) {
+  white-space: nowrap;
+  overflow-wrap: normal;
+  word-break: keep-all;
+}
+html:root :is(td, th) {
+  overflow-wrap: break-word;
+  word-break: normal;
+}
+html:root th {
+  overflow-wrap: normal;
+  word-break: keep-all;
+  hyphens: none;
+}
+html:root td:has(> :is(button, .btn, a.btn):only-child),
+html:root td:has(> :is(button, .btn, a.btn) + :is(button, .btn, a.btn)) {
+  width: 1%;
+  white-space: nowrap;
+}
