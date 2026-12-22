@@ -106,8 +106,8 @@ ${table(
 )}
 ${steps([
   'Tick what you want, and press <b>Save form</b>. You go back to the list.',
-  'On the form\'s card, press <b>Share form</b>. Choose <b>WhatsApp</b>, <b>Text message</b> or <b>Copy link</b>.',
-  'To put it on the Tutoring or Saturday School page, paste the link into that page\'s <b>Registration form</b> box in Website CMS.'
+  "On the form's card, press <b>Share form</b>. Choose <b>WhatsApp</b>, <b>Text message</b> or <b>Copy link</b>.",
+  "To put it on the Tutoring or Saturday School page, paste the link into that page's <b>Registration form</b> box in Website CMS."
 ])}
 `
   },
@@ -127,7 +127,10 @@ ${table(
       'Close it now',
       'Press <b>Edit form</b>, untick <b>Open for responses until expiry</b>, and save. The answers are kept.'
     ],
-    ['Open it again', 'Choose a later expiry date, tick <b>Open for responses until expiry</b>, and save.']
+    [
+      'Open it again',
+      'Choose a later expiry date, tick <b>Open for responses until expiry</b>, and save.'
+    ]
   ]
 )}
 ${card('Changing a form that is open', '<p>Someone who is filling it in must reload the page before they can send it. Make small changes only, at a quiet time.</p>', 'warn')}
