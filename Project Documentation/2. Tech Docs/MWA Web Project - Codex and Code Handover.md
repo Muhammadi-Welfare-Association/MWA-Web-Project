@@ -1112,12 +1112,12 @@ User-approved `/learn` proposal updating the MWA workspace governance rules (doc
   - Known: names in non-Latin scripts are left out of the PDF (standard font), though the emailed copy keeps them.
 ### 21 December 2026 — Released: no second Google window when adding a mobile (Issue #330)
 
+- **Superseded on 22 December 2026** by the full release of `main` `0850a37`, which includes this fix and PR #319 with its functions and indexes. Kept as history; do not use the roll-back version below for the current site.
 - **State: live, with the project owner's approval.** `hosting:website` only, deployed on 21 December 2026 from local branch `release/330-hosting`: the last website release `e82159f` plus the #330 fix (`dc706db`, cherry-picked). No function, rule, index or switch changed.
 - **Why not from `main`:** `main` also holds the Expenses screens from PR #319, which need their own `functions:mwa-website` and `firestore:indexes` release by the Expenses developer. They were not published.
 - **Checked before:** a rebuild of `e82159f` matched the live site file for file, apart from the build timestamp. The new build changed only `MyMwa`, `community-auth` and that timestamp.
 - **Checked after:** the live site serves the new build (`index-CzZ7t2wq.js`), including the new button wording, and the My MWA sign-in page loads with no errors. Not tried with a real Google sign-in and SMS; the owner will try it.
 - **Roll back:** Hosting version `091d3d7174d5daf6` (the release from `e82159f`).
-- **Next website release from `main`** will include PR #319's Expenses screens; release them together with that work's functions and indexes.
 
 ### 21 December 2026 — My MWA: no second Google window right after a Google sign-in (Issue #330)
 
