@@ -64,6 +64,16 @@ if (page) {
     const loaded = window.mwaContentLoadFinished === true;
     main.querySelector('figure').hidden = loaded && !safePhoto;
     main.querySelector('.service-hero').classList.toggle('without-photo', loaded && !safePhoto);
+    // Without a photo, the page shows the same icon panel as its card on the home page (#376).
+    if (loaded && !safePhoto && !main.querySelector('.service-hero-art')) {
+      const art = document.querySelectorAll('#services .service-art')[pages.indexOf(page)];
+      if (art) {
+        const copy = art.cloneNode(true);
+        copy.classList.add('service-hero-art');
+        copy.setAttribute('aria-hidden', 'true');
+        main.querySelector('.service-hero').append(copy);
+      }
+    }
     if (loaded && safePhoto) {
       image.alt = value('photo_alt');
       if (image.getAttribute('src') !== safePhoto) image.src = safePhoto;
