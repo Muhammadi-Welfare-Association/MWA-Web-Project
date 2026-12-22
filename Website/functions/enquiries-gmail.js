@@ -114,6 +114,17 @@ async function status(db, actor) {
     mailbox: value.mailbox || sender,
     sender,
     notifications: C.INFO,
+    // Team mailboxes get topic alerts and can answer by email with the service mailbox copied
+    // (#378). Reading them directly needs a per-mailbox key in Secret Manager (not set up yet).
+    teamMailboxes: C.TEAM_MAILBOXES.map((m) => ({
+      key: m.key,
+      address: m.address,
+      team: m.team,
+      topics: m.topics,
+      connected: false,
+      capture: 'copy-to-service-mailbox',
+      secretName: 'GMAIL_OAUTH_REFRESH_TOKEN_' + m.key.toUpperCase()
+    })),
     managedVia: 'secret-manager',
     lastSyncedAt: value.lastSyncedAt || null,
     lastError: value.lastError || null,
@@ -181,17 +192,26 @@ async function importMessage(db, gmail) {
     if (decision === 'ignore') return;
     const parsed = C.mailText(mail),
       timestamp = iso(),
-      from = C.sender(C.header(mail, 'From'));
+      from = C.sender(C.header(mail, 'From')),
+      team = decision === 'team' || decision === 'team_internal';
     tx.create(messageRef, {
       ...parsed,
-      kind: decision === 'review' ? 'review' : 'customer',
+      kind:
+        decision === 'review'
+          ? 'review'
+          : decision === 'team'
+            ? 'team'
+            : decision === 'team_internal'
+              ? 'note'
+              : 'customer',
       source: 'email',
       authorEmail: from,
       authorName: from,
       createdAt: timestamp,
       receivedAt: new Date(Number(gmail.internalDate) || Date.now()).toISOString(),
       gmailId: gmail.id,
-      suppressed: decision === 'suppressed'
+      suppressed: decision === 'suppressed',
+      ...(team ? { teamEmail: true } : {})
     });
     tx.set(db.doc('_enquiryMailThreads/' + gmail.threadId), { threadId: ref.id });
     const patch = { version: thread.version + 1, updatedAt: timestamp };
@@ -206,9 +226,15 @@ async function importMessage(db, gmail) {
         C.notifyJob(
           { ...thread, lastMessagePreview: parsed.body.slice(0, 180) },
           ref.id,
-          'Customer replied'
+          'Customer replied',
+          parsed.body
         )
       );
+    }
+    // A team member's emailed answer to the visitor counts like a dashboard reply; no alert.
+    if (decision === 'team') {
+      patch.lastMessagePreview = parsed.body.slice(0, 180);
+      if (thread.status !== 'spam') patch.status = 'awaiting_visitor';
     }
     if (decision === 'review') patch.needsReview = true;
     tx.update(ref, patch);
@@ -219,9 +245,13 @@ async function importMessage(db, gmail) {
       ref.id,
       decision === 'suppressed'
         ? 'enquiry.spam_reply_suppressed'
-        : decision === 'review'
-          ? 'enquiry.sender_review'
-          : 'enquiry.customer_replied',
+        : decision === 'team'
+          ? 'enquiry.team_email_reply'
+          : decision === 'team_internal'
+            ? 'enquiry.team_email_note'
+            : decision === 'review'
+              ? 'enquiry.sender_review'
+              : 'enquiry.customer_replied',
       'Incoming email'
     );
   });
@@ -416,6 +446,8 @@ async function deliver(db, token, doc) {
         body: job.body,
         buttonUrl: job.buttonUrl,
         messageId: mid,
+        // Team alerts: Reply answers the visitor and copies the service mailbox (#378).
+        replyTo: job.kind === 'notification' ? [thread.email, C.mailboxAddress()] : null,
         inReplyTo: job.kind === 'reply' ? thread.lastSentRfcId : null,
         references: job.kind === 'reply' ? thread.lastSentRfcId : null
       });
@@ -459,6 +491,13 @@ async function deliver(db, token, doc) {
           emailIssue: false,
           pendingReplyId: null
         });
+      }
+      // Links a team alert to its enquiry, so a team member's emailed reply to it (and the
+      // visitor's answer) is matched through its References header (#378).
+      if (job.kind === 'notification') {
+        tx.set(db.doc('_enquiryMailMessages/' + C.hash(mid)), { threadId: job.threadId });
+        if (sent.threadId)
+          tx.set(db.doc('_enquiryMailThreads/' + sent.threadId), { threadId: job.threadId });
       }
       C.audit(
         db,

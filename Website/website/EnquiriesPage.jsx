@@ -14,6 +14,7 @@ import {
 import AdminBackButton from '@calendar/components/AdminBackButton.jsx';
 import { auth } from '@calendar/firebase/firebase.js';
 import { useAuth } from '@calendar/contexts/AuthContext.jsx';
+import EnquiryTeamMailboxes from './EnquiryTeamMailboxes.jsx';
 import './enquiries.css';
 
 export function safeMailtoHref(value) {
@@ -486,11 +487,15 @@ export default function EnquiriesPage() {
                     <div key={m.id} className={'eq-message ' + m.kind}>
                       <div className="eq-message-meta">
                         <strong>
-                          {m.kind === 'note'
-                            ? 'Internal note · '
-                            : m.kind === 'review'
-                              ? 'Sender review · '
-                              : ''}
+                          {m.kind === 'note' && m.teamEmail
+                            ? 'Internal team email · '
+                            : m.kind === 'note'
+                              ? 'Internal note · '
+                              : m.kind === 'team'
+                                ? 'Team reply by email · '
+                                : m.kind === 'review'
+                                  ? 'Sender review · '
+                                  : ''}
                           {m.authorName || m.authorEmail}
                         </strong>
                         <time>{date(m.createdAt)}</time>
@@ -618,7 +623,7 @@ function Mailbox({ mailbox, busy, action }) {
       <p>
         Service mailbox: <strong>{mailbox.sender}</strong>
         <br />
-        Team notifications: <strong>{mailbox.notifications}</strong>
+        Team notifications: <strong>by topic (see Team mailboxes below)</strong>
       </p>
       <dl>
         <dt>Connection</dt>
@@ -668,10 +673,16 @@ function Mailbox({ mailbox, busy, action }) {
           admins can read and respond to enquiries.
         </p>
       )}
+      <EnquiryTeamMailboxes
+        mailboxes={mailbox.teamMailboxes || []}
+        owner={!!mailbox.owner}
+        sender={mailbox.sender}
+      />
       <div className="eq-mailbox-notes">
         <h3>How it works</h3>
         <p>
-          New enquiries and visitor replies notify the info mailbox. Dashboard replies are sent by
+          New enquiries and visitor replies alert the team mailbox for the topic. Team members can
+          answer from the dashboard or by replying to the alert email. Dashboard replies are sent by
           the dedicated service mailbox (<strong>{mailbox.sender}</strong>). Resolved enquiries
           reopen when a visitor replies; Spam suppresses further notifications. Incoming emails are
           checked approximately every two minutes.

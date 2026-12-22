@@ -3,6 +3,35 @@
 
 > **Competition Management handoff for Code:** [Continue the Logo Competition release](#code-takeover-for-the-logo-competition--21-december-2026-sydney).
 
+## Contact enquiries: team alerts by topic, team replies by email (Issue #378, branch `feature/378-enquiry-team-routing`) — 22 December 2026 (Claude Code, local PC)
+
+**State: PR open (see Issue #378), not merged or deployed.** Worked in a separate worktree, `C:\Users\sajja\MWA-enquiry-routing`, made from `main` `dfba817`.
+
+- **Owner decisions (grill-me, 22 December 2026):**
+  - Route alerts by topic: General enquiry, Community feedback and Volunteering → `info@`; Tutoring → `tutoring@`; Saturday School → `school@`; Membership → `secretary@`.
+  - Capture team email replies through a copy to the service mailbox for now ("option C"). No new Google permission, secret or cost. Direct per-mailbox reading ("option A": a Secret Manager refresh token per mailbox, `gmail.readonly`) comes later.
+  - Alerts include the visitor's full message. Reply goes to the visitor and the service mailbox.
+  - Team email replies are recorded and set the enquiry to *Awaiting visitor*.
+  - Four team mailbox cards, each with an owner-only Connect button that opens setup steps. Reading is switched on in a follow-up once a key exists, because Firebase can't deploy a function bound to a secret that doesn't exist yet.
+- **Server:**
+  - `enquiries-core.js`: adds `TEAM_MAILBOXES`, `teamMailbox(topic)`, `isTeamAddress` and `recipients`. `notifyJob(thread, id, reason, message)` routes by topic (unknown topic → info@) and includes the message. `rawEmail` accepts `replyTo` (each address validated, de-duplicated). `inboundDecision` returns `team` / `team_internal` for the four team addresses only when Google's trusted, aligned DMARC passes; otherwise `review`.
+  - `enquiries-gmail.js`: alerts are sent with Reply-To visitor + service mailbox. A sent alert links its Message-ID (`_enquiryMailMessages`) and Gmail thread (`_enquiryMailThreads`) to the enquiry. `importMessage` records `team` (status → `awaiting_visitor`, no alert) or an internal note (`teamEmail: true`). "Customer replied" alerts include the message. `status()` returns `teamMailboxes` (non-secret metadata only).
+  - `enquiries-api.js`: the new-enquiry alert carries the message.
+- **Dashboard:** new `Website/website/EnquiryTeamMailboxes.jsx` (cards + `TeamMailboxSteps`). `EnquiriesPage.jsx` labels "Team reply by email" and "Internal team email". New styles in `enquiries.css`.
+- **Docs:** new section in `Website/ENQUIRIES.md`. The approved PDF guide `guides/enquiries.guide.mjs` was **not** changed; it needs a later review and owner approval.
+- **Unchanged:** Firestore rules and secrets bindings. No new OAuth scope.
+- **Checks (actual):**
+  - Website tests 250 passed, 2 skipped, including the new `website/enquiry-team-mailboxes-render.test.mjs` (owner sees 4 Connect buttons; read-only sees none and no setup steps).
+  - Functions tests 664 passed, 0 failed.
+  - Enquiry tests on the Firestore emulator 14/14, including the new end-to-end test: Tutoring alert to tutoring@ with Reply-To; team reply matched by References in another Gmail thread; internal forward kept as a note; visitor reply-all re-alerts tutoring@.
+  - Prettier clean; ESLint no errors (warnings already there); build passes.
+  - Cards checked in a local preview at desktop and phone widths.
+- **Open points:**
+  - Mail between users of the same Workspace domain may arrive without an `Authentication-Results` DMARC line. If so, team replies show as *Sender review* instead of *Team reply*. Check this with a real test after deploy.
+  - A visitor reply sent only to the team mailbox (not reply-all) is not recorded until that mailbox is connected.
+- **Deploy (needs owner approval):** `functions:mwa-website:enquiriesMailWorker,functions:mwa-website:websiteCmsApi` (`websiteCmsApi` serves `/api/enquiries`; it still binds no mail secrets), then `hosting:website`. After deploy: send a Tutoring test enquiry from an address you control, reply from tutoring@ keeping admin@, and check the dashboard.
+- **Next:** owner review of the PR. Later: create the team mailbox secrets and switch on reading (option A); review the Enquiries guide.
+
 ## Form Builder: standalone forms with no connection (Issue #367, branch `fix/364-standalone-forms`) — 22 December 2026 (Claude Code cloud session)
 
 **State: live. Merged into `main` as `d1c0a92` (PR #368) and released to Hosting on 22 December 2026 with the #371 guide (see that entry), with the owner's approval.**
