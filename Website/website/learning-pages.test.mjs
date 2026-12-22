@@ -139,7 +139,7 @@ test('home panels link to their pages and enquiry links; routes are registered',
   }
   assert.match(
     html,
-    /<select id="topic">[^]*?<option>Tutoring<\/option><option>Saturday School<\/option><\/select>/
+    /<select id="topic">[^]*?<option>Tutoring<\/option><option>Saturday School<\/option>/
   );
   const pageSource = read('learning-pages.js');
   assert.match(pageSource, /class="service-back" href="\/#school" aria-label="Back to Learning"/);

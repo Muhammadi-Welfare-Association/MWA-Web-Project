@@ -352,7 +352,11 @@ test('team alerts are routed to the mailbox for each topic (#378)', () => {
       Volunteering: 'info' + D,
       Tutoring: 'tutoring' + D,
       'Saturday School': 'school' + D,
-      Membership: 'secretary' + D
+      Membership: 'secretary' + D,
+      Counselling: 'aalim' + D,
+      'Community support': 'aalim' + D,
+      'Cemetery services': 'aalim' + D,
+      'Resident Aalim': 'aalim' + D
     };
   assert.deepEqual(Object.keys(expected).sort(), [...C.TOPICS].sort());
   for (const [topic, to] of Object.entries(expected)) {
@@ -609,7 +613,8 @@ test(
           ['info@muhammadiwelfare.org.au', false],
           ['tutoring@muhammadiwelfare.org.au', false],
           ['school@muhammadiwelfare.org.au', false],
-          ['secretary@muhammadiwelfare.org.au', false]
+          ['secretary@muhammadiwelfare.org.au', false],
+          ['aalim@muhammadiwelfare.org.au', false]
         ]
       );
       assert.ok(status.teamMailboxes.every((m) => !/token|secret/i.test(JSON.stringify(m.topics))));

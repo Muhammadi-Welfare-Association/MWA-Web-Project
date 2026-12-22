@@ -30,7 +30,9 @@
 .notification-lock svg{flex:0 0 auto;width:20px;height:20px;margin-top:2px}
 .notification-notice{padding:12px 18px;border-radius:12px;background:var(--secondary);font-weight:600}
 .notification-settings .notification-section{margin-block:24px;padding:clamp(16px,2.4vw,28px);border:1px solid var(--border);border-radius:24px;background:var(--card);box-shadow:0 14px 34px -26px #142c1f55}
-.notification-section-head{display:flex;align-items:center;gap:16px;margin-bottom:18px}
+.notification-section-head{display:flex;flex-wrap:wrap;align-items:center;gap:16px;margin-bottom:18px}
+.notification-section-head>div{flex:1 1 200px}
+.notification-section-head>.lb{flex:0 0 auto;white-space:nowrap}
 .notification-settings .notification-section-head :is(h3,p){margin:0}
 .notification-settings .notification-section-head p{color:var(--muted-foreground)}
 .notification-section-icon{width:56px;height:56px;border-radius:28px 12px 12px 12px}

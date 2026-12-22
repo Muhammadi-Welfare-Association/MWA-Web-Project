@@ -235,15 +235,17 @@ ${table(
 ${table(
   ['Email', 'Who gets it'],
   [
+    ['New request', 'The Niaz <b>Send to</b> list, when someone offers to sponsor'],
     ['Approved sponsorship', 'The sponsor, when you approve their offer'],
-    ['Programme reminder', 'The coordinators, normally 7 days before'],
+    ['Programme reminder', 'The Niaz <b>Send to</b> list, normally 7 days before'],
     ['Follow-up', 'Sponsors who agreed to it, normally 3 days before']
   ]
 )}
-<p>Each can be turned on or off, and its days changed, in <b>Tools and Automation</b>, under <b>Notification Settings</b>. Only the Super Admin can turn on the Niaz email setup and choose the coordinators who get emails.</p>
+<p>Each can be turned on or off, and its days changed, in <b>Tools and Automation</b>, under <b>Notification Settings</b>. Coordinator emails go to the Niaz <b>Send to</b> list there.</p>
+<p>To switch Niaz emails on, the Super Admin presses <b>Niaz Notification Tools</b> on the Niaz card, then <b>Notification settings</b>, ticks <b>Enable the Niaz email delivery setup</b> and saves.</p>
 <h2>A notice needs attention</h2>
 ${steps([
-  'Open <b>Tools and Automation</b>, then <b>Niaz Notification Tools</b>.',
+  'Open <b>Tools and Automation</b>, then <b>Notification Settings</b>, and press <b>Niaz Notification Tools</b> on the Niaz card.',
   'Read the status, the number of attempts and the next attempt.',
   'If another attempt is planned, wait for it.',
   'If not, contact the sponsor yourself.',

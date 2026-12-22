@@ -36,10 +36,11 @@ Team alerts (new enquiry and "Customer replied") go to the team mailbox for the 
 | Tutoring | `tutoring@` |
 | Saturday School | `school@` |
 | Membership | `secretary@` |
+| Counselling, Community support, Cemetery services, Resident Aalim | `aalim@` |
 
 - The alert is still sent by the service mailbox. It includes the visitor's full message, and its `Reply-To` is the visitor **and** the service mailbox. Pressing Reply therefore answers the visitor from the team member's own mailbox and copies the service mailbox. Team members must keep that copy in the reply.
 - Each alert's Message-ID (and its Gmail thread in the service mailbox) is linked to the enquiry, so emails that reference it are matched.
-- A message from one of the four team addresses that carries Google's trusted, aligned DMARC pass is recorded as a **Team reply by email** (`kind: 'team'`) when the visitor is in To/Cc. The enquiry then moves to *Awaiting visitor*, and no alert is sent. If the visitor is not addressed (an internal forward), it is kept as an internal note (`kind: 'note'`, `teamEmail: true`). Without a trusted DMARC pass it is put up for **Sender review**. Other addresses at our domain are not treated as team mailboxes.
+- A message from one of the five team addresses that carries Google's trusted, aligned DMARC pass is recorded as a **Team reply by email** (`kind: 'team'`) when the visitor is in To/Cc. The enquiry then moves to *Awaiting visitor*, and no alert is sent. If the visitor is not addressed (an internal forward), it is kept as an internal note (`kind: 'note'`, `teamEmail: true`). Without a trusted DMARC pass it is put up for **Sender review**. Other addresses at our domain are not treated as team mailboxes.
 - When the visitor uses Reply all, the service mailbox gets their answer and records it as usual. A visitor reply sent only to the team mailbox stays in that mailbox until it is connected directly.
 - **Direct connection (not yet switched on):** the Mailbox connection tab shows one card per team mailbox. For the Super Admin, each card has a Connect button that opens that mailbox's setup steps: create an offline refresh token for the mailbox with `gmail.readonly` only, using the existing Internal OAuth client, then save it with `firebase functions:secrets:set GMAIL_OAUTH_REFRESH_TOKEN_<KEY>` (`INFO`, `TUTORING`, `SCHOOL`, `SECRETARY`). Reading a team mailbox needs a follow-up code change that binds that secret to `enquiriesMailWorker` and syncs the mailbox, and deploys only after the secret exists. Each secret costs about US$0.06 a month.
 

@@ -16,7 +16,11 @@ const TOPICS = [
   'Volunteering',
   'Membership',
   'Tutoring',
-  'Saturday School'
+  'Saturday School',
+  'Counselling',
+  'Community support',
+  'Cemetery services',
+  'Resident Aalim'
 ];
 // Each topic's team alert goes to the team mailbox that handles it (#378).
 const DOMAIN = 'muhammadiwelfare.org.au';
@@ -34,7 +38,13 @@ const TEAM_MAILBOXES = [
     team: 'Saturday School',
     topics: ['Saturday School']
   },
-  { key: 'secretary', address: 'secretary@' + DOMAIN, team: 'Secretary', topics: ['Membership'] }
+  { key: 'secretary', address: 'secretary@' + DOMAIN, team: 'Secretary', topics: ['Membership'] },
+  {
+    key: 'aalim',
+    address: 'aalim@' + DOMAIN,
+    team: 'Resident Aalim and services',
+    topics: ['Counselling', 'Community support', 'Cemetery services', 'Resident Aalim']
+  }
 ];
 function teamMailbox(topic) {
   return (TEAM_MAILBOXES.find((m) => m.topics.includes(topic)) || TEAM_MAILBOXES[0]).address;

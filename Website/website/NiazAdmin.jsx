@@ -401,7 +401,7 @@ export default function NiazAdmin() {
             ? leave
             : notificationTools
               ? () => {
-                  if (leave()) location.assign('/tools-automation/');
+                  if (leave()) location.assign('/tools-automation/?tab=notifications');
                 }
               : dirty
                 ? () => {
