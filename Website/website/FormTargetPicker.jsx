@@ -23,7 +23,7 @@ const monthOf = (value) => {
 
 export default function FormTargetPicker({ draft, onChange, api, canLinkCompetition }) {
   const [kind, setKind] = useState(
-      draft.competitionId ? 'competition' : draft.eventId ? 'event' : ''
+      draft.competitionId ? 'competition' : draft.eventId ? 'event' : draft.id ? 'none' : ''
     ),
     [month, setMonth] = useState(''),
     [events, setEvents] = useState([]),
@@ -114,8 +114,9 @@ export default function FormTargetPicker({ draft, onChange, api, canLinkCompetit
     <section className="registration-card form-target-picker">
       <h2>Connect this form</h2>
       <p>
-        Choose the type first. An event or competition can have one linked form. Existing links stay
-        with their current form.
+        Optional. Link the form to an event or competition, or choose “No connection” for a
+        standalone form such as an enrolment. An event or competition can have one linked form.
+        Existing links stay with their current form.
       </p>
       <label>
         Form target type
@@ -124,7 +125,8 @@ export default function FormTargetPicker({ draft, onChange, api, canLinkCompetit
           value={kind}
           onChange={(event) => chooseKind(event.target.value)}
         >
-          <option value="">Choose event or competition</option>
+          <option value="">Choose a connection</option>
+          <option value="none">No connection (standalone form)</option>
           <option value="event">Event</option>
           {canLinkCompetition && <option value="competition">Competition</option>}
         </select>

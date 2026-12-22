@@ -3,6 +3,16 @@
 
 > **Competition Management handoff for Code:** [Continue the Logo Competition release](#code-takeover-for-the-logo-competition--21-december-2026-sydney).
 
+## Form Builder: standalone forms with no connection (Issue #367, branch `fix/364-standalone-forms`) — 22 December 2026 (Claude Code cloud session)
+
+**State: built and tested on the branch; PR open for review. Not merged or deployed.**
+
+- **Problem (owner):** a new form could not be saved without linking an event or competition ("Choose an event or competition for this form."), so the MWA Saturday School registration form could not be created. The server already allowed unlinked forms.
+- **Change:** `FormTargetPicker.jsx` adds **No connection (standalone form)** to "Connect this form" (new forms still choose explicitly; existing unlinked forms show it). `FormBuilder.jsx` drops the client-side check. No server change.
+- **Also recorded:** PRs #350, #352, #354, #356, #358, #360 and #363 were merged on 21 December with owner approval; the owner reports another session deployed them (Form Builder shows "Open · link only").
+- **Checks:** Website tests 247/247, build passes, ESLint no errors.
+- **Deploy (needs owner approval):** `hosting:website` only.
+
 ## Full release of `main` `0850a37` (Khadim notes and all merged work) — 22 December 2026 (Claude Code, local PC)
 
 **State: live. Deployed with the owner's approval ("Yes please deploy everything, other chat updates will also be deployed"). Every "Not merged or deployed" note below for work merged into `main` up to `0850a37` is superseded by this entry.** Includes #364 (Khadim notes), #357 (form response emails), #355, #353, #351, #349, #338, #330, #324 (Competition functions), #319/#291 (Expenses) and the Khadim work already live.
