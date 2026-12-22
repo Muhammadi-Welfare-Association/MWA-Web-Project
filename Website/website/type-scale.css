@@ -187,3 +187,37 @@ html:root
   ) {
   font-size: 12px;
 }
+
+/* Tables: no word, date, button, badge or heading breaks in the middle (#376). Cells use break-word,
+   which splits only a word too long for its own line, such as a web address.
+   The action column keeps the width its buttons need; long text in other cells still wraps. */
+html:root
+  :is(td, th)
+  :is(
+    button,
+    .btn,
+    a.btn,
+    [class*='badge'],
+    [class*='status'],
+    [class*='chip'],
+    [class*='pill'],
+    [class*='tag']
+  ) {
+  white-space: nowrap;
+  overflow-wrap: normal;
+  word-break: keep-all;
+}
+html:root :is(td, th) {
+  overflow-wrap: break-word;
+  word-break: normal;
+}
+html:root th {
+  overflow-wrap: normal;
+  word-break: keep-all;
+  hyphens: none;
+}
+html:root td:has(> :is(button, .btn, a.btn):only-child),
+html:root td:has(> :is(button, .btn, a.btn) + :is(button, .btn, a.btn)) {
+  width: 1%;
+  white-space: nowrap;
+}
