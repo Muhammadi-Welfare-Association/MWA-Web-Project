@@ -1,4 +1,5 @@
 import pages from '../shared/service-pages.json';
+import { SERVICE_TOPICS, serviceEnquiryHref, serviceFormKey } from './service-contact.mjs';
 import './service-pages.css';
 const route = location.pathname.replace(/\/+$/, '');
 const page = pages.find((p) => route === '/services/' + p.id);
@@ -32,9 +33,8 @@ if (page) {
     a.textContent = other.title + ' ↗';
     main.querySelector('.service-siblings').append(a);
   }
-  // The service name is also its enquiry topic, so the team is alerted (#397).
   for (const link of main.querySelectorAll('.service-enquire'))
-    link.href = '/?' + new URLSearchParams({ topic: page.title }) + '#contact';
+    link.dataset.serviceEnquire = page.id;
   function render() {
     const content = window.MWA_PUBLIC_CONTENT || {};
     const value = (key) => content[prefix + key] ?? page[key] ?? '';
@@ -103,3 +103,17 @@ if (page) {
   window.addEventListener('mwa-content-load-finished', render);
   render();
 }
+
+// Every service enquiry button opens the form linked in Website CMS, or the contact form with
+// its topic chosen (#398).
+function updateServiceLinks() {
+  const content = window.MWA_PUBLIC_CONTENT || {};
+  for (const link of document.querySelectorAll('a[data-service-enquire]')) {
+    const id = link.dataset.serviceEnquire;
+    if (Object.hasOwn(SERVICE_TOPICS, id))
+      link.setAttribute('href', serviceEnquiryHref(id, content[serviceFormKey(id)]));
+  }
+}
+window.addEventListener('mwa-content-rendered', updateServiceLinks);
+window.addEventListener('mwa-content-load-finished', updateServiceLinks);
+updateServiceLinks();

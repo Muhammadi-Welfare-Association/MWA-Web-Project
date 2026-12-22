@@ -1,3 +1,4 @@
+import { CALL_TIMES, CONTACT_WAYS, MOBILE_PATTERN, isServiceTopic } from './service-contact.mjs';
 import React, { useEffect, useRef, useState } from 'react';
 import { registrationApi, isFormOpen } from './registration-client.js';
 import { validateAnswers } from '../functions/registration-model.mjs';
@@ -83,11 +84,15 @@ function ContactFlow({ topic, onClose }) {
       name: '',
       email: '',
       topic: CONTACT_TOPICS.includes(topic) ? topic : 'General enquiry',
-      message: ''
+      message: '',
+      mobile: '',
+      contactWay: CONTACT_WAYS[0],
+      callTime: CALL_TIMES[0]
     }),
     [reference, setReference] = useState('');
   const requestId = useRef(crypto.randomUUID()),
-    { busy, error, notice, run } = useAction();
+    { busy, error, notice, run } = useAction(),
+    service = isServiceTopic(value.topic);
   const set = (key, v) => {
     setValue((current) => ({ ...current, [key]: v }));
     requestId.current = crypto.randomUUID();
@@ -97,7 +102,12 @@ function ContactFlow({ topic, onClose }) {
       method: 'POST',
       headers: { 'Content-Type': 'application/json', ...(await appCheckHeaders()) },
       body: JSON.stringify({
-        ...value,
+        name: value.name,
+        email: value.email,
+        topic: value.topic,
+        ...(service
+          ? { mobile: value.mobile, contactWay: value.contactWay, callTime: value.callTime }
+          : {}),
         message:
           topic && !CONTACT_TOPICS.includes(topic)
             ? topic + ' enquiry: ' + value.message
@@ -158,6 +168,42 @@ function ContactFlow({ topic, onClose }) {
               ))}
             </select>
           </label>
+          {service && (
+            <>
+              <label>
+                Your mobile number
+                <input
+                  required
+                  type="tel"
+                  maxLength={25}
+                  pattern={MOBILE_PATTERN}
+                  title="Enter your mobile number, for example 0400 000 000"
+                  autoComplete="tel"
+                  value={value.mobile}
+                  onChange={(e) => set('mobile', e.target.value)}
+                />
+              </label>
+              <label>
+                How should we contact you?
+                <select
+                  value={value.contactWay}
+                  onChange={(e) => set('contactWay', e.target.value)}
+                >
+                  {CONTACT_WAYS.map((item) => (
+                    <option key={item}>{item}</option>
+                  ))}
+                </select>
+              </label>
+              <label>
+                Best time to call (optional)
+                <select value={value.callTime} onChange={(e) => set('callTime', e.target.value)}>
+                  {CALL_TIMES.map((item) => (
+                    <option key={item}>{item}</option>
+                  ))}
+                </select>
+              </label>
+            </>
+          )}
           <label>
             What would you like to ask?
             <textarea
@@ -180,7 +226,17 @@ function ContactFlow({ topic, onClose }) {
             <dt>Email</dt>
             <dd>{value.email}</dd>
             <dt>Topic</dt>
-            <dd>{topic === 'General enquiry' ? value.topic : topic}</dd>
+            <dd>{value.topic}</dd>
+            {service && (
+              <>
+                <dt>Mobile</dt>
+                <dd>{value.mobile}</dd>
+                <dt>Preferred contact</dt>
+                <dd>{value.contactWay}</dd>
+                <dt>Best time to call</dt>
+                <dd>{value.callTime}</dd>
+              </>
+            )}
             <dt>Message</dt>
             <dd>{value.message}</dd>
           </dl>
@@ -195,7 +251,10 @@ function ContactFlow({ topic, onClose }) {
       {step === 'done' && (
         <div className="mwa-ai-workflow-success" role="status">
           <strong>Enquiry received</strong>
-          <p>Reference: {reference}. The team will respond by email.</p>
+          <p>
+            Reference: {reference}.{' '}
+            {service ? 'The team will contact you.' : 'The team will respond by email.'}
+          </p>
           <button onClick={onClose}>Return to Khadim</button>
         </div>
       )}

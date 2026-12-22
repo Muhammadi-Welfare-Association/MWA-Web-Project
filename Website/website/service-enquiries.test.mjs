@@ -2,10 +2,12 @@ import test from 'node:test';
 import assert from 'node:assert/strict';
 import { createRequire } from 'node:module';
 import { readFileSync } from 'node:fs';
+import * as Service from './service-contact.mjs';
 
 const read = (file) => readFileSync(new URL(file, import.meta.url), 'utf8');
 const services = JSON.parse(read('../shared/service-pages.json'));
-const { TOPICS, teamMailbox } = createRequire(import.meta.url)('../functions/enquiries-core.js');
+const Core = createRequire(import.meta.url)('../functions/enquiries-core.js'),
+  { TOPICS, teamMailbox } = Core;
 const home = read('./index.html');
 
 test('every service is a real enquiry topic for the aalim@ team (#397)', () => {
@@ -27,4 +29,77 @@ test('the contact form, Khadim and the server offer the same topics', () => {
 test('no service button opens the old demo form', () => {
   assert.doesNotMatch(home, /data-action="support"|type==='support'/);
   assert.doesNotMatch(read('./service-pages.js'), /data-action/);
+});
+
+test('the page, server and form offer the same details and services (#398)', () => {
+  assert.deepEqual(Object.values(Service.SERVICE_TOPICS), Core.SERVICE_TOPICS);
+  assert.deepEqual(
+    services.map((s) => [s.id, s.title]),
+    Object.entries(Service.SERVICE_TOPICS)
+  );
+  assert.deepEqual(Service.CONTACT_WAYS, Core.CONTACT_WAYS);
+  assert.deepEqual(Service.CALL_TIMES, Core.CALL_TIMES);
+  for (const [id, list] of [
+    ['contact-way', Core.CONTACT_WAYS],
+    ['call-time', Core.CALL_TIMES]
+  ]) {
+    const select = home.match(new RegExp(`<select id="${id}">(.*?)</select>`, 's'))[1];
+    assert.deepEqual(
+      [...select.matchAll(/<option>(.*?)<\/option>/g)].map((m) => m[1]),
+      list
+    );
+  }
+});
+test('details reach the team for service enquiries only, and are checked', () => {
+  const input = (extra) => ({
+    name: 'Visitor',
+    email: 'visitor@example.com',
+    message: 'Please call me.',
+    requestId: 'a'.repeat(32),
+    ...extra
+  });
+  const sent = Core.submission(
+    input({
+      topic: 'Counselling',
+      mobile: '0400 000 000',
+      contactWay: 'Phone',
+      callTime: 'Evening'
+    })
+  );
+  assert.equal(
+    sent.body,
+    'Please call me.\n\nMobile: 0400 000 000\nPreferred contact: Phone\nBest time to call: Evening'
+  );
+  const odd = Core.submission(
+    input({ topic: 'Counselling', mobile: '+61 400 000 000', contactWay: 'x', callTime: {} })
+  );
+  assert.match(odd.body, /Preferred contact: Phone or email\nBest time to call: Any time$/);
+  assert.equal(
+    Core.submission(input({ topic: 'Tutoring', mobile: '0400 000 000' })).body,
+    'Please call me.'
+  );
+  assert.equal(Core.submission(input({ topic: 'Resident Aalim' })).body, 'Please call me.');
+  for (const mobile of ['123', 'call me now please', '0400 000 000\nTopic: x'])
+    assert.throws(() => Core.submission(input({ topic: 'Counselling', mobile })), /mobile/);
+  const pattern = new RegExp('^(?:' + Service.MOBILE_PATTERN + ')$', 'v');
+  assert.ok(['0400 000 000', '+61 400-000-000'].every((v) => pattern.test(v)));
+  assert.ok(!pattern.test('123'));
+});
+test('a form linked in Website CMS replaces the contact form for that service', () => {
+  const form = 'b65956bb-e92a-4d0c-8079-8c448915d13f',
+    model = JSON.parse(read('../shared/content-model.json'));
+  for (const id of Object.keys(Service.SERVICE_TOPICS)) {
+    const key = Service.serviceFormKey(id),
+      field = model.fields.find((f) => f.key === key);
+    assert.equal(model.defaults.content[key], '');
+    assert.equal(field?.optional, true, key);
+    assert.ok(home.includes(`data-service-enquire="${id}"`), id);
+    assert.equal(
+      Service.serviceEnquiryHref(id, 'https://example.org/registrations/?form=' + form),
+      `/registrations/?form=${form}&from=${id}`
+    );
+    assert.match(Service.serviceEnquiryHref(id, 'not a form'), /^\/\?topic=.+#contact$/);
+    assert.equal(Service.serviceReturn(id).href, `/services/${id}/`);
+  }
+  assert.equal(Service.serviceReturn('toString'), null);
 });

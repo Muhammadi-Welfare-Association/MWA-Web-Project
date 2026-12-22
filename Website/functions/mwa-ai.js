@@ -75,7 +75,10 @@ function publicContent(record) {
   keys.push(
     ...require('./content-model.json')
       .fields.filter(
-        (f) => f.key.startsWith('service_') && f.kind !== 'image' && !f.key.endsWith('_photo_alt')
+        (f) =>
+          f.key.startsWith('service_') &&
+          f.kind !== 'image' &&
+          !/_(?:photo_alt|enquiry_form)$/.test(f.key)
       )
       .map((f) => f.key)
   );

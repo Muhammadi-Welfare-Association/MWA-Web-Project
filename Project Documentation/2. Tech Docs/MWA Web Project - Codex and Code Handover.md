@@ -3,9 +3,20 @@
 
 > **Competition Management handoff for Code:** [Continue the Logo Competition release](#code-takeover-for-the-logo-competition--21-december-2026-sydney).
 
+## Contact details and form links for service enquiries (Issue #398, branch `feature/398-service-enquiry-details`) — 23 December 2026
+
+**State: built and tested on the branch; not merged, not deployed.**
+
+- **Owner's choice:** the four service topics also ask for a mobile number (required), preferred contact and best time to call (optional). Same for all four, nothing sensitive. Other topics are unchanged.
+- **How:** `website/service-contact.mjs` holds the services and choices; `contact-form.js` and Khadim's contact flow show them; `functions/enquiries-core.js` checks them and adds them below the message, so the alert and Contacts & Enquiries both show them. The server still accepts an enquiry without a mobile, from pages opened before the release.
+- **Website CMS:** each service has "Enquiry form · Form Builder link or form ID" (`service_<name>_enquiry_form`). A saved link sends that service's buttons to the form; blank keeps the contact form. Khadim keeps using its own contact flow.
+- **For the owner:** Form Builder responses do not appear in Contacts & Enquiries. Put aalim@ in the form's "Email each response to" box.
+- **Checked:** website, function and emulator enquiry tests, production build, and the form and a CMS link in a browser against a pretend server, at desktop and phone widths.
+- **Release:** `websiteCmsApi`, `mwaAiChat`, `hosting:website`, `hosting:calendar`. No rules change.
+
 ## Service enquiries go to aalim@ (Issue #397, same branch and PR #396) — 23 December 2026
 
-**State: owner asked for it before the #395 release; built and tested, merging and publishing with it.**
+**State: live since 23 December 2026** (PR #396, merged as `2ac7026`), with Issue #395. Published `hosting:website`, `hosting:calendar`, `websiteCmsApi`, `enquiriesMailWorker` and `mwaAiChat` from a local release branch: `e2ac8d1` plus this PR's changes, so without the unreleased Expenses bank reconciliation. Both addresses serve `index-DAVc9IZI.js`; the two guide PDFs match and the live service button opens the contact form with its topic chosen.
 
 - **Found:** "Make an enquiry" on the four service pages and home cards opened an old demo form that sent nothing, and Khadim sent these as General enquiries.
 - **Change:** Counselling, Community support, Cemetery services and Resident Aalim are enquiry topics (`functions/enquiries-core.js`), alert `aalim@`, and have their own Send to list (`enquiries-aalim`, in both `notification-catalog.json` copies) and team mailbox card. The buttons are links to `/?topic=<service>#contact`. Khadim offers every topic, now including Saturday School. The demo form is gone.
@@ -15,7 +26,7 @@
 
 ## Niaz Notification Tools button restored (Issue #395, branch `fix/395-niaz-tools-button`) — 23 December 2026
 
-**State: approved by the owner on 23 December 2026, with both guides; merging and publishing with Issue #397.**
+**State: live since 23 December 2026, with Issue #397 (release details there).**
 
 - **Cause:** `e87a03b` (12 December) added Notification Settings and dropped the only link to `/admin-login?module=niaz&tools=notifications`, which holds the Niaz email switch.
 - **Change:** the Niaz card in `NotificationSettings.jsx` has the button again; the card shows only to people with Niaz access, and only the Super Admin can change the setup, as before. The "paused" message in `Website/functions/notification-settings.js` names the right page. Back from the page returns to Notification Settings.

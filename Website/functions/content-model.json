@@ -130,6 +130,7 @@
       "service_counselling_phone": "",
       "service_counselling_photo": "",
       "service_counselling_photo_alt": "Counselling at MWA",
+      "service_counselling_enquiry_form": "",
       "service_community_support_title": "Community support",
       "service_community_support_eyebrow": "Care within our community",
       "service_community_support_intro": "Helping community members who are facing difficulty obtaining basic necessities.",
@@ -142,6 +143,7 @@
       "service_community_support_phone": "0469 297 228",
       "service_community_support_photo": "",
       "service_community_support_photo_alt": "Community support at MWA",
+      "service_community_support_enquiry_form": "",
       "service_cemetery_services_title": "Cemetery services",
       "service_cemetery_services_eyebrow": "Support with care and dignity",
       "service_cemetery_services_intro": "Information about graves at Kemps Creek Cemetery, close to the MWA centre.",
@@ -154,6 +156,7 @@
       "service_cemetery_services_phone": "",
       "service_cemetery_services_photo": "",
       "service_cemetery_services_photo_alt": "Cemetery service information",
+      "service_cemetery_services_enquiry_form": "",
       "service_resident_aalim_title": "Resident Aalim",
       "service_resident_aalim_eyebrow": "Religious guidance and community",
       "service_resident_aalim_intro": "Moulana Syed Shoaib Naqvi",
@@ -166,6 +169,7 @@
       "service_resident_aalim_phone": "",
       "service_resident_aalim_photo": "/images/services/resident-aalim.jpg",
       "service_resident_aalim_photo_alt": "Moulana Syed Shoaib Naqvi",
+      "service_resident_aalim_enquiry_form": "",
       "photo_home": "/images/front-mwa.jpg",
       "photo_home_alt": "Muhammadi Welfare Association centre at Kemps Creek",
       "photo_gallery_0": "/images/gallery-1.png",
@@ -1091,6 +1095,14 @@
       "long": false
     },
     {
+      "key": "service_counselling_enquiry_form",
+      "group": "Service page · Counselling",
+      "label": "Enquiry form · Form Builder link or form ID (blank uses the contact form)",
+      "kind": "text",
+      "long": false,
+      "optional": true
+    },
+    {
       "key": "service_community_support_title",
       "group": "Service page · Community support",
       "label": "Title",
@@ -1176,6 +1188,14 @@
       "label": "Photo alt",
       "kind": "text",
       "long": false
+    },
+    {
+      "key": "service_community_support_enquiry_form",
+      "group": "Service page · Community support",
+      "label": "Enquiry form · Form Builder link or form ID (blank uses the contact form)",
+      "kind": "text",
+      "long": false,
+      "optional": true
     },
     {
       "key": "service_cemetery_services_title",
@@ -1265,6 +1285,14 @@
       "long": false
     },
     {
+      "key": "service_cemetery_services_enquiry_form",
+      "group": "Service page · Cemetery services",
+      "label": "Enquiry form · Form Builder link or form ID (blank uses the contact form)",
+      "kind": "text",
+      "long": false,
+      "optional": true
+    },
+    {
       "key": "service_resident_aalim_title",
       "group": "Service page · Resident Aalim",
       "label": "Title",
@@ -1350,6 +1378,14 @@
       "label": "Photo alt",
       "kind": "text",
       "long": false
+    },
+    {
+      "key": "service_resident_aalim_enquiry_form",
+      "group": "Service page · Resident Aalim",
+      "label": "Enquiry form · Form Builder link or form ID (blank uses the contact form)",
+      "kind": "text",
+      "long": false,
+      "optional": true
     },
     {
       "key": "photo_home",

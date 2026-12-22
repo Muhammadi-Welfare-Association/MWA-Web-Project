@@ -78,12 +78,26 @@ function email(value) {
   if (!/^[^\s<>@]+@[^\s<>@]+\.[^\s<>@]+$/.test(e)) throw fault(400, 'Enter a valid email address.');
   return e;
 }
+const SERVICE_TOPICS = TEAM_MAILBOXES.find((m) => m.key === 'aalim').topics,
+  CONTACT_WAYS = ['Phone or email', 'Phone', 'Email'],
+  CALL_TIMES = ['Any time', 'Morning', 'Afternoon', 'Evening'];
+/** Basic details on service enquiries (#398), added below the message so every reader sees them.
+ * A page opened before this release sends none, and its enquiry is still accepted. */
+function contactDetails(topic, input) {
+  if (!SERVICE_TOPICS.includes(topic) || !input.mobile) return '';
+  const mobile = text(input.mobile, 'your mobile number', 25);
+  if (!/^\+?[0-9](?:[ ()-]*[0-9]){7,14}$/.test(mobile))
+    throw fault(400, 'Enter a valid mobile number.');
+  const way = CONTACT_WAYS.includes(input.contactWay) ? input.contactWay : CONTACT_WAYS[0],
+    time = CALL_TIMES.includes(input.callTime) ? input.callTime : CALL_TIMES[0];
+  return `\n\nMobile: ${mobile}\nPreferred contact: ${way}\nBest time to call: ${time}`;
+}
 function submission(input = {}) {
   if (input.website) throw fault(400, 'The form could not be submitted.');
   const name = text(input.name, 'your name', 120),
     address = email(input.email),
     topic = TOPICS.includes(input.topic) ? input.topic : 'General enquiry',
-    body = text(input.message, 'your message', 10000, 5),
+    body = text(input.message, 'your message', 10000, 5) + contactDetails(topic, input),
     key = text(input.requestId, 'the submission reference', 64);
   if (!/^[a-zA-Z0-9_-]{16,64}$/.test(key)) throw fault(400, 'Reload the form and try again.');
   return { name, email: address, topic, body, key };
@@ -358,6 +372,9 @@ module.exports = {
   SITE,
   STATES,
   TOPICS,
+  SERVICE_TOPICS,
+  CONTACT_WAYS,
+  CALL_TIMES,
   TEAM_MAILBOXES,
   teamMailbox,
   recipientGroup,
