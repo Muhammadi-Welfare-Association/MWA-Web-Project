@@ -67,7 +67,8 @@ ${steps([
 <h2>Publish</h2>
 ${steps([
   'Open <b>Review</b> and read everything with the coordinator.',
-  'Ask the Super Admin to press <b>Publish competition</b> and type its exact name.'
+  'Ask the Super Admin to press <b>Publish competition</b> and type its exact name.',
+  'Publishing does not open entries. On the opening day, ask the Super Admin to choose the next stage and press <b>Advance stage</b>.'
 ])}
 ${card('Most settings lock when you publish', '<p>Afterwards only the description, instructions and terms can be corrected, by the Super Admin in <b>Review</b>. Check the stages, dates, judging and prizes first.</p>', 'stop')}
 <h2>Move through the stages</h2>

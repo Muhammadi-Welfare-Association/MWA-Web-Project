@@ -8,7 +8,7 @@ const pages = [
 <p>When someone books, writes to MWA or offers Niaz, a team gets an email alert. The <b>Send to</b> lists decide who gets it. <b>Only the Super Admin can change a list.</b></p>
 <h2>Change a list</h2>
 ${steps([
-  'Open <b>Tools &amp; Automation</b>, then <b>Notification Settings</b>.',
+  'Only the Super Admin can do this. Open <b>Tools &amp; Automation</b>, then <b>Notification Settings</b>.',
   'Find the module, then the <b>Send to</b> list, and press <b>Edit</b>.',
   'Type an email address. Press <b>Add an email</b> for another, up to 5.',
   'To take one away, press the <b>×</b> beside it.',
