@@ -234,9 +234,7 @@ export function HelpView({ guides, officers = null, link, place, query, setQuery
           type="search"
           value={query}
           onChange={(event) => setQuery(event.target.value)}
-          placeholder={
-            officers ? 'Try “refund” or “invite judge”' : 'Try “receipt” or “book a hall”'
-          }
+          placeholder={officers ? 'What do you need help with?' : 'Try “receipt” or “book a hall”'}
           aria-label="Search the guides"
         />
       </form>
