@@ -3,6 +3,13 @@
 
 > **Competition Management handoff for Code:** [Continue the Logo Competition release](#code-takeover-for-the-logo-competition--21-december-2026-sydney).
 
+## Saturday School: clear Register button once a form is connected (Issue #385, branch `fix/385-saturday-school-register`) — 22 December 2026
+
+- **Why:** the owner could not find a way to register. The live CMS field `saturday_school_enquiry_form` was empty, so the buttons opened the contact form.
+- **Change:** with a form saved in Website CMS, the page's two buttons and the home card read "Register for Saturday School"; with none they keep "Registration enquiry". Tutoring is unchanged. Files: `learning-links.mjs`, `learning-pages.js`, `learning-pages.test.mjs`.
+- **Owner step:** paste the form's link in Website CMS → Learning · MWA Saturday School page. The owner said they will do this.
+- **Deploy:** hosting only; not deployed. The Learning guide still says "Registration enquiry" and needs a small update for approval.
+
 ## Contact enquiries: team alerts by topic, team replies by email (Issue #378, branch `feature/378-enquiry-team-routing`) — 22 December 2026 (Claude Code, local PC)
 
 **State: live. Merged (PR #381, `main` `367fa47`) and released on 22 December 2026 with the owner's approval ("Yes, merge it and deploy everything").** Worked in a separate worktree, `C:\Users\sajja\MWA-enquiry-routing`, made from `main` `dfba817`. Before merging, `main` (#379, #380) was merged into the branch: the only conflict was in this handover, and both entries were kept. CI passed 5/5 again.
