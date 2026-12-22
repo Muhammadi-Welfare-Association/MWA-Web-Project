@@ -34,7 +34,8 @@ export default function EnquiryTeamMailboxes({ mailboxes = [], owner = false, se
       <p>
         Each enquiry alert goes to the team that handles its topic. Pressing Reply on the alert
         answers the visitor and copies <strong>{sender}</strong>, so the reply is saved here. Keep
-        that copy in the reply.
+        that copy in the reply. The Super Admin can change who gets each alert in Tools &amp;
+        Automation, Notification Settings.
       </p>
       <div className="eq-team-grid">
         {mailboxes.map((m) => (
@@ -49,6 +50,12 @@ export default function EnquiryTeamMailboxes({ mailboxes = [], owner = false, se
             <p>
               <span>Topics:</span> {m.topics.join(', ')}
             </p>
+            {m.alertsChanged && (
+              <p>
+                <span>Alerts now go to:</span>{' '}
+                {m.alertsTo ? m.alertsTo.join(', ') : 'a list managed by the Super Admin'}
+              </p>
+            )}
             <p>
               <span>Direct connection:</span>{' '}
               <strong>{m.connected ? 'Connected' : 'Not set up'}</strong>

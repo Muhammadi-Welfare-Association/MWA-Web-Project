@@ -153,6 +153,14 @@ async function complete(db, stripe, ref, { leaseHeld = false, manageSecret } = {
           : {})
       }
     );
+    if (!setupOnly)
+      await require('./donation-staff-alert').queue(db, queueMail, {
+        key: ref.id,
+        reference: require('./donation-records').reference(ref.id),
+        name: d.name,
+        fund: d.fund,
+        amount: money(d.amount)
+      });
     await ref.update({
       status: setupOnly ? (setupIssue ? 'setup_needs_attention' : 'setup_complete') : 'paid',
       ...(setupOnly ? { setupVerifiedAt: new Date().toISOString() } : {}),
@@ -249,7 +257,15 @@ async function events(db, stripe, { manageSecret } = {}) {
             if (!d.data().scheduleId) continue;
             const sch = await stripe.subscriptionSchedules.retrieve(d.data().scheduleId);
             if (sub !== (idOf(sch.subscription) || idOf(sch.released_subscription))) continue;
-            if (invoice.status === 'paid')
+            if (invoice.status === 'paid') {
+              await require('./donation-staff-alert').queue(db, queueMail, {
+                key: 'invoice_' + invoice.id,
+                reference: require('./donation-records').reference(d.id),
+                name: d.data().name,
+                fund: d.data().fund,
+                amount: money(invoice.amount_paid),
+                recurring: true
+              });
               await queueMail(
                 db,
                 'invoice_paid_' + invoice.id,
@@ -263,7 +279,9 @@ async function events(db, stripe, { manageSecret } = {}) {
                   to: d.data().email || d.data().testEmail || TEST_EMAIL
                 }
               );
-            else if (['invoice.payment_failed', 'invoice.payment_action_required'].includes(e.type))
+            } else if (
+              ['invoice.payment_failed', 'invoice.payment_action_required'].includes(e.type)
+            )
               await queueMail(
                 db,
                 'invoice_failed_' + invoice.id,

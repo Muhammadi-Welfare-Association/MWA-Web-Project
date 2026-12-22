@@ -23,12 +23,8 @@
       "module": "membership",
       "moduleName": "Membership Management",
       "name": "Annual renewal \u00b7 90-day reminder",
-      "viewScopes": [
-        "membership-finance"
-      ],
-      "manageScopes": [
-        "membership-finance"
-      ],
+      "viewScopes": ["membership-finance"],
+      "manageScopes": ["membership-finance"],
       "kind": "scheduled",
       "anchor": "renewal-due",
       "leadDays": 90,
@@ -41,12 +37,8 @@
       "module": "membership",
       "moduleName": "Membership Management",
       "name": "Annual renewal \u00b7 60-day reminder",
-      "viewScopes": [
-        "membership-finance"
-      ],
-      "manageScopes": [
-        "membership-finance"
-      ],
+      "viewScopes": ["membership-finance"],
+      "manageScopes": ["membership-finance"],
       "kind": "scheduled",
       "anchor": "renewal-due",
       "leadDays": 60,
@@ -59,12 +51,8 @@
       "module": "membership",
       "moduleName": "Membership Management",
       "name": "Annual renewal \u00b7 30-day reminder",
-      "viewScopes": [
-        "membership-finance"
-      ],
-      "manageScopes": [
-        "membership-finance"
-      ],
+      "viewScopes": ["membership-finance"],
+      "manageScopes": ["membership-finance"],
       "kind": "scheduled",
       "anchor": "renewal-due",
       "leadDays": 30,
@@ -77,12 +65,8 @@
       "module": "membership",
       "moduleName": "Membership Management",
       "name": "Annual renewal \u00b7 7-day reminder",
-      "viewScopes": [
-        "membership-finance"
-      ],
-      "manageScopes": [
-        "membership-finance"
-      ],
+      "viewScopes": ["membership-finance"],
+      "manageScopes": ["membership-finance"],
       "kind": "scheduled",
       "anchor": "renewal-due",
       "leadDays": 7,
@@ -95,12 +79,8 @@
       "module": "membership",
       "moduleName": "Membership Management",
       "name": "Annual renewal \u00b7 grace-period reminder",
-      "viewScopes": [
-        "membership-finance"
-      ],
-      "manageScopes": [
-        "membership-finance"
-      ],
+      "viewScopes": ["membership-finance"],
+      "manageScopes": ["membership-finance"],
       "kind": "scheduled",
       "anchor": "grace-end",
       "leadDays": 7,
@@ -113,12 +93,8 @@
       "module": "membership",
       "moduleName": "Membership Management",
       "name": "Application \u00b7 application received",
-      "viewScopes": [
-        "membership-admin"
-      ],
-      "manageScopes": [
-        "membership-admin"
-      ],
+      "viewScopes": ["membership-admin"],
+      "manageScopes": ["membership-admin"],
       "kind": "event",
       "adapter": "membership-applicant",
       "editable": true,
@@ -129,12 +105,8 @@
       "module": "membership",
       "moduleName": "Membership Management",
       "name": "Application \u00b7 referee could not be confirmed",
-      "viewScopes": [
-        "membership-admin"
-      ],
-      "manageScopes": [
-        "membership-admin"
-      ],
+      "viewScopes": ["membership-admin"],
+      "manageScopes": ["membership-admin"],
       "kind": "event",
       "adapter": "membership-applicant",
       "editable": true,
@@ -145,12 +117,8 @@
       "module": "membership",
       "moduleName": "Membership Management",
       "name": "Application \u00b7 referees needed, sent by an officer",
-      "viewScopes": [
-        "membership-admin"
-      ],
-      "manageScopes": [
-        "membership-admin"
-      ],
+      "viewScopes": ["membership-admin"],
+      "manageScopes": ["membership-admin"],
       "kind": "event",
       "adapter": "membership-applicant",
       "editable": true,
@@ -161,12 +129,8 @@
       "module": "membership",
       "moduleName": "Membership Management",
       "name": "Application \u00b7 withdrawn by the applicant",
-      "viewScopes": [
-        "membership-admin"
-      ],
-      "manageScopes": [
-        "membership-admin"
-      ],
+      "viewScopes": ["membership-admin"],
+      "manageScopes": ["membership-admin"],
       "kind": "event",
       "adapter": "membership-applicant",
       "editable": true,
@@ -177,12 +141,8 @@
       "module": "membership",
       "moduleName": "Membership Management",
       "name": "Application \u00b7 approved and ready to pay",
-      "viewScopes": [
-        "membership-admin"
-      ],
-      "manageScopes": [
-        "membership-admin"
-      ],
+      "viewScopes": ["membership-admin"],
+      "manageScopes": ["membership-admin"],
       "kind": "event",
       "adapter": "membership-applicant",
       "editable": true,
@@ -193,14 +153,22 @@
       "module": "membership",
       "moduleName": "Membership Management",
       "name": "Application \u00b7 not approved",
-      "viewScopes": [
-        "membership-admin"
-      ],
-      "manageScopes": [
-        "membership-admin"
-      ],
+      "viewScopes": ["membership-admin"],
+      "manageScopes": ["membership-admin"],
       "kind": "event",
       "adapter": "membership-applicant",
+      "editable": true,
+      "defaultEnabled": true
+    },
+    {
+      "id": "membership.application-staff-alert",
+      "module": "membership",
+      "moduleName": "Membership Management",
+      "name": "Application \u00b7 new application, officers",
+      "viewScopes": ["membership-admin"],
+      "manageScopes": ["membership-admin"],
+      "kind": "event",
+      "adapter": "membership-staff",
       "editable": true,
       "defaultEnabled": true
     },
@@ -209,12 +177,8 @@
       "module": "membership",
       "moduleName": "Membership Management",
       "name": "Standing \u00b7 membership suspended for unpaid fees",
-      "viewScopes": [
-        "membership-admin"
-      ],
-      "manageScopes": [
-        "membership-admin"
-      ],
+      "viewScopes": ["membership-admin"],
+      "manageScopes": ["membership-admin"],
       "kind": "event",
       "adapter": "membership-standing",
       "editable": true,
@@ -225,12 +189,8 @@
       "module": "membership",
       "moduleName": "Membership Management",
       "name": "Standing \u00b7 membership ended for unpaid fees",
-      "viewScopes": [
-        "membership-admin"
-      ],
-      "manageScopes": [
-        "membership-admin"
-      ],
+      "viewScopes": ["membership-admin"],
+      "manageScopes": ["membership-admin"],
       "kind": "event",
       "adapter": "membership-standing",
       "editable": true,
@@ -241,13 +201,20 @@
       "module": "niaz",
       "moduleName": "Niaz Administration",
       "name": "Approved sponsorship notice",
-      "viewScopes": [
-        "niaz",
-        "niaz-read"
-      ],
-      "manageScopes": [
-        "niaz"
-      ],
+      "viewScopes": ["niaz", "niaz-read"],
+      "manageScopes": ["niaz"],
+      "kind": "event",
+      "adapter": "niaz",
+      "editable": true,
+      "defaultEnabled": true
+    },
+    {
+      "id": "niaz.eoi-alert",
+      "module": "niaz",
+      "moduleName": "Niaz Administration",
+      "name": "New sponsorship request \u00b7 team",
+      "viewScopes": ["niaz", "niaz-read"],
+      "manageScopes": ["niaz"],
       "kind": "event",
       "adapter": "niaz",
       "editable": true,
@@ -258,13 +225,8 @@
       "module": "niaz",
       "moduleName": "Niaz Administration",
       "name": "Coordinator programme reminder",
-      "viewScopes": [
-        "niaz",
-        "niaz-read"
-      ],
-      "manageScopes": [
-        "niaz"
-      ],
+      "viewScopes": ["niaz", "niaz-read"],
+      "manageScopes": ["niaz"],
       "kind": "scheduled",
       "anchor": "programme-date",
       "leadDays": 7,
@@ -277,13 +239,8 @@
       "module": "niaz",
       "moduleName": "Niaz Administration",
       "name": "Consenting sponsor follow-up",
-      "viewScopes": [
-        "niaz",
-        "niaz-read"
-      ],
-      "manageScopes": [
-        "niaz"
-      ],
+      "viewScopes": ["niaz", "niaz-read"],
+      "manageScopes": ["niaz"],
       "kind": "scheduled",
       "anchor": "programme-date",
       "leadDays": 3,
@@ -296,12 +253,8 @@
       "module": "events-bookings",
       "moduleName": "Events & Bookings",
       "name": "Booking submission \u00b7 requester",
-      "viewScopes": [
-        "events-bookings"
-      ],
-      "manageScopes": [
-        "events-bookings"
-      ],
+      "viewScopes": ["events-bookings"],
+      "manageScopes": ["events-bookings"],
       "kind": "event",
       "adapter": "calendar",
       "editable": true,
@@ -312,12 +265,8 @@
       "module": "events-bookings",
       "moduleName": "Events & Bookings",
       "name": "Booking submission \u00b7 administrators",
-      "viewScopes": [
-        "events-bookings"
-      ],
-      "manageScopes": [
-        "events-bookings"
-      ],
+      "viewScopes": ["events-bookings"],
+      "manageScopes": ["events-bookings"],
       "kind": "event",
       "adapter": "calendar",
       "editable": true,
@@ -328,12 +277,8 @@
       "module": "events-bookings",
       "moduleName": "Events & Bookings",
       "name": "Approval, rejection or cancellation \u00b7 requester",
-      "viewScopes": [
-        "events-bookings"
-      ],
-      "manageScopes": [
-        "events-bookings"
-      ],
+      "viewScopes": ["events-bookings"],
+      "manageScopes": ["events-bookings"],
       "kind": "event",
       "adapter": "calendar",
       "editable": true,
@@ -344,12 +289,8 @@
       "module": "events-bookings",
       "moduleName": "Events & Bookings",
       "name": "Cancellation \u00b7 administrators",
-      "viewScopes": [
-        "events-bookings"
-      ],
-      "manageScopes": [
-        "events-bookings"
-      ],
+      "viewScopes": ["events-bookings"],
+      "manageScopes": ["events-bookings"],
       "kind": "event",
       "adapter": "calendar",
       "editable": true,
@@ -360,12 +301,8 @@
       "module": "events-bookings",
       "moduleName": "Events & Bookings",
       "name": "Booking updated \u00b7 requester",
-      "viewScopes": [
-        "events-bookings"
-      ],
-      "manageScopes": [
-        "events-bookings"
-      ],
+      "viewScopes": ["events-bookings"],
+      "manageScopes": ["events-bookings"],
       "kind": "event",
       "adapter": "calendar",
       "editable": true,
@@ -376,12 +313,8 @@
       "module": "events-bookings",
       "moduleName": "Events & Bookings",
       "name": "Booking deleted \u00b7 requester",
-      "viewScopes": [
-        "events-bookings"
-      ],
-      "manageScopes": [
-        "events-bookings"
-      ],
+      "viewScopes": ["events-bookings"],
+      "manageScopes": ["events-bookings"],
       "kind": "event",
       "adapter": "calendar",
       "editable": true,
@@ -392,12 +325,8 @@
       "module": "events-bookings",
       "moduleName": "Events & Bookings",
       "name": "Recurring booking confirmation",
-      "viewScopes": [
-        "events-bookings"
-      ],
-      "manageScopes": [
-        "events-bookings"
-      ],
+      "viewScopes": ["events-bookings"],
+      "manageScopes": ["events-bookings"],
       "kind": "event",
       "adapter": "calendar",
       "editable": true,
@@ -408,12 +337,8 @@
       "module": "events-bookings",
       "moduleName": "Events & Bookings",
       "name": "Confirmed booking reminder",
-      "viewScopes": [
-        "events-bookings"
-      ],
-      "manageScopes": [
-        "events-bookings"
-      ],
+      "viewScopes": ["events-bookings"],
+      "manageScopes": ["events-bookings"],
       "kind": "scheduled",
       "anchor": "booking-date",
       "leadDays": 2,
@@ -426,12 +351,8 @@
       "module": "events-bookings",
       "moduleName": "Events & Bookings",
       "name": "Pending booking digest",
-      "viewScopes": [
-        "events-bookings"
-      ],
-      "manageScopes": [
-        "events-bookings"
-      ],
+      "viewScopes": ["events-bookings"],
+      "manageScopes": ["events-bookings"],
       "kind": "recurring",
       "adapter": "calendar-scheduled",
       "editable": true,
@@ -443,13 +364,8 @@
       "module": "events-bookings",
       "moduleName": "Events & Bookings",
       "name": "Hijri date change and recovery notices",
-      "viewScopes": [
-        "events-bookings",
-        "calendar-management"
-      ],
-      "manageScopes": [
-        "events-bookings"
-      ],
+      "viewScopes": ["events-bookings", "calendar-management"],
+      "manageScopes": ["events-bookings"],
       "kind": "provider",
       "adapter": "pending",
       "editable": false,
@@ -460,12 +376,8 @@
       "module": "enquiries",
       "moduleName": "Contact & Enquiries",
       "name": "New enquiry and incoming-reply team alerts",
-      "viewScopes": [
-        "enquiries"
-      ],
-      "manageScopes": [
-        "enquiries"
-      ],
+      "viewScopes": ["enquiries"],
+      "manageScopes": ["enquiries"],
       "kind": "event",
       "adapter": "enquiries",
       "editable": true,
@@ -476,12 +388,8 @@
       "module": "enquiries",
       "moduleName": "Contact & Enquiries",
       "name": "Administrator-written replies",
-      "viewScopes": [
-        "enquiries"
-      ],
-      "manageScopes": [
-        "enquiries"
-      ],
+      "viewScopes": ["enquiries"],
+      "manageScopes": ["enquiries"],
       "kind": "manual",
       "adapter": "manual",
       "editable": false,
@@ -492,15 +400,23 @@
       "module": "donations",
       "moduleName": "Donations",
       "name": "Sandbox donation confirmations, receipts and recurring notices",
-      "viewScopes": [
-        "donations"
-      ],
-      "manageScopes": [
-        "donations"
-      ],
+      "viewScopes": ["donations"],
+      "manageScopes": ["donations"],
       "kind": "provider",
       "adapter": "pending",
       "editable": false,
+      "defaultEnabled": true
+    },
+    {
+      "id": "donations.received-alert",
+      "module": "donations",
+      "moduleName": "Donations",
+      "name": "Donation received \u00b7 Treasurer",
+      "viewScopes": ["donations"],
+      "manageScopes": ["donations"],
+      "kind": "event",
+      "adapter": "donations-live",
+      "editable": true,
       "defaultEnabled": true
     },
     {
@@ -508,13 +424,8 @@
       "module": "community-accounts",
       "moduleName": "Community Accounts",
       "name": "Email verification and password recovery",
-      "viewScopes": [
-        "membership-admin",
-        "membership-community"
-      ],
-      "manageScopes": [
-        "membership-admin"
-      ],
+      "viewScopes": ["membership-admin", "membership-community"],
+      "manageScopes": ["membership-admin"],
       "kind": "provider",
       "adapter": "authentication",
       "editable": false,
@@ -525,16 +436,78 @@
       "module": "events-bookings",
       "moduleName": "Events & Bookings",
       "name": "Booking contact verification codes",
-      "viewScopes": [
-        "events-bookings"
-      ],
-      "manageScopes": [
-        "events-bookings"
-      ],
+      "viewScopes": ["events-bookings"],
+      "manageScopes": ["events-bookings"],
       "kind": "provider",
       "adapter": "authentication",
       "editable": false,
       "defaultEnabled": true
+    }
+  ],
+  "recipientGroups": [
+    {
+      "id": "bookings",
+      "module": "events-bookings",
+      "name": "Bookings team",
+      "help": "New booking requests, cancellations, the pending digest and moon-sighting changes.",
+      "viewScopes": ["events-bookings"],
+      "defaults": ["events@muhammadiwelfare.org.au", "admin@muhammadiwelfare.org.au"]
+    },
+    {
+      "id": "niaz",
+      "module": "niaz",
+      "name": "Niaz team",
+      "help": "New sponsorship requests and programme reminders.",
+      "viewScopes": ["niaz", "niaz-read"],
+      "defaults": []
+    },
+    {
+      "id": "enquiries-info",
+      "module": "enquiries",
+      "name": "General enquiries",
+      "help": "General enquiries, community feedback and volunteering.",
+      "viewScopes": ["enquiries"],
+      "defaults": ["info@muhammadiwelfare.org.au"]
+    },
+    {
+      "id": "enquiries-tutoring",
+      "module": "enquiries",
+      "name": "Tutoring enquiries",
+      "help": "Enquiries sent with the Tutoring topic.",
+      "viewScopes": ["enquiries"],
+      "defaults": ["tutoring@muhammadiwelfare.org.au"]
+    },
+    {
+      "id": "enquiries-school",
+      "module": "enquiries",
+      "name": "Saturday School enquiries",
+      "help": "Enquiries sent with the Saturday School topic.",
+      "viewScopes": ["enquiries"],
+      "defaults": ["school@muhammadiwelfare.org.au"]
+    },
+    {
+      "id": "enquiries-secretary",
+      "module": "enquiries",
+      "name": "Membership enquiries",
+      "help": "Enquiries sent with the Membership topic.",
+      "viewScopes": ["enquiries"],
+      "defaults": ["secretary@muhammadiwelfare.org.au"]
+    },
+    {
+      "id": "donations",
+      "module": "donations",
+      "name": "Donations team",
+      "help": "Each donation received, once online donations are live.",
+      "viewScopes": ["donations"],
+      "defaults": ["treasurer@muhammadiwelfare.org.au"]
+    },
+    {
+      "id": "membership",
+      "module": "membership",
+      "name": "Membership officers",
+      "help": "New membership applications, once Membership launches.",
+      "viewScopes": ["membership-admin"],
+      "defaults": ["secretary@muhammadiwelfare.org.au"]
     }
   ]
 }

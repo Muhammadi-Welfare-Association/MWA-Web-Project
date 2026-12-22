@@ -6,6 +6,7 @@ import './styles.css';
 import './theme.css';
 import './website-appearance.css';
 import '../../Website/shared/admin-ui.css';
+import './type-scale.css';
 import { calendarWebsiteUrl } from '@mwa/calendar-entry';
 import { isSameOriginEmbedded } from './utils/frameGuard.mjs';
 

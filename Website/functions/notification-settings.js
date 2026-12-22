@@ -1,11 +1,13 @@
 'use strict';
 const { randomUUID } = require('node:crypto'),
   Catalog = require('./notification-catalog.json'),
+  Recipients = require('./notification-recipients'),
   Runtime = require('./notification-runtime-policy'),
   Schedule = require('./notification-schedule'),
   Store = require('./community-store'),
   M = require('./community-identity'),
-  E = require('./membership-payment-evidence');
+  E = require('./membership-payment-evidence'),
+  { isOwner } = require('./adminAccess');
 const scopes = (actor, values) => values.some((v) => actor.modules.includes(v));
 async function legacy(db, def, tx) {
   const read = (r) => (tx ? tx.get(r) : r.get());
@@ -27,6 +29,10 @@ function state(def, extra) {
     return 'Requires issued renewal bills and verified payment/contact checks; delivery release is disabled by default.';
   if (def.adapter === 'membership-applicant')
     return 'Sent to the applicant’s verified email at that step; delivery release is disabled by default.';
+  if (def.adapter === 'membership-staff')
+    return 'Starts when Membership launches. The email carries a link only, no applicant details.';
+  if (def.adapter === 'donations-live')
+    return 'Starts when online donations go live. Card details are never included.';
   if (def.adapter === 'membership-standing')
     return 'Sent once when unpaid fees suspend or end a membership; it has its own switch, off until the Secretary approves the wording.';
   if (def.adapter === 'calendar-scheduled')
@@ -39,6 +45,108 @@ function state(def, extra) {
     return 'Managed by the authentication service; required verification and recovery notices are not changed here.';
   if (def.adapter === 'manual') return 'Sent explicitly by the administrator writing the reply.';
   return extra.prerequisite || 'Existing email delivery and recipient safeguards still apply.';
+}
+const HELD = {
+  donations: 'Starts when online donations go live',
+  membership: 'Starts when Membership launches'
+};
+const running = {
+  donations: () => require('./donation-staff-alert').live(),
+  membership: () => require('./membership-applicant-emails').enabled()
+};
+/** Addresses are private to the Super Admin; other admins see only that a list is set. */
+async function recipientGroups(db, current) {
+  const owner = isOwner(current.email),
+    visible = Catalog.recipientGroups.filter((g) => scopes(current, g.viewScopes)),
+    niaz = visible.some((g) => g.id === 'niaz')
+      ? (await db.doc('_niazPrivate/settings').get()).data() || {}
+      : {};
+  return Promise.all(
+    visible.map(async (g) => {
+      const saved = await Recipients.read(db, g.id),
+        builtIn = g.id === 'niaz' ? niaz.coordinatorEmails || [] : g.defaults,
+        emails = saved.custom ? saved.emails : builtIn;
+      return {
+        id: g.id,
+        module: g.module,
+        name: g.name,
+        help: g.help,
+        canManage: owner,
+        custom: saved.custom,
+        count: emails.length,
+        emails: owner ? emails : null,
+        builtIn: owner ? builtIn : null,
+        revision: saved.revision,
+        updatedAt: saved.updatedAt,
+        held:
+          g.id === 'niaz'
+            ? niaz.notificationEnabled === true
+              ? null
+              : 'Niaz emails are paused in Niaz Administration'
+            : HELD[g.id] && !running[g.id]()
+              ? HELD[g.id]
+              : null
+      };
+    })
+  );
+}
+/** Super Admin only, and available before the on/off switches are released (#384). */
+async function saveRecipients(db, actor, input) {
+  const def = Recipients.group(input.recipientGroup),
+    authorise = async (tx) => {
+      const current = await Store.requireAccess(db, actor, ['tools-automation'], tx);
+      if (!isOwner(current.email)) M.fail(403, 'Only the Super Admin can change who gets alerts.');
+    };
+  await authorise();
+  if (!def) M.fail(400, 'Choose a listed alert group.');
+  if (!M.validId(input.requestId) || !Number.isSafeInteger(input.revision) || input.revision < 0)
+    M.fail(400, 'Reload Notification Settings before saving.');
+  if (!Array.isArray(input.emails) || input.emails.length > Recipients.LIMIT)
+    M.fail(400, `Add up to ${Recipients.LIMIT} email addresses.`);
+  const emails = Recipients.clean(input.emails);
+  if (!emails) M.fail(400, 'Check the email addresses: one of them is not valid.');
+  const ref = db.doc(Recipients.COLLECTION + '/' + def.id),
+    history = db.doc('_notificationRecipientHistory/' + E.hash([actor.uid, input.requestId])),
+    fingerprint = E.hash({ group: def.id, revision: input.revision, emails });
+  return db.runTransaction(async (tx) => {
+    await authorise(tx);
+    const done = await tx.get(history),
+      before = await Recipients.read(db, def.id, { reader: tx });
+    if (done.exists) {
+      if (done.data().fingerprint !== fingerprint) M.fail(409, 'This request ID was already used.');
+      return { recipientGroup: def.id, revision: done.data().revision, replayed: true };
+    }
+    if (before.revision !== input.revision)
+      M.fail(409, 'This list changed. Reload Notification Settings.');
+    const at = new Date().toISOString(),
+      revision = before.revision + 1,
+      old = before.custom ? before.emails : [];
+    tx.set(ref, { emails, revision, updatedAt: at, updatedBy: actor.uid });
+    // The addresses stay in this private history; the Audit log records the change without them.
+    tx.create(history, {
+      group: def.id,
+      fingerprint,
+      revision,
+      before: old,
+      after: emails,
+      actorUid: actor.uid,
+      createdAt: at
+    });
+    tx.create(db.collection('auditLog').doc(), {
+      module: 'tools-automation',
+      action: 'notification.recipients_updated',
+      userId: actor.uid,
+      recipientGroup: def.id,
+      sourceModule: def.module,
+      added: emails.filter((e) => !old.includes(e)).length,
+      removed: old.filter((e) => !emails.includes(e)).length,
+      count: emails.length,
+      usesBuiltInAddress: emails.length === 0,
+      revision,
+      timestamp: at
+    });
+    return { recipientGroup: def.id, revision, replayed: false };
+  });
 }
 async function list(db, actor) {
   const current = await Store.requireAccess(db, actor, ['tools-automation']),
@@ -63,6 +171,7 @@ async function list(db, actor) {
       deliveryState: state(def, extra)
     });
   }
+  const groups = await recipientGroups(db, current);
   await Store.requireAccess(db, actor, ['tools-automation']);
   await db.collection('auditLog').add({
     module: 'tools-automation',
@@ -74,6 +183,8 @@ async function list(db, actor) {
   return {
     channels: Catalog.channels,
     rules,
+    recipientGroups: groups,
+    recipientLimit: Recipients.LIMIT,
     editingEnabled: process.env.MWA_NOTIFICATION_SETTINGS_ENABLED === 'true'
   };
 }
@@ -168,6 +279,10 @@ async function handle(req, res, { db, getAuth, origins }) {
     }
     const actor = { uid: decoded.uid, token: decoded };
     if (req.method === 'GET') return res.json(await list(db, actor));
+    if (req.body?.recipientGroup) {
+      await saveRecipients(db, actor, req.body);
+      return res.json(await list(db, actor));
+    }
     return res.json(await save(db, actor, req.body || {}));
   } catch (e) {
     return res
@@ -175,4 +290,4 @@ async function handle(req, res, { db, getAuth, origins }) {
       .json({ error: e.status ? e.message : 'Notification settings are temporarily unavailable.' });
   }
 }
-module.exports = { list, save, handle };
+module.exports = { list, save, saveRecipients, handle };

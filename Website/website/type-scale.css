@@ -164,6 +164,12 @@ html:root
   :is(
     #mwa-type-floor#mwa-type-floor,
     .notice span,
+    .art-caption strong,
+    .art-caption span,
+    .today-date p,
+    .sun-labels span,
+    .mwa-media-category em,
+    .shared-date-calendar .hijri-date,
     .notice a,
     .resource p,
     .footer-location,

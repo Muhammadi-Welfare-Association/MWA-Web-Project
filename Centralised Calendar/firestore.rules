@@ -166,6 +166,9 @@ service cloud.firestore {
     match /_notificationRules/{path=**} { allow read, write: if false; }
     match /_notificationRuleHistory/{path=**} { allow read, write: if false; }
     match /_notificationRuleRequests/{path=**} { allow read, write: if false; }
+    match /_notificationRecipients/{path=**} { allow read, write: if false; }
+    match /_notificationRecipientHistory/{path=**} { allow read, write: if false; }
+    match /_membershipStaffAlerts/{path=**} { allow read, write: if false; }
     match /_membershipNotificationOutbox/{path=**} { allow read, write: if false; }
     match /_membershipNotificationLog/{path=**} { allow read, write: if false; }
     match /_membershipServiceNotices/{path=**} { allow read, write: if false; }

@@ -45,7 +45,7 @@ test(
         coordinatorEmails: ['private@example.invalid']
       });
       const list = await Settings.list(db, niaz);
-      assert.equal(list.rules.length, 3);
+      assert.equal(list.rules.length, 4);
       assert.equal(
         list.rules.every((r) => r.module === 'niaz' && r.canManage),
         true
