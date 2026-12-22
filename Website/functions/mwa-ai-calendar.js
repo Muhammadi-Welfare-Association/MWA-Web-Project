@@ -6,9 +6,23 @@ const disclaimer =
 const links = [
   { id: 'prayer-calendar', title: 'Open prayer times and calendar', href: '/#today-panels' }
 ];
+const WEEKDAYS = ['sunday', 'monday', 'tuesday', 'wednesday', 'thursday', 'friday', 'saturday'];
+// A weekday is worked out here, not by the AI, which once took Thursday as a Wednesday (#369).
+// It means the next such day in Sydney, today included; "this" and "next" are dropped beforehand.
+function weekdayDate(value, today) {
+  const weekday = WEEKDAYS.indexOf(
+    String(value || '')
+      .toLowerCase()
+      .replace(/^(this|next)[- ]/, '')
+  );
+  if (weekday < 0) return null;
+  const d = new Date(today + 'T12:00:00Z');
+  d.setUTCDate(d.getUTCDate() + ((weekday - d.getUTCDay() + 7) % 7));
+  return d.toISOString().slice(0, 10);
+}
 function resolveDate(value, now = new Date()) {
   const today = dateKey(now);
-  let date = value;
+  let date = weekdayDate(value, today) || value;
   if (value === 'today') date = today;
   if (value === 'tomorrow') {
     const d = new Date(today + 'T12:00:00Z');
@@ -145,4 +159,4 @@ async function calendarAnswer(db, request, now = new Date()) {
     };
   }
 }
-module.exports = { resolveDate, calendarAnswer };
+module.exports = { resolveDate, calendarAnswer, WEEKDAYS };
