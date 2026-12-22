@@ -29,14 +29,11 @@ export const guidesFor = (guides, canAccess) =>
 const SMALL = new Set(
   'a an the i my me to do of in on for is it how can what who where when with and or'.split(' ')
 );
-const words = (html) =>
+const ENTITIES = { nbsp: ' ', amp: '&', quot: '"', lt: '<', gt: '>' };
+export const words = (html) =>
   html
     .replace(/<[^>]+>/g, ' ')
-    .replace(/&nbsp;/g, ' ')
-    .replace(/&amp;/g, '&')
-    .replace(/&quot;/g, '"')
-    .replace(/&lt;/g, '<')
-    .replace(/&gt;/g, '>')
+    .replace(/&(nbsp|amp|quot|lt|gt);/g, (_, name) => ENTITIES[name])
     .replace(/\s+/g, ' ')
     .trim();
 /** Pages holding every word asked for; a match in the title comes first. */

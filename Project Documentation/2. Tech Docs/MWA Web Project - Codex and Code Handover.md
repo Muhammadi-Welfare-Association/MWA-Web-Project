@@ -13,8 +13,8 @@
 - **Files:** `website/HelpCentre.jsx`, `help-access.mjs`, `help-centre.css`, `help-centre.test.mjs`; routes in `firebase-bridge.jsx`, `index.html`, `AdminEntry.jsx`, `admin-entry-route.mjs`; card in `AdminConsole.jsx`.
 - **Data:** `guides/build.mjs` also writes `website/public/help-data/` from approved guides through `writeWords` in `guides/content.mjs`. Never edit it by hand. An edited guide leaves the Help Centre until it is approved again.
 - **Checked:** 261 website tests, production build, and all 125 guide pages at 375px and 1280px (no page overflow, clipped chart box or text under 12px). **Not checked:** the signed-in Admin Console page with a real officer account.
-- **Guide steps awaiting approval** (branch `docs/392-guide-steps`): Competitions now has the **Advance stage** step after publishing; Tools and Automation says in step 1 that only the Super Admin can change a Send to list. Guide tests fail there until approval is recorded with `build.mjs approve`.
-- **Next:** merge and publish `hosting:website` and `hosting:calendar` after approval. No rules or functions change.
+- **Guide steps approved by the owner, 23 December 2026:** Competitions now has the **Advance stage** step after publishing; Tools and Automation says in step 1 that only the Super Admin can change a Send to list.
+- **Next:** the owner approved merging and publishing `hosting:website`, `hosting:calendar` and `mwaAiChat` (its guide text changed). No rules change.
 
 ## Release record: five help guides (Issue #390, PR #391) — 22 December 2026
 

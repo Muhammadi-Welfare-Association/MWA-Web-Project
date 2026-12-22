@@ -8,7 +8,7 @@ import { build } from 'esbuild';
 import React from 'react';
 import { renderToStaticMarkup } from 'react-dom/server';
 import * as G from '../guides/content.mjs';
-import { GUIDE_ACCESS, guidesFor, searchGuides } from './help-access.mjs';
+import { GUIDE_ACCESS, guidesFor, searchGuides, words } from './help-access.mjs';
 import { adminReturnTarget } from './admin-entry-route.mjs';
 const here = path.dirname(fileURLToPath(import.meta.url)),
   require = createRequire(import.meta.url),
@@ -66,6 +66,7 @@ test('officers see only the guides of modules they can open; the Super Admin see
   );
 });
 test('search needs every word, ignores small words and finds the right page', () => {
+  assert.equal(words('<p>A &amp;amp; B&nbsp;&amp;lt; <b>C</b></p>'), 'A &amp; B &lt; C');
   assert.deepEqual(searchGuides(open, '  '), []);
   assert.deepEqual(searchGuides(open, 'zzzqqq'), []);
   assert.equal(searchGuides(open, 'how do I register for saturday school')[0].guide.id, 'learning');
