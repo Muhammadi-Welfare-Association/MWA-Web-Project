@@ -13,9 +13,19 @@
 - **Checks:** Website tests 247/247, build passes, ESLint no errors.
 - **Deploy (needs owner approval):** `hosting:website` only.
 
-## Khadim works out weekday dates on the server (Issue #369, branch `fix/369-weekday-dates`) — 22 December 2026
+## Khadim notes guide page, and "not on that date" wording (Issue #371, branch `docs/371-khadim-notes-guide`) — 22 December 2026
 
 **State: built and tested on the branch; PR open for review. Not merged or deployed.**
+
+- **Guide:** new "Khadim notes" page in `Website/guides/tools.guide.mjs`, in the wording the owner approved in chat on 22 December 2026 ("add this guide section as worded"). It first sat inside "MWA Khadim and its voice", but that page then overflowed (the "When to turn Khadim off" diagram ran into the footer), so it has its own page; the guide is now 5 pages. Approval recorded with `node guides/build.mjs approve tools "Project Owner"`; only `tools.pdf`, `approvals.json` and `functions/generated/khadim-guides.json` were kept (the build rewrites every PDF; the others were restored unchanged).
+- **Wording:** REPLY_PROMPT now says that when a programme is found on a different date from the one asked, Khadim first says plainly it is not on that date, then gives the date found, and never begins with yes.
+- **Seen in the build:** several other guides are flagged "THE MODULE HAS CHANGED SINCE APPROVAL, REVIEW IT" (competitions, expenses, form-builder, my-mwa, registrations, venue-booking, website-cms). They stay approved and published; they need a review by the owner or module officers.
+- **Checks:** Website tests 247 passed, 2 skipped (guide tests included); Khadim function tests 94/94; the PDF was read page by page.
+- **Deploy (needs owner approval):** `functions:mwa-website:mwaAiChat` (guide copy and wording), then `hosting:website` (the guide PDF). After deploy: ask "How do I add a Khadim note?" and the Thursday question on the live site.
+
+## Khadim works out weekday dates on the server (Issue #369, branch `fix/369-weekday-dates`) — 22 December 2026
+
+**State: live. Merged with the owner's approval (PR #370, `main` `6281c16`) and `mwaAiChat` deployed from it on 22 December 2026. Asked live "Is there Dua e Kumail on Thursday?", Khadim gave 31 December rather than 24 December (no longer the past 17 December); his reply began "Yes", fixed in #371.** Roll back by redeploying `mwaAiChat` from `e06cf03`.
 
 - **Seen live:** on Tuesday 22 December 2026, "Thursday's Dua e Kumail" was taken as 23 December (a Wednesday), and the past 17 December entry was shown. The first step's AI had worked out the date itself.
 - **Fix:** the plan prompt now asks for a weekday only as its lower-case English name (thursday), including "this Friday", "next Sunday" and Urdu weekday names. `resolveDate` in `mwa-ai-calendar.js` turns it into the next such day in Sydney, today included, for prayer, date and programme lookups. Venue checks already did this; they now also accept `this-`/`next-` forms.

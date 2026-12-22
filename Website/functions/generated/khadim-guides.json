@@ -625,7 +625,7 @@
     "name": "Tools and Automation",
     "audience": "officers",
     "approvedBy": "Project Owner",
-    "approvedOn": "2026-12-20",
+    "approvedOn": "2026-12-22",
     "topics": [
       {
         "page": 2,
@@ -641,6 +641,12 @@
       },
       {
         "page": 4,
+        "title": "Khadim notes",
+        "about": "Turn Khadim or its voice on or off",
+        "text": "Notes are short facts and contacts that Khadim can share, such as whom to contact for Niaz.\n1. Open Tools & Automation, then MWA Khadim, and scroll to Khadim notes.\n2. Write one fact per note, such as “For Niaz, contact Salman Kazmi.” English or Urdu both work.\n3. Press Save notes. Khadim uses them from the next question.\nTo…: Do this\nAdd a fact: Add a note, write it, then Save notes\nPause a fact: Switch it to Turned off, then Save notes\nRemove a fact: Delete, then Save notes\nDiscard changes: Undo changes\nNotes are public\nKhadim may repeat them to anyone. Add a phone number or email only if that person has agreed. Never add card, bank or member details; card and bank numbers are refused.\nA contact named in a programme’s details is given before your notes. Up to 50 notes of 300 characters. Every save is shown in the Audit log."
+      },
+      {
+        "page": 5,
         "title": "Audit log and Admin team",
         "about": "Search the audit log: who approved, changed or deleted something; See who has admin access, and who to ask for a new admin",
         "text": "Search the audit log\nThe audit log shows who did what, and when.\n1. Open Tools & Automation, then Audit log.\n2. Enter a User email or ID, or leave it for all users.\n3. Choose the dates and the Module.\n4. Under Activity, choose Changes and decisions, Sign-ins and navigation, or All activity.\n5. Press Apply filters.\n6. Press View changes on a line to see what it was before and after.\n7. If nothing matches, press Load older activity. Each press looks further back.\nYou want to know: Look for\nWho approved a booking: Module: Events & Bookings. Activity: Changes and decisions\nWho turned Khadim off: Module: Tools & Automation\nWhat “System / public” means: The website did it by itself, or a visitor did\nIt cannot be changed\nNobody can edit or remove a line. Use the log to understand what happened, and speak to the person before you decide anything.\nSee the Admin team\nOpen Admin team to see who has access, to which modules, until when, and when they last signed in.\nIt shows: What it means\nIndefinite: The access has no end date.\nThrough a date: It ends at the end of that day, Sydney time.\nExpired: The person cannot use their modules any more.\nNo module access assigned: They are on the list, but cannot open any module.\nNever, under Last sign-in: They have not signed in yet.\nGiving or changing access\nOnly the Super Admin can do this. If you need a module, or someone has left the team, please ask the Super Admin or Secretary."
