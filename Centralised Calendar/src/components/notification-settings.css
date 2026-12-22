@@ -16,3 +16,47 @@
 .notification-settings .notification-pending{font-size:.9em}
 .notification-settings textarea{width:100%;max-width:100%;box-sizing:border-box;font:inherit;resize:vertical}
 .notification-settings .khadim-notes{list-style:none;padding:0;margin:0}
+
+/* Module cards and Send to lists, in the website's panel style (#384). */
+.notification-hero{position:relative;overflow:hidden;display:flex;align-items:center;gap:20px;margin:24px 0;padding:clamp(20px,3vw,34px);border:1px solid var(--border);border-radius:28px;background:linear-gradient(120deg,var(--card) 45%,var(--secondary))}
+.notification-hero::after{content:'';position:absolute;right:-70px;top:-90px;width:230px;height:230px;border-radius:50%;border:34px solid color-mix(in srgb,var(--accent) 10%,transparent);pointer-events:none}
+.notification-hero>div{position:relative;z-index:1;max-width:44em}
+.notification-settings .notification-hero :is(h2,p){margin:0}
+.notification-settings .notification-hero p{margin-top:8px;color:var(--muted-foreground)}
+:is(.notification-hero-icon,.notification-section-icon,.send-to-icon){flex:0 0 auto;display:grid;place-items:center;background:var(--secondary);color:var(--accent)}
+.notification-hero-icon{width:72px;height:72px;border-radius:36px 14px 14px 14px;background:var(--action-background,#176446);color:#fff}
+.notification-hero-icon svg{width:32px;height:32px}
+.notification-lock{display:flex;gap:12px;align-items:flex-start;padding:14px 18px;border:1px solid var(--border);border-inline-start:4px solid var(--accent);border-radius:12px;background:var(--secondary)}
+.notification-lock svg{flex:0 0 auto;width:20px;height:20px;margin-top:2px}
+.notification-notice{padding:12px 18px;border-radius:12px;background:var(--secondary);font-weight:600}
+.notification-settings .notification-section{margin-block:24px;padding:clamp(16px,2.4vw,28px);border:1px solid var(--border);border-radius:24px;background:var(--card);box-shadow:0 14px 34px -26px #142c1f55}
+.notification-section-head{display:flex;align-items:center;gap:16px;margin-bottom:18px}
+.notification-settings .notification-section-head :is(h3,p){margin:0}
+.notification-settings .notification-section-head p{color:var(--muted-foreground)}
+.notification-section-icon{width:56px;height:56px;border-radius:28px 12px 12px 12px}
+.notification-section-icon svg{width:26px;height:26px}
+.send-to-grid{display:grid;grid-template-columns:repeat(auto-fit,minmax(min(100%,340px),1fr));gap:14px;margin-bottom:18px}
+.send-to{min-width:0;padding:18px;border:1px solid var(--border);border-radius:16px;background:var(--secondary)}
+.send-to-head{display:flex;align-items:flex-start;gap:12px}
+.send-to-head>div{flex:1 1 auto;min-width:0}
+.send-to-head .lb{flex:0 0 auto}
+.notification-settings .send-to-head :is(h4,p){margin:0}
+.notification-settings .send-to-head p{margin-top:4px}
+.send-to-icon{width:38px;height:38px;border-radius:12px;background:var(--card)}
+.send-to-icon svg{width:18px;height:18px}
+.send-to-list{list-style:none;display:flex;flex-wrap:wrap;gap:8px;margin:14px 0 0;padding:0}
+.send-to-list li{max-width:100%;padding:6px 12px;border:1px solid var(--border);border-radius:999px;background:var(--card);overflow-wrap:anywhere;font-weight:600}
+.notification-settings :is(.send-to-empty,.send-to-note,.send-to-held){margin:12px 0 0}
+.send-to-held{font-weight:600;color:var(--accent)}
+.notification-settings .send-to fieldset{border:0;padding:0;margin:14px 0 0}
+.send-to-row{display:flex;gap:8px;margin-bottom:8px}
+.notification-settings .send-to-row input{flex:1 1 auto;min-width:0;min-height:42px;padding:8px 12px;border:1px solid var(--border);border-radius:10px}
+.send-to-row .lb-icon{flex:0 0 42px;height:42px}
+.send-to .notification-actions{margin-top:14px}
+.notification-rules{border-top:1px solid var(--border)}
+.notification-settings .notification-rules .notification-rule{border:0;border-bottom:1px solid var(--border);border-radius:0;margin:0;padding:12px 2px;background:none}
+.notification-rules .notification-rule:last-child{border-bottom:0;padding-bottom:0}
+.notification-settings .notification-row h4{flex:1 1 12em;margin:0;font-family:var(--font-sans);font-weight:500}
+.notification-state{color:var(--muted-foreground);white-space:nowrap}
+.sr-only{position:absolute;width:1px;height:1px;margin:-1px;padding:0;overflow:hidden;clip:rect(0,0,0,0);white-space:nowrap;border:0}
+@media(max-width:600px){.notification-hero{align-items:flex-start;gap:14px;border-radius:20px}.notification-hero-icon{width:52px;height:52px;border-radius:26px 10px 10px 10px}.notification-hero-icon svg{width:24px;height:24px}.send-to{padding:14px}.notification-section-icon{width:46px;height:46px}}

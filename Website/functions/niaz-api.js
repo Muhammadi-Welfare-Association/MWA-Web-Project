@@ -19,7 +19,8 @@ function audit(db, tx, actor, action, entityId, details = {}) {
   });
 }
 function queue(db, tx, key, kind, eventId, extra = {}) {
-  if (kind !== 'decision' || extra.decision !== 'approved') return; // Other Niaz mail is deliberately disabled.
+  // Only approvals and the team's new-request alert are emailed; other Niaz mail is deliberately off.
+  if (kind !== 'eoi' && (kind !== 'decision' || extra.decision !== 'approved')) return;
   tx.set(
     db.doc('_niazOutbox/' + M.hash(key)),
     { kind, eventId, ...extra, state: 'pending', nextAttempt: 0, createdAt: now() },

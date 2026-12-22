@@ -2,6 +2,7 @@ const { FieldValue } = require('firebase-admin/firestore');
 const { defineSecret } = require('firebase-functions/params');
 const { randomBytes } = require('node:crypto');
 const C = require('./enquiries-core');
+const Recipients = require('./notification-recipients');
 const CONFIG = '_enquiryPrivate/mailbox';
 const SCOPES = [
   'https://www.googleapis.com/auth/gmail.readonly',
@@ -106,7 +107,13 @@ async function tokenFor(db, options = {}) {
 }
 async function status(db, actor) {
   const value = (await db.doc(CONFIG).get()).data() || {};
-  const sender = C.mailboxAddress();
+  const sender = C.mailboxAddress(),
+    lists = await Promise.all(
+      C.TEAM_MAILBOXES.map(async (m) => ({
+        m,
+        list: await Recipients.read(db, C.recipientGroup(m.topics[0]))
+      }))
+    );
   return {
     owner: actor.email === C.OWNER,
     configured: !!(value.connected || value.lastSyncedAt),
@@ -116,7 +123,10 @@ async function status(db, actor) {
     notifications: C.INFO,
     // Team mailboxes get topic alerts and can answer by email with the service mailbox copied
     // (#378). Reading them directly needs a per-mailbox key in Secret Manager (not set up yet).
-    teamMailboxes: C.TEAM_MAILBOXES.map((m) => ({
+    teamMailboxes: lists.map(({ m, list }) => ({
+      // Only the Super Admin sees addresses saved in Notification Settings.
+      alertsChanged: list.custom,
+      alertsTo: list.custom ? (actor.email === C.OWNER ? list.emails : null) : [m.address],
       key: m.key,
       address: m.address,
       team: m.team,
@@ -184,11 +194,16 @@ async function importMessage(db, gmail) {
   if (!link) return false;
   const ref = db.doc('enquiries/' + link.threadId),
     messageRef = ref.collection('messages').doc('gmail_' + gmail.id);
+  const staff = (
+    await Promise.all(
+      C.TEAM_MAILBOXES.map((m) => Recipients.read(db, C.recipientGroup(m.topics[0])))
+    )
+  ).flatMap((list) => list.emails);
   await db.runTransaction(async (tx) => {
     const [threadSnap, existing] = await Promise.all([tx.get(ref), tx.get(messageRef)]);
     if (!threadSnap.exists || existing.exists) return;
     const thread = threadSnap.data(),
-      decision = C.inboundDecision(thread, gmail);
+      decision = C.inboundDecision(thread, gmail, staff);
     if (decision === 'ignore') return;
     const parsed = C.mailText(mail),
       timestamp = iso(),
@@ -441,7 +456,11 @@ async function deliver(db, token, doc) {
         return;
       }
       const raw = C.rawEmail({
-        to: job.to,
+        // Alerts go to the topic's current Send to list, one email for the whole team.
+        to:
+          job.kind === 'notification'
+            ? (await Recipients.read(db, C.recipientGroup(thread.topic))).emails
+            : job.to,
         subject: job.subject,
         body: job.body,
         buttonUrl: job.buttonUrl,

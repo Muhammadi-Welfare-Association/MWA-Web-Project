@@ -176,7 +176,7 @@ function submissionAdmin(e, hijri, overlaps = []) {
       extra,
       actions
     }),
-    { cc: ADMIN_CC }
+    { cc: ADMIN_CC, recipientGroup: 'bookings' }
   );
 }
 
@@ -227,7 +227,7 @@ function cancellationAdmin(e, hijri, adminEmail, note) {
       rows: detailRows(e, hijri, { forAdmin: true }),
       extra: note ? [`Note: ${note}`] : []
     }),
-    { cc: ADMIN_CC }
+    { cc: ADMIN_CC, recipientGroup: 'bookings' }
   );
 }
 
@@ -333,7 +333,7 @@ function moonSightingAdmin(changes) {
         )
         .concat(changes.length > 100 ? [`\u2026 and ${changes.length - 100} more.`] : [])
     }),
-    { cc: ADMIN_CC }
+    { cc: ADMIN_CC, recipientGroup: 'bookings' }
   );
 }
 
@@ -371,7 +371,7 @@ function pendingDigestAdmin(pending) {
           `Review them in the admin calendar: ${SITE_URL}`
         ])
     }),
-    { cc: ADMIN_CC }
+    { cc: ADMIN_CC, recipientGroup: 'bookings' }
   );
 }
 

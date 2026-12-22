@@ -233,6 +233,7 @@ async function submit(db, who, input) {
     again?.write(tx);
     tx.delete(Lifecycle.draftRef(db, self.personId));
     ApplicantEmails.queue(db, tx, { applicationId, kind: 'received', step: 1 });
+    require('./membership-staff-alert').queue(db, tx, applicationId);
     tx.create(db.collection('auditLog').doc(), {
       module: 'membership',
       action: 'membership.application_submitted',

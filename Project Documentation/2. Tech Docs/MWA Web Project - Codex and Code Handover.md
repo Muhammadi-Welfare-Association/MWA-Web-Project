@@ -3,6 +3,20 @@
 
 > **Competition Management handoff for Code:** [Continue the Logo Competition release](#code-takeover-for-the-logo-competition--21-december-2026-sydney).
 
+## Notification Settings: editable Send to lists, new staff alerts, Admin Console size scale (Issue #384, branch `feature/384-notification-send-to`) — 22 December 2026
+
+**State: PR open, not merged or deployed.**
+
+- **Owner decisions:** Super Admin only; any email address, up to 5 per list; an empty list returns to the built-in address. Lists are editable now, while the on/off switches stay locked behind `MWA_NOTIFICATION_SETTINGS_ENABLED` until Membership launches. No separate alert for Tutoring or Saturday School registration forms.
+- **Lists** (`recipientGroups` in `notification-catalog.json`, saved in `_notificationRecipients/{id}`): bookings, niaz, enquiries-info/-tutoring/-school/-secretary, donations, membership. `notification-recipients.js`, the catalog and the runtime policy must stay identical in both functions folders (tested). Lists are read when an email is sent.
+- **Privacy:** only the Super Admin receives addresses. Other admins see a count. The Audit log records who changed which list and how many addresses, without the addresses; before and after are in `_notificationRecipientHistory` (server only).
+- **New alerts:** `niaz.eoi-alert` (needs Niaz emails switched on in Niaz Administration); `membership.application-staff-alert` (follows `MWA_MEMBERSHIP_NOTIFICATIONS_ENABLED`, link only); `donations.received-alert` (off until `MWA_DONATIONS_LIVE_ENABLED=true`; the sandbox email template must be reworked before go-live).
+- **Enquiry replies:** a saved address counts as a team reply only when Google's DMARC check passes, and never when it is the visitor's own address.
+- **Admin Console:** new `Centralised Calendar/src/type-scale.css`, loaded last; all 8–11px text raised to 12px; the Hijri date wraps on phones.
+- **Checks:** website 253, functions 671, calendar app 108 and calendar functions tests pass; emulator tests for list permissions, replay, conflicts and Membership delivery pass; owner, read-only and phone views checked in a local harness with sample data. Not checked: a real email, or the page signed in on the live site.
+- **Deploy (needs approval):** Firestore rules, `mwa-website` functions, the calendar's functions and hosting (both sites).
+- **Next:** the Tools & Automation guide needs a Send to section for approval.
+
 ## Contact enquiries: team alerts by topic, team replies by email (Issue #378, branch `feature/378-enquiry-team-routing`) — 22 December 2026 (Claude Code, local PC)
 
 **State: live. Merged (PR #381, `main` `367fa47`) and released on 22 December 2026 with the owner's approval ("Yes, merge it and deploy everything").** Worked in a separate worktree, `C:\Users\sajja\MWA-enquiry-routing`, made from `main` `dfba817`. Before merging, `main` (#379, #380) was merged into the branch: the only conflict was in this handover, and both entries were kept. CI passed 5/5 again.
