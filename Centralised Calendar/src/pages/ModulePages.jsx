@@ -7,6 +7,7 @@ import HijriTab from '../components/HijriSettings.jsx';
 import AuditLog from '../components/AuditLog.jsx';
 import NotificationSettings from '../components/NotificationSettings.jsx';
 import KhadimSettings from '../components/KhadimSettings.jsx';
+import KhadimNotes from '../components/KhadimNotes.jsx';
 import SharedDateCalendar from '../components/SharedDateCalendar.jsx';
 
 export function ModuleGate({ name, moduleId, children }) {
@@ -131,7 +132,10 @@ export function ToolsAutomation() {
           ))}
         </div>
         {tab === 'khadim' ? (
-          <KhadimSettings key={user?.uid} />
+          <>
+            <KhadimSettings key={user?.uid} />
+            <KhadimNotes key={'notes-' + user?.uid} />
+          </>
         ) : tab === 'notifications' ? (
           <NotificationSettings
             key={[
