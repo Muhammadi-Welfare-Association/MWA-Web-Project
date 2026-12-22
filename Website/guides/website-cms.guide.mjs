@@ -36,6 +36,10 @@ ${table(
     ['Events and hall bookings', 'Events and Bookings'],
     ['Photographs in the gallery', 'Media Hub'],
     ['Registration forms', 'Form Builder'],
+    [
+      'Which form the Tutoring or Saturday School page opens',
+      "Here: paste the form's link from Form Builder into that page's <b>Registration form</b> or <b>Enquiry form</b> box. Left empty, the button opens the contact form"
+    ],
     ['Anything the search does not find', 'It is part of the website’s code. Ask the Super Admin']
   ]
 )}
