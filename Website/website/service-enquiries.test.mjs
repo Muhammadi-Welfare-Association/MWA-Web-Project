@@ -103,3 +103,7 @@ test('a form linked in Website CMS replaces the contact form for that service', 
   }
   assert.equal(Service.serviceReturn('toString'), null);
 });
+test('an enquiry button stays at the contact form while the home page loads', () => {
+  const aligned = read('./website-polish.js').match(/\[([^\]]*)\]\.includes\(id\)/)[1];
+  assert.match(aligned, /'contact'/);
+});
