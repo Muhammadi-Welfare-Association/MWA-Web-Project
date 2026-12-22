@@ -3,6 +3,16 @@
 
 > **Competition Management handoff for Code:** [Continue the Logo Competition release](#code-takeover-for-the-logo-competition--21-december-2026-sydney).
 
+## Niaz Notification Tools button restored (Issue #395, branch `fix/395-niaz-tools-button`) — 23 December 2026
+
+**State: built and tested on the branch; not merged, not deployed.** Two guide drafts wait for the owner's approval.
+
+- **Cause:** `e87a03b` (12 December) added Notification Settings and dropped the only link to `/admin-login?module=niaz&tools=notifications`, which holds the Niaz email switch.
+- **Change:** the Niaz card in `NotificationSettings.jsx` has the button again; the card shows only to people with Niaz access, and only the Super Admin can change the setup, as before. The "paused" message in `Website/functions/notification-settings.js` names the right page. Back from the page returns to Notification Settings.
+- **Guides:** `tools.guide.mjs` page 2 and `niaz-admin.guide.mjs` page 7 give the right path. Until they are approved, five guide tests fail, as designed.
+- **Checked:** new link test, notification, route and Niaz tests, Calendar production build, and the card at 900px and 375px. **Not checked:** the signed-in page.
+- **Release:** hosting (website and calendar), the website function that serves `/api/notification-settings`, and `mwaAiChat` for the guide text. No rules change. `main` also holds unreleased Expenses screens (see below).
+
 ## Help Centre: public guides page and an Admin Console module (Issue #392, branch `feature/392-help-centre`) — 22 December 2026
 
 **State: live since 23 December 2026 (PR #393, merged as `51c13c1`).** Published `hosting:website`, `hosting:calendar` and `mwaAiChat` from branch commit `e2ac8d1`. Both site addresses serve `index-CHktAXm_.js`; the help data and the two changed PDFs match.

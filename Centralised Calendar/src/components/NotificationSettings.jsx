@@ -391,6 +391,15 @@ export default function NotificationSettings({ request = api }) {
                   {lists.find((g) => g.held)?.held || on + ' on'}
                 </p>
               </div>
+              {section.id === 'niaz' && (
+                <a
+                  className="lb lb-outline"
+                  href="/admin-login?module=niaz&tools=notifications"
+                  target="_top"
+                >
+                  Niaz Notification Tools
+                </a>
+              )}
             </div>
             {lists.length > 0 && (
               <div className="send-to-grid">

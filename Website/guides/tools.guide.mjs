@@ -36,7 +36,7 @@ ${table(
   ]
 )}
 ${card('Choose addresses with care', '<p>Alerts can include names and contact details. Add only people who should see them. Check the spelling, because a wrong address sends private details to a stranger.</p>', 'warn')}
-<p>Niaz alerts are sent only when emails are switched on in <b>Niaz Administration</b>. Other officers see how many addresses a list has, not the addresses. The audit log shows who changed a list.</p>`
+<p>Niaz alerts are sent only when Niaz emails are switched on. The Super Admin presses <b>Niaz Notification Tools</b> on the Niaz card, then <b>Notification settings</b>, ticks <b>Enable the Niaz email delivery setup</b> and saves. Other officers see how many addresses a list has, not the addresses. The audit log shows who changed a list.</p>`
   },
   {
     title: 'Turn automatic emails on or off',

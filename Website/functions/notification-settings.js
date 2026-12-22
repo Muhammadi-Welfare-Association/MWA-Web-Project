@@ -82,7 +82,7 @@ async function recipientGroups(db, current) {
           g.id === 'niaz'
             ? niaz.notificationEnabled === true
               ? null
-              : 'Niaz emails are paused in Niaz Administration'
+              : 'Niaz emails are off. Turn them on in Niaz Notification Tools.'
             : HELD[g.id] && !running[g.id]()
               ? HELD[g.id]
               : null
