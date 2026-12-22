@@ -7,12 +7,13 @@ const pages = [
     body: `
 ${steps([
   'Open <b>Form Builder</b> in the Admin Console, and press <b>Create form</b>.',
+  '<b>Start with a template</b> is first. Press the card closest to what you need; each shows how many questions it has. Or skip it and write your own.',
+  'Under <b>Connect this form</b>, choose an event, a competition, or <b>No connection (standalone form)</b>.',
   'Enter the <b>Form title</b>.',
-  'Under <b>Start with a template</b>, choose the one closest to what you need. Or keep the questions you see and change them.',
   'Change, add, move or remove questions (see below).',
   'Choose the <b>Expiry date</b>. Every form needs one.',
   'Press <b>Preview form</b> and try it.',
-  'Press <b>Save form</b>. It stays a draft until you publish it.'
+  'Press <b>Save form</b>. When it saves, you go back to the list of forms.'
 ])}
 ${table(
   ['Template', 'Good for'],
@@ -24,13 +25,14 @@ ${table(
     ['<b>MWA Saturday School registration</b>', 'New and returning students']
   ]
 )}
-${card('A template replaces your questions', '<p>Choose it first. If you choose one later, the questions already in the draft are lost.</p>', 'warn')}
+${card('A template replaces your questions', '<p>That is why it comes first. If you choose one later, the questions already in the form are lost.</p>', 'warn')}
 <h2>Questions</h2>
 ${steps([
   'Press <b>Add a question</b> and choose the type.',
   'Write the question, and <b>Help text</b> if people may be unsure.',
   'For a choice question, write the <b>Options</b>, one on each line.',
   'Tick <b>Required</b> only if you really need the answer.',
+  'To ask a question only after a certain answer, use <b>Show this question when</b> and choose the earlier question and answer.',
   'Use the arrows to move a question, or the bin to remove it. A form can have up to 50 questions.'
 ])}
 ${table(
@@ -43,6 +45,10 @@ ${table(
     ],
     ['<b>Dropdown</b>, <b>Multiple choice</b>', 'One answer from a list'],
     ['<b>Checkboxes</b>', 'Several answers from a list'],
+    [
+      '<b>Image upload</b>, <b>PDF document upload</b>',
+      'A picture or a document up to 5 MB. Up to two of each on a form. Only officers can download them'
+    ],
     ['<b>Consent</b>', 'Terms the person must read and agree to. It is always last']
   ]
 )}`
@@ -65,8 +71,12 @@ ${table(
       'Say it simply, for example “To plan the food”. People see this.'
     ],
     [
-      '<b>Link a calendar event</b>',
-      'Choose the date, then the confirmed public event. It does not change or reserve a booking.'
+      '<b>Connect this form</b>',
+      'An event: choose the month, then the confirmed public event. It does not change or reserve a booking. A competition: see the Competitions guide. Or leave it standalone.'
+    ],
+    [
+      '<b>Email each response to</b>',
+      'Up to 3 MWA mailboxes, separated by commas. Each new response is emailed in full. Leave it blank to send no emails.'
     ]
   ]
 )}
@@ -79,13 +89,32 @@ ${ask(
   ],
   'Publish'
 )}
+${table(
+  ['You want', 'Tick', 'Then'],
+  [
+    [
+      'Only people you send the link to',
+      '<b>Open for responses until expiry</b>',
+      'Its card says <b>Open · link only</b>'
+    ],
+    [
+      'Everyone to see it',
+      'Both boxes: also <b>Also show in the public Registrations list</b>',
+      'Its card says <b>Open · listed</b>, and Khadim can mention it'
+    ]
+  ]
+)}
 ${steps([
-  'Tick <b>Publish in Registrations until expiry</b>, and press <b>Save form</b>.',
-  'It now shows on the <b>Registrations</b> page for everyone.',
-  'Press <b>Open public form</b> to see it as a visitor.'
+  'Tick what you want, and press <b>Save form</b>. You go back to the list.',
+  "On the form's card, press <b>Share form</b>. Choose <b>WhatsApp</b>, <b>Text message</b> or <b>Copy link</b>.",
+  "To put it on the Tutoring or Saturday School page, paste the link into that page's <b>Registration form</b> box in Website CMS."
 ])}
-<h2>Share it</h2>
-<p>Open the public form and press <b>Share</b>. Choose <b>WhatsApp</b>, <b>Text message</b> or <b>Copy link</b>.</p>
+`
+  },
+  {
+    title: 'Close a form, and read responses',
+    flows: ['responses', 'filter'],
+    body: `
 <h2>Close or reopen a form</h2>
 ${table(
   ['You want to', 'Do this'],
@@ -96,17 +125,16 @@ ${table(
     ],
     [
       'Close it now',
-      'Press <b>Edit form</b>, untick <b>Publish in Registrations until expiry</b>, and save. The answers are kept.'
+      'Press <b>Edit form</b>, untick <b>Open for responses until expiry</b>, and save. The answers are kept.'
     ],
-    ['Open it again', 'Choose a later expiry date, tick publish, and save.']
+    [
+      'Open it again',
+      'Choose a later expiry date, tick <b>Open for responses until expiry</b>, and save.'
+    ]
   ]
 )}
-${card('Changing a form that is open', '<p>Someone who is filling it in must reload the page before they can send it. Make small changes only, at a quiet time.</p>', 'warn')}`
-  },
-  {
-    title: 'Read and correct responses',
-    flows: ['responses', 'filter'],
-    body: `
+${card('Changing a form that is open', '<p>Someone who is filling it in must reload the page before they can send it. Make small changes only, at a quiet time.</p>', 'warn')}
+<h2>Read responses</h2>
 ${steps([
   'Find the form and press <b>Responses</b>. The newest answers come first.',
   'Press <b>Load more responses</b> to see older ones.'
@@ -157,7 +185,7 @@ ${table(
   [
     [
       'The form is not on the Registrations page',
-      'Check that it says <b>Published</b>. <b>Draft</b> means it is not public. <b>Expired</b> means the date has passed.'
+      'Its card must say <b>Open · listed</b>. <b>Open · link only</b> works only with the link. <b>Draft</b> means it is closed. <b>Expired</b> means the date has passed.'
     ],
     [
       'The calendar event is not in the list',
@@ -169,8 +197,12 @@ ${table(
     ],
     ['The poster is refused', 'Use PNG, JPEG or WebP, under 2 MB.'],
     [
-      'A form linked to a competition will not publish',
-      'These forms stay unpublished for now, until the competition module is finished.'
+      'A form linked to a competition is not open',
+      'It opens only when that competition stage opens. See the Competitions guide.'
+    ],
+    [
+      'Response emails do not arrive',
+      'Check the addresses under <b>Email each response to</b>, and the spam folder. The responses are still saved here.'
     ],
     ['You want totals and charts', 'Open <b>Insights</b>. This needs the Form Insights module.']
   ]

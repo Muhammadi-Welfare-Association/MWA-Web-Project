@@ -17,6 +17,20 @@
 - **Deploy (needs approval):** Firestore rules, `mwa-website` functions, the calendar's functions and hosting (both sites).
 - **Next:** the Tools & Automation guide needs a Send to section for approval.
 
+## Guide updates approved: Form Builder, Registrations, Expenses, Website CMS, My MWA, Venue booking (Issue #377, branch `docs/377-guide-updates`) — 22 December 2026 (Claude Code, local PC)
+
+**State: approved by the Project Owner in chat on 22 December 2026; PR #382 open. Not merged or deployed.**
+
+- **Why:** the guide builder flagged seven guides whose covered screens changed since the 20 December approval.
+- **Form Builder:** templates first (#375), Connect this form (event, competition or standalone), link-only vs listed forms (Open · link only / Open · listed), Share form on the card, Email each response to, image and PDF upload questions, Show this question when, saving returns to the list, and the Website CMS box for the Tutoring and Saturday School form link. Closing a form moved to page 4 so page 3 fits.
+- **Registrations:** link-only forms, conditional questions, picture and PDF questions with their error messages.
+- **Expenses:** Clean Up / Void for a half-finished import; Load more payments.
+- **Website CMS:** where to paste the Tutoring and Saturday School form link.
+- **My MWA, Venue booking:** only behind-the-scenes changes; re-approved unchanged.
+- **Not done:** Competitions still says drafts only, but the module now has public entry, judging, voting, results, certificates and prizes; it needs a full rewrite with the competition coordinator. After #380 merges, the Learning and Website guides will be flagged because `learning-pages.js` and `service-pages.js` changed for visual reasons only; they need re-approval as they are.
+- **Checks:** every PDF read page by page; guide tests 9 passed. Only the six approved PDFs, `approvals.json` and `functions/generated/khadim-guides.json` change.
+- **Deploy:** hosting (PDFs) and `mwaAiChat` (Khadim's guide text).
+
 ## Contact enquiries: team alerts by topic, team replies by email (Issue #378, branch `feature/378-enquiry-team-routing`) — 22 December 2026 (Claude Code, local PC)
 
 **State: live. Merged (PR #381, `main` `367fa47`) and released on 22 December 2026 with the owner's approval ("Yes, merge it and deploy everything").** Worked in a separate worktree, `C:\Users\sajja\MWA-enquiry-routing`, made from `main` `dfba817`. Before merging, `main` (#379, #380) was merged into the branch: the only conflict was in this handover, and both entries were kept. CI passed 5/5 again.
