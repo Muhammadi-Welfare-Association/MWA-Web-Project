@@ -3,6 +3,20 @@
 
 > **Competition Management handoff for Code:** [Continue the Logo Competition release](#code-takeover-for-the-logo-competition--21-december-2026-sydney).
 
+## Khadim notes: officers edit Khadim's facts and contacts (Issue #364, branch `feature/364-khadim-notes`) — 22 December 2026
+
+**State: built and tested on the branch; PR open for review. Not merged or deployed.**
+
+- **Owner request:** update what Khadim says (contacts, parking and similar facts) without a code change and deploy. Access: anyone with the existing `tools-automation` module; no new permission. Not taught from public chat, because anyone could feed him false information.
+- **Server:** new `Website/functions/mwa-ai-notes.js` and route `/api/khadim-notes` (GET/POST, same origin, JSON and ID-token checks as `/api/khadim-settings`). Saved in `_mwaAiSettings/notes` (server-only under the existing default-deny rules; no rules change) as `{notes:[{id,text,enabled}], revision, updatedAt, updatedBy}`. Revision check (409 on stale saves) and one `auditLog` entry per save (`khadim.notes_saved`, with a readable summary and before/after notes).
+- **Limits and guard:** up to 50 notes of 300 characters. Saving is refused for a digit run of 12 or more (card or bank numbers; phone numbers have at most 11) or words such as BSB, IBAN, card number, account number. Phone numbers and emails are allowed; the page says notes are public.
+- **Khadim:** `mwa-ai.js` no longer has `MWA_FACTS` or `MWA_CONTACTS`. Each question reads the enabled notes alongside `websiteContent/main` and gives them as `MWA NOTES` to the planning and reply steps. A contact in a programme's details still comes first. Unreadable notes mean no notes rather than a failed question.
+- **Starting notes:** until notes are first saved, the five previous fixed facts are used (parking; Salman Kazmi for Niaz; Azeem Zaidi for event bookings; Qamber Rizvi for reciters; Sister Iram Rizvi for ladies or kids programmes). The first save stores them, so behaviour does not change at release.
+- **Admin Console:** new `Centralised Calendar/src/components/KhadimNotes.jsx`, shown under the switches on Tools & Automation → MWA Khadim: edit, switch off, delete, add, save, undo, unsaved-changes notice and last-saved time.
+- **Not changed:** the Tools guide (`Website/guides/tools.guide.mjs`) does not yet describe notes; changed guides go to the owner for approval before Khadim uses them.
+- **Checks:** Website tests 247 passed, 2 skipped; Admin Team owner/read-only render (Website 2/2, Calendar 1/1); Khadim function tests 91/91 (new `mwa-ai-notes.test.js`: starting notes, save and audit, stale save, access refused, limits, card and bank refusals, phones and emails allowed); Calendar tests 107/107; Admin Console build passes; ESLint shows only earlier warnings. The page needs sign-in and the live API, so it was checked by render tests, not in a browser.
+- **Deploy (needs owner approval):** `functions:mwa-website:mwaAiChat` and `functions:mwa-website:websiteCmsApi` (route), plus Hosting for the Admin Console. Hosting would also release the Expenses and other changes already on `main`. After deploy: add a test note on the live site, confirm Khadim uses it, then remove it.
+
 ## Form Builder: email each response in full (Issue #357, branch `feature/357-form-response-emails`) — 21 December 2026 (Claude Code cloud session)
 
 **State: built and tested on the branch; PR open for review. Not merged or deployed.** PR #350 (Issue #349, link-only forms) was merged into main as `8f4e038` with the owner's approval ("Merge only"); not deployed.

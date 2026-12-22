@@ -14,3 +14,5 @@
 .notification-settings .notification-row .notification-check{margin:0;align-items:center}
 .notification-settings .notification-actions{display:flex;gap:.75em;flex-wrap:wrap}
 .notification-settings .notification-pending{font-size:.9em}
+.notification-settings textarea{width:100%;max-width:100%;box-sizing:border-box;font:inherit;resize:vertical}
+.notification-settings .khadim-notes{list-style:none;padding:0;margin:0}

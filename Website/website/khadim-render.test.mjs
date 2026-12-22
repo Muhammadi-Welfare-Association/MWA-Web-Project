@@ -165,3 +165,30 @@ test('Khadim’s frames and walk: every frame is on its sheet and he stops with 
   for (const src of [SHEETS.stand, SHEETS.walk.src, SHEETS.act.src])
     assert(existsSync(path.join(here, 'public', src)), src);
 });
+test('Khadim notes list shows each note, its switch and the limits (#364)', async () => {
+  const { KhadimNotesList } = await load(
+    '../../Centralised Calendar/src/components/KhadimNotes.jsx'
+  );
+  const render = (notes) =>
+    renderToStaticMarkup(
+      React.createElement(KhadimNotesList, {
+        notes,
+        limits: { notes: 2, length: 300 },
+        busy: false,
+        onChange() {}
+      })
+    );
+  const two = render([
+    { id: 'a', text: 'For Niaz, contact Salman Kazmi.', enabled: true },
+    { id: 'b', text: 'Parking', enabled: false }
+  ]);
+  assert.match(two, /For Niaz, contact Salman Kazmi\./);
+  assert.match(two, /31 of 300 characters/);
+  assert.equal(two.match(/role="switch"/g).length, 2);
+  assert.equal(two.match(/checked=""/g).length, 1);
+  assert.match(two, /Turned off/);
+  assert.match(two, /aria-label="Delete note 2"/);
+  assert.match(two, /<button[^>]*disabled=""[^>]*>Add a note/);
+  assert.match(two, /up to 2 notes/);
+  assert.match(render([]), /There are no notes/);
+});
