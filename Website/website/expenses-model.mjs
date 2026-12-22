@@ -553,6 +553,8 @@ export const ACTIVITY_ACTION_LABELS = Object.freeze({
   'claim.payment_initiated': 'Payment initiated',
   'claim.partially_paid': 'Partial payment recorded',
   'claim.paid': 'Claim paid',
+  'claim.reconciled': 'Claim bank-reconciled',
+  'claim.reconciliation_reversed': 'Claim reconciliation unlinked',
   'claim.payment_reversed': 'Payment reversed',
   'claim.no_receipt_certificate_generated': 'Certificate of Expense PDF generated',
   'claim.constitutional_evidence_uploaded': 'Constitutional evidence document attached',
@@ -570,9 +572,15 @@ export const ACTIVITY_ACTION_LABELS = Object.freeze({
   'payment.initiated': 'Manual payment initiated',
   'payment.allocated': 'Manual payment recorded (paid)',
   'payment.marked_paid': 'Payment marked as disbursed',
+  'payment.reconciled': 'Payment bank-reconciled',
+  'payment.reconciliation_reversed': 'Payment reconciliation unlinked',
   'payment.reversed': 'Manual payment reversed',
   'bankImport.completed': 'Bank statement imported',
   'bankImport.voided': 'Bank statement import voided',
+  'bankTransaction.reconciled': 'Bank debit matched & reconciled',
+  'bankTransaction.reconciliation_reversed': 'Bank debit match unlinked',
+  'bankTransaction.excluded': 'Bank debit excluded (non-expense)',
+  'bankTransaction.unexcluded': 'Excluded bank debit restored',
   'bankAccount.created': 'MWA bank account configured',
   'bankAccount.updated': 'MWA bank account mapping updated'
 });
@@ -646,8 +654,12 @@ export const BANK_IMPORT_STATUS_META = Object.freeze({
 
 export const BANK_RECONCILIATION_SUBVIEWS = Object.freeze([
   {
+    id: 'reconciliation_queue',
+    label: 'Reconciliation Queue'
+  },
+  {
     id: 'transactions',
-    label: 'Bank Transactions'
+    label: 'Bank Register (All)'
   },
   {
     id: 'upload_wizard',
@@ -656,6 +668,48 @@ export const BANK_RECONCILIATION_SUBVIEWS = Object.freeze([
   {
     id: 'imports_accounts',
     label: 'Import History & Accounts'
+  }
+]);
+
+export const RECONCILIATION_QUEUE_BUCKETS = Object.freeze([
+  {
+    id: 'suggested',
+    label: 'Suggested Matches',
+    emptyText: 'No unmatched bank debits currently have automated match suggestions.'
+  },
+  {
+    id: 'unmatched',
+    label: 'Unmatched Debits',
+    emptyText: 'All active bank debits either have suggestions, are reconciled, or are excluded.'
+  },
+  {
+    id: 'reconciled',
+    label: 'Reconciled',
+    emptyText: 'No bank debits have been reconciled yet.'
+  },
+  {
+    id: 'excluded',
+    label: 'Excluded',
+    emptyText: 'No non-expense bank debits have been excluded.'
+  }
+]);
+
+export const RECONCILIATION_EXCLUSION_CATEGORIES = Object.freeze([
+  {
+    id: 'bank_fee',
+    label: 'Bank Fee / Account Charge'
+  },
+  {
+    id: 'internal_transfer',
+    label: 'Internal Account Transfer'
+  },
+  {
+    id: 'tax_statutory',
+    label: 'Tax / Statutory Remittance'
+  },
+  {
+    id: 'non_expense_other',
+    label: 'Non-Expense / Other Debit'
   }
 ]);
 
