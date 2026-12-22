@@ -3,6 +3,20 @@
 
 > **Competition Management handoff for Code:** [Continue the Logo Competition release](#code-takeover-for-the-logo-competition--21-december-2026-sydney).
 
+## Help Centre: public guides page and an Admin Console module (Issue #392, branch `feature/392-help-centre`) — 22 December 2026
+
+**State: planned, waiting for the owner to confirm the plan. No code yet.**
+
+- **Decided:** officer guides are shown by module access (not locked; exact PDF links and Khadim's officer answers stay as they are). Brief comes from each guide's approved first page; detailed shows every page on screen plus the PDF.
+- **Facts:** 21 approved guides, 6 public and 15 for officers. Officer PDFs are publicly reachable by exact link and contain steps only.
+
+## Release record: five help guides (Issue #390, PR #391) — 22 December 2026
+
+**State: live.** `main` `81f7179`: `hosting:website`, `hosting:calendar` and `mwaAiChat`. Both site addresses serve `index-D4dbrZCG.js`, and the five live PDFs match the approved files.
+
+- **Khadim checked live** on four questions (competition entries, Niaz alerts, replying from a team mailbox, Saturday School registration): correct guide and steps each time.
+- **Gap:** for "How do I open a competition for entries?" he stops at publishing and leaves out **Advance stage**. For the Niaz alerts he does not say that only the Super Admin can edit the list. Both facts are in the guides; the steps should carry them.
+
 ## Help guides: five to match the live site (Issue #390, branch `docs/390-guide-updates`) — 22 December 2026
 
 **State: all five approved by the Project Owner on 22 December 2026 and recorded in `approvals.json`. Merge and publishing approved; the release entry records when it is live.**
