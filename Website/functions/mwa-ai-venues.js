@@ -63,7 +63,11 @@ const dayText = (date) =>
     new Date(date + 'T12:00:00Z')
   );
 function requestedDate(value, now, from) {
-  const weekday = WEEKDAYS.indexOf(String(value || '').toLowerCase());
+  const weekday = WEEKDAYS.indexOf(
+    String(value || '')
+      .toLowerCase()
+      .replace(/^(this|next)[- ]/, '')
+  );
   if (weekday < 0) return resolveDate(value, now);
   const today = dateKey(now),
     current = new Date(today + 'T12:00:00Z').getUTCDay();

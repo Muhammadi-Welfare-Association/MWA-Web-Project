@@ -15,6 +15,17 @@ test('source dates resolve using Sydney day and next occurrence; invalid dates r
   assert.equal(resolveDate('12-25', now), '2027-12-25');
   assert.equal(resolveDate('2026-02-30', now), null);
 });
+test('weekdays are worked out on the server in Sydney time, today included (#369)', () => {
+  // 13:00 UTC on Monday 21 December is already Tuesday 22 December in Sydney.
+  const tuesday = new Date('2026-12-21T13:00:00Z');
+  assert.equal(resolveDate('thursday', tuesday), '2026-12-24');
+  assert.equal(resolveDate('Thursday', tuesday), '2026-12-24');
+  assert.equal(resolveDate('this-friday', tuesday), '2026-12-25');
+  assert.equal(resolveDate('next friday', tuesday), '2026-12-25');
+  assert.equal(resolveDate('tuesday', tuesday), '2026-12-22');
+  assert.equal(resolveDate('monday', tuesday), '2026-12-28');
+  assert.equal(resolveDate('thursdays', tuesday), null);
+});
 test('prayer answers match actual frontend algorithms in summer and winter', async () => {
   const source = await import(
     pathToFileURL(path.resolve(__dirname, '../../Centralised Calendar/src/utils/prayerTimes.js'))

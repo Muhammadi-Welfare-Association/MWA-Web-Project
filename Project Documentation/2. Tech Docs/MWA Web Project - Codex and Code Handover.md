@@ -13,6 +13,16 @@
 - **Checks:** Website tests 247/247, build passes, ESLint no errors.
 - **Deploy (needs owner approval):** `hosting:website` only.
 
+## Khadim works out weekday dates on the server (Issue #369, branch `fix/369-weekday-dates`) — 22 December 2026
+
+**State: built and tested on the branch; PR open for review. Not merged or deployed.**
+
+- **Seen live:** on Tuesday 22 December 2026, "Thursday's Dua e Kumail" was taken as 23 December (a Wednesday), and the past 17 December entry was shown. The first step's AI had worked out the date itself.
+- **Fix:** the plan prompt now asks for a weekday only as its lower-case English name (thursday), including "this Friday", "next Sunday" and Urdu weekday names. `resolveDate` in `mwa-ai-calendar.js` turns it into the next such day in Sydney, today included, for prayer, date and programme lookups. Venue checks already did this; they now also accept `this-`/`next-` forms.
+- **Effect on the live case:** Thursday becomes 24 December. There is no Dua e Kumail that day (the Bibi Zainab majlis is), so Khadim gives the next one, 31 December, instead of the past 17 December.
+- **Checks:** Khadim function tests 93/93, including new weekday and Thursday tests. Real questions to be asked on the live site after deploy.
+- **Deploy (needs owner approval):** `functions:mwa-website:mwaAiChat` only.
+
 ## Full release of `main` `0850a37` (Khadim notes and all merged work) — 22 December 2026 (Claude Code, local PC)
 
 **State: live. Deployed with the owner's approval ("Yes please deploy everything, other chat updates will also be deployed"). Every "Not merged or deployed" note below for work merged into `main` up to `0850a37` is superseded by this entry.** Includes #364 (Khadim notes), #357 (form response emails), #355, #353, #351, #349, #338, #330, #324 (Competition functions), #319/#291 (Expenses) and the Khadim work already live.

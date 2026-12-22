@@ -180,7 +180,7 @@ test('usual spellings of weekly programmes are found, even with a date that cann
       (
         await eventAnswer(
           database(rows),
-          { eventKind: 'programme', eventQuery, eventDate: 'next-friday' },
+          { eventKind: 'programme', eventQuery, eventDate: 'next-month' },
           now
         )
       ).answer,
@@ -201,4 +201,19 @@ test('a weekly programme asked about between two dates gives the one still to co
   );
   assert.match(answer, /17 November 2026/);
   assert.doesNotMatch(answer, /10 November/);
+});
+test('asked on a Tuesday about Thursday, a weekly programme not on that Thursday gives the next one (#369)', async () => {
+  const tuesday = new Date('2026-12-22T02:00:00Z');
+  const rows = ['2026-12-17', '2026-12-31'].map((d) => ({
+    ...event,
+    title: 'Weekly | Dua e Kumail & Majlis',
+    startAt: d + 'T09:22:00Z'
+  }));
+  const { answer } = await eventAnswer(
+    database(rows),
+    { eventKind: 'programme', eventQuery: 'Dua e Kumail', eventDate: 'thursday' },
+    tuesday
+  );
+  assert.match(answer, /31 December 2026, rather than .*24 December 2026/);
+  assert.doesNotMatch(answer, /17 December/);
 });

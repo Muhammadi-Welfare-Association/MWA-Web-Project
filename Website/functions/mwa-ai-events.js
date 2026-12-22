@@ -123,7 +123,7 @@ function startDescription(event) {
 async function programmeSearch(db, value, now) {
   const query = typeof value.eventQuery === 'string' ? value.eventQuery.trim().slice(0, 160) : '',
     requested = value.eventDate ? resolveDate(value.eventDate, now) : null;
-  // With a name to go on, a date that cannot be read, such as next-friday, is left out.
+  // With a name to go on, a date that cannot be read, such as next-month, is left out.
   if (value.eventDate && !requested && !query)
     return {
       answer: 'Please give a valid Gregorian programme date, including the year if possible.',
