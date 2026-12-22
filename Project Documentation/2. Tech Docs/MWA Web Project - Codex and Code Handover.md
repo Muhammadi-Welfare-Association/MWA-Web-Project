@@ -5,7 +5,19 @@
 
 ## Contact enquiries: team alerts by topic, team replies by email (Issue #378, branch `feature/378-enquiry-team-routing`) — 22 December 2026 (Claude Code, local PC)
 
-**State: PR open (see Issue #378), not merged or deployed.** Worked in a separate worktree, `C:\Users\sajja\MWA-enquiry-routing`, made from `main` `dfba817`.
+**State: live. Merged (PR #381, `main` `367fa47`) and released on 22 December 2026 with the owner's approval ("Yes, merge it and deploy everything").** Worked in a separate worktree, `C:\Users\sajja\MWA-enquiry-routing`, made from `main` `dfba817`. Before merging, `main` (#379, #380) was merged into the branch: the only conflict was in this handover, and both entries were kept. CI passed 5/5 again.
+
+- **Release of `main` `367fa47`** (also carries #375/#379 and #376/#380 from the other session):
+  - **1. `functions:mwa-website`** with `--force`. Before deploying, the live list was compared with `functions/index.js`: 44 live, 44 in source, none live-only, none new. Result: "Deploy complete!", and `enquiriesMailWorker` and `websiteCmsApi` are ACTIVE.
+  - **2. `hosting:website,hosting:calendar`**: 189 + 3 files, both "release complete". Built after `scripts/setup-env.mjs --env=prod`; `VITE_MWA_AI_ENABLED=true` was added to the worktree's `.env.local`, matching live and the other working folders.
+  - **Not deployed:** Firestore rules and indexes (unchanged since `0850a37`) and Calendar functions (unchanged).
+- **Live checks:**
+  - refreshed.muhammadiwelfare.org.au and mwa-community-web.web.app both serve `assets/index-toMx5iNO.js`, matching `dist`.
+  - The live `EnquiriesPage-Dj3I2OF8.js` contains "Team mailboxes" and "Team reply by email".
+  - `/api/khadim-status` returns `{enabled:true, voice:true}`.
+  - An anonymous `/api/enquiries/mailbox` request gets 401.
+- **Still to check live (owner):** send a Tutoring test enquiry from an address you control; confirm the alert reaches tutoring@ with the message; press Reply there keeping admin@; confirm the dashboard shows "Team reply by email" (or "Sender review" if internal mail lacks DMARC) and Awaiting visitor.
+- **Rollback:** Hosting through the Firebase console's release history; functions by redeploying from `0850a37`.
 
 - **Owner decisions (grill-me, 22 December 2026):**
   - Route alerts by topic: General enquiry, Community feedback and Volunteering → `info@`; Tutoring → `tutoring@`; Saturday School → `school@`; Membership → `secretary@`.
@@ -29,7 +41,6 @@
 - **Open points:**
   - Mail between users of the same Workspace domain may arrive without an `Authentication-Results` DMARC line. If so, team replies show as *Sender review* instead of *Team reply*. Check this with a real test after deploy.
   - A visitor reply sent only to the team mailbox (not reply-all) is not recorded until that mailbox is connected.
-- **Deploy (needs owner approval):** `functions:mwa-website:enquiriesMailWorker,functions:mwa-website:websiteCmsApi` (`websiteCmsApi` serves `/api/enquiries`; it still binds no mail secrets), then `hosting:website`. After deploy: send a Tutoring test enquiry from an address you control, reply from tutoring@ keeping admin@, and check the dashboard.
 - **Next:** owner review of the PR. Later: create the team mailbox secrets and switch on reading (option A); review the Enquiries guide.
 
 ## One type scale and designer panels on the shared page template (Issue #376, branch `feature/376-type-scale-design`) — 22 December 2026 (Claude Code, local PC)
