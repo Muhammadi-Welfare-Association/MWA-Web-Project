@@ -2,3 +2,6 @@
 @media(max-width:900px){.shared-calendar-layout{grid-template-columns:1fr}.shared-programme-list{max-height:360px}.shared-calendar-layout .calendar-toolbar{align-items:flex-start}.shared-calendar-layout .shared-date-calendar{padding:20px}.shared-calendar-layout .month-title{font-size:20px}}
 @media(max-width:480px){.shared-calendar-layout .shared-date-calendar{padding:14px 10px}.shared-calendar-layout .calendar-grid{gap:4px}.shared-calendar-layout .calendar-date{padding:8px 4px;min-height:88px}.shared-calendar-layout .date-number{font-size:18px}.shared-calendar-layout .hijri-date{font-size:12px}.shared-calendar-layout .month-controls{gap:6px}.shared-calendar-layout .month-title{font-size:18px}.shared-programmes{padding:20px}}
 .shared-calendar-layout .calendar-date.today .date-number{background:var(--primary);color:var(--on-primary,#fff);border-radius:7px;min-width:28px;min-height:28px;padding:2px 5px;display:grid;place-items:center}
+
+/* On phones the Hijri date wraps inside its day instead of being cut short (#384). */
+@media(max-width:640px){.shared-date-calendar .calendar-date .hijri-date{white-space:normal;overflow:visible;text-overflow:clip;line-height:1.2;text-align:center}html:root .shared-date-calendar .calendar-date{padding-inline:1px;align-items:center}html:root .shared-date-calendar .today-label{letter-spacing:0;text-transform:none}}

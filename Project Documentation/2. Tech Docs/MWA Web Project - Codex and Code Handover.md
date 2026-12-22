@@ -16,6 +16,7 @@
 - **Checks:** website 253, functions 671, calendar app 108 and calendar functions tests pass; emulator tests for list permissions, replay, conflicts and Membership delivery pass; owner, read-only and phone views checked in a local harness with sample data. Not checked: a real email, or the page signed in on the live site.
 - **Deploy (needs approval):** Firestore rules, `mwa-website` functions, the calendar's functions and hosting (both sites).
 - **Next:** the Tools & Automation guide needs a Send to section for approval.
+- **Live review after the 22 December release of `9c4b53a`** (hosting and `mwaAiChat`: the design update and six approved guides): 14 public pages at 1280px and 375px had no split words and no sideways overflow. The last 10–11px phone text (home hero caption, today panel, home calendar, Media) is fixed in this branch. The header's small text is unchanged on purpose. Signed-in admin screens were not reviewed live.
 
 ## Guide updates approved: Form Builder, Registrations, Expenses, Website CMS, My MWA, Venue booking (Issue #377, branch `docs/377-guide-updates`) — 22 December 2026 (Claude Code, local PC)
 
