@@ -225,12 +225,12 @@ ${table(
   ]
 )}
 <h2>You uploaded the wrong file</h2>
-<p>Find it under <b>Statement Import History</b> and press <b>Void</b>. Write the reason. Its rows are marked as reversed, and you can upload the right file.</p>
+<p>Find it under <b>Statement Import History</b> and press <b>Void</b>. Write the reason. Its rows are marked as reversed, and you can upload the right file. An upload that stopped half way shows <b>Clean Up / Void</b> instead; press it the same way.</p>
 <h2>Match the bank with the claims</h2>
 ${steps([
   'In the bank register, choose <b>Debits Only</b> and <b>Unmatched</b>.',
   'Search for the bank reference or the date of a payment.',
-  'Compare the amount and reference with the payment history in <b>Payments</b>.',
+  'Compare the amount and reference with the payment history in <b>Payments</b>. Press <b>Load more payments</b> for older ones.',
   'Write down any money out that has no claim, and ask the Treasurer about it.'
 ])}
 ${card('Matching is not finished yet', '<p>The page shows if a row is matched, but the buttons to link a row with a claim are still being built. Compare them by eye for now. Money coming in is shown too, but it is not an expense.</p>', 'info')}
