@@ -3,13 +3,23 @@
 
 > **Competition Management handoff for Code:** [Continue the Logo Competition release](#code-takeover-for-the-logo-competition--21-december-2026-sydney).
 
+## Service enquiries go to aalim@ (Issue #397, same branch and PR #396) — 23 December 2026
+
+**State: owner asked for it before the #395 release; built and tested, merging and publishing with it.**
+
+- **Found:** "Make an enquiry" on the four service pages and home cards opened an old demo form that sent nothing, and Khadim sent these as General enquiries.
+- **Change:** Counselling, Community support, Cemetery services and Resident Aalim are enquiry topics (`functions/enquiries-core.js`), alert `aalim@`, and have their own Send to list (`enquiries-aalim`, in both `notification-catalog.json` copies) and team mailbox card. The buttons are links to `/?topic=<service>#contact`. Khadim offers every topic, now including Saturday School. The demo form is gone.
+- **Test:** `website/service-enquiries.test.mjs` keeps the form, Khadim, server and service pages on the same topics.
+- **Privacy:** alerts carry the visitor's full message, as for the other teams, and everyone with Contacts & Enquiries access can read them. Counselling messages can be sensitive; the owner should know this.
+- **Next:** guide rows for the new topics (Enquiries page on team mailboxes, Tools and Automation page 2) need drafting and owner approval. Service pages still show the contact emails set in Website CMS.
+
 ## Niaz Notification Tools button restored (Issue #395, branch `fix/395-niaz-tools-button`) — 23 December 2026
 
-**State: built and tested on the branch; not merged, not deployed.** Two guide drafts wait for the owner's approval.
+**State: approved by the owner on 23 December 2026, with both guides; merging and publishing with Issue #397.**
 
 - **Cause:** `e87a03b` (12 December) added Notification Settings and dropped the only link to `/admin-login?module=niaz&tools=notifications`, which holds the Niaz email switch.
 - **Change:** the Niaz card in `NotificationSettings.jsx` has the button again; the card shows only to people with Niaz access, and only the Super Admin can change the setup, as before. The "paused" message in `Website/functions/notification-settings.js` names the right page. Back from the page returns to Notification Settings.
-- **Guides:** `tools.guide.mjs` page 2 and `niaz-admin.guide.mjs` page 7 give the right path. Until they are approved, five guide tests fail, as designed.
+- **Guides:** `tools.guide.mjs` page 2 and `niaz-admin.guide.mjs` page 7 give the right path. Both approved 23 December.
 - **Checked:** new link test, notification, route and Niaz tests, Calendar production build, and the card at 900px and 375px. **Not checked:** the signed-in page.
 - **Release:** hosting (website and calendar), the website function that serves `/api/notification-settings`, and `mwaAiChat` for the guide text. No rules change. `main` also holds unreleased Expenses screens (see below).
 

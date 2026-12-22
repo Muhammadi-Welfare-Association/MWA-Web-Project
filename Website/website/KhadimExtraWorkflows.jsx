@@ -64,12 +64,25 @@ function useAction() {
   }
   return { busy, error, notice, setNotice, run };
 }
+// The same topics as the contact form, so each enquiry reaches its team.
+const CONTACT_TOPICS = [
+  'General enquiry',
+  'Community feedback',
+  'Volunteering',
+  'Membership',
+  'Tutoring',
+  'Saturday School',
+  'Counselling',
+  'Community support',
+  'Cemetery services',
+  'Resident Aalim'
+];
 function ContactFlow({ topic, onClose }) {
   const [step, setStep] = useState('details'),
     [value, setValue] = useState({
       name: '',
       email: '',
-      topic: ['Membership', 'Tutoring', 'Volunteering'].includes(topic) ? topic : 'General enquiry',
+      topic: CONTACT_TOPICS.includes(topic) ? topic : 'General enquiry',
       message: ''
     }),
     [reference, setReference] = useState('');
@@ -86,7 +99,7 @@ function ContactFlow({ topic, onClose }) {
       body: JSON.stringify({
         ...value,
         message:
-          topic && !['General enquiry', 'Membership', 'Tutoring', 'Volunteering'].includes(topic)
+          topic && !CONTACT_TOPICS.includes(topic)
             ? topic + ' enquiry: ' + value.message
             : value.message,
         website: '',
@@ -140,13 +153,7 @@ function ContactFlow({ topic, onClose }) {
           <label>
             Topic
             <select value={value.topic} onChange={(e) => set('topic', e.target.value)}>
-              {[
-                'General enquiry',
-                'Community feedback',
-                'Volunteering',
-                'Membership',
-                'Tutoring'
-              ].map((item) => (
+              {CONTACT_TOPICS.map((item) => (
                 <option key={item}>{item}</option>
               ))}
             </select>

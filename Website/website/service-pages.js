@@ -11,8 +11,8 @@ if (page) {
   // Markup is static; all CMS content is assigned with textContent, never interpreted as HTML.
   main.innerHTML = `<a class="service-back" href="/#services" aria-label="Back to services" title="Back to services">←</a>
  <nav class="service-breadcrumb" aria-label="Breadcrumb"><a href="/">Home</a><span aria-hidden="true">/</span><a href="/#services">Services</a></nav>
- <section class="service-hero"><div><div class="eyebrow" data-service="eyebrow"></div><h1 data-service="title"></h1><p class="service-lead" data-service="intro"></p><button type="button" class="btn service-enquire">Make an enquiry <span aria-hidden="true">↗</span></button></div><figure class="service-page-photo"><img loading="eager"><figcaption data-service="photo_alt"></figcaption></figure></section>
- <div class="service-body-grid"><article class="service-prose"><p class="service-opening" data-service="body"></p><h2 data-service="section_title"></h2><p data-service="section_body"></p></article><aside class="service-contact"><div class="eyebrow">GET IN TOUCH</div><h2 data-service="contact_title"></h2><p data-service="contact_body"></p><a class="service-email"></a><a class="service-phone"></a><button type="button" class="btn alt service-enquire">Make an enquiry <span aria-hidden="true">↗</span></button></aside></div>
+ <section class="service-hero"><div><div class="eyebrow" data-service="eyebrow"></div><h1 data-service="title"></h1><p class="service-lead" data-service="intro"></p><a class="btn service-enquire">Make an enquiry <span aria-hidden="true">↗</span></a></div><figure class="service-page-photo"><img loading="eager"><figcaption data-service="photo_alt"></figcaption></figure></section>
+ <div class="service-body-grid"><article class="service-prose"><p class="service-opening" data-service="body"></p><h2 data-service="section_title"></h2><p data-service="section_body"></p></article><aside class="service-contact"><div class="eyebrow">GET IN TOUCH</div><h2 data-service="contact_title"></h2><p data-service="contact_body"></p><a class="service-email"></a><a class="service-phone"></a><a class="btn alt service-enquire">Make an enquiry <span aria-hidden="true">↗</span></a></aside></div>
  <section class="service-more"><h2>Explore our services</h2><div class="service-siblings"></div></section>`;
   document.querySelector('#main').hidden = true;
   document.querySelector('#main').after(main);
@@ -32,9 +32,9 @@ if (page) {
     a.textContent = other.title + ' ↗';
     main.querySelector('.service-siblings').append(a);
   }
-  for (const button of main.querySelectorAll('.service-enquire'))
-    button.onclick = () =>
-      document.querySelectorAll('#services [data-action="support"]')[pages.indexOf(page)]?.click();
+  // The service name is also its enquiry topic, so the team is alerted (#397).
+  for (const link of main.querySelectorAll('.service-enquire'))
+    link.href = '/?' + new URLSearchParams({ topic: page.title }) + '#contact';
   function render() {
     const content = window.MWA_PUBLIC_CONTENT || {};
     const value = (key) => content[prefix + key] ?? page[key] ?? '';
