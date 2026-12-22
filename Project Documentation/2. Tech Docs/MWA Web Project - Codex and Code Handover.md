@@ -3,9 +3,20 @@
 
 > **Competition Management handoff for Code:** [Continue the Logo Competition release](#code-takeover-for-the-logo-competition--21-december-2026-sydney).
 
+## Full release of `main` `0850a37` (Khadim notes and all merged work) — 22 December 2026 (Claude Code, local PC)
+
+**State: live. Deployed with the owner's approval ("Yes please deploy everything, other chat updates will also be deployed"). Every "Not merged or deployed" note below for work merged into `main` up to `0850a37` is superseded by this entry.** Includes #364 (Khadim notes), #357 (form response emails), #355, #353, #351, #349, #338, #330, #324 (Competition functions), #319/#291 (Expenses) and the Khadim work already live.
+
+- **1. `firestore:rules,firestore:indexes`** from `Centralised Calendar`: rules compiled and released; indexes deployed (the #338 fix let them through). No index was deleted.
+- **2. `functions:mwa-website`** from `Website`: the first run stopped before changing anything ("Pass the --force option to deploy functions with a failure policy", for three new retrying triggers). Before forcing, the live list was compared with `functions/index.js`: 40 live, 44 in source, none live-only, so nothing could be deleted. Rerun with `--force`: 44 functions succeeded, including new `registrationResponseEmail`, `competitionNotificationWorker`, `competitionDeliverableNotice` and `competitionCertificateNotice`. Competition notices stay suppressed until an officer enables them (`defaultSettings.enabled: false`); form response emails go only to addresses set on a form.
+- **3. `hosting:website,hosting:calendar`** after `scripts/setup-env.mjs --env=prod` and `npm run build`: 189 files (59 new). The live home page serves the new `assets/index-DB87sndc.js`, matching `dist`. The Calendar's own functions were unchanged since the last release and were not deployed.
+- **Live checks:** `/api/khadim-status` returns `{enabled:true, voice:true}`; `/api/khadim-notes` refuses an anonymous request (401). Khadim on the live site: "Is there parking, and who do I contact for reciters?" gave ample parking and Qamber Rizvi, from the starting notes.
+- **Not yet checked live:** saving a note in the Admin Console. The browser here is not signed in as an officer; the owner is to add a test note on Tools & Automation → MWA Khadim and ask Khadim about it. #357 still needs its form address set and a test response.
+- **Rollback:** Hosting through the Firebase console's release history; functions by redeploying from `d67ee9f` (Khadim) or the previous release commit `e82159f` for the rest.
+
 ## Khadim notes: officers edit Khadim's facts and contacts (Issue #364, branch `feature/364-khadim-notes`) — 22 December 2026
 
-**State: built and tested on the branch; PR open for review. Not merged or deployed.**
+**State: live. Merged with the owner's approval (PR #365, `main` `0850a37`) and deployed in the full release above.**
 
 - **Owner request:** update what Khadim says (contacts, parking and similar facts) without a code change and deploy. Access: anyone with the existing `tools-automation` module; no new permission. Not taught from public chat, because anyone could feed him false information.
 - **Server:** new `Website/functions/mwa-ai-notes.js` and route `/api/khadim-notes` (GET/POST, same origin, JSON and ID-token checks as `/api/khadim-settings`). Saved in `_mwaAiSettings/notes` (server-only under the existing default-deny rules; no rules change) as `{notes:[{id,text,enabled}], revision, updatedAt, updatedBy}`. Revision check (409 on stale saves) and one `auditLog` entry per save (`khadim.notes_saved`, with a readable summary and before/after notes).
