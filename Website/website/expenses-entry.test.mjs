@@ -969,9 +969,11 @@ test('ExpensesBankReconciliation renders upload wizard & canonical Bank Register
     })
   );
   assert.match(trQueueHtml, /Suggested Matches/);
+  assert.match(trQueueHtml, /Partially Matched/);
   assert.match(trQueueHtml, /High · 100%/);
   assert.match(trQueueHtml, /PAY-FY2026-27-0009/);
   assert.match(trQueueHtml, /Confirm Match/);
+  assert.match(trQueueHtml, /Split \/ Grouped Allocate/);
   assert.match(trQueueHtml, /Exclude Non-Expense/);
 
   const audQueueHtml = renderToStaticMarkup(
@@ -987,6 +989,7 @@ test('ExpensesBankReconciliation renders upload wizard & canonical Bank Register
   assert.match(audQueueHtml, /Read-only oversight mode/);
   assert.match(audQueueHtml, /PAY-FY2026-27-0009/);
   assert.doesNotMatch(audQueueHtml, /Confirm Match/);
+  assert.doesNotMatch(audQueueHtml, /Split \/ Grouped Allocate/);
   assert.doesNotMatch(audQueueHtml, /Exclude Non-Expense/);
 
   // Auditor read-only oversight SSR render (hides Upload Statement Wizard)

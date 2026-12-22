@@ -11,6 +11,7 @@ const { upsertBankAccount, commitBankStatementImport } = require('./expensesBank
 const {
   listReconciliationQueue,
   confirmBankReconciliation,
+  allocateBankTransactionSplit,
   unlinkBankReconciliation,
   excludeBankTransaction,
   unexcludeBankTransaction
@@ -200,6 +201,29 @@ test(
       ).data();
       assert.equal(restoredClaim.status, 'payment_initiated');
       assert.equal(restoredClaim.reconciledAmountCents, 0);
+
+      // VS-13 split allocation on feeTx ($12 = $10 partial on claim + $2 bank fee) + per-line reversal
+      const splitRes = await allocateBankTransactionSplit(db, {
+        actor: treasurer,
+        bankTransactionId: feeTx.id,
+        allocations: [{ expenseId: claimId, amountCents: 1000 }],
+        adjustments: [{ category: 'bank_fee', amountCents: 200, reason: 'Emulator fee split' }],
+        expectedBankTxVersion: 3,
+        idempotencyKey: `recon-split-${runId}`
+      });
+      assert.equal(splitRes.bankTransaction.reconciliationStatus, 'reconciled');
+      assert.equal(splitRes.bankTransaction.allocatedAmountCents, 1200);
+
+      const partialUnlink = await unlinkBankReconciliation(db, {
+        actor: treasurer,
+        bankTransactionId: feeTx.id,
+        adjustmentId: splitRes.adjustments[0].id,
+        reason: 'Reverse emulator fee line only',
+        expectedBankTxVersion: 4,
+        idempotencyKey: `recon-rev-adj-${runId}`
+      });
+      assert.equal(partialUnlink.bankTransaction.reconciliationStatus, 'partially_matched');
+      assert.equal(partialUnlink.bankTransaction.allocatedAmountCents, 1000);
     } finally {
       await deleteApp(app);
     }

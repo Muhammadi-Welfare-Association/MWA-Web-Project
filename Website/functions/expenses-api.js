@@ -54,6 +54,7 @@ const {
 const {
   listReconciliationQueue,
   confirmBankReconciliation,
+  allocateBankTransactionSplit,
   unlinkBankReconciliation,
   excludeBankTransaction,
   unexcludeBankTransaction
@@ -889,6 +890,44 @@ async function handle(req, res, { db, getAuth, origins, payeeKey = null, env = p
       });
     }
 
+    if (subPath === '/reconciliation/allocate') {
+      if (req.method !== 'POST') return res.status(405).json({ error: 'Method not allowed.' });
+      if (!origin || !origins.has(origin)) {
+        return res.status(403).json({ error: 'Request origin is not allowed.' });
+      }
+      if (!req.is('application/json')) {
+        return res.status(415).json({ error: 'Use a JSON request body.' });
+      }
+      const body = req.body && typeof req.body === 'object' ? req.body : {};
+      const expectedBankTxVersion =
+        body.expectedBankTxVersion === null || body.expectedBankTxVersion === undefined
+          ? null
+          : Number(body.expectedBankTxVersion);
+      if (
+        expectedBankTxVersion !== null &&
+        (!Number.isInteger(expectedBankTxVersion) || expectedBankTxVersion < 1)
+      ) {
+        return res
+          .status(400)
+          .json({ error: 'expectedBankTxVersion must be a positive integer or null.' });
+      }
+      const result = await allocateBankTransactionSplit(db, {
+        actor: principal,
+        bankTransactionId: body.bankTransactionId,
+        allocations: Array.isArray(body.allocations) ? body.allocations : [],
+        adjustments: Array.isArray(body.adjustments) ? body.adjustments : [],
+        expectedBankTxVersion,
+        note: body.note || '',
+        idempotencyKey: body.idempotencyKey || null,
+        env
+      });
+      return res.json({
+        ok: true,
+        ...result,
+        environment
+      });
+    }
+
     if (subPath === '/reconciliation/unlink') {
       if (req.method !== 'POST') return res.status(405).json({ error: 'Method not allowed.' });
       if (!origin || !origins.has(origin)) {
@@ -914,6 +953,8 @@ async function handle(req, res, { db, getAuth, origins, payeeKey = null, env = p
         actor: principal,
         bankTransactionId: body.bankTransactionId,
         reason: body.reason,
+        allocationId: body.allocationId || null,
+        adjustmentId: body.adjustmentId || null,
         expectedBankTxVersion,
         idempotencyKey: body.idempotencyKey || null,
         env

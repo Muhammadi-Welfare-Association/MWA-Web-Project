@@ -20,6 +20,8 @@ import {
   Settings,
   ShieldCheck,
   Sparkles,
+  Split,
+  Trash2,
   Upload,
   X
 } from 'lucide-react';
@@ -31,10 +33,12 @@ import {
   RECONCILIATION_EXCLUSION_CATEGORIES,
   RECONCILIATION_QUEUE_BUCKETS,
   canManageBankReconciliation,
+  centsToInputString,
   formatActivityActionLabel,
   formatAudCents,
   formatFileBytes,
-  formatSydneyDateTime
+  formatSydneyDateTime,
+  parseAudDollarsToCents
 } from './expenses-model.mjs';
 
 const MAX_STATEMENT_BYTES = 2 * 1024 * 1024;
@@ -123,6 +127,7 @@ export default function ExpensesBankReconciliation({
   const [excludeError, setExcludeError] = useState('');
   const [excludeBusy, setExcludeBusy] = useState(false);
   const [unlinkingTx, setUnlinkingTx] = useState(null);
+  const [unlinkTarget, setUnlinkTarget] = useState(null); // { allocationId?, adjustmentId?, label } | null
   const [unlinkReason, setUnlinkReason] = useState('');
   const [unlinkError, setUnlinkError] = useState('');
   const [unlinkBusy, setUnlinkBusy] = useState(false);
@@ -130,6 +135,15 @@ export default function ExpensesBankReconciliation({
   const [restoreReason, setRestoreReason] = useState('');
   const [restoreError, setRestoreError] = useState('');
   const [restoreBusy, setRestoreBusy] = useState(false);
+
+  // VS-13 Split / Grouped Allocation Drawer state
+  const [splitTx, setSplitTx] = useState(null);
+  const [splitClaimRows, setSplitClaimRows] = useState([]);
+  const [splitAdjRows, setSplitAdjRows] = useState([]);
+  const [splitPickerSearch, setSplitPickerSearch] = useState('');
+  const [splitNote, setSplitNote] = useState('');
+  const [splitError, setSplitError] = useState('');
+  const [splitBusy, setSplitBusy] = useState(false);
 
   // Bank Register filter state
   const [accountFilter, setAccountFilter] = useState('');
@@ -610,6 +624,139 @@ export default function ExpensesBankReconciliation({
     }
   }
 
+  function openSplitDrawer(tx) {
+    setSplitTx(tx);
+    setSplitClaimRows([]);
+    setSplitAdjRows([]);
+    setSplitPickerSearch('');
+    setSplitNote('');
+    setSplitError('');
+  }
+
+  function addClaimToSplit(claim) {
+    if (!splitTx || !claim) return;
+    if (splitClaimRows.some((r) => r.expenseId === claim.targetId)) return;
+    const txRemaining = Math.max(
+      0,
+      (splitTx.absAmountCents || Math.abs(splitTx.amountCents)) -
+        Number(splitTx.allocatedAmountCents ?? 0)
+    );
+    const currentBatch =
+      splitClaimRows.reduce((s, r) => s + (parseAudDollarsToCents(r.amountDollars) || 0), 0) +
+      splitAdjRows.reduce((s, r) => s + (parseAudDollarsToCents(r.amountDollars) || 0), 0);
+    const avail = Math.max(0, txRemaining - currentBatch);
+    const defaultCents = Math.min(
+      Number(claim.amountCents || 0),
+      avail || Number(claim.amountCents || 0)
+    );
+    setSplitClaimRows((prev) => [
+      ...prev,
+      {
+        expenseId: claim.targetId,
+        claimNumber: claim.claimNumber || claim.targetId,
+        payeeDisplayLabel: claim.payeeDisplayLabel || '',
+        maxCents: Number(claim.amountCents || 0),
+        expectedVersion: claim.version ?? null,
+        amountDollars: centsToInputString(defaultCents)
+      }
+    ]);
+  }
+
+  function addAdjustmentToSplit() {
+    if (!splitTx) return;
+    const txRemaining = Math.max(
+      0,
+      (splitTx.absAmountCents || Math.abs(splitTx.amountCents)) -
+        Number(splitTx.allocatedAmountCents ?? 0)
+    );
+    const currentBatch =
+      splitClaimRows.reduce((s, r) => s + (parseAudDollarsToCents(r.amountDollars) || 0), 0) +
+      splitAdjRows.reduce((s, r) => s + (parseAudDollarsToCents(r.amountDollars) || 0), 0);
+    const avail = Math.max(0, txRemaining - currentBatch);
+    setSplitAdjRows((prev) => [
+      ...prev,
+      {
+        key: `adj_${Date.now()}_${prev.length}`,
+        category: 'bank_fee',
+        amountDollars: avail > 0 ? centsToInputString(avail) : '',
+        reason: ''
+      }
+    ]);
+  }
+
+  async function handleSubmitSplitAllocation(e) {
+    e.preventDefault();
+    if (!splitTx) return;
+    setSplitError('');
+    const allocationsPayload = [];
+    for (const row of splitClaimRows) {
+      const cents = parseAudDollarsToCents(row.amountDollars);
+      if (!cents || cents <= 0) {
+        setSplitError(`Enter a valid positive AUD amount for ${row.claimNumber}.`);
+        return;
+      }
+      if (cents > row.maxCents) {
+        setSplitError(
+          `${row.claimNumber} allocation (${formatAudCents(cents)}) exceeds its unreconciled balance (${formatAudCents(row.maxCents)}).`
+        );
+        return;
+      }
+      allocationsPayload.push({
+        expenseId: row.expenseId,
+        amountCents: cents,
+        expectedVersion: row.expectedVersion
+      });
+    }
+    const adjustmentsPayload = [];
+    for (let i = 0; i < splitAdjRows.length; i += 1) {
+      const adj = splitAdjRows[i];
+      const cents = parseAudDollarsToCents(adj.amountDollars);
+      if (!cents || cents <= 0) {
+        setSplitError(`Enter a valid positive AUD amount for adjustment #${i + 1}.`);
+        return;
+      }
+      if (adj.reason.trim().length < 3) {
+        setSplitError(`Enter an audit reason (at least 3 characters) for adjustment #${i + 1}.`);
+        return;
+      }
+      adjustmentsPayload.push({
+        category: adj.category,
+        amountCents: cents,
+        reason: adj.reason.trim()
+      });
+    }
+    if (allocationsPayload.length === 0 && adjustmentsPayload.length === 0) {
+      setSplitError('Add at least one claim or non-expense split adjustment.');
+      return;
+    }
+
+    setSplitBusy(true);
+    try {
+      const res = await api('reconciliation/allocate', {
+        method: 'POST',
+        body: JSON.stringify({
+          bankTransactionId: splitTx.id,
+          allocations: allocationsPayload,
+          adjustments: adjustmentsPayload,
+          expectedBankTxVersion: splitTx.version,
+          note: splitNote.trim(),
+          idempotencyKey: createClientIdempotencyKey('recon_split')
+        })
+      });
+      const st = res?.bankTransaction?.reconciliationStatus || 'partially_matched';
+      setNotice(
+        `Saved split allocation (${allocationsPayload.length} claim${allocationsPayload.length === 1 ? '' : 's'}, ${adjustmentsPayload.length} adjustment${adjustmentsPayload.length === 1 ? '' : 's'}). Debit is now ${st === 'reconciled' ? 'Reconciled' : 'Partially Matched'}.`
+      );
+      setSplitTx(null);
+      await loadWorkspaceAndRegister({ silent: true });
+      if (typeof onBankRegisterChanged === 'function') onBankRegisterChanged();
+    } catch (err) {
+      setSplitError(err?.message || 'Could not save split allocation.');
+    } finally {
+      setSplitBusy(false);
+    }
+  }
+
   async function handleUnlinkMatch(e) {
     e.preventDefault();
     if (!unlinkingTx) return;
@@ -621,14 +768,19 @@ export default function ExpensesBankReconciliation({
         body: JSON.stringify({
           bankTransactionId: unlinkingTx.id,
           reason: unlinkReason.trim(),
+          allocationId: unlinkTarget?.allocationId || null,
+          adjustmentId: unlinkTarget?.adjustmentId || null,
           expectedBankTxVersion: unlinkingTx.version,
           idempotencyKey: createClientIdempotencyKey('recon_unlink')
         })
       });
       setNotice(
-        `Unlinked reconciliation for ${formatAudCents(unlinkingTx.absAmountCents || Math.abs(unlinkingTx.amountCents))} (${unlinkingTx.transactionDate}) and restored linked record(s).`
+        unlinkTarget
+          ? `Reversed ${unlinkTarget.label} on ${unlinkingTx.transactionDate} debit and recalculated balances.`
+          : `Unlinked all allocations for ${formatAudCents(unlinkingTx.absAmountCents || Math.abs(unlinkingTx.amountCents))} (${unlinkingTx.transactionDate}) and restored linked record(s).`
       );
       setUnlinkingTx(null);
+      setUnlinkTarget(null);
       setUnlinkReason('');
       await loadWorkspaceAndRegister({ silent: true });
       if (typeof onBankRegisterChanged === 'function') onBankRegisterChanged();
@@ -674,6 +826,9 @@ export default function ExpensesBankReconciliation({
     suggestedCents: 0,
     unmatched: 0,
     unmatchedCents: 0,
+    partially_matched: 0,
+    partially_matchedCents: 0,
+    partially_matchedRemainingCents: 0,
     reconciled: 0,
     reconciledCents: 0,
     excluded: 0,
@@ -847,7 +1002,9 @@ export default function ExpensesBankReconciliation({
               <span>{view.label}</span>
               {view.id === 'reconciliation_queue' && (
                 <span className="expenses-badge is-uat">
-                  {queueCounts.suggested + queueCounts.unmatched}
+                  {queueCounts.suggested +
+                    queueCounts.unmatched +
+                    (queueCounts.partially_matched || 0)}
                 </span>
               )}
               {view.id === 'transactions' && (
@@ -999,6 +1156,21 @@ export default function ExpensesBankReconciliation({
                       <div className="expenses-recon-narrative">{tx.narrative}</div>
                       <div className="expenses-row-actions" style={{ marginTop: '4px' }}>
                         {canManage &&
+                          (queueBucket === 'suggested' ||
+                            queueBucket === 'unmatched' ||
+                            queueBucket === 'partially_matched') && (
+                            <button
+                              type="button"
+                              className="expenses-btn-sm"
+                              onClick={() => openSplitDrawer(tx)}
+                            >
+                              <Split size={14} aria-hidden="true" />
+                              {queueBucket === 'partially_matched'
+                                ? 'Allocate Remaining'
+                                : 'Split / Grouped Allocate'}
+                            </button>
+                          )}
+                        {canManage &&
                           (queueBucket === 'suggested' || queueBucket === 'unmatched') && (
                             <>
                               <button
@@ -1026,19 +1198,21 @@ export default function ExpensesBankReconciliation({
                               </button>
                             </>
                           )}
-                        {canManage && queueBucket === 'reconciled' && (
-                          <button
-                            type="button"
-                            className="expenses-btn-sm"
-                            onClick={() => {
-                              setUnlinkingTx(tx);
-                              setUnlinkReason('');
-                              setUnlinkError('');
-                            }}
-                          >
-                            <Link2Off size={14} aria-hidden="true" /> Unlink Match
-                          </button>
-                        )}
+                        {canManage &&
+                          (queueBucket === 'reconciled' || queueBucket === 'partially_matched') && (
+                            <button
+                              type="button"
+                              className="expenses-btn-sm"
+                              onClick={() => {
+                                setUnlinkingTx(tx);
+                                setUnlinkTarget(null);
+                                setUnlinkReason('');
+                                setUnlinkError('');
+                              }}
+                            >
+                              <Link2Off size={14} aria-hidden="true" /> Unlink All
+                            </button>
+                          )}
                         {canManage && queueBucket === 'excluded' && (
                           <button
                             type="button"
@@ -1146,23 +1320,83 @@ export default function ExpensesBankReconciliation({
                         </div>
                       )}
 
-                      {queueBucket === 'reconciled' && (
-                        <div className="expenses-recon-candidate is-high">
+                      {(queueBucket === 'reconciled' || queueBucket === 'partially_matched') && (
+                        <div
+                          className={`expenses-recon-candidate ${queueBucket === 'reconciled' ? 'is-high' : ''}`}
+                        >
                           <div className="expenses-recon-candidate-head">
-                            <span className="expenses-badge is-active">Reconciled</span>
+                            <span
+                              className={`expenses-badge ${queueBucket === 'reconciled' ? 'is-active' : 'is-uat'}`}
+                            >
+                              {queueBucket === 'reconciled'
+                                ? 'Reconciled'
+                                : `Partially Matched · ${formatAudCents(tx.remainingAmountCents ?? 0)} remaining`}
+                            </span>
                             <span className="expenses-person-email">
-                              By {tx.reconciledByEmail || 'Treasurer'} ·{' '}
-                              {formatSydneyDateTime(tx.reconciledAt)}
+                              Allocated {formatAudCents(tx.allocatedAmountCents ?? 0)} of{' '}
+                              {formatAudCents(tx.absAmountCents || Math.abs(tx.amountCents))}
+                              {tx.reconciledAt
+                                ? ` · By ${tx.reconciledByEmail || 'Treasurer'} · ${formatSydneyDateTime(tx.reconciledAt)}`
+                                : ''}
                             </span>
                           </div>
                           {(tx.allocations || []).map((alloc) => (
-                            <div key={alloc.id} className="expenses-person-email">
-                              <strong>{alloc.claimNumber || alloc.expenseId}</strong>
-                              {alloc.paymentNumber
-                                ? ` via ${alloc.paymentNumber}`
-                                : ' (Direct claim)'}
-                              {alloc.payeeDisplayLabel ? ` · ${alloc.payeeDisplayLabel}` : ''} —{' '}
-                              <strong>{formatAudCents(alloc.amountCents)}</strong>
+                            <div key={alloc.id} className="expenses-alloc-row">
+                              <div className="expenses-person-email">
+                                <strong>{alloc.claimNumber || alloc.expenseId}</strong>
+                                {alloc.paymentNumber
+                                  ? ` via ${alloc.paymentNumber}`
+                                  : ' (Direct / Split claim)'}
+                                {alloc.payeeDisplayLabel ? ` · ${alloc.payeeDisplayLabel}` : ''} —{' '}
+                                <strong>{formatAudCents(alloc.amountCents)}</strong>
+                              </div>
+                              {canManage && (
+                                <button
+                                  type="button"
+                                  className="expenses-btn-sm"
+                                  onClick={() => {
+                                    setUnlinkingTx(tx);
+                                    setUnlinkTarget({
+                                      allocationId: alloc.id,
+                                      label: `${alloc.claimNumber || alloc.expenseId} (${formatAudCents(alloc.amountCents)})`
+                                    });
+                                    setUnlinkReason('');
+                                    setUnlinkError('');
+                                  }}
+                                >
+                                  <RotateCcw size={13} aria-hidden="true" /> Reverse Line
+                                </button>
+                              )}
+                            </div>
+                          ))}
+                          {(tx.activeSplitAdjustments || []).map((adj) => (
+                            <div key={adj.id} className="expenses-alloc-row">
+                              <div className="expenses-person-email">
+                                <span
+                                  className="expenses-badge is-inactive"
+                                  style={{ marginRight: '6px' }}
+                                >
+                                  {exclusionCategoryLabelMap.get(adj.category) || adj.category}
+                                </span>
+                                {adj.reason} — <strong>{formatAudCents(adj.amountCents)}</strong>
+                              </div>
+                              {canManage && (
+                                <button
+                                  type="button"
+                                  className="expenses-btn-sm"
+                                  onClick={() => {
+                                    setUnlinkingTx(tx);
+                                    setUnlinkTarget({
+                                      adjustmentId: adj.id,
+                                      label: `adjustment (${formatAudCents(adj.amountCents)})`
+                                    });
+                                    setUnlinkReason('');
+                                    setUnlinkError('');
+                                  }}
+                                >
+                                  <RotateCcw size={13} aria-hidden="true" /> Reverse Line
+                                </button>
+                              )}
                             </div>
                           ))}
                         </div>
@@ -2662,7 +2896,7 @@ export default function ExpensesBankReconciliation({
         </div>
       )}
 
-      {/* VS-12 Unlink Reconciliation Modal */}
+      {/* VS-12 / VS-13 Unlink Reconciliation Modal (Per-Line or All) */}
       {unlinkingTx && canManage && (
         <div
           className="expenses-modal-backdrop"
@@ -2674,13 +2908,13 @@ export default function ExpensesBankReconciliation({
             <div className="expenses-panel-head" style={{ marginBottom: 0 }}>
               <div>
                 <h3 id="unlink-debit-title" style={{ margin: '0 0 4px' }}>
-                  Unlink Bank Reconciliation (
-                  {formatAudCents(unlinkingTx.absAmountCents || Math.abs(unlinkingTx.amountCents))})
+                  {unlinkTarget
+                    ? `Reverse Allocation Line (${unlinkTarget.label})`
+                    : `Unlink All Allocations (${formatAudCents(unlinkingTx.absAmountCents || Math.abs(unlinkingTx.amountCents))})`}
                 </h3>
                 <p style={{ margin: 0, fontSize: '13px', color: 'var(--muted)' }}>
-                  Non-destructively reverses the reconciliation allocation(s) in{' '}
-                  <code>financeAudit</code> and returns the bank debit and linked payment/claim(s)
-                  to their prior status.
+                  Non-destructively reverses the selected reconciliation record(s) in{' '}
+                  <code>financeAudit</code> and recalculates bank debit and claim balances.
                 </p>
               </div>
             </div>
@@ -2702,7 +2936,7 @@ export default function ExpensesBankReconciliation({
                 required
                 minLength={3}
                 maxLength={500}
-                placeholder="e.g. Matched to wrong EFT batch; relinking to PAY-FY2026-27-0008"
+                placeholder="e.g. Incorrect split amount; reversing line to re-allocate accurately"
                 value={unlinkReason}
                 onChange={(e) => setUnlinkReason(e.target.value)}
               />
@@ -2712,7 +2946,10 @@ export default function ExpensesBankReconciliation({
               <button
                 type="button"
                 className="expenses-btn-sm"
-                onClick={() => setUnlinkingTx(null)}
+                onClick={() => {
+                  setUnlinkingTx(null);
+                  setUnlinkTarget(null);
+                }}
                 disabled={unlinkBusy}
               >
                 Cancel
@@ -2723,12 +2960,322 @@ export default function ExpensesBankReconciliation({
                 disabled={unlinkBusy || unlinkReason.trim().length < 3}
               >
                 <Link2Off size={15} aria-hidden="true" />
-                {unlinkBusy ? 'Unlinking…' : 'Confirm Unlink'}
+                {unlinkBusy
+                  ? 'Reversing…'
+                  : unlinkTarget
+                    ? 'Confirm Reverse Line'
+                    : 'Confirm Unlink All'}
               </button>
             </div>
           </form>
         </div>
       )}
+
+      {/* VS-13 Split / Grouped Allocation Drawer */}
+      {splitTx &&
+        canManage &&
+        (() => {
+          const debitAbsCents = splitTx.absAmountCents || Math.abs(splitTx.amountCents);
+          const alreadyAllocatedCents = Number(splitTx.allocatedAmountCents ?? 0);
+          const claimBatchCents = splitClaimRows.reduce(
+            (sum, r) => sum + (parseAudDollarsToCents(r.amountDollars) || 0),
+            0
+          );
+          const adjBatchCents = splitAdjRows.reduce(
+            (sum, r) => sum + (parseAudDollarsToCents(r.amountDollars) || 0),
+            0
+          );
+          const batchTotalCents = claimBatchCents + adjBatchCents;
+          const remainingAfterCents = debitAbsCents - alreadyAllocatedCents - batchTotalCents;
+          const isOverAllocated = remainingAfterCents < 0;
+          const allocatableClaims = Array.isArray(queueData?.manualCandidates?.allocatableClaims)
+            ? queueData.manualCandidates.allocatableClaims
+            : Array.isArray(queueData?.manualCandidates?.claims)
+              ? queueData.manualCandidates.claims
+              : [];
+          const qSplit = splitPickerSearch.trim().toLowerCase();
+          const availableClaims = allocatableClaims.filter((c) => {
+            if (splitClaimRows.some((r) => r.expenseId === c.targetId)) return false;
+            if (!qSplit) return true;
+            const hay =
+              `${c.claimNumber || ''} ${c.payeeDisplayLabel || ''} ${c.description || ''}`.toLowerCase();
+            return hay.includes(qSplit);
+          });
+
+          return (
+            <div
+              className="expenses-drawer-backdrop"
+              role="dialog"
+              aria-modal="true"
+              aria-labelledby="split-allocate-drawer-title"
+            >
+              <form className="expenses-drawer" onSubmit={handleSubmitSplitAllocation}>
+                <div className="expenses-drawer-head">
+                  <div>
+                    <h3 id="split-allocate-drawer-title" style={{ margin: '0 0 4px' }}>
+                      Split / Grouped Debit Allocation
+                    </h3>
+                    <p style={{ margin: 0, fontSize: '13px', color: 'var(--muted)' }}>
+                      {splitTx.transactionDate} · {splitTx.narrative}
+                    </p>
+                  </div>
+                  <button
+                    type="button"
+                    className="expenses-btn-sm"
+                    onClick={() => setSplitTx(null)}
+                    disabled={splitBusy}
+                  >
+                    <X size={15} aria-hidden="true" /> Close
+                  </button>
+                </div>
+
+                <div className="expenses-payment-summary-box">
+                  <div className="expenses-alloc-row">
+                    <span>Bank Debit Total:</span>
+                    <strong>{formatAudCents(debitAbsCents)}</strong>
+                  </div>
+                  {alreadyAllocatedCents > 0 && (
+                    <div className="expenses-alloc-row">
+                      <span>Already Allocated:</span>
+                      <strong>{formatAudCents(alreadyAllocatedCents)}</strong>
+                    </div>
+                  )}
+                  <div className="expenses-alloc-row">
+                    <span>
+                      This Batch ({splitClaimRows.length} claims, {splitAdjRows.length} adj):
+                    </span>
+                    <strong>{formatAudCents(batchTotalCents)}</strong>
+                  </div>
+                  <div className="expenses-alloc-row">
+                    <span>Remaining Unallocated:</span>
+                    <strong style={{ color: isOverAllocated ? '#b91c1c' : undefined }}>
+                      {formatAudCents(remainingAfterCents)}
+                      {isOverAllocated
+                        ? ' (Over-allocated!)'
+                        : remainingAfterCents === 0
+                          ? ' (Fully Reconciled)'
+                          : ' (Partial)'}
+                    </strong>
+                  </div>
+                </div>
+
+                {splitError && (
+                  <div className="expenses-alert" role="alert" style={{ margin: 0 }}>
+                    <span>
+                      <AlertTriangle size={15} aria-hidden="true" />
+                      {splitError}
+                    </span>
+                  </div>
+                )}
+
+                <div className="expenses-field">
+                  <label>Selected Claim Allocations ({splitClaimRows.length})</label>
+                  {splitClaimRows.length === 0 ? (
+                    <div className="expenses-person-email">
+                      Pick one or more eligible claims below for grouped or partial/instalment
+                      reconciliation.
+                    </div>
+                  ) : (
+                    <div className="expenses-alloc-list">
+                      {splitClaimRows.map((row) => (
+                        <div key={row.expenseId} className="expenses-alloc-card">
+                          <div className="expenses-alloc-row">
+                            <div>
+                              <strong>{row.claimNumber}</strong> · {row.payeeDisplayLabel}
+                              <div className="expenses-person-email">
+                                Unreconciled balance: {formatAudCents(row.maxCents)}
+                              </div>
+                            </div>
+                            <div className="expenses-alloc-amount-box">
+                              <span>$</span>
+                              <input
+                                type="text"
+                                inputMode="decimal"
+                                aria-label={`Allocation amount for ${row.claimNumber}`}
+                                value={row.amountDollars}
+                                onChange={(e) =>
+                                  setSplitClaimRows((prev) =>
+                                    prev.map((x) =>
+                                      x.expenseId === row.expenseId
+                                        ? { ...x, amountDollars: e.target.value }
+                                        : x
+                                    )
+                                  )
+                                }
+                              />
+                              <button
+                                type="button"
+                                className="expenses-btn-sm"
+                                onClick={() =>
+                                  setSplitClaimRows((prev) =>
+                                    prev.filter((x) => x.expenseId !== row.expenseId)
+                                  )
+                                }
+                              >
+                                <Trash2 size={14} aria-hidden="true" />
+                              </button>
+                            </div>
+                          </div>
+                        </div>
+                      ))}
+                    </div>
+                  )}
+                </div>
+
+                <div className="expenses-field">
+                  <label htmlFor="split-claim-search">Add Eligible Claim</label>
+                  <input
+                    id="split-claim-search"
+                    type="search"
+                    placeholder="Search claim #, payee, or description…"
+                    value={splitPickerSearch}
+                    onChange={(e) => setSplitPickerSearch(e.target.value)}
+                  />
+                  <div className="expenses-recon-manual-list" style={{ marginTop: '6px' }}>
+                    {availableClaims.slice(0, 12).map((c) => (
+                      <div key={c.targetId} className="expenses-recon-candidate">
+                        <div className="expenses-recon-candidate-head">
+                          <div>
+                            <strong>{c.claimNumber}</strong> · {c.payeeDisplayLabel}
+                            <div className="expenses-person-email">
+                              {c.status} · Remaining: {formatAudCents(c.amountCents)}
+                            </div>
+                          </div>
+                          <button
+                            type="button"
+                            className="expenses-btn-sm"
+                            onClick={() => addClaimToSplit(c)}
+                          >
+                            <PlusCircle size={14} aria-hidden="true" /> Add
+                          </button>
+                        </div>
+                      </div>
+                    ))}
+                    {availableClaims.length === 0 && (
+                      <div className="expenses-person-email">
+                        No more matching claims available.
+                      </div>
+                    )}
+                  </div>
+                </div>
+
+                <div className="expenses-field">
+                  <div className="expenses-alloc-row">
+                    <label style={{ margin: 0 }}>
+                      Non-Expense Split Adjustments ({splitAdjRows.length})
+                    </label>
+                    <button
+                      type="button"
+                      className="expenses-btn-sm"
+                      onClick={addAdjustmentToSplit}
+                    >
+                      <PlusCircle size={14} aria-hidden="true" /> Add Bank Fee / Adjustment
+                    </button>
+                  </div>
+                  {splitAdjRows.map((adj, idx) => (
+                    <div key={adj.key} className="expenses-alloc-card" style={{ marginTop: '6px' }}>
+                      <div className="expenses-bank-grid-2">
+                        <select
+                          aria-label={`Adjustment ${idx + 1} category`}
+                          value={adj.category}
+                          onChange={(e) =>
+                            setSplitAdjRows((prev) =>
+                              prev.map((x) =>
+                                x.key === adj.key ? { ...x, category: e.target.value } : x
+                              )
+                            )
+                          }
+                        >
+                          {(
+                            queueData?.exclusionCategories || RECONCILIATION_EXCLUSION_CATEGORIES
+                          ).map((c) => (
+                            <option key={c.id} value={c.id}>
+                              {c.label}
+                            </option>
+                          ))}
+                        </select>
+                        <div className="expenses-alloc-amount-box">
+                          <span>$</span>
+                          <input
+                            type="text"
+                            inputMode="decimal"
+                            placeholder="0.00"
+                            aria-label={`Adjustment ${idx + 1} amount`}
+                            value={adj.amountDollars}
+                            onChange={(e) =>
+                              setSplitAdjRows((prev) =>
+                                prev.map((x) =>
+                                  x.key === adj.key ? { ...x, amountDollars: e.target.value } : x
+                                )
+                              )
+                            }
+                          />
+                          <button
+                            type="button"
+                            className="expenses-btn-sm"
+                            onClick={() =>
+                              setSplitAdjRows((prev) => prev.filter((x) => x.key !== adj.key))
+                            }
+                          >
+                            <Trash2 size={14} aria-hidden="true" />
+                          </button>
+                        </div>
+                      </div>
+                      <input
+                        type="text"
+                        placeholder="Mandatory audit reason (e.g. CommBiz international wire fee)"
+                        value={adj.reason}
+                        onChange={(e) =>
+                          setSplitAdjRows((prev) =>
+                            prev.map((x) =>
+                              x.key === adj.key ? { ...x, reason: e.target.value } : x
+                            )
+                          )
+                        }
+                      />
+                    </div>
+                  ))}
+                </div>
+
+                <div className="expenses-field">
+                  <label htmlFor="split-alloc-note">Optional Reconciliation Note</label>
+                  <input
+                    id="split-alloc-note"
+                    type="text"
+                    maxLength={500}
+                    placeholder="e.g. Grouped EFT covering 2 facilities claims + $5 bank fee"
+                    value={splitNote}
+                    onChange={(e) => setSplitNote(e.target.value)}
+                  />
+                </div>
+
+                <div className="expenses-drawer-actions">
+                  <button
+                    type="button"
+                    className="expenses-btn-sm"
+                    onClick={() => setSplitTx(null)}
+                    disabled={splitBusy}
+                  >
+                    Cancel
+                  </button>
+                  <button
+                    type="submit"
+                    className="btn"
+                    disabled={
+                      splitBusy ||
+                      isOverAllocated ||
+                      batchTotalCents <= 0 ||
+                      (splitClaimRows.length === 0 && splitAdjRows.length === 0)
+                    }
+                  >
+                    <CheckCircle2 size={15} aria-hidden="true" />
+                    {splitBusy ? 'Saving Split…' : 'Confirm Split Allocation'}
+                  </button>
+                </div>
+              </form>
+            </div>
+          );
+        })()}
 
       {/* VS-12 Restore Excluded Debit Modal */}
       {restoringTx && canManage && (
