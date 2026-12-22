@@ -10,6 +10,7 @@ const {
   scoreCandidateForBankTx,
   listReconciliationQueue,
   confirmBankReconciliation,
+  allocateBankTransactionSplit,
   unlinkBankReconciliation,
   excludeBankTransaction,
   unexcludeBankTransaction
@@ -585,4 +586,242 @@ test('VS-12 safeguards: exact amount mismatch (400), open payment duplicate guar
   });
   assert.equal(saPost.statusCode, 403);
   assert.equal(saPost.payload.code, 'super-admin-sod-blocked');
+
+  const saAlloc = await runRequest('POST', '/reconciliation/allocate', superOnly, {
+    bankTransactionId: 'btx-direct',
+    allocations: [{ expenseId: 'exp-2', amountCents: 1000 }]
+  });
+  assert.equal(saAlloc.statusCode, 403);
+  assert.equal(saAlloc.payload.code, 'super-admin-sod-blocked');
+});
+
+test('VS-13 split/grouped/instalment allocations, 1c over-allocation 400 guards, and per-line reversal', async () => {
+  const seed = buildSampleSeed();
+  const bankTxCol = expensesCollection('bankTransactions');
+  const expensesCol = expensesCollection('expenses');
+
+  // Add a $150.00 grouped debit, two $60/$40 instalment debits, and two claims ($100 + $45)
+  seed[`${bankTxCol}/btx-grouped`] = {
+    id: 'btx-grouped',
+    bankImportId: 'imp-1',
+    bankAccountId: 'cba-operating',
+    transactionDate: '2026-12-20',
+    statementSequence: 5,
+    fingerprint: 'e'.repeat(64),
+    direction: 'debit',
+    currency: 'AUD',
+    amountCents: -15000,
+    allocatedAmountCents: 0,
+    runningBalanceCents: 335500,
+    narrative: 'GROUPED EFT + BANK FEE',
+    reconciliationStatus: 'unmatched',
+    financialYear: 'FY2026-27',
+    retentionUntil: '2034-06-30',
+    version: 1
+  };
+  seed[`${bankTxCol}/btx-inst-1`] = {
+    id: 'btx-inst-1',
+    bankImportId: 'imp-1',
+    bankAccountId: 'cba-operating',
+    transactionDate: '2026-12-20',
+    statementSequence: 6,
+    fingerprint: 'f'.repeat(64),
+    direction: 'debit',
+    currency: 'AUD',
+    amountCents: -6000,
+    allocatedAmountCents: 0,
+    runningBalanceCents: 329500,
+    narrative: 'INSTALMENT 1',
+    reconciliationStatus: 'unmatched',
+    financialYear: 'FY2026-27',
+    retentionUntil: '2034-06-30',
+    version: 1
+  };
+  seed[`${bankTxCol}/btx-inst-2`] = {
+    id: 'btx-inst-2',
+    bankImportId: 'imp-1',
+    bankAccountId: 'cba-operating',
+    transactionDate: '2026-12-21',
+    statementSequence: 7,
+    fingerprint: '1'.repeat(64),
+    direction: 'debit',
+    currency: 'AUD',
+    amountCents: -4000,
+    allocatedAmountCents: 0,
+    runningBalanceCents: 325500,
+    narrative: 'INSTALMENT 2',
+    reconciliationStatus: 'unmatched',
+    financialYear: 'FY2026-27',
+    retentionUntil: '2034-06-30',
+    version: 1
+  };
+  seed[`${expensesCol}/exp-a`] = {
+    id: 'exp-a',
+    claimNumber: 'EXP-FY2026-27-0010',
+    claimantUid: 'vol-a',
+    claimantEmail: 'a@example.org',
+    claimantDisplayName: 'Amina Ali',
+    portfolioId: 'facilities',
+    settlementMode: 'personal_reimbursement',
+    status: 'payable',
+    currency: 'AUD',
+    totalAmountCents: 10000,
+    totalGstCents: 909,
+    paidAmountCents: 0,
+    reconciledAmountCents: 0,
+    attachmentCount: 1,
+    description: 'Catering supplies',
+    incurredDate: '2026-12-18',
+    financialYear: 'FY2026-27',
+    retentionUntil: '2034-06-30',
+    version: 1
+  };
+  seed[`${expensesCol}/exp-b`] = {
+    id: 'exp-b',
+    claimNumber: 'EXP-FY2026-27-0011',
+    claimantUid: 'vol-b',
+    claimantEmail: 'b@example.org',
+    claimantDisplayName: 'Bilal Hassan',
+    portfolioId: 'facilities',
+    settlementMode: 'personal_reimbursement',
+    status: 'payable',
+    currency: 'AUD',
+    totalAmountCents: 4500,
+    totalGstCents: 409,
+    paidAmountCents: 0,
+    reconciledAmountCents: 0,
+    attachmentCount: 1,
+    description: 'Printing',
+    incurredDate: '2026-12-18',
+    financialYear: 'FY2026-27',
+    retentionUntil: '2034-06-30',
+    version: 1
+  };
+  seed[`${expensesCol}/exp-inst`] = {
+    id: 'exp-inst',
+    claimNumber: 'EXP-FY2026-27-0012',
+    claimantUid: 'vol-c',
+    claimantEmail: 'c@example.org',
+    claimantDisplayName: 'Zainab',
+    portfolioId: 'youth',
+    settlementMode: 'direct_supplier_invoice',
+    status: 'payable',
+    currency: 'AUD',
+    totalAmountCents: 10000,
+    totalGstCents: 909,
+    paidAmountCents: 0,
+    reconciledAmountCents: 0,
+    attachmentCount: 1,
+    description: 'Two-instalment hall hire',
+    incurredDate: '2026-12-18',
+    financialYear: 'FY2026-27',
+    retentionUntil: '2034-06-30',
+    version: 1
+  };
+
+  const db = createMockDb(seed);
+  const treasurer = makeTreasurer();
+
+  // 1. Over-allocating bank debit by 1c is rejected with 400
+  await assert.rejects(
+    () =>
+      allocateBankTransactionSplit(db, {
+        actor: treasurer,
+        bankTransactionId: 'btx-grouped',
+        allocations: [
+          { expenseId: 'exp-a', amountCents: 10000 },
+          { expenseId: 'exp-b', amountCents: 4500 }
+        ],
+        adjustments: [{ category: 'bank_fee', amountCents: 501, reason: '1c over debit' }]
+      }),
+    (err) => err.status === 400 && err.code === 'over-allocation-bank-debit'
+  );
+
+  // 2. Over-allocating a claim by 1c is rejected with 400
+  await assert.rejects(
+    () =>
+      allocateBankTransactionSplit(db, {
+        actor: treasurer,
+        bankTransactionId: 'btx-grouped',
+        allocations: [{ expenseId: 'exp-b', amountCents: 4501 }]
+      }),
+    (err) => err.status === 400 && err.code === 'over-allocation-claim'
+  );
+
+  // 3. 1 debit -> 2 claims ($100 + $45) + $5 bank fee adjustment => fully reconciled
+  const splitRes = await allocateBankTransactionSplit(db, {
+    actor: treasurer,
+    bankTransactionId: 'btx-grouped',
+    allocations: [
+      { expenseId: 'exp-a', amountCents: 10000 },
+      { expenseId: 'exp-b', amountCents: 4500 }
+    ],
+    adjustments: [{ category: 'bank_fee', amountCents: 500, reason: 'CommBiz batch fee' }],
+    expectedBankTxVersion: 1,
+    idempotencyKey: 'split-grouped-1'
+  });
+  assert.equal(splitRes.bankTransaction.reconciliationStatus, 'reconciled');
+  assert.equal(splitRes.bankTransaction.allocatedAmountCents, 15000);
+  assert.equal(splitRes.allocations.length, 2);
+  assert.equal(splitRes.adjustments.length, 1);
+  assert.equal(db._store.get(`${expensesCol}/exp-a`).status, 'reconciled');
+  assert.equal(db._store.get(`${expensesCol}/exp-b`).status, 'reconciled');
+
+  // 4. Per-line reversal of exp-b ($45) -> debit moves to partially_matched ($105 allocated, $45 remaining)
+  const allocB = splitRes.allocations.find((a) => a.expenseId === 'exp-b');
+  const revLine = await unlinkBankReconciliation(db, {
+    actor: treasurer,
+    bankTransactionId: 'btx-grouped',
+    allocationId: allocB.id,
+    reason: 'Reversing exp-b line only',
+    expectedBankTxVersion: 2,
+    idempotencyKey: 'rev-line-b'
+  });
+  assert.equal(revLine.bankTransaction.reconciliationStatus, 'partially_matched');
+  assert.equal(revLine.bankTransaction.allocatedAmountCents, 10500);
+  assert.equal(revLine.bankTransaction.remainingAmountCents, 4500);
+  assert.equal(db._store.get(`${expensesCol}/exp-a`).status, 'reconciled');
+  assert.equal(db._store.get(`${expensesCol}/exp-b`).status, 'payable');
+  assert.equal(db._store.get(`${expensesCol}/exp-b`).reconciledAmountCents, 0);
+
+  // Queue places btx-grouped into partially_matched bucket
+  const qMid = await listReconciliationQueue(db, treasurer);
+  assert.equal(qMid.counts.partially_matched, 1);
+  assert.equal(qMid.queues.partially_matched[0].id, 'btx-grouped');
+
+  // Per-line reversal of the $5 bank fee adjustment -> $100 allocated, $50 remaining
+  const adjId = splitRes.adjustments[0].id;
+  const revAdj = await unlinkBankReconciliation(db, {
+    actor: treasurer,
+    bankTransactionId: 'btx-grouped',
+    adjustmentId: adjId,
+    reason: 'Fee waived by CBA',
+    expectedBankTxVersion: 3,
+    idempotencyKey: 'rev-adj-1'
+  });
+  assert.equal(revAdj.bankTransaction.reconciliationStatus, 'partially_matched');
+  assert.equal(revAdj.bankTransaction.allocatedAmountCents, 10000);
+  assert.equal(revAdj.reversedAdjustmentCount, 1);
+
+  // 5. Many debits -> 1 claim (instalments: $60 then $40 on $100 claim)
+  const inst1 = await allocateBankTransactionSplit(db, {
+    actor: treasurer,
+    bankTransactionId: 'btx-inst-1',
+    allocations: [{ expenseId: 'exp-inst', amountCents: 6000 }],
+    idempotencyKey: 'inst-1'
+  });
+  assert.equal(inst1.bankTransaction.reconciliationStatus, 'reconciled');
+  assert.equal(db._store.get(`${expensesCol}/exp-inst`).status, 'partially_paid');
+  assert.equal(db._store.get(`${expensesCol}/exp-inst`).reconciledAmountCents, 6000);
+
+  const inst2 = await allocateBankTransactionSplit(db, {
+    actor: treasurer,
+    bankTransactionId: 'btx-inst-2',
+    allocations: [{ expenseId: 'exp-inst', amountCents: 4000 }],
+    idempotencyKey: 'inst-2'
+  });
+  assert.equal(inst2.bankTransaction.reconciliationStatus, 'reconciled');
+  assert.equal(db._store.get(`${expensesCol}/exp-inst`).status, 'reconciled');
+  assert.equal(db._store.get(`${expensesCol}/exp-inst`).reconciledAmountCents, 10000);
+  assert.equal(inst2.notificationsQueued, 1);
 });

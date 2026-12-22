@@ -20,7 +20,7 @@ const { normalizeEmail } = require('./adminAccess');
 const { expensesCollection } = require('./expensesNamespace');
 const { CAPABILITIES, canPerform } = require('./expensesRbac');
 const { httpError } = require('./expensesAccess');
-const { CURRENCY, formatAudCents } = require('./expensesMoney');
+const { CURRENCY, assertAudCents, formatAudCents } = require('./expensesMoney');
 const {
   SCHEMA_VERSION,
   extractSydneyCalendarDate,
@@ -352,6 +352,21 @@ function serializeQueueBankTransaction(docData = {}, accountLabelMap = new Map()
   const signedAmount = Number(docData.amountCents ?? 0);
   const absAmount = Math.abs(signedAmount);
   const allocatedAmountCents = Number(docData.allocatedAmountCents ?? 0);
+  const rawAdjustments = Array.isArray(docData.splitAdjustments) ? docData.splitAdjustments : [];
+  const splitAdjustments = rawAdjustments.map((adj) => ({
+    id: adj.id || '',
+    category: adj.category || 'non_expense_other',
+    amountCents: Number(adj.amountCents ?? 0),
+    reason: adj.reason || '',
+    status: adj.status || 'active',
+    createdByUid: adj.createdByUid || '',
+    createdByEmail: adj.createdByEmail || '',
+    createdAt: serializeTimestamp(adj.createdAt),
+    reversalReason: adj.reversalReason || null,
+    reversedByEmail: adj.reversedByEmail || null,
+    reversedAt: serializeTimestamp(adj.reversedAt)
+  }));
+  const activeSplitAdjustments = splitAdjustments.filter((a) => a.status === 'active');
   return {
     id: docData.id || '',
     bankImportId: docData.bankImportId || '',
@@ -376,6 +391,8 @@ function serializeQueueBankTransaction(docData = {}, accountLabelMap = new Map()
     matchedTargetType: docData.matchedTargetType || null,
     matchedPaymentId: docData.matchedPaymentId || null,
     matchedExpenseId: docData.matchedExpenseId || null,
+    splitAdjustments,
+    activeSplitAdjustments,
     reconciledByEmail: docData.reconciledByEmail || null,
     reconciledAt: serializeTimestamp(docData.reconciledAt),
     exclusionCategory: docData.exclusionCategory || null,
@@ -564,20 +581,24 @@ async function listReconciliationQueue(
   );
 
   const claimCandidates = [];
+  const allocatableClaims = [];
   for (const claimDoc of claimById.values()) {
     if (!ELIGIBLE_DIRECT_CLAIM_STATUSES.has(claimDoc.status)) continue;
     const total = Number(claimDoc.totalAmountCents ?? 0);
     const reconciled = Number(claimDoc.reconciledAmountCents ?? 0);
     if (total <= 0 || reconciled >= total) continue;
-    if (claimIdsCoveredByOpenPayment.has(claimDoc.id)) continue;
-    claimCandidates.push(buildClaimCandidate(claimDoc));
+    const built = buildClaimCandidate(claimDoc);
+    allocatableClaims.push(built);
+    if (!claimIdsCoveredByOpenPayment.has(claimDoc.id)) {
+      claimCandidates.push(built);
+    }
   }
-  claimCandidates.sort(
-    (a, b) =>
-      String(b.referenceDate || b.incurredDate || '').localeCompare(
-        String(a.referenceDate || a.incurredDate || '')
-      ) || String(b.claimNumber).localeCompare(String(a.claimNumber))
-  );
+  const sortClaimsNewest = (a, b) =>
+    String(b.referenceDate || b.incurredDate || '').localeCompare(
+      String(a.referenceDate || a.incurredDate || '')
+    ) || String(b.claimNumber).localeCompare(String(a.claimNumber));
+  claimCandidates.sort(sortClaimsNewest);
+  allocatableClaims.sort(sortClaimsNewest);
 
   const allCandidates = [...paymentCandidates, ...claimCandidates];
 
@@ -604,6 +625,7 @@ async function listReconciliationQueue(
 
   const suggested = [];
   const unmatched = [];
+  const partiallyMatched = [];
   const reconciled = [];
   const excluded = [];
 
@@ -613,6 +635,9 @@ async function listReconciliationQueue(
     suggestedCents: 0,
     unmatched: 0,
     unmatchedCents: 0,
+    partially_matched: 0,
+    partially_matchedCents: 0,
+    partially_matchedRemainingCents: 0,
     reconciled: 0,
     reconciledCents: 0,
     excluded: 0,
@@ -624,10 +649,9 @@ async function listReconciliationQueue(
     let queueBucket = 'unmatched';
     let suggestions = [];
 
-    if (
-      tx.reconciliationStatus === 'reconciled' ||
-      tx.reconciliationStatus === 'partially_matched'
-    ) {
+    if (tx.reconciliationStatus === 'partially_matched') {
+      queueBucket = 'partially_matched';
+    } else if (tx.reconciliationStatus === 'reconciled') {
       queueBucket = 'reconciled';
     } else if (tx.reconciliationStatus === 'excluded') {
       queueBucket = 'excluded';
@@ -661,6 +685,9 @@ async function listReconciliationQueue(
     // Track unfiltered bucket counts (for selected account/FY) before search filtering
     counts[queueBucket] += 1;
     counts[`${queueBucket}Cents`] += tx.absAmountCents;
+    if (queueBucket === 'partially_matched') {
+      counts.partially_matchedRemainingCents += tx.remainingAmountCents;
+    }
 
     if (cleanSearch) {
       const refHay = [
@@ -668,6 +695,7 @@ async function listReconciliationQueue(
         tx.transactionDate,
         tx.bankAccountLabel,
         tx.exclusionReason || '',
+        ...(tx.activeSplitAdjustments || []).map((a) => `${a.category} ${a.reason}`),
         ...suggestions.flatMap((s) => [
           s.paymentNumber || '',
           s.paymentReference || '',
@@ -695,6 +723,7 @@ async function listReconciliationQueue(
 
     if (queueBucket === 'suggested') suggested.push(enriched);
     else if (queueBucket === 'unmatched') unmatched.push(enriched);
+    else if (queueBucket === 'partially_matched') partiallyMatched.push(enriched);
     else if (queueBucket === 'reconciled') reconciled.push(enriched);
     else if (queueBucket === 'excluded') excluded.push(enriched);
   }
@@ -707,12 +736,14 @@ async function listReconciliationQueue(
     queues: {
       suggested: suggested.slice(0, safeLimit),
       unmatched: unmatched.slice(0, safeLimit),
+      partially_matched: partiallyMatched.slice(0, safeLimit),
       reconciled: reconciled.slice(0, safeLimit),
       excluded: excluded.slice(0, safeLimit)
     },
     manualCandidates: {
       payments: paymentCandidates.map(stripInternalCandidateFields),
-      claims: claimCandidates.map(stripInternalCandidateFields)
+      claims: claimCandidates.map(stripInternalCandidateFields),
+      allocatableClaims: allocatableClaims.map(stripInternalCandidateFields)
     }
   };
 }
@@ -1433,12 +1464,509 @@ async function confirmBankReconciliation(
   });
 }
 
+async function allocateBankTransactionSplit(
+  db,
+  {
+    actor,
+    bankTransactionId,
+    allocations = [],
+    adjustments = [],
+    expectedBankTxVersion = null,
+    note = '',
+    idempotencyKey = null,
+    env = process.env
+  }
+) {
+  assertCanManageBankImports(actor);
+
+  const cleanTxId = typeof bankTransactionId === 'string' ? bankTransactionId.trim() : '';
+  if (!cleanTxId || !/^[a-zA-Z0-9._:-]+$/.test(cleanTxId)) {
+    throw httpError(400, 'bankTransactionId is required.', 'invalid-bank-transaction-id');
+  }
+  const cleanNote = typeof note === 'string' ? note.trim().slice(0, 500) : '';
+
+  if (!Array.isArray(allocations) || !Array.isArray(adjustments)) {
+    throw httpError(400, 'allocations and adjustments must be arrays.', 'invalid-split-payload');
+  }
+  if (allocations.length === 0 && adjustments.length === 0) {
+    throw httpError(
+      400,
+      'Provide at least one claim allocation or non-expense split adjustment.',
+      'empty-split-allocation'
+    );
+  }
+  if (allocations.length > 50) {
+    throw httpError(
+      400,
+      'A single split batch can allocate at most 50 claims.',
+      'too-many-allocations'
+    );
+  }
+  if (adjustments.length > 10) {
+    throw httpError(
+      400,
+      'A single split batch can include at most 10 adjustments.',
+      'too-many-adjustments'
+    );
+  }
+
+  const cleanAllocs = [];
+  const seenExpenseIds = new Set();
+  for (let i = 0; i < allocations.length; i += 1) {
+    const row = allocations[i] || {};
+    const expenseId =
+      typeof row.expenseId === 'string'
+        ? row.expenseId.trim()
+        : typeof row.claimId === 'string'
+          ? row.claimId.trim()
+          : '';
+    if (!expenseId || !/^[a-zA-Z0-9._:-]+$/.test(expenseId)) {
+      throw httpError(400, `allocations[${i}].expenseId is invalid.`, 'invalid-claim-id');
+    }
+    if (seenExpenseIds.has(expenseId)) {
+      throw httpError(
+        400,
+        `Duplicate claim "${expenseId}" in split allocation; combine into one row.`,
+        'duplicate-claim-allocation'
+      );
+    }
+    seenExpenseIds.add(expenseId);
+    const amountCents = assertAudCents(Number(row.amountCents), {
+      field: `allocations[${i}].amountCents`,
+      allowZero: false,
+      allowNegative: false
+    });
+    const expectedVersion =
+      row.expectedVersion === null ||
+      row.expectedVersion === undefined ||
+      row.expectedVersion === ''
+        ? null
+        : Number(row.expectedVersion);
+    if (
+      expectedVersion !== null &&
+      (!Number.isSafeInteger(expectedVersion) || expectedVersion < 1)
+    ) {
+      throw httpError(
+        400,
+        `allocations[${i}].expectedVersion must be a positive integer or null.`,
+        'invalid-expected-version'
+      );
+    }
+    cleanAllocs.push({ expenseId, amountCents, expectedVersion });
+  }
+
+  const cleanAdjustments = [];
+  for (let i = 0; i < adjustments.length; i += 1) {
+    const adj = adjustments[i] || {};
+    const category = typeof adj.category === 'string' ? adj.category.trim().toLowerCase() : '';
+    if (!EXCLUSION_CATEGORY_IDS.has(category)) {
+      throw httpError(
+        400,
+        `adjustments[${i}].category must be one of: ${[...EXCLUSION_CATEGORY_IDS].join(', ')}.`,
+        'invalid-exclusion-category'
+      );
+    }
+    const amountCents = assertAudCents(Number(adj.amountCents), {
+      field: `adjustments[${i}].amountCents`,
+      allowZero: false,
+      allowNegative: false
+    });
+    const reason = validateReasonInput(adj.reason, `Adjustment #${i + 1} reason`);
+    cleanAdjustments.push({ category, amountCents, reason });
+  }
+
+  const batchClaimCents = cleanAllocs.reduce((sum, a) => sum + a.amountCents, 0);
+  const batchAdjCents = cleanAdjustments.reduce((sum, a) => sum + a.amountCents, 0);
+  const batchTotalCents = batchClaimCents + batchAdjCents;
+
+  const cleanIdemKey = idempotencyKey ? validateIdempotencyKey(idempotencyKey) : null;
+  const payloadHash = hashIdempotencyPayload({
+    op: 'allocate_split',
+    bankTransactionId: cleanTxId,
+    allocations: cleanAllocs.map((a) => ({ expenseId: a.expenseId, amountCents: a.amountCents })),
+    adjustments: cleanAdjustments,
+    note: cleanNote
+  });
+
+  const actorEmail = normalizeEmail(actor.email);
+  const bankTxCol = expensesCollection('bankTransactions', env);
+  const bankImportsCol = expensesCollection('bankImports', env);
+  const expensesCol = expensesCollection('expenses', env);
+  const reconAllocsCol = expensesCollection('reconciliationAllocations', env);
+  const idemCol = expensesCollection('idempotency', env);
+
+  return db.runTransaction(async (tx) => {
+    let idemRef = null;
+    if (cleanIdemKey) {
+      idemRef = db.doc(
+        `${idemCol}/${buildIdempotencyDocId({ scope: `recon_alloc_${cleanTxId}`, actorUid: actor.uid, idempotencyKey: cleanIdemKey })}`
+      );
+      const idemSnap = await tx.get(idemRef);
+      if (idemSnap.exists) {
+        const prev = idemSnap.data() || {};
+        if (prev.payloadHash !== payloadHash) {
+          throw httpError(
+            409,
+            'Idempotency key already used with different split allocation parameters.',
+            'idempotency-conflict'
+          );
+        }
+        return {
+          ...(prev.responseSnapshot || {}),
+          idempotentReplay: true
+        };
+      }
+    }
+
+    const bankTxRef = db.doc(`${bankTxCol}/${cleanTxId}`);
+    const bankTxSnap = await tx.get(bankTxRef);
+    if (!bankTxSnap.exists) {
+      throw httpError(404, 'Bank transaction not found.', 'not-found');
+    }
+    const beforeTx = { id: bankTxSnap.id, ...bankTxSnap.data() };
+    if (beforeTx.direction !== 'debit') {
+      throw httpError(
+        400,
+        'Only outgoing debit bank transactions can be allocated to expense claims.',
+        'non-debit-transaction'
+      );
+    }
+    if (
+      beforeTx.reconciliationStatus !== 'unmatched' &&
+      beforeTx.reconciliationStatus !== 'partially_matched'
+    ) {
+      throw httpError(
+        409,
+        `Bank transaction is "${beforeTx.reconciliationStatus}" and cannot accept split allocations.`,
+        'bank-transaction-not-allocatable'
+      );
+    }
+    const currentTxVersion = Number(beforeTx.version ?? 1);
+    if (expectedBankTxVersion !== null && expectedBankTxVersion !== currentTxVersion) {
+      throw httpError(
+        409,
+        'Bank transaction changed since you loaded it. Refresh and retry.',
+        'version-conflict'
+      );
+    }
+
+    if (beforeTx.bankImportId) {
+      const parentImportSnap = await tx.get(db.doc(`${bankImportsCol}/${beforeTx.bankImportId}`));
+      if (!parentImportSnap.exists || parentImportSnap.data()?.status !== 'completed') {
+        throw httpError(
+          409,
+          'Bank transaction belongs to an incomplete or voided statement import.',
+          'invalid-parent-import'
+        );
+      }
+    }
+
+    const txAbsCents = Math.abs(Number(beforeTx.amountCents));
+    const currentAllocatedCents = Number(beforeTx.allocatedAmountCents ?? 0);
+    const remainingTxCents = txAbsCents - currentAllocatedCents;
+    if (batchTotalCents > remainingTxCents) {
+      throw httpError(
+        400,
+        `Over-allocation rejected: batch total (${formatAudCents(batchTotalCents)}) exceeds remaining unallocated bank debit balance (${formatAudCents(remainingTxCents)}).`,
+        'over-allocation-bank-debit'
+      );
+    }
+
+    // Read all claims before any writes
+    const claimUpdates = [];
+    for (const alloc of cleanAllocs) {
+      const claimRef = db.doc(`${expensesCol}/${alloc.expenseId}`);
+      const claimSnap = await tx.get(claimRef);
+      if (!claimSnap.exists) {
+        throw httpError(404, `Expense claim ${alloc.expenseId} not found.`, 'not-found');
+      }
+      const beforeClaim = { id: claimSnap.id, ...claimSnap.data() };
+      if (!ELIGIBLE_DIRECT_CLAIM_STATUSES.has(beforeClaim.status)) {
+        throw httpError(
+          409,
+          `Claim ${beforeClaim.claimNumber || beforeClaim.id} is "${beforeClaim.status}" and cannot be reconciled.`,
+          'claim-not-reconcilable'
+        );
+      }
+      const currentClaimVersion = Number(beforeClaim.version ?? 1);
+      if (alloc.expectedVersion !== null && alloc.expectedVersion !== currentClaimVersion) {
+        throw httpError(
+          409,
+          `Claim ${beforeClaim.claimNumber || beforeClaim.id} changed since you loaded it. Refresh and retry.`,
+          'version-conflict'
+        );
+      }
+      const currentReconciled = Number(beforeClaim.reconciledAmountCents ?? 0);
+      const claimRemaining = Number(beforeClaim.totalAmountCents) - currentReconciled;
+      if (alloc.amountCents > claimRemaining) {
+        throw httpError(
+          400,
+          `Over-allocation rejected: ${formatAudCents(alloc.amountCents)} exceeds remaining unreconciled balance (${formatAudCents(claimRemaining)}) on claim ${beforeClaim.claimNumber || beforeClaim.id}.`,
+          'over-allocation-claim'
+        );
+      }
+      const nextReconciled = currentReconciled + alloc.amountCents;
+      const currentPaid = Number(beforeClaim.paidAmountCents ?? 0);
+      const nextPaid = Math.min(
+        Number(beforeClaim.totalAmountCents),
+        Math.max(currentPaid, nextReconciled)
+      );
+      let nextStatus = beforeClaim.status;
+      if (nextReconciled === Number(beforeClaim.totalAmountCents)) {
+        nextStatus = 'reconciled';
+      } else if (beforeClaim.status === 'payable' && nextPaid > 0) {
+        nextStatus = 'partially_paid';
+      }
+      claimUpdates.push({
+        alloc,
+        claimRef,
+        beforeClaim,
+        currentClaimVersion,
+        currentReconciled,
+        nextReconciled,
+        currentPaid,
+        nextPaid,
+        nextStatus
+      });
+    }
+
+    // All reads complete — atomic writes
+    const serverNow = FieldValue.serverTimestamp();
+    const nowIso = new Date().toISOString();
+
+    const existingAdjs = Array.isArray(beforeTx.splitAdjustments) ? beforeTx.splitAdjustments : [];
+    const writtenAdjs = cleanAdjustments.map((adj) => ({
+      id: `adj_${randomBytes(6).toString('hex')}`,
+      category: adj.category,
+      amountCents: adj.amountCents,
+      reason: adj.reason,
+      status: 'active',
+      createdByUid: actor.uid,
+      createdByEmail: actorEmail,
+      createdAt: nowIso,
+      reversalReason: null,
+      reversedByUid: null,
+      reversedByEmail: null,
+      reversedAt: null
+    }));
+
+    const nextAllocatedCents = currentAllocatedCents + batchTotalCents;
+    const nextTxStatus = nextAllocatedCents === txAbsCents ? 'reconciled' : 'partially_matched';
+    const nextTxVersion = currentTxVersion + 1;
+    const validatedTx = validateBankTransactionRecord({
+      ...beforeTx,
+      allocatedAmountCents: nextAllocatedCents,
+      reconciliationStatus: nextTxStatus,
+      version: nextTxVersion
+    });
+    const nextTxRecord = {
+      ...beforeTx,
+      ...validatedTx,
+      matchedTargetType: 'split',
+      splitAdjustments: [...existingAdjs, ...writtenAdjs],
+      ...(nextTxStatus === 'reconciled'
+        ? {
+            reconciledByUid: actor.uid,
+            reconciledByEmail: actorEmail,
+            reconciledAt: serverNow
+          }
+        : {}),
+      updatedAt: serverNow
+    };
+    tx.set(bankTxRef, nextTxRecord);
+
+    const writtenAllocs = [];
+    let notificationsQueued = 0;
+
+    for (const item of claimUpdates) {
+      const reconAllocId = `rec_${randomBytes(8).toString('hex')}`;
+      const payeeLabel =
+        item.beforeClaim.settlementMode === 'direct_supplier_invoice'
+          ? item.beforeClaim.supplierName ||
+            item.beforeClaim.claimantDisplayName ||
+            item.beforeClaim.claimantEmail ||
+            ''
+          : item.beforeClaim.claimantDisplayName || item.beforeClaim.claimantEmail || '';
+
+      const validatedRecon = validateReconciliationAllocationRecord({
+        schemaVersion: SCHEMA_VERSION,
+        id: reconAllocId,
+        bankTransactionId: beforeTx.id,
+        expenseId: item.beforeClaim.id,
+        paymentId: null,
+        status: 'active',
+        currency: CURRENCY,
+        amountCents: item.alloc.amountCents,
+        matchedByUid: actor.uid,
+        matchedByEmail: actorEmail,
+        reversalReason: null,
+        version: 1
+      });
+      const reconRecord = {
+        ...validatedRecon,
+        paymentNumber: null,
+        paymentReference: null,
+        claimNumber: item.beforeClaim.claimNumber || item.beforeClaim.id,
+        payeeDisplayLabel: payeeLabel,
+        priorPaymentStatus: null,
+        priorClaimStatus: item.beforeClaim.status,
+        priorClaimPaidAmountCents: item.currentPaid,
+        priorClaimReconciledAmountCents: item.currentReconciled,
+        note: cleanNote,
+        createdAt: serverNow,
+        updatedAt: serverNow,
+        reversedAt: null
+      };
+      tx.set(db.doc(`${reconAllocsCol}/${reconAllocId}`), reconRecord);
+      writtenAllocs.push(
+        serializeReconciliationAllocation({ ...reconRecord, createdAt: nowIso, updatedAt: nowIso })
+      );
+
+      const nextClaimVersion = item.currentClaimVersion + 1;
+      const wasPrePaid =
+        item.beforeClaim.status !== 'paid' && item.beforeClaim.status !== 'reconciled';
+      const validatedClaim = validateExpenseRecord({
+        ...item.beforeClaim,
+        status: item.nextStatus,
+        paidAmountCents: item.nextPaid,
+        reconciledAmountCents: item.nextReconciled,
+        version: nextClaimVersion
+      });
+      const nextClaimRecord = {
+        ...item.beforeClaim,
+        ...validatedClaim,
+        ...(item.nextStatus === 'reconciled'
+          ? {
+              paidAt: item.beforeClaim.paidAt || serverNow,
+              reconciledAt: serverNow
+            }
+          : {}),
+        updatedAt: serverNow
+      };
+      tx.set(item.claimRef, nextClaimRecord);
+
+      if (wasPrePaid && item.nextStatus === 'reconciled') {
+        enqueueClaimNotificationInTx(
+          tx,
+          db,
+          {
+            template: NOTIFICATION_TEMPLATES.CLAIM_PAID,
+            claim: nextClaimRecord,
+            actor,
+            recipientEmail: item.beforeClaim.claimantEmail,
+            extra: {
+              paymentReference: beforeTx.narrative.slice(0, 60),
+              paymentDate: beforeTx.transactionDate,
+              amountCents: item.alloc.amountCents
+            },
+            timestamp: serverNow
+          },
+          { env }
+        );
+        notificationsQueued += 1;
+      }
+
+      writeFinanceAuditInTx(
+        tx,
+        db,
+        {
+          entityType: 'expenses',
+          entityId: item.beforeClaim.id,
+          entityVersion: nextClaimVersion,
+          action:
+            item.nextStatus === 'reconciled' ? 'claim.reconciled' : 'claim.partially_reconciled',
+          actor,
+          idempotencyKey: cleanIdemKey,
+          note: `Split/instalment bank allocation (${formatAudCents(item.alloc.amountCents)} from ${beforeTx.transactionDate})${cleanNote ? ` — ${cleanNote}` : ''}`,
+          before: {
+            status: item.beforeClaim.status,
+            paidAmountCents: item.currentPaid,
+            reconciledAmountCents: item.currentReconciled,
+            version: item.currentClaimVersion
+          },
+          after: {
+            status: item.nextStatus,
+            paidAmountCents: item.nextPaid,
+            reconciledAmountCents: item.nextReconciled,
+            bankTransactionId: beforeTx.id,
+            reconciliationAllocationId: reconAllocId,
+            version: nextClaimVersion
+          },
+          timestamp: serverNow
+        },
+        { env }
+      );
+    }
+
+    writeFinanceAuditInTx(
+      tx,
+      db,
+      {
+        entityType: 'bankTransactions',
+        entityId: beforeTx.id,
+        entityVersion: nextTxVersion,
+        action:
+          nextTxStatus === 'reconciled'
+            ? 'bankTransaction.reconciled'
+            : 'bankTransaction.partially_allocated',
+        actor,
+        idempotencyKey: cleanIdemKey,
+        note: `Split allocation: ${claimUpdates.length} claim(s) (${formatAudCents(batchClaimCents)}), ${writtenAdjs.length} adjustment(s) (${formatAudCents(batchAdjCents)})${cleanNote ? ` — ${cleanNote}` : ''}`,
+        before: {
+          reconciliationStatus: beforeTx.reconciliationStatus,
+          allocatedAmountCents: currentAllocatedCents,
+          version: currentTxVersion
+        },
+        after: {
+          reconciliationStatus: nextTxStatus,
+          allocatedAmountCents: nextAllocatedCents,
+          claimIds: claimUpdates.map((c) => c.beforeClaim.id),
+          adjustmentCount: writtenAdjs.length,
+          version: nextTxVersion
+        },
+        timestamp: serverNow
+      },
+      { env }
+    );
+
+    const response = {
+      bankTransaction: serializeQueueBankTransaction({
+        ...nextTxRecord,
+        ...(nextTxStatus === 'reconciled' ? { reconciledAt: nowIso } : {}),
+        updatedAt: nowIso
+      }),
+      allocations: writtenAllocs,
+      adjustments: writtenAdjs,
+      reconciledClaimIds: claimUpdates.map((c) => c.beforeClaim.id),
+      notificationsQueued,
+      idempotentReplay: false
+    };
+
+    if (idemRef) {
+      tx.set(idemRef, {
+        key: cleanIdemKey,
+        scope: `recon_alloc_${cleanTxId}`,
+        payloadHash,
+        responseSnapshot: response,
+        actorUid: actor.uid,
+        actorEmail,
+        createdAt: serverNow,
+        expiresAt: new Date(Date.now() + IDEMPOTENCY_TTL_MS)
+      });
+    }
+
+    return response;
+  });
+}
+
 async function unlinkBankReconciliation(
   db,
   {
     actor,
     bankTransactionId,
     reason,
+    allocationId = null,
+    adjustmentId = null,
     expectedBankTxVersion = null,
     idempotencyKey = null,
     env = process.env
@@ -1450,11 +1978,24 @@ async function unlinkBankReconciliation(
   if (!cleanTxId || !/^[a-zA-Z0-9._:-]+$/.test(cleanTxId)) {
     throw httpError(400, 'bankTransactionId is required.', 'invalid-bank-transaction-id');
   }
+  const cleanAllocId =
+    typeof allocationId === 'string' && allocationId.trim() ? allocationId.trim() : null;
+  const cleanAdjId =
+    typeof adjustmentId === 'string' && adjustmentId.trim() ? adjustmentId.trim() : null;
+  if (cleanAllocId && cleanAdjId) {
+    throw httpError(
+      400,
+      'Specify either allocationId or adjustmentId (or neither to unlink all), not both.',
+      'invalid-unlink-target'
+    );
+  }
   const cleanReason = validateReasonInput(reason, 'Unlink reason');
   const cleanIdemKey = idempotencyKey ? validateIdempotencyKey(idempotencyKey) : null;
   const payloadHash = hashIdempotencyPayload({
     op: 'unlink_reconciliation',
     bankTransactionId: cleanTxId,
+    allocationId: cleanAllocId,
+    adjustmentId: cleanAdjId,
     reason: cleanReason
   });
 
@@ -1519,23 +2060,57 @@ async function unlinkBankReconciliation(
         .where('bankTransactionId', '==', beforeTx.id)
         .where('status', '==', 'active')
     );
-    const activeAllocs = [];
+    const allActiveAllocs = [];
     reconSnap.forEach((docSnap) => {
-      activeAllocs.push({ ref: docSnap.ref, data: { id: docSnap.id, ...docSnap.data() } });
+      allActiveAllocs.push({ ref: docSnap.ref, data: { id: docSnap.id, ...docSnap.data() } });
     });
-    if (activeAllocs.length === 0) {
+
+    const existingAdjs = Array.isArray(beforeTx.splitAdjustments) ? beforeTx.splitAdjustments : [];
+    const activeAdjs = existingAdjs.filter((a) => (a.status || 'active') === 'active');
+
+    let targetAllocs = [];
+    let targetAdjIds = new Set();
+
+    if (cleanAllocId) {
+      const found = allActiveAllocs.find((a) => a.data.id === cleanAllocId);
+      if (!found) {
+        throw httpError(
+          404,
+          'Active reconciliation allocation not found on this debit.',
+          'not-found'
+        );
+      }
+      targetAllocs = [found];
+    } else if (cleanAdjId) {
+      const foundAdj = activeAdjs.find((a) => a.id === cleanAdjId);
+      if (!foundAdj) {
+        throw httpError(404, 'Active split adjustment not found on this debit.', 'not-found');
+      }
+      targetAdjIds.add(cleanAdjId);
+    } else {
+      targetAllocs = allActiveAllocs;
+      for (const a of activeAdjs) targetAdjIds.add(a.id);
+    }
+
+    if (targetAllocs.length === 0 && targetAdjIds.size === 0) {
       throw httpError(
         409,
-        'No active reconciliation allocations were found for this bank transaction.',
+        'No active reconciliation allocations or adjustments were found for this bank transaction.',
         'no-active-allocations'
       );
     }
 
     // Collect linked payment(s) and claim(s) — read all before writing
+    const targetAllocIdSet = new Set(targetAllocs.map((a) => a.data.id));
+    const remainingAllocs = allActiveAllocs.filter((a) => !targetAllocIdSet.has(a.data.id));
     const paymentIds = new Set();
     const claimIds = new Set();
-    for (const a of activeAllocs) {
-      if (a.data.paymentId) paymentIds.add(a.data.paymentId);
+    for (const a of targetAllocs) {
+      if (a.data.paymentId) {
+        // Restore payment only if no other active allocation on this tx still references it
+        const stillReferenced = remainingAllocs.some((r) => r.data.paymentId === a.data.paymentId);
+        if (!stillReferenced) paymentIds.add(a.data.paymentId);
+      }
       if (a.data.expenseId) claimIds.add(a.data.expenseId);
     }
 
@@ -1560,8 +2135,8 @@ async function unlinkBankReconciliation(
     const serverNow = FieldValue.serverTimestamp();
     const nowIso = new Date().toISOString();
 
-    // 1. Reverse each active reconciliationAllocation
-    for (const a of activeAllocs) {
+    // 1. Reverse targeted reconciliationAllocations
+    for (const a of targetAllocs) {
       const nextAllocVersion = Number(a.data.version ?? 1) + 1;
       const validatedAlloc = validateReconciliationAllocationRecord({
         ...a.data,
@@ -1579,23 +2154,61 @@ async function unlinkBankReconciliation(
       });
     }
 
-    // 2. Restore bank transaction to unmatched
+    // 2. Update splitAdjustments & recalculate bank transaction allocatedAmountCents/status
+    const nextAdjs = existingAdjs.map((adj) => {
+      if (!targetAdjIds.has(adj.id)) return adj;
+      return {
+        ...adj,
+        status: 'reversed',
+        reversalReason: cleanReason,
+        reversedByUid: actor.uid,
+        reversedByEmail: actorEmail,
+        reversedAt: nowIso
+      };
+    });
+    const remainingAllocCents = remainingAllocs.reduce(
+      (sum, a) => sum + Number(a.data.amountCents ?? 0),
+      0
+    );
+    const remainingAdjCents = nextAdjs
+      .filter((a) => (a.status || 'active') === 'active')
+      .reduce((sum, a) => sum + Number(a.amountCents ?? 0), 0);
+    const nextAllocatedCents = remainingAllocCents + remainingAdjCents;
+    const txAbsCents = Math.abs(Number(beforeTx.amountCents));
+    const nextTxStatus =
+      nextAllocatedCents === 0
+        ? 'unmatched'
+        : nextAllocatedCents >= txAbsCents
+          ? 'reconciled'
+          : 'partially_matched';
+
     const nextTxVersion = currentTxVersion + 1;
     const validatedTx = validateBankTransactionRecord({
       ...beforeTx,
-      allocatedAmountCents: 0,
-      reconciliationStatus: 'unmatched',
+      allocatedAmountCents: nextAllocatedCents,
+      reconciliationStatus: nextTxStatus,
       version: nextTxVersion
     });
     const nextTxRecord = {
       ...beforeTx,
       ...validatedTx,
-      matchedTargetType: null,
-      matchedPaymentId: null,
-      matchedExpenseId: null,
-      reconciledByUid: null,
-      reconciledByEmail: null,
-      reconciledAt: null,
+      splitAdjustments: nextAdjs,
+      ...(nextTxStatus === 'unmatched'
+        ? {
+            matchedTargetType: null,
+            matchedPaymentId: null,
+            matchedExpenseId: null,
+            reconciledByUid: null,
+            reconciledByEmail: null,
+            reconciledAt: null
+          }
+        : nextTxStatus === 'partially_matched'
+          ? {
+              reconciledByUid: null,
+              reconciledByEmail: null,
+              reconciledAt: null
+            }
+          : {}),
       updatedAt: serverNow
     };
     tx.set(bankTxRef, nextTxRecord);
@@ -1647,7 +2260,7 @@ async function unlinkBankReconciliation(
 
     // 4. Restore linked claim(s)
     const allocsByClaimId = new Map();
-    for (const a of activeAllocs) {
+    for (const a of targetAllocs) {
       if (!allocsByClaimId.has(a.data.expenseId)) allocsByClaimId.set(a.data.expenseId, []);
       allocsByClaimId.get(a.data.expenseId).push(a.data);
     }
@@ -1664,25 +2277,40 @@ async function unlinkBankReconciliation(
 
       let nextPaidCents = Number(beforeClaim.paidAmountCents ?? 0);
       if (isDirectClaim && typeof firstAlloc.priorClaimPaidAmountCents === 'number') {
-        nextPaidCents = Math.max(
-          0,
-          Math.min(Number(beforeClaim.totalAmountCents), firstAlloc.priorClaimPaidAmountCents)
-        );
+        if (nextReconciled === 0) {
+          nextPaidCents = Math.max(
+            0,
+            Math.min(Number(beforeClaim.totalAmountCents), firstAlloc.priorClaimPaidAmountCents)
+          );
+        } else {
+          nextPaidCents = Math.max(
+            nextReconciled,
+            Math.min(
+              Number(beforeClaim.totalAmountCents),
+              Number(beforeClaim.paidAmountCents ?? 0) - reversedCents
+            )
+          );
+        }
       }
 
       let nextStatus = beforeClaim.status;
       if (
-        beforeClaim.status === 'reconciled' &&
+        (beforeClaim.status === 'reconciled' || beforeClaim.status === 'partially_paid') &&
         nextReconciled < Number(beforeClaim.totalAmountCents)
       ) {
         if (isDirectClaim) {
-          nextStatus =
-            firstAlloc.priorClaimStatus ||
-            (nextPaidCents >= Number(beforeClaim.totalAmountCents)
-              ? 'paid'
-              : nextPaidCents > 0
-                ? 'partially_paid'
-                : 'payable');
+          if (nextReconciled === 0) {
+            nextStatus =
+              firstAlloc.priorClaimStatus ||
+              (nextPaidCents >= Number(beforeClaim.totalAmountCents)
+                ? 'paid'
+                : nextPaidCents > 0
+                  ? 'partially_paid'
+                  : 'payable');
+          } else {
+            nextStatus =
+              nextPaidCents >= Number(beforeClaim.totalAmountCents) ? 'paid' : 'partially_paid';
+          }
         } else {
           const restoredPayStatus = restoredPaymentStatusById.get(firstAlloc.paymentId);
           if (firstAlloc.priorClaimStatus && firstAlloc.priorClaimStatus !== 'reconciled') {
@@ -1760,9 +2388,10 @@ async function unlinkBankReconciliation(
           version: currentTxVersion
         },
         after: {
-          reconciliationStatus: 'unmatched',
-          allocatedAmountCents: 0,
-          reversedAllocationCount: activeAllocs.length,
+          reconciliationStatus: nextTxStatus,
+          allocatedAmountCents: nextAllocatedCents,
+          reversedAllocationCount: targetAllocs.length,
+          reversedAdjustmentCount: targetAdjIds.size,
           version: nextTxVersion
         },
         timestamp: serverNow
@@ -1772,7 +2401,8 @@ async function unlinkBankReconciliation(
 
     const response = {
       bankTransaction: serializeQueueBankTransaction({ ...nextTxRecord, updatedAt: nowIso }),
-      reversedAllocationCount: activeAllocs.length,
+      reversedAllocationCount: targetAllocs.length,
+      reversedAdjustmentCount: targetAdjIds.size,
       restoredClaimIds: [...claimDocs.keys()],
       restoredPaymentIds: [...paymentDocs.keys()],
       idempotentReplay: false
@@ -2111,6 +2741,7 @@ module.exports = {
   scoreCandidateForBankTx,
   listReconciliationQueue,
   confirmBankReconciliation,
+  allocateBankTransactionSplit,
   unlinkBankReconciliation,
   excludeBankTransaction,
   unexcludeBankTransaction

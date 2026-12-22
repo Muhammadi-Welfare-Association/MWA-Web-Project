@@ -554,6 +554,7 @@ export const ACTIVITY_ACTION_LABELS = Object.freeze({
   'claim.partially_paid': 'Partial payment recorded',
   'claim.paid': 'Claim paid',
   'claim.reconciled': 'Claim bank-reconciled',
+  'claim.partially_reconciled': 'Claim partially bank-reconciled',
   'claim.reconciliation_reversed': 'Claim reconciliation unlinked',
   'claim.payment_reversed': 'Payment reversed',
   'claim.no_receipt_certificate_generated': 'Certificate of Expense PDF generated',
@@ -578,6 +579,7 @@ export const ACTIVITY_ACTION_LABELS = Object.freeze({
   'bankImport.completed': 'Bank statement imported',
   'bankImport.voided': 'Bank statement import voided',
   'bankTransaction.reconciled': 'Bank debit matched & reconciled',
+  'bankTransaction.partially_allocated': 'Bank debit partially allocated',
   'bankTransaction.reconciliation_reversed': 'Bank debit match unlinked',
   'bankTransaction.excluded': 'Bank debit excluded (non-expense)',
   'bankTransaction.unexcluded': 'Excluded bank debit restored',
@@ -681,6 +683,11 @@ export const RECONCILIATION_QUEUE_BUCKETS = Object.freeze([
     id: 'unmatched',
     label: 'Unmatched Debits',
     emptyText: 'All active bank debits either have suggestions, are reconciled, or are excluded.'
+  },
+  {
+    id: 'partially_matched',
+    label: 'Partially Matched',
+    emptyText: 'No bank debits are currently partially allocated.'
   },
   {
     id: 'reconciled',
