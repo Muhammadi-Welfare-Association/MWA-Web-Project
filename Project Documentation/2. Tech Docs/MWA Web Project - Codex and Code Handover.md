@@ -3,6 +3,15 @@
 
 > **Competition Management handoff for Code:** [Continue the Logo Competition release](#code-takeover-for-the-logo-competition--21-december-2026-sydney).
 
+## Release record: Notification Settings and Saturday School button (Issues #384, #385) — 22 December 2026
+
+**State: merged and live.** PR #387 (`71a2ab0`) and PR #386 (`0b1f36b`), approved by the owner. This supersedes the "not merged or deployed" state in both entries below.
+
+- **Published:** Firestore rules; all 41 calendar functions and all 44 `mwa-website` functions from `71a2ab0`; `hosting:website` and `hosting:calendar` from `0b1f36b`. The first `mwa-website` attempt stopped with "Failed to list functions" before changing anything; the retry updated 44 of 44. Live function names matched the code exactly beforehand, and `--force` was not used.
+- **Switches:** only `MWA_AI_ENABLED` is on. Membership, donations and the notification on/off switches stay off.
+- **Checked live:** both site addresses serve build `index-BjtK389S.js`; the new Notification Settings code is served; `/api/notification-settings` refuses signed-out reads and saves (401); the home page on a phone has no text under 12px and no sideways overflow; the Saturday School buttons read "Register for Saturday School" and point to the form the owner connected in Website CMS.
+- **Not checked:** the signed-in Notification Settings page on the live site, saving a list there, and a real alert email.
+
 ## Saturday School: clear Register button once a form is connected (Issue #385, branch `fix/385-saturday-school-register`) — 22 December 2026
 
 - **Why:** the owner could not find a way to register. The live CMS field `saturday_school_enquiry_form` was empty, so the buttons opened the contact form.
