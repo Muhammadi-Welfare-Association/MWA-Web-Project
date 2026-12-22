@@ -344,3 +344,278 @@ test(
     }
   }
 );
+test('team alerts are routed to the mailbox for each topic (#378)', () => {
+  const D = '@muhammadiwelfare.org.au',
+    expected = {
+      'General enquiry': 'info' + D,
+      'Community feedback': 'info' + D,
+      Volunteering: 'info' + D,
+      Tutoring: 'tutoring' + D,
+      'Saturday School': 'school' + D,
+      Membership: 'secretary' + D
+    };
+  assert.deepEqual(Object.keys(expected).sort(), [...C.TOPICS].sort());
+  for (const [topic, to] of Object.entries(expected)) {
+    assert.equal(C.teamMailbox(topic), to);
+    const job = C.notifyJob(
+      { reference: 'MWA-1', name: 'Visitor', email: 'visitor@example.com', topic },
+      'b'.repeat(32),
+      'New website enquiry',
+      'Can my child join?'
+    );
+    assert.equal(job.to, to);
+    assert.match(job.body, /Message:\nCan my child join\?/);
+    assert.match(job.body, /press Reply/);
+  }
+  assert.equal(C.teamMailbox('Unknown topic'), 'info' + D);
+  const short = C.notifyJob(
+    { reference: 'MWA-2', name: 'V', email: 'v@example.com', topic: 'Tutoring' },
+    'c'.repeat(32),
+    'Customer replied'
+  );
+  assert.doesNotMatch(short.body, /Message:/);
+});
+test('team alert Reply-To lists the visitor and the service mailbox and rejects injection', () => {
+  const raw = Buffer.from(
+    C.rawEmail({
+      to: 'tutoring@muhammadiwelfare.org.au',
+      subject: 'New website enquiry: MWA-1',
+      body: 'x',
+      messageId: C.rfcId('routing'),
+      replyTo: ['visitor@example.com', C.mailboxAddress(), 'VISITOR@example.com']
+    }),
+    'base64url'
+  ).toString();
+  assert.match(raw, /\r\nReply-To: visitor@example\.com, admin@muhammadiwelfare\.org\.au\r\n/);
+  assert.throws(
+    () =>
+      C.rawEmail({
+        to: 'info@muhammadiwelfare.org.au',
+        subject: 's',
+        body: 'b',
+        messageId: C.rfcId('bad'),
+        replyTo: ['visitor@example.com\r\nBcc: evil@example.com']
+      }),
+    (e) => e.status === 400
+  );
+});
+test('team member emails through the service mailbox copy are classified safely (#378)', () => {
+  const thread = { email: 'visitor@example.com', status: 'new' },
+    auth = (domain) => ({
+      name: 'Authentication-Results',
+      value: `mx.google.com; dkim=pass header.i=@${domain}; dmarc=pass header.from=${domain}`
+    }),
+    msg = (
+      from,
+      extra = [],
+      results = [auth('muhammadiwelfare.org.au')],
+      labelIds = ['INBOX']
+    ) => ({
+      labelIds,
+      payload: { headers: [{ name: 'From', value: from }, ...results, ...extra] }
+    });
+  const to = (v) => ({ name: 'To', value: v }),
+    cc = (v) => ({ name: 'Cc', value: v });
+  assert.equal(
+    C.inboundDecision(
+      thread,
+      msg('Tutoring <tutoring@muhammadiwelfare.org.au>', [
+        to('"Visitor, Test" <visitor@example.com>, admin@muhammadiwelfare.org.au')
+      ])
+    ),
+    'team'
+  );
+  assert.equal(
+    C.inboundDecision(
+      thread,
+      msg('info@muhammadiwelfare.org.au', [
+        to('admin@muhammadiwelfare.org.au'),
+        cc('VISITOR@example.com')
+      ])
+    ),
+    'team'
+  );
+  assert.equal(
+    C.inboundDecision(
+      thread,
+      msg('school@muhammadiwelfare.org.au', [to('admin@muhammadiwelfare.org.au')])
+    ),
+    'team_internal'
+  );
+  // Without Google's aligned DMARC pass, a "team" sender is only put up for review.
+  assert.equal(
+    C.inboundDecision(
+      thread,
+      msg('secretary@muhammadiwelfare.org.au', [to('visitor@example.com')], [])
+    ),
+    'review'
+  );
+  assert.equal(
+    C.inboundDecision(
+      thread,
+      msg('secretary@muhammadiwelfare.org.au', [to('visitor@example.com')], [auth('example.com')])
+    ),
+    'review'
+  );
+  // Other addresses at our domain are not team mailboxes.
+  assert.equal(
+    C.inboundDecision(thread, msg('someone@muhammadiwelfare.org.au', [to('visitor@example.com')])),
+    'review'
+  );
+  assert.equal(
+    C.inboundDecision(
+      thread,
+      msg('tutoring@muhammadiwelfare.org.au', [to('visitor@example.com')], undefined, ['SENT'])
+    ),
+    'ignore'
+  );
+});
+test(
+  'team alert routing, Reply-To and capture of emailed team replies (#378)',
+  { skip: !process.env.FIRESTORE_EMULATOR_HOST },
+  async () => {
+    const { initializeApp, deleteApp } = require('firebase-admin/app'),
+      { getFirestore } = require('firebase-admin/firestore');
+    const A = require('./enquiries-api'),
+      G = require('./enquiries-gmail');
+    const app = initializeApp({ projectId: 'demo-mwa-enquiries' }, 'enquiry-team-tests'),
+      db = getFirestore(app);
+    await fetch(
+      `http://${process.env.FIRESTORE_EMULATOR_HOST}/emulator/v1/projects/demo-mwa-enquiries/databases/(default)/documents`,
+      { method: 'DELETE' }
+    );
+    const visitor = {
+      name: 'Tutoring parent',
+      email: 'parent@example.com',
+      message: 'Is there a place for Year 5 maths?',
+      topic: 'Tutoring',
+      requestId: 'team-routing-test-1234'
+    };
+    const id = C.hash('submission:' + visitor.requestId).slice(0, 32),
+      ref = db.doc('enquiries/' + id),
+      originalFetch = global.fetch,
+      domainAuth = {
+        name: 'Authentication-Results',
+        value: 'mx.google.com; dkim=pass; dmarc=pass header.from=muhammadiwelfare.org.au'
+      },
+      mail = (msgId, gmailThread, headers, text) => ({
+        id: msgId,
+        threadId: gmailThread,
+        internalDate: String(Date.now()),
+        labelIds: ['INBOX'],
+        payload: {
+          mimeType: 'text/plain',
+          headers,
+          body: { data: Buffer.from(text).toString('base64url') }
+        }
+      });
+    try {
+      await A.submit(db, visitor, 'team-test-ip');
+      const jobRef = db.doc('enquiryOutbox/new_' + id),
+        job = (await jobRef.get()).data();
+      assert.equal(job.to, 'tutoring@muhammadiwelfare.org.au');
+      assert.match(job.body, /Year 5 maths/);
+      let raw = '';
+      global.fetch = async (url, options) => {
+        const address = String(url);
+        let data;
+        if (address.includes('/messages?')) data = { messages: [] };
+        else if (address.endsWith('/messages/send')) {
+          raw = Buffer.from(JSON.parse(options.body).raw, 'base64url').toString();
+          data = { id: 'alert1', threadId: 'adminAlertThread' };
+        } else throw Error('Unexpected mock request ' + address);
+        return { ok: true, json: async () => data };
+      };
+      await G.deliver(db, 'fake-token', await jobRef.get());
+      assert.equal((await jobRef.get()).data().status, 'sent');
+      assert.match(raw, /\r\nTo: tutoring@muhammadiwelfare\.org\.au\r\n/);
+      assert.match(raw, /\r\nReply-To: parent@example\.com, admin@muhammadiwelfare\.org\.au\r\n/);
+      const alertMid = C.rfcId(jobRef.id);
+      assert.equal(
+        (await db.doc('_enquiryMailMessages/' + C.hash(alertMid)).get()).data().threadId,
+        id
+      );
+      // The tutor presses Reply: the visitor and admin@ get it. Matched by References even
+      // when Gmail files it in a different thread.
+      await G.importMessage(
+        db,
+        mail(
+          'teamReply1',
+          'otherThread',
+          [
+            { name: 'From', value: 'MWA Tutoring <tutoring@muhammadiwelfare.org.au>' },
+            { name: 'To', value: 'parent@example.com, admin@muhammadiwelfare.org.au' },
+            { name: 'In-Reply-To', value: alertMid },
+            { name: 'References', value: alertMid },
+            domainAuth
+          ],
+          'Yes, we have a place on Saturdays.\n\nOn Tue MWA wrote:\n> New website enquiry'
+        )
+      );
+      let thread = (await ref.get()).data();
+      const teamMessage = (await ref.collection('messages').doc('gmail_teamReply1').get()).data();
+      assert.equal(teamMessage.kind, 'team');
+      assert.equal(teamMessage.teamEmail, true);
+      assert.equal(teamMessage.body, 'Yes, we have a place on Saturdays.');
+      assert.equal(thread.status, 'awaiting_visitor');
+      assert.equal((await db.doc('enquiryOutbox/incoming_teamReply1').get()).exists, false);
+      // An internal forward (visitor not addressed) is kept as an internal note.
+      await G.importMessage(
+        db,
+        mail(
+          'teamNote1',
+          'adminAlertThread',
+          [
+            { name: 'From', value: 'school@muhammadiwelfare.org.au' },
+            { name: 'To', value: 'admin@muhammadiwelfare.org.au' },
+            domainAuth
+          ],
+          'Passing this to the maths tutor.'
+        )
+      );
+      assert.equal(
+        (await ref.collection('messages').doc('gmail_teamNote1').get()).data().kind,
+        'note'
+      );
+      assert.equal((await ref.get()).data().status, 'awaiting_visitor');
+      // The visitor uses Reply all: recorded and the tutoring team is alerted again.
+      await G.importMessage(
+        db,
+        mail(
+          'visitorReply1',
+          'otherThread',
+          [
+            { name: 'From', value: 'parent@example.com' },
+            { name: 'To', value: 'tutoring@muhammadiwelfare.org.au' },
+            { name: 'Cc', value: 'admin@muhammadiwelfare.org.au' },
+            { name: 'References', value: alertMid + ' <team-reply-id@mail.gmail.com>' },
+            {
+              name: 'Authentication-Results',
+              value: 'mx.google.com; dmarc=pass header.from=example.com'
+            }
+          ],
+          'Great, thank you.'
+        )
+      );
+      thread = (await ref.get()).data();
+      assert.equal(thread.status, 'new');
+      const again = (await db.doc('enquiryOutbox/incoming_visitorReply1').get()).data();
+      assert.equal(again.to, 'tutoring@muhammadiwelfare.org.au');
+      assert.match(again.body, /Great, thank you\./);
+      const status = await G.status(db, { email: C.OWNER });
+      assert.deepEqual(
+        status.teamMailboxes.map((m) => [m.address, m.connected]),
+        [
+          ['info@muhammadiwelfare.org.au', false],
+          ['tutoring@muhammadiwelfare.org.au', false],
+          ['school@muhammadiwelfare.org.au', false],
+          ['secretary@muhammadiwelfare.org.au', false]
+        ]
+      );
+      assert.ok(status.teamMailboxes.every((m) => !/token|secret/i.test(JSON.stringify(m.topics))));
+    } finally {
+      global.fetch = originalFetch;
+      await deleteApp(app);
+    }
+  }
+);

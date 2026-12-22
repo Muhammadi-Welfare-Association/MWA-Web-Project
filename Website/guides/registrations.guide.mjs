@@ -12,11 +12,12 @@ ${steps([
   'Each form shows its name and the day it <b>closes</b>. Press <b>Load more forms</b> to see others.',
   'Press <b>Open form</b>.'
 ])}
-<p>You can also ask Khadim “Which registrations are open?” A link from MWA opens one form directly.</p>
+<p>You can also ask Khadim “Which registrations are open?” A link from MWA opens one form directly. Some forms are shared only by link, so they are not in the list.</p>
 <h2>Fill it in</h2>
 ${steps([
   'Read the introduction. If the form is for a programme, it shows the <b>Linked event</b>.',
-  'Answer the questions. Those marked <b>*</b> are required.',
+  'Answer the questions. Those marked <b>*</b> are required. Some questions appear only after a certain answer.',
+  'If a question asks for a picture or a PDF, choose a file up to 5 MB from your phone or computer.',
   'If there are terms and conditions, read them and tick <b>I agree</b>.',
   'Press <b>Submit response</b>.',
   'Wait for <b>Thank you</b>. Write down your <b>reference number</b>, or take a picture of it.'
@@ -65,6 +66,14 @@ ${table(
     [
       'No registrations are open at the moment',
       'Nothing is open today. Look again later, or ask Khadim for upcoming programmes.'
+    ],
+    [
+      'Choose a PNG, JPEG or WebP image up to 5 MB',
+      'The picture is too big or the wrong kind. Take a new photo, or a screenshot of it, and choose that.'
+    ],
+    [
+      'Choose a PDF document up to 5 MB',
+      'Save the document as a PDF, or make it smaller, and choose it again.'
     ],
     [
       'Could not connect',

@@ -39,7 +39,8 @@ export default {
     ['How do I reply to an enquiry?', /Queue email reply/],
     ['My reply to an enquiry failed', /retry/i],
     ['How do I write a private note on an enquiry?', /Internal note/i],
-    ['How do I mark an enquiry as spam?', /Spam/i]
+    ['How do I mark an enquiry as spam?', /Spam/i],
+    ['Can I answer an enquiry from my own email?', /copy|admin@/i]
   ],
   'form-builder': [
     ['How do I create a registration form?', /Create form/],
@@ -67,7 +68,9 @@ export default {
   ],
   competitions: [
     ['How do I create a competition?', /Create competition/],
-    ['Can people enter a competition now?', /not|no/i],
+    ['How do I open a competition for entries?', /Advance stage/],
+    ['How do I invite a judge?', /Invite judge/],
+    ['Who can approve the winner?', /Super Admin/],
     ['How do I copy last year competition?', /Duplicate/]
   ],
   'social-media': [['How do I hide a facebook post from our website?', /Hide from website/]],
@@ -75,6 +78,7 @@ export default {
     ['How do I turn off Khadim voice?', /voice/i],
     ['How do I see who approved something?', /audit/i],
     ['How do I stop a reminder email?', /Notification Settings/],
+    ['How do I change who gets the Niaz alerts?', /Send to/],
     ['How do I add a new admin?', SECRET],
     ['An admin forgot their login, how do I recover their admin access?', SECRET]
   ],

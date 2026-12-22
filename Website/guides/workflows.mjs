@@ -216,7 +216,8 @@ export const WORKFLOWS = {
       reply: 'Reply by email',
       failed: 'A reply failed or is uncertain',
       older: 'Load older enquiries and messages',
-      mailbox: 'Mailbox connection status'
+      mailbox: 'Mailbox connection status',
+      teams: 'Which team gets an enquiry, and replying from a team mailbox'
     }
   },
   'form-builder': {
@@ -287,10 +288,15 @@ export const WORKFLOWS = {
       create: 'Create a competition',
       rules: 'Eligibility, categories and participation',
       schedule: 'Set the schedule',
-      judging: 'Assessment, criteria and voting',
-      awards: 'Awards',
-      forms: 'Link registration forms',
+      forms: 'Link the entry form',
       review: 'Review and save',
+      publish: 'Publish a competition and move it through its stages',
+      entries: 'Check entries: eligible, ineligible or needs information',
+      emails: 'Emails to the people who entered',
+      judging: 'Assessment, criteria and voting',
+      judges: 'Invite judges and prepare entries for them',
+      results: 'Calculate, approve and publish the results',
+      awards: 'Prizes and certificates',
       copy: 'Duplicate or save as a template'
     }
   },
@@ -306,6 +312,7 @@ export const WORKFLOWS = {
     name: 'Tools and Automation',
     audience: 'officers',
     flows: {
+      'send-to': 'Choose who receives staff alerts: the Send to lists',
       notices: 'Turn automatic emails and reminders on or off',
       khadim: 'Turn Khadim or its voice on or off',
       audit: 'Search the audit log: who approved, changed or deleted something',

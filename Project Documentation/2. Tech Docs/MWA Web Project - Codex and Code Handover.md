@@ -3,9 +3,9 @@
 
 > **Competition Management handoff for Code:** [Continue the Logo Competition release](#code-takeover-for-the-logo-competition--21-december-2026-sydney).
 
-## Expenses VS-12 — Bank Reconciliation Part 2: Multi-Factor Auto-Matching & Suggested / Unmatched Queues (Issue #185) — 22 December 2026 (Antigravity)
+## Expenses VS-12 — Bank Reconciliation Part 2: Multi-Factor Auto-Matching & Suggested / Unmatched Queues (Issue #185 / PR #373) — 22 December 2026 (Antigravity)
 
-**State: implemented, locally verified (unit, HTTP RBAC/SoD, Firestore Emulator, SSR render, lint, format, syntax & production build all green) on feature branch `feature/185-expenses-vs12-auto-matching` (cut from `origin/main` `6281c16`). PR opened for review; not merged and not deployed.** Second slice of Milestone 4 Epic `#170` (`VS-11`..`VS-14`).
+**State: implemented, verified (5/5 CI & CodeQL green on PR `#373`), reconciled with `origin/main` (`81f7179`), and approved by owner for squash merge into `main`. Not deployed.** Second slice of Milestone 4 Epic `#170` (`VS-11`..`VS-14`).
 
 - **GitHub Issue:** `#185` (*[P0][Expenses VS-12] Bank Reconciliation Part 2 — Multi-factor auto-matching & Suggested / Unmatched debit queues UI*, assigned to `abulhasanlakhani`, Milestone `2 · Expenses v0.2`, labels `task`, `area:website`, `area:functions`, `area:design-system`, `priority:p0-active-release`, `area:finance`).
 - **`/grill-me` Decisions Confirmed & Implemented:**
@@ -28,12 +28,130 @@
   - `node --test Website/functions/expensesReconciliation.test.js`: 3/3 passed (scoring, full confirm/unlink/exclude/unexclude lifecycle, exact-cents/open-payment guards, HTTP RBAC/SoD).
   - `firebase emulators:exec --config "Centralised Calendar/firebase.json" --only firestore --project demo-mwa "node --test Website/functions/expensesSchema.emulator.test.js Website/functions/expensesPayments.emulator.test.js Website/functions/expensesBankImports.emulator.test.js Website/functions/expensesReconciliation.emulator.test.js"`: 4/4 passed.
   - `VITE_MWA_AI_ENABLED=false npm --prefix Website run build`: both Website and embedded Calendar bundles built cleanly.
-- **Git / Deployment status:** Pushed on `feature/185-expenses-vs12-auto-matching` with PR open for review. Not merged; zero live Firebase/production deployments executed.
-- **Next action:** Wait for CI/CodeQL & owner review/approval on the `#185` PR, and proceed to `/grill-me` for `#178` (`VS-5` No-Receipt Declaration UI + Certificate of Expense PDF).
+- **Git / Deployment status:** Reconciled with `origin/main` (`81f7179`) and approved for squash merge into `main` (PR `#373`, closes `#185`). Zero live Firebase/production deployments executed.
+- **Next action:** Merge PR `#388` (`#186` / `VS-13`) next after rebasing onto `main`, then proceed to `/grill-me` for `#187` (`VS-14`).
+
+## Help guides: five to match the live site (Issue #390, branch `docs/390-guide-updates`) — 22 December 2026
+
+**State: all five approved by the Project Owner on 22 December 2026 and recorded in `approvals.json`. Merge and publishing approved; the release entry records when it is live.**
+
+- **Competition Management:** rewritten (5 pages plus cover): draft and rules; form, publishing and stages; entry review and emails; judges and packets; results, prizes and reuse. `covers` now includes the entry review, judging, results and email screens and `competition-lifecycle.js`.
+- **Tools and Automation:** "Notification settings" is now two pages: Send to lists, and automatic emails (locked until Membership launches).
+- **Contact and Enquiries:** new page on topic routing, replying from a team mailbox and keeping the admin@ copy.
+- **Saturday School and Tutoring:** "Register for Saturday School" button; tutoring contact is tutoring@ (matches Website CMS).
+- **Using the Website:** checked, no wording change needed. The covered files changed for the icon panel (#376) and Khadim voice (#318), whose steps the guide already describes. Approved again as it is.
+- **Khadim test questions** updated for the new topics.
+- **Next:** merge, then publish hosting and `mwaAiChat`.
+- **Seen on the live site:** `/api/competitions/public` lists only the TEST Logo mock (stage `submission-open`, dates ended 15 December). The official Logo Competition, planned to open 23 December 2026, is not public. Publishing and each stage change are manual Super Admin steps.
+
+## Release record: Notification Settings and Saturday School button (Issues #384, #385) — 22 December 2026
+
+**State: merged and live.** PR #387 (`71a2ab0`) and PR #386 (`0b1f36b`), approved by the owner. This supersedes the "not merged or deployed" state in both entries below.
+
+- **Published:** Firestore rules; all 41 calendar functions and all 44 `mwa-website` functions from `71a2ab0`; `hosting:website` and `hosting:calendar` from `0b1f36b`. The first `mwa-website` attempt stopped with "Failed to list functions" before changing anything; the retry updated 44 of 44. Live function names matched the code exactly beforehand, and `--force` was not used.
+- **Switches:** only `MWA_AI_ENABLED` is on. Membership, donations and the notification on/off switches stay off.
+- **Checked live:** both site addresses serve build `index-BjtK389S.js`; the new Notification Settings code is served; `/api/notification-settings` refuses signed-out reads and saves (401); the home page on a phone has no text under 12px and no sideways overflow; the Saturday School buttons read "Register for Saturday School" and point to the form the owner connected in Website CMS.
+- **Not checked:** the signed-in Notification Settings page on the live site, saving a list there, and a real alert email.
+
+## Saturday School: clear Register button once a form is connected (Issue #385, branch `fix/385-saturday-school-register`) — 22 December 2026
+
+- **Why:** the owner could not find a way to register. The live CMS field `saturday_school_enquiry_form` was empty, so the buttons opened the contact form.
+- **Change:** with a form saved in Website CMS, the page's two buttons and the home card read "Register for Saturday School"; with none they keep "Registration enquiry". Tutoring is unchanged. Files: `learning-links.mjs`, `learning-pages.js`, `learning-pages.test.mjs`.
+- **Owner step:** paste the form's link in Website CMS → Learning · MWA Saturday School page. The owner said they will do this.
+- **Deploy:** hosting only; not deployed. The Learning guide still says "Registration enquiry" and needs a small update for approval.
+
+## Notification Settings: editable Send to lists, new staff alerts, Admin Console size scale (Issue #384, branch `feature/384-notification-send-to`) — 22 December 2026
+
+**State: PR open, not merged or deployed.**
+
+- **Owner decisions:** Super Admin only; any email address, up to 5 per list; an empty list returns to the built-in address. Lists are editable now, while the on/off switches stay locked behind `MWA_NOTIFICATION_SETTINGS_ENABLED` until Membership launches. No separate alert for Tutoring or Saturday School registration forms.
+- **Lists** (`recipientGroups` in `notification-catalog.json`, saved in `_notificationRecipients/{id}`): bookings, niaz, enquiries-info/-tutoring/-school/-secretary, donations, membership. `notification-recipients.js`, the catalog and the runtime policy must stay identical in both functions folders (tested). Lists are read when an email is sent.
+- **Privacy:** only the Super Admin receives addresses. Other admins see a count. The Audit log records who changed which list and how many addresses, without the addresses; before and after are in `_notificationRecipientHistory` (server only).
+- **New alerts:** `niaz.eoi-alert` (needs Niaz emails switched on in Niaz Administration); `membership.application-staff-alert` (follows `MWA_MEMBERSHIP_NOTIFICATIONS_ENABLED`, link only); `donations.received-alert` (off until `MWA_DONATIONS_LIVE_ENABLED=true`; the sandbox email template must be reworked before go-live).
+- **Enquiry replies:** a saved address counts as a team reply only when Google's DMARC check passes, and never when it is the visitor's own address.
+- **Admin Console:** new `Centralised Calendar/src/type-scale.css`, loaded last; all 8–11px text raised to 12px; the Hijri date wraps on phones.
+- **Checks:** website 253, functions 671, calendar app 108 and calendar functions tests pass; emulator tests for list permissions, replay, conflicts and Membership delivery pass; owner, read-only and phone views checked in a local harness with sample data. Not checked: a real email, or the page signed in on the live site.
+- **Deploy (needs approval):** Firestore rules, `mwa-website` functions, the calendar's functions and hosting (both sites).
+- **Next:** the Tools & Automation guide needs a Send to section for approval.
+- **Live review after the 22 December release of `9c4b53a`** (hosting and `mwaAiChat`: the design update and six approved guides): 14 public pages at 1280px and 375px had no split words and no sideways overflow. The last 10–11px phone text (home hero caption, today panel, home calendar, Media) is fixed in this branch. The header's small text is unchanged on purpose. Signed-in admin screens were not reviewed live.
+
+## Guide updates approved: Form Builder, Registrations, Expenses, Website CMS, My MWA, Venue booking (Issue #377, branch `docs/377-guide-updates`) — 22 December 2026 (Claude Code, local PC)
+
+**State: approved by the Project Owner in chat on 22 December 2026; PR #382 open. Not merged or deployed.**
+
+- **Why:** the guide builder flagged seven guides whose covered screens changed since the 20 December approval.
+- **Form Builder:** templates first (#375), Connect this form (event, competition or standalone), link-only vs listed forms (Open · link only / Open · listed), Share form on the card, Email each response to, image and PDF upload questions, Show this question when, saving returns to the list, and the Website CMS box for the Tutoring and Saturday School form link. Closing a form moved to page 4 so page 3 fits.
+- **Registrations:** link-only forms, conditional questions, picture and PDF questions with their error messages.
+- **Expenses:** Clean Up / Void for a half-finished import; Load more payments.
+- **Website CMS:** where to paste the Tutoring and Saturday School form link.
+- **My MWA, Venue booking:** only behind-the-scenes changes; re-approved unchanged.
+- **Not done:** Competitions still says drafts only, but the module now has public entry, judging, voting, results, certificates and prizes; it needs a full rewrite with the competition coordinator. After #380 merges, the Learning and Website guides will be flagged because `learning-pages.js` and `service-pages.js` changed for visual reasons only; they need re-approval as they are.
+- **Checks:** every PDF read page by page; guide tests 9 passed. Only the six approved PDFs, `approvals.json` and `functions/generated/khadim-guides.json` change.
+- **Deploy:** hosting (PDFs) and `mwaAiChat` (Khadim's guide text).
+
+## Contact enquiries: team alerts by topic, team replies by email (Issue #378, branch `feature/378-enquiry-team-routing`) — 22 December 2026 (Claude Code, local PC)
+
+**State: live. Merged (PR #381, `main` `367fa47`) and released on 22 December 2026 with the owner's approval ("Yes, merge it and deploy everything").** Worked in a separate worktree, `C:\Users\sajja\MWA-enquiry-routing`, made from `main` `dfba817`. Before merging, `main` (#379, #380) was merged into the branch: the only conflict was in this handover, and both entries were kept. CI passed 5/5 again.
+
+- **Release of `main` `367fa47`** (also carries #375/#379 and #376/#380 from the other session):
+  - **1. `functions:mwa-website`** with `--force`. Before deploying, the live list was compared with `functions/index.js`: 44 live, 44 in source, none live-only, none new. Result: "Deploy complete!", and `enquiriesMailWorker` and `websiteCmsApi` are ACTIVE.
+  - **2. `hosting:website,hosting:calendar`**: 189 + 3 files, both "release complete". Built after `scripts/setup-env.mjs --env=prod`; `VITE_MWA_AI_ENABLED=true` was added to the worktree's `.env.local`, matching live and the other working folders.
+  - **Not deployed:** Firestore rules and indexes (unchanged since `0850a37`) and Calendar functions (unchanged).
+- **Live checks:**
+  - refreshed.muhammadiwelfare.org.au and mwa-community-web.web.app both serve `assets/index-toMx5iNO.js`, matching `dist`.
+  - The live `EnquiriesPage-Dj3I2OF8.js` contains "Team mailboxes" and "Team reply by email".
+  - `/api/khadim-status` returns `{enabled:true, voice:true}`.
+  - An anonymous `/api/enquiries/mailbox` request gets 401.
+- **Still to check live (owner):** send a Tutoring test enquiry from an address you control; confirm the alert reaches tutoring@ with the message; press Reply there keeping admin@; confirm the dashboard shows "Team reply by email" (or "Sender review" if internal mail lacks DMARC) and Awaiting visitor.
+- **Rollback:** Hosting through the Firebase console's release history; functions by redeploying from `0850a37`.
+
+- **Owner decisions (grill-me, 22 December 2026):**
+  - Route alerts by topic: General enquiry, Community feedback and Volunteering → `info@`; Tutoring → `tutoring@`; Saturday School → `school@`; Membership → `secretary@`.
+  - Capture team email replies through a copy to the service mailbox for now ("option C"). No new Google permission, secret or cost. Direct per-mailbox reading ("option A": a Secret Manager refresh token per mailbox, `gmail.readonly`) comes later.
+  - Alerts include the visitor's full message. Reply goes to the visitor and the service mailbox.
+  - Team email replies are recorded and set the enquiry to *Awaiting visitor*.
+  - Four team mailbox cards, each with an owner-only Connect button that opens setup steps. Reading is switched on in a follow-up once a key exists, because Firebase can't deploy a function bound to a secret that doesn't exist yet.
+- **Server:**
+  - `enquiries-core.js`: adds `TEAM_MAILBOXES`, `teamMailbox(topic)`, `isTeamAddress` and `recipients`. `notifyJob(thread, id, reason, message)` routes by topic (unknown topic → info@) and includes the message. `rawEmail` accepts `replyTo` (each address validated, de-duplicated). `inboundDecision` returns `team` / `team_internal` for the four team addresses only when Google's trusted, aligned DMARC passes; otherwise `review`.
+  - `enquiries-gmail.js`: alerts are sent with Reply-To visitor + service mailbox. A sent alert links its Message-ID (`_enquiryMailMessages`) and Gmail thread (`_enquiryMailThreads`) to the enquiry. `importMessage` records `team` (status → `awaiting_visitor`, no alert) or an internal note (`teamEmail: true`). "Customer replied" alerts include the message. `status()` returns `teamMailboxes` (non-secret metadata only).
+  - `enquiries-api.js`: the new-enquiry alert carries the message.
+- **Dashboard:** new `Website/website/EnquiryTeamMailboxes.jsx` (cards + `TeamMailboxSteps`). `EnquiriesPage.jsx` labels "Team reply by email" and "Internal team email". New styles in `enquiries.css`.
+- **Docs:** new section in `Website/ENQUIRIES.md`. The approved PDF guide `guides/enquiries.guide.mjs` was **not** changed; it needs a later review and owner approval.
+- **Unchanged:** Firestore rules and secrets bindings. No new OAuth scope.
+- **Checks (actual):**
+  - Website tests 250 passed, 2 skipped, including the new `website/enquiry-team-mailboxes-render.test.mjs` (owner sees 4 Connect buttons; read-only sees none and no setup steps).
+  - Functions tests 664 passed, 0 failed.
+  - Enquiry tests on the Firestore emulator 14/14, including the new end-to-end test: Tutoring alert to tutoring@ with Reply-To; team reply matched by References in another Gmail thread; internal forward kept as a note; visitor reply-all re-alerts tutoring@.
+  - Prettier clean; ESLint no errors (warnings already there); build passes.
+  - Cards checked in a local preview at desktop and phone widths.
+- **Open points:**
+  - Mail between users of the same Workspace domain may arrive without an `Authentication-Results` DMARC line. If so, team replies show as *Sender review* instead of *Team reply*. Check this with a real test after deploy.
+  - A visitor reply sent only to the team mailbox (not reply-all) is not recorded until that mailbox is connected.
+- **Next:** owner review of the PR. Later: create the team mailbox secrets and switch on reading (option A); review the Enquiries guide.
+
+## One type scale and designer panels on the shared page template (Issue #376, branch `feature/376-type-scale-design`) — 22 December 2026 (Claude Code, local PC)
+
+**State: built and checked in a local preview; PR open for review. Not merged or deployed.** The branch also carries the #375 Form Builder commit, so merge #375 first.
+
+- **Owner feedback:** Saturday School and Tutoring looked plain; heading and body sizes were hard to tell apart across the site (for example registration form section headings were 14px under 15px text, page titles ranged 44–102px, and home-page small print was 9–11px).
+- **Type scale (`Website/website/type-scale.css`, imported last in `firebase-bridge.jsx`):** page title `clamp(38px,4.4vw,60px)`, compact title (forms, My MWA, admin) `clamp(30px,3.4vw,44px)`, section heading `clamp(28px,3vw,40px)`, card heading `clamp(21px,2vw,26px)`, form section heading 19px bold, intro `clamp(17px,1.6vw,20px)`, body and inputs 16px, labels 15px semi-bold, small print 14px, buttons 14px, eyebrows 12px. Rules start with `html:root` to win over lazily loaded module CSS; the small-text floor uses a doubled dummy id in `:is()` to beat id-based home rules. Home page sizes are unchanged except text under 12px. Header brand subtitle, header giving pill and the Khadim name badge were left at their sizes to protect the one-row header.
+- **Designer panels (`service-pages.css`, `learning-pages.js`, `service-pages.js`):** rounded hero panel with ring decorations; facts and contact panels with the home page's 80px leaf corner; subject cards with a numbered icon panel (new line icons for Quran, Islamic Studies, Urdu, Primary, High School); body and contact on a soft green band; the Principal's letter as a panel; rounded Explore cards. Service pages without a photo (e.g. Counselling) copy their home-page icon panel into the hero.
+- **Checks:** Website tests 250 passed, 2 skipped (new `website/type-scale.test.mjs`: loads last, nothing under 12px, ordered levels). Local preview at 1024px and 375px: Saturday School, Counselling, the Tutoring registration form (legends 19px, labels 15px, inputs 16px, buttons 14px) and the home page (no visible text under 12px apart from the three header items above; no sideways overflow on the phone). The Admin Console (Calendar app) has its own styles and is not covered by this scale.
+- **Tables (owner screenshot: the Niaz Sponsorship History "Details" button split as "Detai / ls"):** cause was `overflow-wrap:anywhere` on `.niaz-table td` and `.niaz-page .btn` (also used on membership tables). `type-scale.css` and `Centralised Calendar/src/styles.css` now set table cells to `overflow-wrap:break-word` (splits only a word too long for its own line), keep buttons, badges, status, chip, pill and tag elements and headings on one line, and size an action-only column to its buttons. Admin tables already scroll sideways inside their wrappers on phones. Checked with a copy of the Niaz table in the local preview: "Details", the date and "approved" stay whole. Admin screens need an officer sign-in, so they were not opened in a browser. Calendar tests 107 passed; Calendar build passes.
+- **Next:** review, merge after #375, then publish hosting with owner approval.
+
+## Form Builder: templates first for new forms, back to the list after saving (Issue #375, branch `feature/375-form-templates-first`) — 22 December 2026 (Claude Code, local PC)
+
+**State: built and tested on the branch; PR open for review. Not merged or deployed.**
+
+- **Owner feedback:** the template choice came far down a new form, so officers could not tell templates exist; after saving, the editor stayed open instead of returning to the Form Builder home.
+- **Change (`Website/website/FormBuilder.jsx`):** "Start with a template" is now a set of template cards (name and number of questions) shown first for a new form, above the connection picker, title and settings. Editing an existing form shows it lower, as before, since a template replaces questions. A successful save clears the editor, scrolls to the top and shows the saved message above the list, where each form card has its share link. A failed save stays in the editor with the error. Card styles in `registrations.css`.
+- **Checks:** Website tests 248 passed, 2 skipped, including a new source-order test. The editor needs an officer sign-in, so it was not checked in a browser.
+- **Deploy:** Hosting, with the owner's approval (requested together with #376).
 
 ## Form Builder: standalone forms with no connection (Issue #367, branch `fix/364-standalone-forms`) — 22 December 2026 (Claude Code cloud session)
 
-**State: built and tested on the branch; PR open for review. Not merged or deployed.**
+**State: live. Merged into `main` as `d1c0a92` (PR #368) and released to Hosting on 22 December 2026 with the #371 guide (see that entry), with the owner's approval.**
 
 - **Problem (owner):** a new form could not be saved without linking an event or competition ("Choose an event or competition for this form."), so the MWA Saturday School registration form could not be created. The server already allowed unlinked forms.
 - **Change:** `FormTargetPicker.jsx` adds **No connection (standalone form)** to "Connect this form" (new forms still choose explicitly; existing unlinked forms show it). `FormBuilder.jsx` drops the client-side check. No server change.
@@ -41,9 +159,19 @@
 - **Checks:** Website tests 247/247, build passes, ESLint no errors.
 - **Deploy (needs owner approval):** `hosting:website` only.
 
+## Khadim notes guide page, and "not on that date" wording (Issue #371, branch `docs/371-khadim-notes-guide`) — 22 December 2026
+
+**State: live. Merged with the owner's approval (PR #372, `main` `53bab72`). `mwaAiChat` deployed from it, then, with the owner's separate approval, `hosting:website,hosting:calendar` from the same commit, which also released the Form Builder fix #367 (`d1c0a92`, merged by another session). Live home page serves `assets/index-BMHiX1qy.js`; the live `guides/tools.pdf` has 5 pages.** Checked live: "Is there Dua e Kumail on Thursday?" gives "not on 24 December 2026 … on 31 December 2026"; "How do I add a Khadim note?" gives the three guide steps with the guide button. Roll back `mwaAiChat` from `6281c16`, Hosting through the console's release history.
+
+- **Guide:** new "Khadim notes" page in `Website/guides/tools.guide.mjs`, in the wording the owner approved in chat on 22 December 2026 ("add this guide section as worded"). It first sat inside "MWA Khadim and its voice", but that page then overflowed (the "When to turn Khadim off" diagram ran into the footer), so it has its own page; the guide is now 5 pages. Approval recorded with `node guides/build.mjs approve tools "Project Owner"`; only `tools.pdf`, `approvals.json` and `functions/generated/khadim-guides.json` were kept (the build rewrites every PDF; the others were restored unchanged).
+- **Wording:** REPLY_PROMPT now says that when a programme is found on a different date from the one asked, Khadim first says plainly it is not on that date, then gives the date found, and never begins with yes.
+- **Seen in the build:** several other guides are flagged "THE MODULE HAS CHANGED SINCE APPROVAL, REVIEW IT" (competitions, expenses, form-builder, my-mwa, registrations, venue-booking, website-cms). They stay approved and published; they need a review by the owner or module officers.
+- **Checks:** Website tests 247 passed, 2 skipped (guide tests included); Khadim function tests 94/94; the PDF was read page by page.
+- **Deploy (needs owner approval):** `functions:mwa-website:mwaAiChat` (guide copy and wording), then `hosting:website` (the guide PDF). After deploy: ask "How do I add a Khadim note?" and the Thursday question on the live site.
+
 ## Khadim works out weekday dates on the server (Issue #369, branch `fix/369-weekday-dates`) — 22 December 2026
 
-**State: built and tested on the branch; PR open for review. Not merged or deployed.**
+**State: live. Merged with the owner's approval (PR #370, `main` `6281c16`) and `mwaAiChat` deployed from it on 22 December 2026. Asked live "Is there Dua e Kumail on Thursday?", Khadim gave 31 December rather than 24 December (no longer the past 17 December); his reply began "Yes", fixed in #371.** Roll back by redeploying `mwaAiChat` from `e06cf03`.
 
 - **Seen live:** on Tuesday 22 December 2026, "Thursday's Dua e Kumail" was taken as 23 December (a Wednesday), and the past 17 December entry was shown. The first step's AI had worked out the date itself.
 - **Fix:** the plan prompt now asks for a weekday only as its lower-case English name (thursday), including "this Friday", "next Sunday" and Urdu weekday names. `resolveDate` in `mwa-ai-calendar.js` turns it into the next such day in Sydney, today included, for prayer, date and programme lookups. Venue checks already did this; they now also accept `this-`/`next-` forms.
@@ -1138,6 +1266,15 @@ User-approved `/learn` proposal updating the MWA workspace governance rules (doc
   - Rules agreed: PDF made fresh on each download, not stored; members see only receipts for their own membership; payer copies stay email-only; test receipts only for synthetic test members; voided receipts cannot be downloaded; not attached to emails. Same switch as own payment history.
   - Checks: PDF unit tests 3/3 and existing receipt tests passed; emulator tests (new own-receipts test, guest payments with the officer PDF) passed; render tests passed; project tests 21/176/100/428/208 passed; format, syntax, lint (0 errors), build passed; a sample PDF was checked by eye. Full emulator suites left to CI.
   - Known: names in non-Latin scripts are left out of the PDF (standard font), though the emailed copy keeps them.
+### 21 December 2026 — Released: no second Google window when adding a mobile (Issue #330)
+
+- **Superseded on 22 December 2026** by the full release of `main` `0850a37`, which includes this fix and PR #319 with its functions and indexes. Kept as history; do not use the roll-back version below for the current site.
+- **State: live, with the project owner's approval.** `hosting:website` only, deployed on 21 December 2026 from local branch `release/330-hosting`: the last website release `e82159f` plus the #330 fix (`dc706db`, cherry-picked). No function, rule, index or switch changed.
+- **Why not from `main`:** `main` also holds the Expenses screens from PR #319, which need their own `functions:mwa-website` and `firestore:indexes` release by the Expenses developer. They were not published.
+- **Checked before:** a rebuild of `e82159f` matched the live site file for file, apart from the build timestamp. The new build changed only `MyMwa`, `community-auth` and that timestamp.
+- **Checked after:** the live site serves the new build (`index-CzZ7t2wq.js`), including the new button wording, and the My MWA sign-in page loads with no errors. Not tried with a real Google sign-in and SMS; the owner will try it.
+- **Roll back:** Hosting version `091d3d7174d5daf6` (the release from `e82159f`).
+
 ### 21 December 2026 — My MWA: no second Google window right after a Google sign-in (Issue #330)
 
 - The project owner asked why **Text me a code** opened Google straight after registering. Cause: anyone signed in with Google had to confirm with Google again before adding a mobile. Agreed fix: skip it for a Google sign-in made on the same page in the last 5 minutes.

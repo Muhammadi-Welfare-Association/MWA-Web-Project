@@ -18,6 +18,36 @@ const TOPICS = [
   'Tutoring',
   'Saturday School'
 ];
+// Each topic's team alert goes to the team mailbox that handles it (#378).
+const DOMAIN = 'muhammadiwelfare.org.au';
+const TEAM_MAILBOXES = [
+  {
+    key: 'info',
+    address: INFO,
+    team: 'General',
+    topics: ['General enquiry', 'Community feedback', 'Volunteering']
+  },
+  { key: 'tutoring', address: 'tutoring@' + DOMAIN, team: 'Tutoring', topics: ['Tutoring'] },
+  {
+    key: 'school',
+    address: 'school@' + DOMAIN,
+    team: 'Saturday School',
+    topics: ['Saturday School']
+  },
+  { key: 'secretary', address: 'secretary@' + DOMAIN, team: 'Secretary', topics: ['Membership'] }
+];
+function teamMailbox(topic) {
+  return (TEAM_MAILBOXES.find((m) => m.topics.includes(topic)) || TEAM_MAILBOXES[0]).address;
+}
+/** Recipient group in Notification Settings that a topic's alerts follow (#384). */
+function recipientGroup(topic) {
+  return (
+    'enquiries-' + (TEAM_MAILBOXES.find((m) => m.topics.includes(topic)) || TEAM_MAILBOXES[0]).key
+  );
+}
+function isTeamAddress(address) {
+  return TEAM_MAILBOXES.some((m) => m.address === address);
+}
 const hash = (s) => crypto.createHash('sha256').update(String(s)).digest('hex');
 function fault(status, message) {
   return Object.assign(new Error(message), { status });
@@ -71,6 +101,14 @@ function sender(value) {
   } catch {
     return '';
   }
+}
+function recipients(payload) {
+  return ['To', 'Cc']
+    .flatMap((name) => headers(payload, name))
+    .join(',')
+    .split(',')
+    .map(sender)
+    .filter(Boolean);
 }
 function decode(data) {
   try {
@@ -166,7 +204,8 @@ function hasTrustedAlignedDmarc(payload, address) {
   const aligned = dmarc?.match(/\bheader\.from=([a-z0-9.-]+)\b/i)?.[1]?.toLowerCase();
   return !!aligned && aligned === address.split('@')[1];
 }
-function inboundDecision(thread, message) {
+// `staff` holds the addresses the Super Admin saved in the enquiry Send to lists (#384).
+function inboundDecision(thread, message, staff = []) {
   const p = message.payload || {},
     from = sender(header(p, 'From'));
   if (
@@ -179,6 +218,12 @@ function inboundDecision(thread, message) {
   if (header(p, 'Auto-Submitted') && header(p, 'Auto-Submitted').toLowerCase() !== 'no')
     return 'ignore';
   if (/bulk|list|junk/i.test(header(p, 'Precedence'))) return 'ignore';
+  // A team member answering from their own mailbox with the service mailbox copied (#378).
+  // Only trusted when Google confirms the message really came from our domain.
+  if (isTeamAddress(from) || (staff.includes(from) && from !== thread.email)) {
+    if (!hasTrustedAlignedDmarc(p, from)) return 'review';
+    return recipients(p).includes(thread.email) ? 'team' : 'team_internal';
+  }
   if (from !== thread.email || !hasTrustedAlignedDmarc(p, from)) return 'review';
   if (thread.status === 'spam') return 'suppressed';
   return 'accept';
@@ -202,14 +247,15 @@ function rawEmail({
   buttonUrl,
   from,
   html,
-  unsubscribeUrl
+  unsubscribeUrl,
+  replyTo
 }) {
   const safe = (s) => String(s || '').replace(/[\r\n]/g, '');
   const senderAddress = from ? email(from) : mailboxAddress();
   const lines = [
     `From: Muhammadi Welfare Association <${senderAddress}>`,
-    `To: ${email(to)}`,
-    `Reply-To: ${senderAddress}`,
+    `To: ${[to].flat().map(email).join(', ')}`,
+    `Reply-To: ${[...new Set((replyTo?.length ? replyTo : [senderAddress]).map(email))].join(', ')}`,
     `Subject: =?UTF-8?B?${Buffer.from(safe(subject)).toString('base64')}?=`,
     `Message-ID: ${safe(messageId)}`,
     'MIME-Version: 1.0'
@@ -274,14 +320,20 @@ function audit(db, tx, actor, id, action, note = '', diff = null) {
     timestamp: new Date().toISOString()
   });
 }
-function notifyJob(thread, id, reason) {
+function notifyJob(thread, id, reason, message = '') {
+  const link = SITE + '/enquiries/?thread=' + id,
+    said = String(message || '').trim();
   return {
     threadId: id,
     kind: 'notification',
-    buttonUrl: SITE + '/enquiries/?thread=' + id,
-    to: INFO,
+    buttonUrl: link,
+    to: teamMailbox(thread.topic),
     subject: `${reason}: ${thread.reference}`,
-    body: `${reason}\n\nReference: ${thread.reference}\nFrom: ${thread.name} <${thread.email}>\nTopic: ${thread.topic}\n\nOpen enquiry and respond (approved admin sign-in required):\n${SITE}/enquiries/?thread=${id}\n\nPlease respond from the dashboard.`,
+    body:
+      `${reason}\n\nReference: ${thread.reference}\nFrom: ${thread.name} <${thread.email}>\nTopic: ${thread.topic}` +
+      (said ? `\n\nMessage:\n${said}` : '') +
+      `\n\nTo answer by email, press Reply: it goes to ${thread.name} and keeps a copy for the MWA enquiries record. Please keep ${mailboxAddress()} in the reply so it is saved.` +
+      `\n\nOr open the enquiry in the dashboard (approved admin sign-in required):\n${link}`,
     status: 'queued',
     attempts: 0,
     nextAttemptAt: new Date().toISOString(),
@@ -296,6 +348,11 @@ module.exports = {
   SITE,
   STATES,
   TOPICS,
+  TEAM_MAILBOXES,
+  teamMailbox,
+  recipientGroup,
+  isTeamAddress,
+  recipients,
   hash,
   fault,
   text,

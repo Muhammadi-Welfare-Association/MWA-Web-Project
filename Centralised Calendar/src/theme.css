@@ -58,7 +58,7 @@ button, a, select { -webkit-tap-highlight-color: transparent; }
 .btn.del:hover { background: var(--destructive); color: #fff; border-color: var(--destructive); }
 
 .segmented, .seg { display: inline-flex; background: var(--muted); border: 1px solid var(--border); border-radius: 10px; padding: 3px; gap: 0; overflow: visible; }
-.segmented > button, .seg-btn { height: 30px; font-size: 11px; padding: 0 10px; border-radius: 7px; border: 0; background: transparent; color: var(--muted-foreground); cursor: pointer; font-weight: 500; }
+.segmented > button, .seg-btn { height: 30px; font-size: 12px; padding: 0 10px; border-radius: 7px; border: 0; background: transparent; color: var(--muted-foreground); cursor: pointer; font-weight: 500; }
 .segmented > button:hover, .seg-btn:hover { color: var(--primary); }
 .segmented > button[aria-pressed="true"], .seg-btn.on { background: var(--card); color: var(--primary); box-shadow: 0 1px 2px rgb(0 0 0 / .08); }
 
@@ -68,13 +68,13 @@ button, a, select { -webkit-tap-highlight-color: transparent; }
 .brand { display: flex; align-items: center; gap: 11px; padding-right: 24px; border-right: 1px solid var(--border); flex-shrink: 0; color: inherit; background: none; border-top: 0; border-left: 0; border-bottom: 0; cursor: pointer; text-align: left; }
 .brand-mark { width: 36px; height: 36px; border-radius: 9px; background: var(--primary); color: var(--primary-foreground); display: grid; place-items: center; }
 .brand strong { font-family: var(--font-display); font-size: 15px; font-weight: 600; display: block; }
-.brand small { display: block; font-size: 11px; color: var(--accent); margin-top: 3px; }
+.brand small { display: block; font-size: 12px; color: var(--accent); margin-top: 3px; }
 .app-header nav, .header-actions { display: flex; align-items: center; gap: 4px; }
 .header-actions { margin-left: auto; gap: 10px; }
-.visitor { color: var(--muted-foreground); font-size: 11px; display: flex; gap: 6px; align-items: center; margin-left: 4px; white-space: nowrap; }
+.visitor { color: var(--muted-foreground); font-size: 12px; display: flex; gap: 6px; align-items: center; margin-left: 4px; white-space: nowrap; }
 .visitor > span, .status-dot { width: 6px; height: 6px; background: var(--accent); border-radius: 50%; display: inline-block; }
 .visitor .admin-email { width: auto; height: auto; background: none; border-radius: 0; max-width: 200px; overflow: hidden; text-overflow: ellipsis; }
-.app-footer { display: flex; justify-content: space-between; margin-top: 24px; padding: 0 4px; font-size: 10px; color: var(--muted-foreground); }
+.app-footer { display: flex; justify-content: space-between; margin-top: 24px; padding: 0 4px; font-size: 12px; color: var(--muted-foreground); }
 .footer-dot { margin: 0 7px; }
 .page-panel { margin-top: 24px; padding: 28px; min-width: 0; }
 main { max-width: none; padding: 0; margin: 0; }
@@ -85,12 +85,12 @@ main { max-width: none; padding: 0; margin: 0; }
 .calendar-toolbar { display: flex; align-items: center; justify-content: space-between; flex-wrap: wrap; gap: 16px; }
 .month-controls { display: flex; align-items: center; gap: 8px; }
 .month-title { font-size: 22px; font-weight: 600; line-height: 1.4; margin: 0; }
-.month-subtitle { font-size: 11px; color: var(--accent); margin: 5px 0 0; }
+.month-subtitle { font-size: 12px; color: var(--accent); margin: 5px 0 0; }
 .toolbar-filters { display: flex; gap: 8px; align-items: center; flex-wrap: wrap; }
 .venue-select { font-size: 12px; border: 1px solid var(--border); padding: 9px 8px; border-radius: 9px; background: var(--card); color: var(--muted-foreground); max-width: 150px; height: 36px; }
 .dept-chips { display: flex; flex-wrap: wrap; gap: 6px; margin-top: 16px; }
-.dept-chips .chip { font-size: 11px; font-weight: 600; padding: 4px 11px; border-radius: 999px; border-width: 1.5px; }
-.calendar-weekdays { margin-top: 23px; display: grid; grid-template-columns: repeat(7, minmax(0, 1fr)); gap: 6px; text-align: center; font-size: 11px; font-weight: 600; color: var(--muted-foreground); padding-bottom: 10px; }
+.dept-chips .chip { font-size: 12px; font-weight: 600; padding: 4px 11px; border-radius: 999px; border-width: 1.5px; }
+.calendar-weekdays { margin-top: 23px; display: grid; grid-template-columns: repeat(7, minmax(0, 1fr)); gap: 6px; text-align: center; font-size: 12px; font-weight: 600; color: var(--muted-foreground); padding-bottom: 10px; }
 .calendar-grid { display: grid; grid-template-columns: repeat(7, minmax(0, 1fr)); gap: 6px; }
 .calendar-date { min-width: 0; min-height: 92px; padding: 10px; display: flex; flex-direction: column; align-items: flex-start; gap: 4px; border-radius: 10px; border: 1px solid color-mix(in oklab, var(--border) 65%, transparent); background: var(--card); color: var(--foreground); font-size: 13px; font-weight: 500; cursor: pointer; transition: background .15s, border-color .15s; text-align: left; overflow: hidden; }
 .calendar-date:hover { background: var(--secondary); border-color: var(--accent); }
@@ -101,13 +101,13 @@ main { max-width: none; padding: 0; margin: 0; }
 .date-number { min-width: 25px; height: 25px; padding: 0 4px; display: grid; place-items: center; border-radius: 7px; font-size: 14px; font-weight: 500; }
 .calendar-date.today .date-number { background: var(--primary); color: var(--primary-foreground); font-weight: 800; }
 .calendar-date.selected .date-number { font-weight: 800; text-decoration: underline; text-underline-offset: 3px; }
-.hijri-date { font-size: 10px; color: var(--muted-foreground); line-height: 1.4; font-weight: 400; max-width: 100%; white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
+.hijri-date { font-size: 12px; color: var(--muted-foreground); line-height: 1.4; font-weight: 400; max-width: 100%; white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
 .dt-h { color: var(--accent); }
 .calendar-date.today .hijri-date, .calendar-date.selected .hijri-date { font-weight: 800; }
 .calendar-date.outside .dt-h, .calendar-date.outside .hijri-date { color: color-mix(in oklab, var(--muted-foreground) 55%, var(--card)); }
-.today-label { font-size: 8px; color: var(--accent); }
-.calendar-date .ev { margin-top: 0; font-size: 10px; padding: 1px 5px; border-radius: 5px; font-weight: 600; width: 100%; flex: 0 0 auto; }
-.calendar-date .more { font-size: 10px; color: var(--muted-foreground); }
+.today-label { font-size: 12px; color: var(--accent); }
+.calendar-date .ev { margin-top: 0; font-size: 12px; padding: 1px 5px; border-radius: 5px; font-weight: 600; width: 100%; flex: 0 0 auto; }
+.calendar-date .more { font-size: 12px; color: var(--muted-foreground); }
 .week-grid .calendar-date { min-height: 350px; }
 .cell-events { display: flex; flex-direction: column; gap: 3px; width: 100%; min-width: 0; }
 .ev.pend { color: #1d2939; }
@@ -119,21 +119,21 @@ main { max-width: none; padding: 0; margin: 0; }
 .day-item { display: flex; gap: 12px; align-items: center; text-align: left; border: 1px solid var(--border); border-left-width: 4px; border-radius: 10px; padding: 10px 12px; background: var(--card); cursor: pointer; width: 100%; font-size: 13px; }
 .day-item:hover { background: var(--secondary); }
 .day-item .t { font-family: var(--font-display); font-weight: 600; font-size: 12px; min-width: 96px; color: var(--primary); }
-.day-item small { display: block; color: var(--muted-foreground); font-size: 11px; }
+.day-item small { display: block; color: var(--muted-foreground); font-size: 12px; }
 .day-empty, .empty-agenda { text-align: center; }
 .day-empty { padding-top: 70px; }
 .empty-icon { width: 45px; height: 45px; margin: 0 auto 15px; background: var(--secondary); color: var(--accent); border-radius: 12px; display: grid; place-items: center; }
-.calendar-bottom { display: flex; align-items: center; flex-wrap: wrap; gap: 8px; border-top: 1px solid var(--border); margin-top: 20px; padding-top: 16px; color: var(--muted-foreground); font-size: 11px; }
+.calendar-bottom { display: flex; align-items: center; flex-wrap: wrap; gap: 8px; border-top: 1px solid var(--border); margin-top: 20px; padding-top: 16px; color: var(--muted-foreground); font-size: 12px; }
 .calendar-bottom > button { margin-left: auto; }
 
 /* ---- Agenda ---- */
 .agenda { padding: 23px 20px; display: flex; flex-direction: column; gap: 20px; min-width: 0; }
 .agenda-heading { display: flex; align-items: center; justify-content: space-between; gap: 8px; }
 .agenda-heading h2 { font-size: 15px; font-weight: 600; margin: 0; }
-.today-badge { font-size: 10px; color: var(--accent); background: var(--secondary); padding: 6px 9px; border-radius: 20px; white-space: nowrap; }
+.today-badge { font-size: 12px; color: var(--accent); background: var(--secondary); padding: 6px 9px; border-radius: 20px; white-space: nowrap; }
 .agenda-section { padding: 0 0 20px; border-bottom: 1px solid var(--border); }
 .agenda-section:last-child { border-bottom: 0; padding-bottom: 0; flex: 1; }
-.section-eyebrow { display: flex; align-items: center; gap: 8px; color: var(--muted-foreground); font-size: 10px; font-weight: 600; margin-bottom: 15px; text-transform: uppercase; }
+.section-eyebrow { display: flex; align-items: center; gap: 8px; color: var(--muted-foreground); font-size: 12px; font-weight: 600; margin-bottom: 15px; text-transform: uppercase; }
 .empty-agenda { padding: 20px 0 17px; }
 .empty-agenda h3 { font-size: 14px; font-weight: 600; margin: 0; }
 .empty-agenda p { font-size: 12px; color: var(--muted-foreground); line-height: 1.8; margin: 8px auto 16px; max-width: 240px; }
@@ -142,24 +142,24 @@ main { max-width: none; padding: 0; margin: 0; }
 .agenda-item:last-child { border-bottom: 0; }
 .agenda-item .bar { width: 4px; align-self: stretch; border-radius: 4px; flex: 0 0 4px; margin: 0; padding: 0; }
 .agenda-item strong { font-size: 12px; font-weight: 600; display: block; }
-.agenda-item small { font-size: 11px; color: var(--muted-foreground); display: block; margin-top: 2px; }
+.agenda-item small { font-size: 12px; color: var(--muted-foreground); display: block; margin-top: 2px; }
 .pending-row { display: flex; align-items: center; gap: 12px; }
 .pending-count { width: 38px; height: 38px; border-radius: 9px; color: var(--accent); background: var(--secondary); display: grid; place-items: center; font-family: var(--font-display); }
 .pending-row strong { font-size: 12px; font-weight: 600; }
-.pending-row p { font-size: 11px; color: var(--muted-foreground); margin: 3px 0 0; }
+.pending-row p { font-size: 12px; color: var(--muted-foreground); margin: 3px 0 0; }
 .venue-info { font-size: 12px; color: var(--muted-foreground); line-height: 1.6; }
 .venue-info ul { list-style: none; margin: 0; padding: 0; display: flex; flex-direction: column; gap: 8px; }
 .venue-info li strong { color: var(--foreground); font-weight: 600; display: block; }
-.venue-info li small { font-size: 11px; }
+.venue-info li small { font-size: 12px; }
 
 /* ---- Legacy screens in the new language ---- */
 .stats { display: grid; grid-template-columns: repeat(auto-fit, minmax(120px, 1fr)); gap: 10px; margin-bottom: 14px; }
-.stat { background: var(--secondary); border: 0; border-radius: 12px; padding: 10px 14px; font-size: 11px; color: var(--muted-foreground); }
+.stat { background: var(--secondary); border: 0; border-radius: 12px; padding: 10px 14px; font-size: 12px; color: var(--muted-foreground); }
 .stat b { font-family: var(--font-display); font-size: 20px; color: var(--primary); }
 .card { background: var(--card); border: 1px solid var(--border); border-radius: 14px; box-shadow: none; }
 .bar { gap: 8px; }
 .page-panel table, table { border: 1px solid var(--border); border-radius: 12px; border-collapse: separate; border-spacing: 0; overflow: hidden; background: var(--card); }
-th { font-size: 11px; text-transform: uppercase; color: var(--muted-foreground); background: var(--muted); font-weight: 600; }
+th { font-size: 12px; text-transform: uppercase; color: var(--muted-foreground); background: var(--muted); font-weight: 600; }
 td, th { border-bottom-color: var(--border); }
 tr:last-child td { border-bottom: 0; }
 .tag { border-radius: 999px; font-weight: 600; }
@@ -201,7 +201,7 @@ select.btn { height: 36px; padding: 0 10px; }
   .brand strong { font-size: 13px; }
   .app-header nav .lb { padding: 0 10px; font-size: 12px; }
   .header-actions { margin-left: 0; width: 100%; justify-content: space-between; }
-  .header-actions > .lb { font-size: 11px; padding: 0 10px; }
+  .header-actions > .lb { font-size: 12px; padding: 0 10px; }
   .calendar-layout { margin-top: 16px; gap: 16px; }
   .calendar-main { padding: 16px 12px; }
   .month-title { font-size: 18px; }
@@ -209,18 +209,18 @@ select.btn { height: 36px; padding: 0 10px; }
   .month-controls .lb-icon { width: 32px; height: 32px; }
   .toolbar-filters { gap: 6px; width: 100%; }
   .venue-select { flex: 1 1 90px; min-width: 0; font-size: 16px; }
-  .segmented > button { padding: 0 8px; font-size: 10px; }
+  .segmented > button { padding: 0 8px; font-size: 12px; }
   .calendar-date { padding: 4px 3px; min-height: 77px; border-radius: 8px; gap: 2px; align-items: center; }
   .date-number { min-width: 20px; height: 20px; font-size: 12px; }
   .calendar-grid, .calendar-weekdays { gap: 4px; }
-  .hijri-date { font-size: 8px; text-align: center; }
-  .calendar-date .ev { font-size: 8.5px; padding: 0 3px; }
-  .calendar-weekdays { font-size: 9px; }
-  .calendar-bottom { gap: 6px; font-size: 10px; }
+  .hijri-date { font-size: 12px; text-align: center; }
+  .calendar-date .ev { font-size: 12px; padding: 0 3px; }
+  .calendar-weekdays { font-size: 12px; }
+  .calendar-bottom { gap: 6px; font-size: 12px; }
   .calendar-bottom > button { margin-left: 0; margin-top: 6px; width: 100%; }
   .agenda { display: flex; padding: 20px; }
   .agenda-section:first-of-type { border-bottom: 1px solid var(--border); padding-right: 0; }
-  .app-footer { font-size: 9px; gap: 12px; }
+  .app-footer { font-size: 12px; gap: 12px; }
   .week-grid .calendar-date { min-height: 230px; }
   .page-panel { padding: 16px 12px; margin-top: 16px; }
   .dlg { border-radius: 16px 16px 0 0; }
@@ -307,7 +307,7 @@ header.app-header.decorative-panel { background-color: #164d48; border: 1px soli
 .bookings-menu-buttons { display: flex; flex-wrap: wrap; gap: 8px; }
 .bookings-menu-summary { color: #e0eeea; font-size: 13px; display: flex; flex-wrap: wrap; align-items: center; gap: 6px; }
 .bookings-menu-summary b { color: #fff; }
-.menu-badge { min-width: 20px; height: 20px; padding: 0 6px; border-radius: 999px; background: #164d48; color: #fff; font-size: 11px; display: inline-grid; place-items: center; }
+.menu-badge { min-width: 20px; height: 20px; padding: 0 6px; border-radius: 999px; background: #164d48; color: #fff; font-size: 12px; display: inline-grid; place-items: center; }
 .lb .menu-chevron { transition: transform .15s; opacity: .7; }
 .lb .menu-chevron.up { transform: rotate(180deg); }
 .link-btn { background: none; border: 0; padding: 0; color: #f4d987; text-decoration: underline; cursor: pointer; font: inherit; }
@@ -319,7 +319,7 @@ header.app-header.decorative-panel { background-color: #164d48; border: 1px soli
 .export-scope { display: flex; flex-wrap: wrap; gap: 16px; }
 .export-scope label { display: flex; align-items: center; gap: 6px; margin: 0; font-weight: 600; }
 .export-scope input { width: auto; margin: 0; }
-.tag.series-tag { background: #e8f1ef; color: #164d48; margin-left: 6px; font-size: 11px; }
+.tag.series-tag { background: #e8f1ef; color: #164d48; margin-left: 6px; font-size: 12px; }
 @media (max-width: 700px) { .filter-grid { grid-template-columns: repeat(2, minmax(0, 1fr)); } }
 @media (max-width: 420px) { .filter-grid { grid-template-columns: 1fr; } .bookings-menu-buttons .lb { flex: 1 1 auto; } }
 .islamic-events-page { margin-top: 24px; }
@@ -375,12 +375,12 @@ header.app-header.decorative-panel { background-color: #164d48; border: 1px soli
   .islamic-events-heading { gap: 10px; }
   .hijri-year-picker { width: 100%; }
   .islamic-events-content { padding: 16px 8px; }
-  .observance-table th, .observance-table td { padding: 10px 6px; font-size: 11px; }
+  .observance-table th, .observance-table td { padding: 10px 6px; font-size: 12px; }
   .observance-table th:first-child { width: 38%; }
   .observance-table th:nth-child(2) { width: 31%; }
   .observance-date { padding: 4px; }
-  .observance-editor label { font-size: 11px; }
-  .observance-edit-actions .lb { padding: 8px 6px; font-size: 11px; min-height: 40px; height: auto; }
+  .observance-editor label { font-size: 12px; }
+  .observance-edit-actions .lb { padding: 8px 6px; font-size: 12px; min-height: 40px; height: auto; }
   .observance-edit-actions .lb svg { width: 13px; }
   .observance-add-fields { grid-template-columns: minmax(0, 1fr); }
   .observance-add-form { padding: 16px 12px; }

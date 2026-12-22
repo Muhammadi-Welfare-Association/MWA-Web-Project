@@ -1,6 +1,25 @@
 import React, { useEffect, useRef, useState } from 'react';
 import { auth } from '../firebase/firebase.js';
+import {
+  Bell,
+  CalendarDays,
+  HeartHandshake,
+  IdCard,
+  Lock,
+  MessagesSquare,
+  UserRound,
+  Utensils
+} from 'lucide-react';
+import NotificationRecipients from './NotificationRecipients.jsx';
 import './notification-settings.css';
+const ICONS = {
+  'events-bookings': CalendarDays,
+  niaz: Utensils,
+  enquiries: MessagesSquare,
+  donations: HeartHandshake,
+  membership: IdCard,
+  'community-accounts': UserRound
+};
 async function api(body) {
   const user = auth.currentUser;
   if (!user) throw Error('Sign in again.');
@@ -71,15 +90,15 @@ function Rule({ rule, channels, editingEnabled, request, onSaved }) {
     return (
       <article className="notification-rule">
         <div className="notification-row">
-          <h3>{rule.name}</h3>
-          <span>Managed by source service</span>
+          <h4>{rule.name}</h4>
+          <span className="notification-state">Automatic</span>
         </div>
       </article>
     );
   return (
     <article className="notification-rule">
       <div className="notification-row">
-        <h3>{rule.name}</h3>
+        <h4>{rule.name}</h4>
         <label className="notification-check">
           <input
             type="checkbox"
@@ -89,9 +108,9 @@ function Rule({ rule, channels, editingEnabled, request, onSaved }) {
             checked={value.enabled}
             onChange={(e) => change({ enabled: e.target.checked })}
           />{' '}
-          Enabled
+          {value.enabled ? 'On' : 'Off'}
         </label>
-        {value.enabled && (
+        {value.enabled && editingEnabled && rule.canManage && (
           <button
             type="button"
             className="lb lb-default"
@@ -103,7 +122,7 @@ function Rule({ rule, channels, editingEnabled, request, onSaved }) {
             Edit
           </button>
         )}
-        {!rule.canManage && <span>Read-only</span>}
+        {!rule.canManage && <span className="notification-state">Read-only</span>}
         {!expanded && dirty && <span className="notification-pending">Unsaved change</span>}
       </div>
       {rule.invalid && (
@@ -315,58 +334,107 @@ export default function NotificationSettings({ request = api }) {
   const sections = data
     ? Object.values(
         data.rules.reduce((out, r) => {
-          (out[r.module] ??= { name: r.moduleName, rules: [] }).rules.push(r);
+          (out[r.module] ??= { id: r.module, name: r.moduleName, rules: [] }).rules.push(r);
           return out;
         }, {})
       )
     : [];
+  const groups = data?.recipientGroups || [];
   return (
     <section className="notification-settings" aria-label="Notification Settings">
-      <h2>Notification Settings</h2>
-      <p>
-        One place for module notification rules. Only sections allowed by your current module
-        permissions appear. Email is the current delivery method; WhatsApp and SMS require future
-        service integration.
-      </p>
-      <p>
-        Repeats stop at the source deadline. Overlapping renewal reminders are deduplicated, and
-        verified full payment stops unpaid-fee reminders. Recipient selection, consent and source
-        eligibility remain controlled by each module.
-      </p>
+      <div className="notification-hero">
+        <span className="notification-hero-icon" aria-hidden="true">
+          <Bell />
+        </span>
+        <div>
+          <h2>Notification Settings</h2>
+          <p>
+            Choose who gets each team’s alerts, and see every email MWA sends. Emails to the person
+            who booked, applied or donated always go to that person.
+          </p>
+        </div>
+      </div>
       {busy && <p role="status">Loading notification settings…</p>}
       {error && <p role="alert">{error}</p>}
-      {notice && <p role="status">{notice}</p>}
+      {notice && (
+        <p role="status" className="notification-notice">
+          {notice}
+        </p>
+      )}
       {data && !data.editingEnabled && (
-        <p>Settings are available for review. Editing has not been released.</p>
+        <p className="notification-lock">
+          <Lock aria-hidden="true" />
+          <span>
+            <strong>The on/off switches are locked for everyone until Membership launches.</strong>{' '}
+            This stops member emails starting by accident.{' '}
+            {groups.some((g) => g.canManage)
+              ? 'You can change the Send to lists now.'
+              : 'Only the Super Admin can change the Send to lists.'}
+          </span>
+        </p>
       )}
       {data && !sections.length && <p>No notification sections are assigned to your account.</p>}
-      {sections.map((section) => (
-        <section className="notification-section" key={section.name}>
-          <h2>{section.name}</h2>
-          {section.rules.map((rule) => (
-            <Rule
-              key={rule.id + ':' + rule.revision}
-              rule={rule}
-              channels={data.channels}
-              editingEnabled={data.editingEnabled}
-              request={request}
-              onSaved={(saved) => {
-                setNotice(
-                  'Notification rule saved. Existing provider and delivery prerequisites still apply.'
-                );
-                setData((old) => ({
-                  ...old,
-                  rules: old.rules.map((r) =>
-                    r.id === rule.id
-                      ? { ...r, value: saved.value, revision: saved.revision ?? r.revision + 1 }
-                      : r
-                  )
-                }));
-              }}
-            />
-          ))}
-        </section>
-      ))}
+      {sections.map((section) => {
+        const Icon = ICONS[section.id] || Bell,
+          lists = groups.filter((g) => g.module === section.id),
+          on = section.rules.filter((r) => r.value.enabled).length;
+        return (
+          <section className="notification-section" key={section.id}>
+            <div className="notification-section-head">
+              <span className="notification-section-icon" aria-hidden="true">
+                <Icon />
+              </span>
+              <div>
+                <h3>{section.name}</h3>
+                <p>
+                  {section.rules.length} {section.rules.length === 1 ? 'email' : 'emails'} ·{' '}
+                  {lists.find((g) => g.held)?.held || on + ' on'}
+                </p>
+              </div>
+            </div>
+            {lists.length > 0 && (
+              <div className="send-to-grid">
+                {lists.map((group) => (
+                  <NotificationRecipients
+                    key={group.id + ':' + group.revision}
+                    group={group}
+                    limit={data.recipientLimit}
+                    request={request}
+                    onSaved={(fresh, saved) => {
+                      setData(fresh);
+                      setNotice(`Saved. ${saved.name} alerts now use the updated list.`);
+                    }}
+                  />
+                ))}
+              </div>
+            )}
+            <div className="notification-rules">
+              {section.rules.map((rule) => (
+                <Rule
+                  key={rule.id + ':' + rule.revision}
+                  rule={rule}
+                  channels={data.channels}
+                  editingEnabled={data.editingEnabled}
+                  request={request}
+                  onSaved={(saved) => {
+                    setNotice(
+                      'Notification rule saved. Existing provider and delivery prerequisites still apply.'
+                    );
+                    setData((old) => ({
+                      ...old,
+                      rules: old.rules.map((r) =>
+                        r.id === rule.id
+                          ? { ...r, value: saved.value, revision: saved.revision ?? r.revision + 1 }
+                          : r
+                      )
+                    }));
+                  }}
+                />
+              ))}
+            </div>
+          </section>
+        );
+      })}
     </section>
   );
 }

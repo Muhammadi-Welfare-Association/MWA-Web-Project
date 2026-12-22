@@ -2,19 +2,58 @@ import { card, steps, table } from './layout.mjs';
 import { ask, guide, line } from './kit.mjs';
 const pages = [
   {
-    title: 'Notification settings',
-    flows: ['notices'],
+    title: 'Who gets each alert',
+    flows: ['send-to'],
     body: `
-<p>These are the emails MWA’s modules send by themselves. You see only those for the modules you can open.</p>
+<p>When someone books, writes to MWA or offers Niaz, a team gets an email alert. The <b>Send to</b> lists decide who gets it. <b>Only the Super Admin can change a list.</b></p>
+<h2>Change a list</h2>
 ${steps([
   'Open <b>Tools &amp; Automation</b>, then <b>Notification Settings</b>.',
-  'Find the module, then the notice.',
-  'Tick or untick <b>Enabled</b>, or press <b>Edit</b>.',
+  'Find the module, then the <b>Send to</b> list, and press <b>Edit</b>.',
+  'Type an email address. Press <b>Add an email</b> for another, up to 5.',
+  'To take one away, press the <b>×</b> beside it.',
+  'Press <b>Save list</b>. The next alert uses the new list.'
+])}
+${table(
+  ['Send to list', 'What its alerts are about', 'If the list is empty'],
+  [
+    [
+      '<b>Bookings team</b>',
+      'New requests, cancellations, the list of waiting requests, moon-sighting changes',
+      'events@ and admin@'
+    ],
+    [
+      '<b>Niaz team</b>',
+      'New sponsorship requests and programme reminders',
+      'The Niaz coordinators'
+    ],
+    ['<b>General enquiries</b>', 'General enquiries, community feedback and volunteering', 'info@'],
+    ['<b>Tutoring enquiries</b>', 'The Tutoring topic', 'tutoring@'],
+    ['<b>Saturday School enquiries</b>', 'The Saturday School topic', 'school@'],
+    ['<b>Membership enquiries</b>', 'The Membership topic', 'secretary@'],
+    ['<b>Donations team</b>', 'Each donation, once online donations are live', 'treasurer@'],
+    ['<b>Membership officers</b>', 'New applications, once Membership launches', 'secretary@']
+  ]
+)}
+${card('Choose addresses with care', '<p>Alerts can include names and contact details. Add only people who should see them. Check the spelling, because a wrong address sends private details to a stranger.</p>', 'warn')}
+<p>Niaz alerts are sent only when emails are switched on in <b>Niaz Administration</b>. Other officers see how many addresses a list has, not the addresses. The audit log shows who changed a list.</p>`
+  },
+  {
+    title: 'Turn automatic emails on or off',
+    flows: ['notices'],
+    body: `
+<p>Below each <b>Send to</b> list are the emails that module sends by itself. You see only the modules you can open. Emails to the person who booked, applied or donated always go to that person.</p>
+${card('The switches are locked for now', '<p>Nobody can turn an email on or off until Membership launches. This stops emails to members starting by accident. The <b>Send to</b> lists can be changed now.</p>', 'stop')}
+<h2>When the switches are unlocked</h2>
+${steps([
+  'Open <b>Tools &amp; Automation</b>, then <b>Notification Settings</b>.',
+  'Find the module, then the email.',
+  'Use the switch for <b>On</b> or <b>Off</b>, or press <b>Edit</b>.',
   'For a reminder, choose the days before, how often, how many times and the time to send. Times are Sydney time.',
   'Tick the confirmation, and press <b>Save notification rule</b>.'
 ])}
 ${table(
-  ['Module', 'Examples of its notices'],
+  ['Module', 'Examples of its emails'],
   [
     [
       '<b>Events and Bookings</b>',
@@ -25,20 +64,19 @@ ${table(
       '<b>Membership</b>',
       'Application steps, renewal reminders 90, 60, 30 and 7 days before, suspension and ending'
     ],
-    ['<b>Contact and Enquiries</b>', 'New messages for the team']
+    ['<b>Contact and Enquiries</b>', 'New messages for the team, and replies to visitors']
   ]
 )}
 ${table(
   ['It says', 'What it means'],
   [
     ['<b>Read-only</b>', 'You can see it, but you cannot change it.'],
-    ['<b>Managed by source service</b>', 'It cannot be changed here, for example sign-in codes.'],
+    ['<b>Automatic</b>', 'It is always sent when needed, for example sign-in codes.'],
     ['<b>Unsaved change</b>', 'Press save, or it will be lost.']
   ]
 )}
-<h2>Who receives a notice</h2>
-<p>Each module decides this, not this page. A person who did not agree to emails is still not emailed. A fee reminder stops when the fee is paid.</p>
-${card('Think before you turn one off', '<p>People may be waiting for that email, such as a booking decision. Ask the officer who runs the module first. Turning a notice on does not prove that email works.</p>', 'warn')}`
+<p>A person who did not agree to emails is still not emailed. A fee reminder stops when the fee is paid.</p>
+${card('Think before you turn one off', '<p>People may be waiting for that email, such as a booking decision. Ask the officer who runs the module first.</p>', 'warn')}`
   },
   {
     title: 'MWA Khadim and its voice',
@@ -84,6 +122,28 @@ ${ask(
   'Turn it off, then tell the Super Admin'
 )}
 <p>Write down the exact question and answer. They are needed to correct it. Often the mistake is on the website itself, and changing the website also corrects Khadim.</p>`
+  },
+  {
+    title: 'Khadim notes',
+    flows: ['khadim'],
+    body: `
+<p>Notes are short facts and contacts that Khadim can share, such as whom to contact for Niaz.</p>
+${steps([
+  'Open <b>Tools &amp; Automation</b>, then <b>MWA Khadim</b>, and scroll to <b>Khadim notes</b>.',
+  'Write one fact per note, such as “For Niaz, contact Salman Kazmi.” English or Urdu both work.',
+  'Press <b>Save notes</b>. Khadim uses them from the next question.'
+])}
+${table(
+  ['To…', 'Do this'],
+  [
+    ['Add a fact', '<b>Add a note</b>, write it, then <b>Save notes</b>'],
+    ['Pause a fact', 'Switch it to <b>Turned off</b>, then <b>Save notes</b>'],
+    ['Remove a fact', '<b>Delete</b>, then <b>Save notes</b>'],
+    ['Discard changes', '<b>Undo changes</b>']
+  ]
+)}
+${card('Notes are public', '<p>Khadim may repeat them to anyone. Add a phone number or email only if that person has agreed. Never add card, bank or member details; card and bank numbers are refused.</p>', 'warn')}
+<p>A contact named in a programme’s details is given before your notes. Up to 50 notes of 300 characters. Every save is shown in the Audit log.</p>`
   },
   {
     title: 'Audit log and Admin team',
@@ -133,10 +193,11 @@ export default guide({
     'Centralised Calendar/src/pages/ModulePages.jsx',
     'Centralised Calendar/src/components/AuditLog.jsx',
     'Centralised Calendar/src/components/NotificationSettings.jsx',
+    'Centralised Calendar/src/components/NotificationRecipients.jsx',
     'Centralised Calendar/src/components/KhadimSettings.jsx',
     'Centralised Calendar/src/components/AdminTeam.jsx'
   ],
-  lead: 'Use this module to choose which emails are sent, turn Khadim on or off, and see who did what.',
+  lead: 'Use this module to choose who gets each alert, turn Khadim on or off, and see who did what.',
   chart: line([
     { t: 'Open Tools &amp; Automation', k: 'start' },
     'Choose the section',
@@ -148,7 +209,7 @@ export default guide({
     [
       '<b>Audit log</b>: who did what',
       '<b>Admin team</b>: who has access',
-      '<b>Notification Settings</b>: automatic emails',
+      '<b>Notification Settings</b>: who gets each alert',
       '<b>MWA Khadim</b>: the helper and its voice'
     ]
   ],

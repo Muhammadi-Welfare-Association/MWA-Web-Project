@@ -1,5 +1,5 @@
-import { card, steps, table } from './layout.mjs';
-import { ask, guide, line } from './kit.mjs';
+import { card, steps, table, two } from './layout.mjs';
+import { ask, guide, line, MAIL } from './kit.mjs';
 const pages = [
   {
     title: 'Read and share out enquiries',
@@ -62,6 +62,53 @@ ${card('Look at the message type before you press', '<p>A note is never emailed.
 <p>The page shows only the file names. The files stay in MWA’s mailbox. Open one only if you were expecting it.</p>`
   },
   {
+    title: 'Team mailboxes and email alerts',
+    flows: ['teams'],
+    body: `
+<p>When someone writes to MWA, the team for that topic gets an email alert. The conversation is always kept in this module too.</p>
+${table(
+  ['The visitor chose', 'The alert goes to'],
+  [
+    ['General enquiry, Community feedback or Volunteering', MAIL('info')],
+    ['Tutoring', MAIL('tutoring')],
+    ['Saturday School', MAIL('school')],
+    ['Membership', MAIL('secretary')]
+  ]
+)}
+<p>The Super Admin can change who gets each alert in <b>Tools &amp; Automation</b>, <b>Notification Settings</b>.</p>
+<h2>Two ways to answer</h2>
+${two(
+  card(
+    'In this module',
+    '<p>Open the enquiry and write an email reply. This is the surest way, because everything stays together.</p>',
+    ''
+  ),
+  card(
+    'From your team mailbox',
+    '<p>Press <b>Reply</b> on the alert. Your answer goes to the visitor, with a copy to MWA’s service mailbox.</p>',
+    'info'
+  )
+)}
+${card('Keep the copy when you reply from your mailbox', `<p>Leave ${MAIL('admin')} in the reply. That copy is how your answer is saved here, marked <b>Team reply by email</b>. If you remove it, the other officers cannot see that you answered.</p>`, 'warn')}
+<h2>If your reply does not appear</h2>
+${steps([
+  'Wait a few minutes. MWA looks for new email about every 2 minutes.',
+  'Check in your sent folder that the copy was there, and that you used the team address.',
+  'If it shows <b>Sender review</b>, or does not appear, tell the Super Admin.',
+  'Leave an internal note that you answered, so nobody answers twice.'
+])}
+<h2>The Team mailboxes cards</h2>
+<p>Press <b>Mailbox connection</b> to see one card for each team.</p>
+${table(
+  ['Direct connection', 'What it means'],
+  [
+    ['<b>Not set up</b>', 'Normal for now. Replies are saved through the copy.'],
+    ['<b>Connected</b>', 'MWA reads replies straight from that mailbox.']
+  ]
+)}
+<p>Only the Super Admin can connect a mailbox.</p>`
+  },
+  {
     title: 'When an email is not sent',
     flows: ['failed', 'mailbox'],
     body: `
@@ -117,7 +164,7 @@ export default guide({
   title: 'Contact and Enquiries',
   sub: 'A guide for officers who answer the public',
   audience: 'officers',
-  covers: ['Website/website/EnquiriesPage.jsx'],
+  covers: ['Website/website/EnquiriesPage.jsx', 'Website/website/EnquiryTeamMailboxes.jsx'],
   lead: 'Use this shared inbox to answer people who write to MWA, so that nobody is missed and nobody is answered twice.',
   chart: line([
     { t: 'A message arrives', k: 'start' },

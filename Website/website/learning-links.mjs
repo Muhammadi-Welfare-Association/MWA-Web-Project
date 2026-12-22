@@ -13,6 +13,7 @@ export const LEARNING_PAGES = {
   'saturday-school': {
     path: '/saturday-school/',
     title: 'MWA Saturday School',
+    register: 'Register for Saturday School',
     fallback: '/?topic=Saturday+School#contact'
   }
 };
@@ -29,6 +30,11 @@ export function learningEnquiryHref(id, value) {
   if (!target) return '/#contact';
   const formId = formBuilderId(value);
   return formId ? '/registrations/?form=' + formId + '&from=' + id : target.fallback;
+}
+
+// The button names the form it opens once one is connected (#385).
+export function learningEnquiryLabel(id, value, enquire) {
+  return (formBuilderId(value) && page(id)?.register) || enquire;
 }
 
 // Back destinations a registration form may return to when opened with ?from=.

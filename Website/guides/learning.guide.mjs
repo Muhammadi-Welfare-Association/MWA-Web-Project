@@ -1,6 +1,6 @@
 import { card, steps, table, two } from './layout.mjs';
 import { guide, line, MAIL } from './kit.mjs';
-const INFO = MAIL('info'),
+const TUTORING = MAIL('tutoring'),
   SCHOOL = MAIL('school');
 const pages = [
   {
@@ -36,8 +36,8 @@ ${table(
 <h2>Register a child</h2>
 ${steps([
   'On the website open <b>Learn together</b>, then <b>Explore Saturday School</b>.',
-  'Press <b>Registration enquiry</b>.',
-  'Complete <b>one form for each child</b>.',
+  'Press <b>Register for Saturday School</b>.',
+  'Complete <b>one form for each child</b> and press <b>Submit response</b>.',
   'The school team confirms your child’s class before the term begins.',
   'Pay the fee at the beginning of Term 1.'
 ])}
@@ -74,7 +74,7 @@ ${table(
     ['Where', 'The MWA centre, Kemps Creek'],
     ['Who', 'Primary and High School students, Kindergarten to Year 12'],
     ['What', 'The NSW curriculum, so Sunday work matches school work'],
-    ['Contact', INFO]
+    ['Contact', TUTORING]
   ]
 )}
 <h2>Subjects</h2>
@@ -103,14 +103,14 @@ ${line(
 )}
 ${steps([
   'On the website open <b>Learn together</b>, then <b>Explore tutoring</b>.',
-  'Open the enrolment enquiry. Use <b>one form for each child</b>.',
+  'Press <b>Enquire about tutoring</b>. Use <b>one form for each child</b>.',
   'Give the year level, the subjects and what your child needs help with.',
   'The tutoring team reviews it and contacts you to confirm the class, start date and other details.'
 ])}
 ${two(
   card(
     'What does tutoring cost, and what time is it?',
-    `<p>The website does not show the tutoring fee or class times. Ask at ${INFO}.</p>`,
+    `<p>The website does not show the tutoring fee or class times. Ask at ${TUTORING}.</p>`,
     'warn'
   ),
   card(
@@ -124,7 +124,7 @@ ${table(
   ['About', 'Contact'],
   [
     ['Saturday School classes, fees or registration', SCHOOL],
-    ['Tutoring subjects, times or places', INFO],
+    ['Tutoring subjects, times or places', TUTORING],
     [
       'Teaching or helping as a volunteer',
       'Send an enquiry from <b>Contact</b> on the website and choose <b>Volunteering</b>.'
@@ -137,7 +137,11 @@ export default guide({
   name: 'Saturday School and Tutoring',
   title: 'School and Tutoring',
   sub: 'What children learn, what it costs and how to enrol',
-  covers: ['Website/shared/learning-pages.json', 'Website/website/learning-pages.js'],
+  covers: [
+    'Website/shared/learning-pages.json',
+    'Website/website/learning-pages.js',
+    'Website/website/learning-links.mjs'
+  ],
   lead: 'MWA has two separate programmes for children and young people: <b>Saturday School</b> for Quran, Islamic Studies and Urdu, and <b>Tutoring</b> on Sunday for school subjects.',
   chart: line(
     [
