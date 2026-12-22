@@ -5,7 +5,7 @@
 
 ## Form Builder: standalone forms with no connection (Issue #367, branch `fix/364-standalone-forms`) — 22 December 2026 (Claude Code cloud session)
 
-**State: built and tested on the branch; PR open for review. Not merged or deployed.**
+**State: live. Merged into `main` as `d1c0a92` (PR #368) and released to Hosting on 22 December 2026 with the #371 guide (see that entry), with the owner's approval.**
 
 - **Problem (owner):** a new form could not be saved without linking an event or competition ("Choose an event or competition for this form."), so the MWA Saturday School registration form could not be created. The server already allowed unlinked forms.
 - **Change:** `FormTargetPicker.jsx` adds **No connection (standalone form)** to "Connect this form" (new forms still choose explicitly; existing unlinked forms show it). `FormBuilder.jsx` drops the client-side check. No server change.
@@ -15,7 +15,7 @@
 
 ## Khadim notes guide page, and "not on that date" wording (Issue #371, branch `docs/371-khadim-notes-guide`) — 22 December 2026
 
-**State: built and tested on the branch; PR open for review. Not merged or deployed.**
+**State: live. Merged with the owner's approval (PR #372, `main` `53bab72`). `mwaAiChat` deployed from it, then, with the owner's separate approval, `hosting:website,hosting:calendar` from the same commit, which also released the Form Builder fix #367 (`d1c0a92`, merged by another session). Live home page serves `assets/index-BMHiX1qy.js`; the live `guides/tools.pdf` has 5 pages.** Checked live: "Is there Dua e Kumail on Thursday?" gives "not on 24 December 2026 … on 31 December 2026"; "How do I add a Khadim note?" gives the three guide steps with the guide button. Roll back `mwaAiChat` from `6281c16`, Hosting through the console's release history.
 
 - **Guide:** new "Khadim notes" page in `Website/guides/tools.guide.mjs`, in the wording the owner approved in chat on 22 December 2026 ("add this guide section as worded"). It first sat inside "MWA Khadim and its voice", but that page then overflowed (the "When to turn Khadim off" diagram ran into the footer), so it has its own page; the guide is now 5 pages. Approval recorded with `node guides/build.mjs approve tools "Project Owner"`; only `tools.pdf`, `approvals.json` and `functions/generated/khadim-guides.json` were kept (the build rewrites every PDF; the others were restored unchanged).
 - **Wording:** REPLY_PROMPT now says that when a programme is found on a different date from the one asked, Khadim first says plainly it is not on that date, then gives the date found, and never begins with yes.
