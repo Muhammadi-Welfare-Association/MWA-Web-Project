@@ -5,7 +5,9 @@
 
 ## Help Centre: public guides page and an Admin Console module (Issue #392, branch `feature/392-help-centre`) — 22 December 2026
 
-**State: built and tested on the branch; not merged, not deployed.**
+**State: live since 23 December 2026 (PR #393, merged as `51c13c1`).** Published `hosting:website`, `hosting:calendar` and `mwaAiChat` from branch commit `e2ac8d1`. Both site addresses serve `index-CHktAXm_.js`; the help data and the two changed PDFs match.
+
+> **Not published:** `main` also holds Expenses bank reconciliation VS-12 and VS-13 (PRs #373 and #388), whose notes say they are not deployed. The live site was built without them. The next website release from `main` will include their screens, so get the owner's approval and publish their server functions with it.
 
 - **Decided:** officer guides are shown by module access (not locked; exact PDF links, the Help Centre data files and Khadim's officer answers are readable by anyone). Brief is each guide's approved first page without its contents list; detailed shows every page on screen, plus the PDF.
 - **Public page:** `/help-centre/`, linked in the footer under Explore MWA. Seven public guides only.
@@ -14,7 +16,7 @@
 - **Data:** `guides/build.mjs` also writes `website/public/help-data/` from approved guides through `writeWords` in `guides/content.mjs`. Never edit it by hand. An edited guide leaves the Help Centre until it is approved again.
 - **Checked:** 261 website tests, production build, and all 125 guide pages at 375px and 1280px (no page overflow, clipped chart box or text under 12px). **Not checked:** the signed-in Admin Console page with a real officer account.
 - **Guide steps approved by the owner, 23 December 2026:** Competitions now has the **Advance stage** step after publishing; Tools and Automation says in step 1 that only the Super Admin can change a Send to list.
-- **Next:** the owner approved merging and publishing `hosting:website`, `hosting:calendar` and `mwaAiChat` (its guide text changed). No rules change.
+- **Next:** the owner opens the Help Centre card while signed in. The owner is not using Competition Management for now (23 December 2026): make no changes to it.
 
 ## Release record: five help guides (Issue #390, PR #391) — 22 December 2026
 
