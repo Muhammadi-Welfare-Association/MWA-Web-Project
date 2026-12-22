@@ -3,6 +3,15 @@
 
 > **Competition Management handoff for Code:** [Continue the Logo Competition release](#code-takeover-for-the-logo-competition--21-december-2026-sydney).
 
+## Form Builder: templates first for new forms, back to the list after saving (Issue #375, branch `feature/375-form-templates-first`) — 22 December 2026 (Claude Code, local PC)
+
+**State: built and tested on the branch; PR open for review. Not merged or deployed.**
+
+- **Owner feedback:** the template choice came far down a new form, so officers could not tell templates exist; after saving, the editor stayed open instead of returning to the Form Builder home.
+- **Change (`Website/website/FormBuilder.jsx`):** "Start with a template" is now a set of template cards (name and number of questions) shown first for a new form, above the connection picker, title and settings. Editing an existing form shows it lower, as before, since a template replaces questions. A successful save clears the editor, scrolls to the top and shows the saved message above the list, where each form card has its share link. A failed save stays in the editor with the error. Card styles in `registrations.css`.
+- **Checks:** Website tests 248 passed, 2 skipped, including a new source-order test. The editor needs an officer sign-in, so it was not checked in a browser.
+- **Deploy:** Hosting, with the owner's approval (requested together with #376).
+
 ## Form Builder: standalone forms with no connection (Issue #367, branch `fix/364-standalone-forms`) — 22 December 2026 (Claude Code cloud session)
 
 **State: live. Merged into `main` as `d1c0a92` (PR #368) and released to Hosting on 22 December 2026 with the #371 guide (see that entry), with the owner's approval.**

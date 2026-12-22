@@ -242,7 +242,9 @@ export default function FormBuilder() {
         body: JSON.stringify({ ...draft, ...introduction, fields })
       });
       if (!active.current || auth.currentUser?.uid !== userId || request.current !== ticket) return;
-      setDraft(data.form);
+      // Saved: back to the Form Builder home list, with the message at the top (#375).
+      setDraft(null);
+      window.scrollTo?.({ top: 0, behavior: 'smooth' });
       setNotice(
         data.posterCleanupPending
           ? 'Form saved, but old poster cleanup is pending. Contact the MWA administrator.'
@@ -250,7 +252,7 @@ export default function FormBuilder() {
             ? data.form.competitionId
               ? 'Competition form prepared. It opens only when the competition stage opens.'
               : data.form.listed === false
-                ? 'Form open until its expiry date. Share it with the link below; it is not listed publicly.'
+                ? 'Form open until its expiry date. Share it with the link on its card below; it is not listed publicly.'
                 : 'Form open and listed in Registrations until its expiry date.'
             : 'Draft saved. It is not open or listed publicly.'
       );
@@ -589,6 +591,43 @@ export default function FormBuilder() {
       return;
     }
   }
+  // New forms start with the templates, so officers see them first (#375). An existing form keeps
+  // them lower down, because a template replaces its questions.
+  const templateChoice = draft && (
+    <section className="registration-card registration-templates">
+      <h2>Start with a template</h2>
+      <p>
+        {draft.id
+          ? 'Choosing a template replaces the questions in this form.'
+          : 'Pick a ready-made form, or keep the basic one and add your own questions.'}{' '}
+        A blank title or introduction is filled from the template.
+      </p>
+      <div className="registration-template-grid">
+        {FORM_TEMPLATES.map((template) => {
+          const count = templateFields(template).length;
+          return (
+            <button
+              type="button"
+              className="registration-template"
+              key={template.name}
+              onClick={() => {
+                if (window.confirm('Replace the current questions with this template?')) {
+                  const next = applyTemplate(draft, template, DEFAULT_PURPOSE);
+                  if (next.description !== draft.description) draftGeneration.current++;
+                  setDraft(next);
+                }
+              }}
+            >
+              <strong>{template.name}</strong>
+              <span>
+                {count} question{count === 1 ? '' : 's'}
+              </span>
+            </button>
+          );
+        })}
+      </div>
+    </section>
+  );
   return (
     <section className="admin-console form-builder">
       <AdminBackButton disabled={busy} onBack={draft || responseForm ? back : undefined} />
@@ -702,6 +741,7 @@ export default function FormBuilder() {
         <form onSubmit={save} className="registration-editor">
           <fieldset disabled={busy}>
             <legend>{draft.id ? 'Edit form' : 'New form'}</legend>
+            {!draft.id && templateChoice}
             <RegistrationShare form={items.find((form) => form.id === draft.id) || {}} />
             <FormTargetPicker
               key={draft.id || 'new-' + draftGeneration.current}
@@ -850,31 +890,7 @@ export default function FormBuilder() {
               daylight-saving changes.
             </p>
 
-            <section className="registration-card">
-              <h2>Start with a template</h2>
-              <p>
-                Choosing a template replaces the questions in this draft. A blank title or
-                introduction is filled from the template.
-              </p>
-              <div className="registration-actions">
-                {FORM_TEMPLATES.map((template) => (
-                  <button
-                    type="button"
-                    className="btn alt small"
-                    key={template.name}
-                    onClick={() => {
-                      if (window.confirm('Replace the current questions with this template?')) {
-                        const next = applyTemplate(draft, template, DEFAULT_PURPOSE);
-                        if (next.description !== draft.description) draftGeneration.current++;
-                        setDraft(next);
-                      }
-                    }}
-                  >
-                    {template.name}
-                  </button>
-                ))}
-              </div>
-            </section>
+            {draft.id && templateChoice}
             {draft.fields.map((field, index) => (
               <section className="registration-card" key={field.id}>
                 <h2>
