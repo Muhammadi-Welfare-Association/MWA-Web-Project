@@ -7,9 +7,9 @@
   },
   "competitions": {
     "by": "Project Owner",
-    "on": "2026-12-20",
-    "guide": "a5e1cc4d3ea3953c",
-    "module": "cf623e7c1a5817b1"
+    "on": "2026-12-22",
+    "guide": "178283ca7d8bc06f",
+    "module": "2fd5cb8615c14a0a"
   },
   "donations-admin": {
     "by": "Project Owner",
@@ -25,9 +25,9 @@
   },
   "enquiries": {
     "by": "Project Owner",
-    "on": "2026-12-20",
-    "guide": "5c050e518b095777",
-    "module": "fa2676d02e237f3a"
+    "on": "2026-12-22",
+    "guide": "012c785c590182a5",
+    "module": "3e8502f14ea2bc9a"
   },
   "events-bookings": {
     "by": "Project Owner",
@@ -55,9 +55,9 @@
   },
   "learning": {
     "by": "Project Owner",
-    "on": "2026-12-20",
-    "guide": "7681c21403f01bcf",
-    "module": "39ef829af651612a"
+    "on": "2026-12-22",
+    "guide": "a5892e107b9a4bd9",
+    "module": "3bfa9e0d8a8dc7a0"
   },
   "media": {
     "by": "Project Owner",
@@ -104,8 +104,8 @@
   "tools": {
     "by": "Project Owner",
     "on": "2026-12-22",
-    "guide": "163e298996e434bd",
-    "module": "af187692549c46b2"
+    "guide": "6922c271f2756329",
+    "module": "2606d68e605c0ac6"
   },
   "venue-booking": {
     "by": "Project Owner",
@@ -121,8 +121,8 @@
   },
   "website": {
     "by": "Project Owner",
-    "on": "2026-12-20",
+    "on": "2026-12-22",
     "guide": "df0960b4217a5a9e",
-    "module": "1ecb8513082e0e5d"
+    "module": "75fce0af5249d2e6"
   }
 }
