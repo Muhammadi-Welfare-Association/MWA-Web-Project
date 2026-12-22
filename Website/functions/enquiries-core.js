@@ -39,6 +39,12 @@ const TEAM_MAILBOXES = [
 function teamMailbox(topic) {
   return (TEAM_MAILBOXES.find((m) => m.topics.includes(topic)) || TEAM_MAILBOXES[0]).address;
 }
+/** Recipient group in Notification Settings that a topic's alerts follow (#384). */
+function recipientGroup(topic) {
+  return (
+    'enquiries-' + (TEAM_MAILBOXES.find((m) => m.topics.includes(topic)) || TEAM_MAILBOXES[0]).key
+  );
+}
 function isTeamAddress(address) {
   return TEAM_MAILBOXES.some((m) => m.address === address);
 }
@@ -198,7 +204,8 @@ function hasTrustedAlignedDmarc(payload, address) {
   const aligned = dmarc?.match(/\bheader\.from=([a-z0-9.-]+)\b/i)?.[1]?.toLowerCase();
   return !!aligned && aligned === address.split('@')[1];
 }
-function inboundDecision(thread, message) {
+// `staff` holds the addresses the Super Admin saved in the enquiry Send to lists (#384).
+function inboundDecision(thread, message, staff = []) {
   const p = message.payload || {},
     from = sender(header(p, 'From'));
   if (
@@ -213,7 +220,7 @@ function inboundDecision(thread, message) {
   if (/bulk|list|junk/i.test(header(p, 'Precedence'))) return 'ignore';
   // A team member answering from their own mailbox with the service mailbox copied (#378).
   // Only trusted when Google confirms the message really came from our domain.
-  if (isTeamAddress(from)) {
+  if (isTeamAddress(from) || (staff.includes(from) && from !== thread.email)) {
     if (!hasTrustedAlignedDmarc(p, from)) return 'review';
     return recipients(p).includes(thread.email) ? 'team' : 'team_internal';
   }
@@ -247,7 +254,7 @@ function rawEmail({
   const senderAddress = from ? email(from) : mailboxAddress();
   const lines = [
     `From: Muhammadi Welfare Association <${senderAddress}>`,
-    `To: ${email(to)}`,
+    `To: ${[to].flat().map(email).join(', ')}`,
     `Reply-To: ${[...new Set((replyTo?.length ? replyTo : [senderAddress]).map(email))].join(', ')}`,
     `Subject: =?UTF-8?B?${Buffer.from(safe(subject)).toString('base64')}?=`,
     `Message-ID: ${safe(messageId)}`,
@@ -343,6 +350,7 @@ module.exports = {
   TOPICS,
   TEAM_MAILBOXES,
   teamMailbox,
+  recipientGroup,
   isTeamAddress,
   recipients,
   hash,

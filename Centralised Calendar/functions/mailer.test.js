@@ -52,6 +52,38 @@ test('sendMail validates recipient, applies default Reply-To, and never throws o
   }
 });
 
+test('team alerts follow the saved Send to list and keep the built-in addresses without one', async () => {
+  const notify = require('./notifications'),
+    original = gmail.sendBookingGmail,
+    seen = [];
+  gmail.sendBookingGmail = async (message) => (seen.push(message), { sent: true });
+  try {
+    const alert = notify.pendingDigestAdmin([{ title: 'T', startAt: '2027-01-01T00:00:00Z' }]);
+    assert.equal(alert.recipientGroup, 'bookings');
+    const send = (list) =>
+      mailer.sendMail(
+        { ...alert, notificationType: undefined },
+        {
+          readRecipients: async (group) => {
+            assert.equal(group, 'bookings');
+            if (!list) throw Error('offline');
+            return list;
+          }
+        }
+      );
+    await send({ custom: false, emails: [] });
+    assert.deepEqual([seen[0].to, seen[0].cc], [notify.ADMIN_TO, notify.ADMIN_CC]);
+    await send({ custom: true, emails: ['a@example.org', 'b@example.org'] });
+    assert.deepEqual([seen[1].to, seen[1].cc], ['a@example.org', 'b@example.org']);
+    await send({ custom: true, emails: ['a@example.org'] });
+    assert.equal(seen[2].cc, undefined);
+    assert.deepEqual(await send(null), { sent: false, reason: 'not-configured' });
+    assert.equal(seen.length, 3);
+  } finally {
+    gmail.sendBookingGmail = original;
+  }
+});
+
 test('sendAll skips null entries and processes remaining messages independently', async () => {
   const original = gmail.sendBookingGmail;
   let calls = 0;

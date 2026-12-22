@@ -10,6 +10,7 @@ const test = require('node:test'),
 test('notification catalog/runtime/schedule are identical inside both Functions deployment roots', () => {
   for (const name of [
     'notification-catalog.json',
+    'notification-recipients.js',
     'notification-runtime-policy.js',
     'notification-schedule.js'
   ])

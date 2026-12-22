@@ -4,6 +4,7 @@ const M = require('./niaz-model'),
   { dateKey, midnight } = require('./donation-records');
 const { resolveAdmin } = require('./moduleAccess'),
   { OWNER_EMAIL } = require('./adminAccess');
+const Recipients = require('./notification-recipients');
 const iso = () => new Date().toISOString();
 async function recipientAllowed(db, email) {
   const entry = (await db.doc('adminAllowlist/' + email).get()).data();
@@ -13,6 +14,38 @@ async function recipientAllowed(db, email) {
     (await resolveAdmin(db, entry.uid, token, 'niaz')) ||
     (await resolveAdmin(db, entry.uid, token, 'niaz-read'))
   );
+}
+/** The Super Admin's Send to list, or while none is saved the coordinators with Niaz access. */
+async function teamRecipients(db, config) {
+  const saved = await Recipients.read(db, 'niaz');
+  if (saved.custom) return saved.emails;
+  const allowed = [];
+  for (const email of config.coordinatorEmails || [])
+    if (await recipientAllowed(db, email)) allowed.push(email);
+  if (!allowed.length)
+    throw M.fault(409, 'No active Niaz coordinator recipients; delivery needs attention.');
+  return allowed;
+}
+async function requestAlert(db, job, config) {
+  if (!job.eoiId) return [];
+  const eoi = (await db.doc('niazEOIs/' + M.id(job.eoiId)).get()).data(),
+    open = (eoi?.events || []).filter((e) => e.status === 'pending');
+  if (!open.length) return []; // Withdrawn or already decided.
+  const programmes = [];
+  for (const { eventId } of open.slice(0, 10)) {
+    const event = (await db.doc('events/' + M.id(eventId)).get()).data();
+    if (event && M.eligible(event, eventId)) programmes.push('- ' + eventText(event));
+  }
+  if (!programmes.length) return [];
+  if (open.length > 10) programmes.push(`- and ${open.length - 10} more`);
+  return (await teamRecipients(db, config)).map((to) => ({
+    to,
+    subject: 'MWA Niaz - New sponsorship request',
+    body:
+      `${eoi.applicantName || 'Someone'} has asked to sponsor Niaz for:\n\n` +
+      programmes.join('\n') +
+      '\n\nReview it in Niaz Administration (approved sign-in required):\nhttps://refreshed.muhammadiwelfare.org.au/admin-login?module=niaz'
+  }));
 }
 async function settings(db, input, actor) {
   if (actor.email !== OWNER_EMAIL)
@@ -31,7 +64,11 @@ async function settings(db, input, actor) {
         400,
         'Each coordinator recipient must have active Niaz coordinator or oversight access.'
       );
-  if (input.notificationEnabled && !coordinatorEmails.length)
+  if (
+    input.notificationEnabled &&
+    !coordinatorEmails.length &&
+    !(await Recipients.read(db, 'niaz')).custom
+  )
     throw M.fault(400, 'Select an authorised coordinator recipient before enabling delivery.');
   const value = {
     notificationEnabled: input.notificationEnabled,
@@ -105,10 +142,11 @@ async function monthlyBody(db, month) {
   }
   return lines.join('\n\n');
 }
-// Only the three explicitly approved Niaz email workflows may reach Gmail.
+// Only the four explicitly approved Niaz email workflows may reach Gmail.
 async function prepareDelivery(db, job, config, { now = Date.now() } = {}) {
   if (!(await require('./niaz-configured-notifications').allowed(db, job, config, { now })))
     return [];
+  if (job.kind === 'eoi') return requestAlert(db, job, config);
   const approval = job.kind === 'decision' && job.decision === 'approved';
   if (!approval && !['seven-day', 'three-day'].includes(job.kind)) return [];
   const event = (await db.doc('events/' + M.id(job.eventId)).get()).data();
@@ -126,21 +164,15 @@ async function prepareDelivery(db, job, config, { now = Date.now() } = {}) {
     if (!configured?.explicit && (days < 0 || days > (job.kind === 'seven-day' ? 7 : 3))) return [];
   }
   if (job.kind === 'seven-day') {
-    const recipients = [];
-    for (const email of config.coordinatorEmails || [])
-      if (await recipientAllowed(db, email))
-        recipients.push({
-          to: email,
-          subject: job.notificationId
-            ? 'MWA Niaz - Programme reminder'
-            : 'MWA Niaz - Programme in seven days',
-          body:
-            eventText(event) +
-            '\n\nFor your information: please review sponsorship and arrangements in Niaz Administration.'
-        });
-    if (!recipients.length)
-      throw M.fault(409, 'No active Niaz coordinator recipients; delivery needs attention.');
-    return recipients;
+    return (await teamRecipients(db, config)).map((to) => ({
+      to,
+      subject: job.notificationId
+        ? 'MWA Niaz - Programme reminder'
+        : 'MWA Niaz - Programme in seven days',
+      body:
+        eventText(event) +
+        '\n\nFor your information: please review sponsorship and arrangements in Niaz Administration.'
+    }));
   }
   let assignments;
   if (approval) {

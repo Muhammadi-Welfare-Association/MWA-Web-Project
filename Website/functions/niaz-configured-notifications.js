@@ -5,7 +5,8 @@ const Runtime = require('./notification-runtime-policy'),
 const ids = {
   'seven-day': 'niaz.coordinator-reminder',
   'three-day': 'niaz.sponsor-followup',
-  decision: 'niaz.approval'
+  decision: 'niaz.approval',
+  eoi: 'niaz.eoi-alert'
 };
 async function policy(db, kind, { reader, config = {} } = {}) {
   const id = ids[kind];
@@ -24,7 +25,7 @@ async function allowed(db, job, config, { reader, now = Date.now() } = {}) {
   if (!rule || !rule.explicit) return true;
   if (!config.notificationEnabled || !rule.enabled) return false;
   if (rule.enabledAt && Date.parse(job.createdAt || '') < Date.parse(rule.enabledAt)) return false;
-  if (job.kind === 'decision') return true;
+  if (job.kind === 'decision' || job.kind === 'eoi') return true;
   if (
     !job.notificationId ||
     job.notificationId !== rule.id ||

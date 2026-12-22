@@ -759,9 +759,11 @@ exports.membershipNotificationWorker = require('firebase-functions/v2/scheduler'
     const driveInvitations = await attempt('drive-invitations', () =>
       require('./membership-campaigns').run(db)
     );
-    const applicants = await attempt('applicant-emails', () =>
-      require('./membership-applicant-emails').run(db)
-    );
+    const applicants = await attempt('applicant-emails', async () => {
+      const result = await require('./membership-applicant-emails').run(db);
+      await require('./membership-staff-alert').run(db);
+      return result;
+    });
     const standing = await attempt('standing-emails', () =>
       require('./membership-standing-emails').run(db)
     );
