@@ -18,14 +18,36 @@ async function api(body) {
   return result;
 }
 // Shown after a save, so nobody taps again wondering whether it worked.
+const SPEAKERS = [
+  {
+    key: 'ashEnabled',
+    title: 'OpenAI voice (Ash)',
+    help: 'The voice MWA chose for English and Urdu. When it is on, Ash always speaks first.'
+  },
+  {
+    key: 'googleVoiceEnabled',
+    title: 'Google voice',
+    help: 'With Ash also on, Google speaks a reply only if Ash fails. With Ash off, Google speaks every reply.'
+  }
+];
+export const whoSpeaks = ({ ashEnabled, googleVoiceEnabled }) =>
+  ashEnabled
+    ? googleVoiceEnabled
+      ? 'Ash speaks. Google is the backup, so visitors may now and then hear a different voice.'
+      : 'Only Ash speaks. If he fails, that reply stays as text.'
+    : googleVoiceEnabled
+      ? 'Only the Google voice speaks.'
+      : 'Nobody speaks. Visitors can still ask by microphone and read the reply.';
 export const savedMessage = (change, settings) =>
-  'voiceEnabled' in change
-    ? settings.voiceEnabled
-      ? settings.enabled
-        ? 'Saved. Voice is on. Open Khadim on the website to see the microphone.'
-        : 'Saved. Voice is on, but stays unavailable while MWA Khadim is off.'
-      : 'Saved. Voice is off.'
-    : 'Saved. MWA Khadim is ' + (settings.enabled ? 'on.' : 'off.');
+  'ashEnabled' in change || 'googleVoiceEnabled' in change
+    ? 'Saved. ' + whoSpeaks(settings)
+    : 'voiceEnabled' in change
+      ? settings.voiceEnabled
+        ? settings.enabled
+          ? 'Saved. Voice is on. Open Khadim on the website to see the microphone.'
+          : 'Saved. Voice is on, but stays unavailable while MWA Khadim is off.'
+        : 'Saved. Voice is off.'
+      : 'Saved. MWA Khadim is ' + (settings.enabled ? 'on.' : 'off.');
 export function KhadimSwitch({ settings, busy, onChange }) {
   return (
     <article className="notification-rule">
@@ -73,6 +95,32 @@ export function KhadimSwitch({ settings, busy, onChange }) {
         {settings.voiceEnabled && !settings.enabled
           ? ' Voice is not available while MWA Khadim is off.'
           : ''}
+      </p>
+      {SPEAKERS.map(({ key, title, help }) => (
+        <div key={key}>
+          <div className="notification-row">
+            <h3>{title}</h3>
+            <label className="notification-check">
+              <input
+                type="checkbox"
+                role="switch"
+                aria-label={title + ' for spoken replies'}
+                aria-describedby={'khadim-' + key}
+                checked={settings[key]}
+                disabled={busy}
+                onChange={(e) => onChange({ [key]: e.target.checked })}
+              />{' '}
+              {settings[key] ? 'On' : 'Off'}
+            </label>
+          </div>
+          <p id={'khadim-' + key}>{help}</p>
+        </div>
+      ))}
+      <p>
+        <strong>Now:</strong>{' '}
+        {settings.voiceEnabled && settings.enabled
+          ? whoSpeaks(settings)
+          : 'Voice is off, so these two switches have no effect yet.'}
       </p>
       <p>
         Spoken replies today: {settings.voiceUsage.today} of {settings.voiceUsage.limit}. Recordings
@@ -139,6 +187,8 @@ export default function KhadimSettings({ request = api }) {
               {
                 enabled: settings.enabled,
                 voiceEnabled: settings.voiceEnabled,
+                ashEnabled: settings.ashEnabled,
+                googleVoiceEnabled: settings.googleVoiceEnabled,
                 revision: settings.revision,
                 ...requested
               },

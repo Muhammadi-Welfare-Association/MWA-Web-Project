@@ -52,7 +52,9 @@ const TRIES = {
   ur: [URDU, URDU, URDU]
 };
 // The owner then compared both companies by ear and chose OpenAI's Ash for both languages.
-// MWA_AI_VOICE=ash switches it on, and the Google voices above become the backup.
+// MWA_AI_VOICE=ash makes it available. Officers then choose who speaks on the Khadim settings page
+// (#421): with both on, Google is the backup. Ash gets a second try, because about 3 in 100 replies
+// start higher than the pitch check allows.
 // This version is kept on purpose: the December 2025 one added words of its own to about one Urdu
 // reply in ten, and this one to none of 170 (#418).
 const OPENAI_VOICE = 'gpt-4o-mini-tts-2025-03-20';
@@ -62,10 +64,11 @@ const OPENAI_STYLE = {
   en: 'A deep, low, warm male voice. A bilingual Pakistani-Australian man with a light, natural Australian accent, talking face to face like a friendly helper: lively and natural, at a fairly quick everyday pace, with short pauses. Islamic and Urdu words and names are said as a native Urdu speaker would.',
   ur: 'A deep, low, warm male voice. A native Urdu speaker from Lucknow with a refined, gentle manner and a clear Indian Urdu accent, talking face to face like a friendly helper, at a fairly quick everyday pace with short pauses. Urdu sounds such as kh, gh, q, z and f are correct, not as in Hindi. No American or English accent.'
 };
-const triesFor = (language, env) =>
-  env.OPENAI_API_KEY && /^[a-z]{2,12}$/.test(env.MWA_AI_VOICE || '')
-    ? [{ openai: env.MWA_AI_VOICE }, ...TRIES[language]]
-    : TRIES[language];
+const triesFor = (language, env, { ash, google }) => {
+  const openai = env.MWA_AI_VOICE || '',
+    ready = ash && env.OPENAI_API_KEY && /^[a-z]{2,12}$/.test(openai);
+  return [...(ready ? [{ openai }, { openai }] : []), ...(google ? TRIES[language] : [])];
+};
 async function* openAiStream({ voice, text, language, env, fetcher, signal }) {
   const response = await fetcher('https://api.openai.com/v1/audio/speech', {
     method: 'POST',
@@ -282,11 +285,19 @@ async function* voiceStream({ model, style, text, language, env, token, fetcher,
 }
 // Plays the reply while it is still being made. The opening is checked first: a voice that is too
 // high is stopped and remade, then left as text only. Returns whether anything was spoken.
-async function speak({ text, language, onAudio, env = process.env, token, fetcher = fetch }) {
+async function speak({
+  text,
+  language,
+  onAudio,
+  env = process.env,
+  token,
+  fetcher = fetch,
+  voices = { ash: true, google: true }
+}) {
   if (!TRIES[language] || !text || text.length > MAX_SPOKEN) return false;
   const deadline = AbortSignal.timeout(40000);
   const most = longest(text, language) * RATE * 2;
-  for (const { model, style, openai } of triesFor(language, env)) {
+  for (const { model, style, openai } of triesFor(language, env, voices)) {
     const stop = new AbortController(),
       signal = AbortSignal.any([deadline, stop.signal]),
       // A slow start goes to the backup voice.
