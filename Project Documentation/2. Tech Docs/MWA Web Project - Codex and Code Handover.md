@@ -5,7 +5,7 @@
 
 ## Pop-up enquiries and clear registration buttons (Issue #402, branch `feature/enquiry-popups`) — 23 December 2026
 
-**State: built and tested on the branch; not merged, not deployed.** The branch includes the Issue #400 fix below.
+**State: live since 23 December 2026** (PR #403, merged as `af0ff63`, including the Issue #400 fix below). Released from local branch `release/20261223` at `cff77ce`, without the Expenses bank reconciliation: `hosting:website`, `hosting:calendar`, `websiteCmsApi` and `mwaAiChat`. Both addresses serve `index-4xI4D6Ee.js`. Checked live at 1280px and 375px: the home buttons, the six inner pages and the contact link. No enquiry was sent.
 
 - **Pop-up:** `enquiry-popup.js` moves the real `#contact-form` into a `<dialog>` with the topic chosen, and back when it closes. There is one form, so checks, recipients and Contacts & Enquiries are unchanged. `enquiry-popup-links.mjs` decides which links qualify; Form Builder links open as normal pages. Opening a link in a new tab still reaches the contact form.
 - **Home cards:** the six enquiry buttons carry `data-enquiry-popup` and always open the pop-up, even when a form is linked in Website CMS. Venue booking says **Book a Venue** and still opens the calendar.
@@ -17,7 +17,7 @@
 
 ## Enquiry buttons stop at the top of the home page (Issue #400, branch `fix/enquiry-scroll-to-form`) — 23 December 2026
 
-**State: built and tested on the branch; not merged, not deployed.**
+**State: live since 23 December 2026**, released with Issue #402 above.
 
 - **Fault, live now:** `/?topic=…#contact` links choose the topic but often stop well above the form, because `website-polish.js` keeps only listed sections in place while content loads.
 - **Fix:** `contact` added to that list. In Chrome, two service buttons at 1280px and 375px: the live site missed the form 4 of 4 times, the fixed build reached it 4 of 4.
