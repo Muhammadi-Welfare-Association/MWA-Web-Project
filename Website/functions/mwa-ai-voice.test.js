@@ -133,6 +133,12 @@ test('words are sent to the voice in their own script, with Urdu clock times in 
   assert.equal(V.pronounce('8:00 pm', 'ur'), 'آٹھ بجے');
   assert.equal(V.pronounce('Fajr and fajri', 'en'), 'فجر and fajri');
 });
+test('an Urdu price is given to the voice in words or with the word for dollars', () => {
+  assert.equal(V.pronounce('فیس $50 ہے۔', 'ur'), 'فیس پچاس ڈالر ہے۔');
+  assert.equal(V.pronounce('قیمت $4,500 ہے۔', 'ur'), 'قیمت 4,500 ڈالر ہے۔');
+  assert.equal(V.pronounce('فیس $140.00 ہے۔', 'ur'), 'فیس 140 ڈالر ہے۔');
+  assert.equal(V.pronounce('It is $50.', 'en'), 'It is $50.');
+});
 test('contacts written in English letters are said clearly in both languages', () => {
   assert.equal(V.pronounce('Contact Qamber Rizvi.', 'en'), 'Contact Qambar Rizvi.');
   assert.match(V.pronounce('Salman Kazmi سے رابطہ کریں۔', 'ur'), /^سلمان کاظمی سے/);

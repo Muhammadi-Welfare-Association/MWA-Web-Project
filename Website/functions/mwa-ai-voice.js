@@ -53,7 +53,11 @@ const TRIES = {
 };
 // The owner then compared both companies by ear and chose OpenAI's Ash for both languages.
 // MWA_AI_VOICE=ash switches it on, and the Google voices above become the backup.
-const OPENAI_VOICE = 'gpt-4o-mini-tts-2025-12-15';
+// This version is kept on purpose: the December 2025 one added words of its own to about one Urdu
+// reply in ten, and this one to none of 170 (#418).
+const OPENAI_VOICE = 'gpt-4o-mini-tts-2025-03-20';
+const ONCE =
+  ' Say every word exactly once, exactly as written, and stop straight after the last word.';
 const OPENAI_STYLE = {
   en: 'A deep, low, warm male voice. A bilingual Pakistani-Australian man with a light, natural Australian accent, talking face to face like a friendly helper: lively and natural, at a fairly quick everyday pace, with short pauses. Islamic and Urdu words and names are said as a native Urdu speaker would.',
   ur: 'A deep, low, warm male voice. A native Urdu speaker from Lucknow with a refined, gentle manner and a clear Indian Urdu accent, talking face to face like a friendly helper, at a fairly quick everyday pace with short pauses. Urdu sounds such as kh, gh, q, z and f are correct, not as in Hindi. No American or English accent.'
@@ -74,7 +78,7 @@ async function* openAiStream({ voice, text, language, env, fetcher, signal }) {
       model: OPENAI_VOICE,
       voice,
       input: pronounce(text, language),
-      instructions: OPENAI_STYLE[language],
+      instructions: OPENAI_STYLE[language] + ONCE,
       // 24 kHz 16-bit mono, the same as Google's.
       response_format: 'pcm'
     })
@@ -108,16 +112,20 @@ function urduClock(_, hour, minute) {
     m = Number(minute);
   return m ? `${h} بج کر ${NUMBERS[m - 1]} منٹ` : `${h} بجے`;
 }
+// "$50" was once said as five dollars, so an Urdu price is written the way it is spoken.
+function urduMoney(_, amount) {
+  const n = Number(amount.replace(/,/g, ''));
+  return `${NUMBERS[n - 1] || amount.replace(/\.00$/, '')} ڈالر`;
+}
 // What the voice is given. The visitor still sees the normal spelling on screen.
 function pronounce(text, language) {
   // Contacts are shown in English letters in every language. English sentences need only a
   // clearer spelling (Qamber was said as Comber); Urdu ones need Urdu script.
   text = swap(text, language === 'ur' ? Words.people : Words.englishNames, 'giu');
   if (language === 'ur')
-    return swap(digits(text), Words.englishWords, 'gu').replace(
-      /\b([01]?\d|2[0-3]):([0-5]\d)(?:\s*[ap]\.?\s?m\b\.?)?(?:\s*بجے)?/gi,
-      urduClock
-    );
+    return swap(digits(text), Words.englishWords, 'gu')
+      .replace(/\$\s?(\d[\d,]*(?:\.\d{2})?)(?:\s*ڈالر)?/g, urduMoney)
+      .replace(/\b([01]?\d|2[0-3]):([0-5]\d)(?:\s*[ap]\.?\s?m\b\.?)?(?:\s*بجے)?/gi, urduClock);
   return swap(text, Words.urduWords, 'giu');
 }
 // Times must be in figures so the server can check them against its own facts.
