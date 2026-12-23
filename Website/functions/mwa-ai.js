@@ -166,6 +166,14 @@ const leftInEnglish = (question, answer) =>
   URDU_SCRIPT.test(question) &&
   !/[a-z]{3}/i.test(question) &&
   (answer.match(/[a-z]/gi) || []).length > (answer.match(/[\u0600-\u06ff]/g) || []).length;
+// English gets its own rule and check, because a reply about Ramadan can drift into Urdu (#416).
+const isEnglish = ({ message, urdu }, language) =>
+  language === 'en' && !urdu && !URDU_SCRIPT.test(message) && !ROMAN_URDU.test(message);
+const ENGLISH_RULE =
+  ' The visitor wrote in English: write the whole reply in English, not in Urdu or Roman Urdu.';
+const leftEnglish = (answer) =>
+  ROMAN_URDU.test(answer) ||
+  (answer.match(/[\u0600-\u06ff]/g) || []).length > (answer.match(/[a-z]/gi) || []).length;
 // Gemini now and then slips in a word in another script, such as Bengali or Hindi.
 const strayScript = (answer) => /[^\p{Script=Latin}\p{Script=Arabic}\P{L}]/u.test(answer);
 const GUIDE_PROMPT =
@@ -458,9 +466,11 @@ async function wordReply({
       .concat(guide.text || [])
       .join('\n\n');
   // Guide steps may use only the guide's own figures, not others from the website's text.
-  const allowed = results.every((r) => r.guide || r.document)
-    ? facts
-    : facts + '\n' + JSON.stringify(content);
+  // The officers' notes hold contact numbers, so they always count.
+  const allowed =
+    (results.every((r) => r.guide || r.document) ? facts : facts + '\n' + JSON.stringify(content)) +
+    '\n' +
+    mwaNotes;
   // A first-step remark such as "I could not check" must not contradict a complete result.
   const notes = results.every((r) => ['venue', 'guide', 'document'].includes(r.kind))
     ? ''
@@ -476,6 +486,7 @@ async function wordReply({
         propertyOrdering: ['page', 'answer']
       }
     : REPLY_SCHEMA;
+  const english = isEnglish(input, parsed.language);
   let problem = '';
   // One more try, because a figure or language slip is usually put right when pointed out.
   for (let attempt = 0; attempt < 2; attempt += 1)
@@ -485,7 +496,7 @@ async function wordReply({
           REPLY_PROMPT +
           (guide.pages.length ? GUIDE_PROMPT : '') +
           (results.some((r) => r.document) ? Documents.REPLY_PROMPT : '') +
-          scriptRule(input) +
+          (english ? ENGLISH_RULE : scriptRule(input)) +
           (input.spoken ? SPOKEN_PROMPT : '') +
           problem,
         input: {
@@ -505,6 +516,8 @@ async function wordReply({
       else if (!attempt && strayScript(answer))
         problem =
           ' Your last reply had a word in another script, such as Bengali or Hindi. Use only the visitor’s script.';
+      else if (!attempt && english && leftEnglish(answer))
+        problem = ' Your last reply was not in English. Write every sentence in English.';
       else if (!attempt && leftInEnglish(input.message, answer))
         problem =
           ' Your last reply left whole English sentences. Say every sentence and step in Urdu script.';

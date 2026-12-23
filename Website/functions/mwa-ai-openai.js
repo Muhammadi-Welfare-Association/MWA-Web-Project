@@ -6,6 +6,21 @@ const URL = 'https://api.openai.com/v1/responses';
 const MODEL = /^gpt-[a-z0-9.-]+$/;
 // The long instructions are the same for each question, so a second question soon after costs less.
 const WORTH_KEEPING = 20000;
+// Put right after the question test (#416): this model answered or asked back without looking things
+// up, helped with subjects outside MWA, and turned counts written as words into figures.
+const PLAN_RULES = `
+BEFORE YOU ANSWER: Read every title in GUIDES and every section name in DOCUMENTS. If any could hold the answer, name it in guidePage, otherGuidePage or document and leave answer empty. Never write that you lack the information, or that something is not explained, while such a page or section exists: the server opens it and you then answer. A question about a rule, right, duty, fee, age limit, group, election or committee of MWA belongs to a document. A sentence that only describes a problem, such as "one person has two records", is a request for the steps: name the page, and do not ask what is meant. Ask a question back only when a venue lookup lacks details, or when no page fits any likely meaning. If two pages fit two meanings, name both.
+ISLAMIC MONTHS: When Ramadan, Muharram or any other Islamic month starts, asked in any language, is always hijri-to-gregorian: Ramadan is date 09-01, Muharram is 01-01. Write the Hijri year only when the visitor said one, otherwise only MM-DD. Today’s Islamic date is gregorian-to-hijri with today’s date, never islamic-date. Use gregorian-to-hijri only when the visitor gives a day of the ordinary calendar, or today.
+PEOPLE: Write the name of a person to contact in English letters exactly as given, such as Qamber Rizvi, even in an Urdu reply.
+LANGUAGE: Reply in the language and script of the latest question: English to English, Urdu script to Urdu script, Roman Urdu to Roman Urdu.
+WHAT PEOPLE CAN DO: When someone asks how to do something, or whether they still can, the GUIDES page tells what MWA does in practice, so always name it, and name a document as well only if a rule is asked about.
+OTHER SUBJECTS: You help only with MWA. Words used for MWA giving and programmes, such as Sehm e Imam, Sehm e Sadaat, Khums, Fitra, Sadqa, Niaz or Majlis, are MWA subjects: look in GUIDES for them first. Do not write poems, stories, homework, code, translations or opinions, and do not answer general knowledge questions. Say in one friendly sentence that you can only help with MWA, and name something you can help with.`;
+const REPLY_RULES =
+  ' When RESULTS write a small count as a word, such as two members or one month, keep it as a word in the visitor’s language and do not change it to a figure. Give every email address in RESULTS that the visitor needs. Write the name of a person to contact in English letters exactly as given, such as Qamber Rizvi, even in an Urdu reply. If RESULTS cover more than one meaning of the question, answer the likeliest one instead of asking.';
+const rulesFor = (schema) =>
+  schema.properties.guidePage ? PLAN_RULES : schema.properties.answer ? REPLY_RULES : '';
+// Invisible characters now and then split an Urdu word.
+const tidy = (text) => text.replace(/\u200b|\\u200b/gi, '');
 const on = (env = process.env) => env.MWA_AI_PROVIDER === 'openai';
 // The reply shape is written once, in Google's style. OpenAI needs every field listed as required,
 // in the order it should be written.
@@ -71,7 +86,7 @@ async function ask({ system, input, schema, timeoutMs, env, fetcher = fetch }) {
     method: 'POST',
     headers: { Authorization: 'Bearer ' + key, 'Content-Type': 'application/json' },
     signal: AbortSignal.timeout(timeoutMs),
-    body: JSON.stringify(requestBody({ system, input, schema, model }))
+    body: JSON.stringify(requestBody({ system: system + rulesFor(schema), input, schema, model }))
   });
   if (!response.ok) throw Error('OpenAI returned ' + response.status);
   const result = await response.json(),
@@ -85,7 +100,7 @@ async function ask({ system, input, schema, timeoutMs, env, fetcher = fetch }) {
     .map((p) => p.text)
     .join('');
   if (!text) throw Error('OpenAI sent an empty reply');
-  return text;
+  return tidy(text);
 }
 // Recordings stay with Google, because this OpenAI model does not accept sound.
 function withBackup(google) {

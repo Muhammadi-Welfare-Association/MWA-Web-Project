@@ -439,6 +439,26 @@ test("what Khadim cannot find gets MWA's own sentence and the contact button fir
   const other = await converse('Maghrib is at 8:23 pm.', two);
   assert.notEqual(other.result.links[0].id, 'contact');
 });
+test('an English question is answered in English, with one more try if it is not (#416)', async () => {
+  const { calls } = await converse('Maghrib ka waqt 8:23 pm hai.', two);
+  assert.match(calls[1].system, /wrote in English/);
+  assert.match(calls[2].system, /was not in English/);
+  const fine = await converse('Maghrib is at 8:23 pm.', two);
+  assert.equal(fine.calls.length, 2);
+});
+test("a phone number from the officers' notes may be given, any other number may not (#416)", async () => {
+  const db = database();
+  db.data.set('_mwaAiSettings/notes', {
+    revision: 1,
+    notes: [{ id: 'a', text: 'For reciters, contact Test Person on 0400 000 123.', enabled: true }]
+  });
+  const good = await converse('Contact Test Person on 0400 000 123.', two, 'en', db);
+  assert.equal(good.result.answer, 'Contact Test Person on 0400 000 123.');
+  const other = database();
+  other.data.set('_mwaAiSettings/notes', db.data.get('_mwaAiSettings/notes'));
+  const bad = await converse('Contact Test Person on 0400 000 999.', two, 'en', other);
+  assert.doesNotMatch(bad.result.answer, /999/);
+});
 test('saved Khadim notes replace the starting notes and a note turned off is not used (#364)', async () => {
   const db = database();
   db.data.set('_mwaAiSettings/notes', {
