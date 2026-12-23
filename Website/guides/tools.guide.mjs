@@ -89,7 +89,7 @@ ${card('Think before you turn one off', '<p>People may be waiting for that email
     body: `
 ${steps([
   'Open <b>Tools &amp; Automation</b>, then <b>MWA Khadim</b>.',
-  'Use the first switch for Khadim, and the second for its voice.',
+  'Use the first switch for Khadim, and the second for its voice. The last two choose who speaks.',
   'Read the <b>Last changed</b> line to check that it saved.'
 ])}
 ${table(
@@ -102,9 +102,15 @@ ${table(
     [
       '<b>MWA Khadim voice on the public website</b>',
       'The microphone disappears. People can still type their questions.'
-    ]
+    ],
+    [
+      '<b>OpenAI voice (Ash)</b>',
+      'Ash does not speak. If the Google voice is on, it speaks every reply.'
+    ],
+    ['<b>Google voice</b>', 'Only Ash speaks. If he fails, that reply stays as text.']
   ]
 )}
+<p>With both voices on, Ash speaks and Google is the backup. With both off, people can still ask by microphone and read the reply.</p>
 <h2>What the numbers mean</h2>
 ${table(
   ['Number', 'What it counts'],

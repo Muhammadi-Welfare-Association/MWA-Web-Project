@@ -627,7 +627,8 @@ async function handle(
       };
   }
   // The written reply never depends on voice being available.
-  if (!settings.voiceEnabled) input.spoken = false;
+  const voices = { ash: settings.ashEnabled, google: settings.googleVoiceEnabled };
+  if (!settings.voiceEnabled || !(voices.ash || voices.google)) input.spoken = false;
   const finish = async ({ speech, language, ...rest }) => {
     const reply = asking ? { heard: input.message, ...rest } : rest;
     // Sound needs a streamed response; without one the visitor still gets the written reply.
@@ -642,6 +643,7 @@ async function handle(
         await speak({
           text: speech,
           language: spokenLanguage,
+          voices,
           env,
           token,
           onAudio: (audio) => part({ audio })
