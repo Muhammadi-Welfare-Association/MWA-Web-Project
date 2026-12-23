@@ -17,8 +17,8 @@
       "copy_13": "Find a path to support through MWA’s community counselling service.",
       "copy_14": "Community support",
       "copy_15": "Connect with the association about assistance for community members.",
-      "copy_16": "Cemetery services",
-      "copy_17": "Contact MWA for information and guidance on its cemetery services.",
+      "copy_16": "Funeral Services",
+      "copy_17": "Contact MWA for information and guidance on its funeral services.",
       "copy_18": "Resident Aalim",
       "copy_19": "Enquire about religious guidance and connect with MWA.",
       "copy_20": "Learn today. Belong for life.",
@@ -144,7 +144,7 @@
       "service_community_support_photo": "",
       "service_community_support_photo_alt": "Community support at MWA",
       "service_community_support_enquiry_form": "",
-      "service_cemetery_services_title": "Cemetery services",
+      "service_cemetery_services_title": "Funeral Services",
       "service_cemetery_services_eyebrow": "Support with care and dignity",
       "service_cemetery_services_intro": "Information about graves at Kemps Creek Cemetery, close to the MWA centre.",
       "service_cemetery_services_body": "MWA has reserved two rows of graves in the Muslim section of Kemps Creek Cemetery, approximately five minutes from the Imambargah.",
@@ -155,7 +155,7 @@
       "service_cemetery_services_email": "aalim@muhammadiwelfare.org.au",
       "service_cemetery_services_phone": "",
       "service_cemetery_services_photo": "",
-      "service_cemetery_services_photo_alt": "Cemetery service information",
+      "service_cemetery_services_photo_alt": "Funeral service information",
       "service_cemetery_services_enquiry_form": "",
       "service_resident_aalim_title": "Resident Aalim",
       "service_resident_aalim_eyebrow": "Religious guidance and community",
@@ -299,7 +299,7 @@
     {
       "key": "copy_16",
       "group": "Community services",
-      "label": "Title · Cemetery services",
+      "label": "Title · Funeral Services",
       "kind": "text",
       "long": false
     },
@@ -1199,63 +1199,63 @@
     },
     {
       "key": "service_cemetery_services_title",
-      "group": "Service page · Cemetery services",
+      "group": "Service page · Funeral Services",
       "label": "Title",
       "kind": "text",
       "long": false
     },
     {
       "key": "service_cemetery_services_eyebrow",
-      "group": "Service page · Cemetery services",
+      "group": "Service page · Funeral Services",
       "label": "Eyebrow",
       "kind": "text",
       "long": false
     },
     {
       "key": "service_cemetery_services_intro",
-      "group": "Service page · Cemetery services",
+      "group": "Service page · Funeral Services",
       "label": "Intro",
       "kind": "text",
       "long": false
     },
     {
       "key": "service_cemetery_services_body",
-      "group": "Service page · Cemetery services",
+      "group": "Service page · Funeral Services",
       "label": "Body",
       "kind": "text",
       "long": true
     },
     {
       "key": "service_cemetery_services_section_title",
-      "group": "Service page · Cemetery services",
+      "group": "Service page · Funeral Services",
       "label": "Section title",
       "kind": "text",
       "long": false
     },
     {
       "key": "service_cemetery_services_section_body",
-      "group": "Service page · Cemetery services",
+      "group": "Service page · Funeral Services",
       "label": "Section body",
       "kind": "text",
       "long": true
     },
     {
       "key": "service_cemetery_services_contact_title",
-      "group": "Service page · Cemetery services",
+      "group": "Service page · Funeral Services",
       "label": "Contact title",
       "kind": "text",
       "long": false
     },
     {
       "key": "service_cemetery_services_contact_body",
-      "group": "Service page · Cemetery services",
+      "group": "Service page · Funeral Services",
       "label": "Contact body",
       "kind": "text",
       "long": true
     },
     {
       "key": "service_cemetery_services_email",
-      "group": "Service page · Cemetery services",
+      "group": "Service page · Funeral Services",
       "label": "Email",
       "kind": "email",
       "long": false,
@@ -1263,7 +1263,7 @@
     },
     {
       "key": "service_cemetery_services_phone",
-      "group": "Service page · Cemetery services",
+      "group": "Service page · Funeral Services",
       "label": "Phone",
       "kind": "text",
       "long": false,
@@ -1271,7 +1271,7 @@
     },
     {
       "key": "service_cemetery_services_photo",
-      "group": "Service page · Cemetery services",
+      "group": "Service page · Funeral Services",
       "label": "Photo",
       "kind": "image",
       "long": false,
@@ -1279,14 +1279,14 @@
     },
     {
       "key": "service_cemetery_services_photo_alt",
-      "group": "Service page · Cemetery services",
+      "group": "Service page · Funeral Services",
       "label": "Photo alt",
       "kind": "text",
       "long": false
     },
     {
       "key": "service_cemetery_services_enquiry_form",
-      "group": "Service page · Cemetery services",
+      "group": "Service page · Funeral Services",
       "label": "Enquiry form · Form Builder link or form ID (blank uses the contact form)",
       "kind": "text",
       "long": false,

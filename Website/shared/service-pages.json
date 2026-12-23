@@ -31,7 +31,7 @@
   },
   {
     "id": "cemetery-services",
-    "title": "Cemetery services",
+    "title": "Funeral Services",
     "eyebrow": "Support with care and dignity",
     "intro": "Information about graves at Kemps Creek Cemetery, close to the MWA centre.",
     "body": "MWA has reserved two rows of graves in the Muslim section of Kemps Creek Cemetery, approximately five minutes from the Imambargah.",
@@ -42,7 +42,7 @@
     "email": "aalim@muhammadiwelfare.org.au",
     "phone": "",
     "photo": "",
-    "photo_alt": "Cemetery service information"
+    "photo_alt": "Funeral service information"
   },
   {
     "id": "resident-aalim",

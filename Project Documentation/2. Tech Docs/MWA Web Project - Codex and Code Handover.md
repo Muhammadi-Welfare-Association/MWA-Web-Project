@@ -3,6 +3,10 @@
 
 > **Competition Management handoff for Code:** [Continue the Logo Competition release](#code-takeover-for-the-logo-competition--21-december-2026-sydney).
 
+## Cemetery services renamed Funeral Services (Issue #425, branch `feature/funeral-services`) — 24 December 2026
+
+Built, not merged or published. The owner renamed the service in Website CMS and asked for the code to match. Changed: CMS defaults and field labels, service button, contact topics, Khadim catalogue and forms, Notification Settings help, enquiry topics. `enquiries-core.js` treats the old topic name as the new one, so past enquiries, open pages and old links still reach aalim@. Kept on purpose: Kemps Creek Cemetery (the place), `/services/cemetery-services/`, the `service_cemetery_services_*` CMS keys (they hold the saved text) and Khadim's `cemetery` id. Three guides (Enquiries, Tools, Website) have the same rename as a draft, awaiting the owner's approval.
+
 ## MWA Khadim: moving from Google Gemini to OpenAI (Issue #416, branch `feature/416-khadim-openai`) — 24 December 2026
 
 **State: LIVE since 24 December 2026.** The owner approved the answers, the Website guide sentence and the switch. PR #417 merged as `829ef32`; hosting and `mwaAiChat` (revision `mwaaichat-00047-jeq`) were released from `release/20261223` without the Expenses bank reconciliation. Four live questions in English, Urdu and Roman Urdu were answered correctly in 2 to 4 seconds, with no backup or error lines in the log.

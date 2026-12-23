@@ -4,7 +4,10 @@ import { MOBILE_PATTERN, isServiceTopic } from './service-contact.mjs';
 const form = document.querySelector('#contact-form');
 if (form) {
   // Links such as /?topic=Tutoring#contact preselect a listed enquiry topic.
-  const requestedTopic = new URLSearchParams(location.search).get('topic');
+  // Links saved before #425 still say Cemetery services.
+  const requestedTopic = new URLSearchParams(location.search)
+    .get('topic')
+    ?.replace(/^Cemetery services$/i, 'Funeral Services');
   const topicSelect = form.querySelector('#topic');
   if (
     requestedTopic &&
