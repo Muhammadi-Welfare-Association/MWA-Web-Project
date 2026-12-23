@@ -939,12 +939,15 @@ exports.registrationInsightsFormCatalog = firestore.onDocumentWritten(
   }
 );
 
+// Asked for only when OpenAI is switched on, so other releases do not need the key.
+const openAiKey = require('./mwa-ai-openai').on() ? [defineSecret('OPENAI_API_KEY')] : [];
 // MWA.ai is a read-only website guide. Explicit activation and model configuration required.
 exports.mwaAiChat = require('firebase-functions/v2/https').onCall(
   {
     region: 'australia-southeast1',
     serviceAccount: '178942309467-compute@developer.gserviceaccount.com',
     enforceAppCheck: true,
+    secrets: openAiKey,
     maxInstances: 2,
     concurrency: 10,
     // Room for several recordings and spoken replies at once.

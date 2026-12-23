@@ -563,12 +563,13 @@ export default function MwaAssistant({
             </div>
             <details className="mwa-ai-privacy">
               <summary>
-                Questions go to Google AI. Don’t type personal details. <span>Privacy</span>
+                Questions go to OpenAI or Google. Don’t type personal details. <span>Privacy</span>
               </summary>
               <p>
-                Public information only. AI guidance may be imperfect. Questions are sent to Google
-                Cloud Gemini; enter personal details only in a guided form panel. Your chat stays in
-                this browser tab until you close it, clear it or leave it unused for 30 minutes.
+                Public information only. AI guidance may be imperfect. Questions are sent to OpenAI
+                or Google Cloud Gemini to prepare the answer; enter personal details only in a
+                guided form panel. Your chat stays in this browser tab until you close it, clear it
+                or leave it unused for 30 minutes.
                 {voice &&
                   ' If you use the microphone, your recording is sent to Google to be written down and MWA does not keep it. Spoken replies use a computer-generated voice.'}
               </p>

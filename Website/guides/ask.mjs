@@ -1,9 +1,11 @@
 // Asks real Gemini a guide's test questions, with the draft guide loaded only for this run.
 //   TOKEN=$(gcloud auth print-access-token) node guides/ask.mjs venue-booking [all]
+// MWA_AI_PROVIDER=openai with OPENAI_API_KEY asks OpenAI instead, without the Google backup (#416).
+// SAVE=<file> also keeps the answers, times and usage, to compare the two.
 // Every guide is loaded, as it will be for visitors, so choosing the right page is tested too.
 // Prints answers that look wrong; `all` prints every answer. No live data is read or written.
 import console from 'node:console';
-import { readdirSync, readFileSync } from 'node:fs';
+import { readdirSync, readFileSync, writeFileSync } from 'node:fs';
 import process from 'node:process';
 import { URL } from 'node:url';
 import { createRequire } from 'node:module';
@@ -77,13 +79,38 @@ const env = {
   GCLOUD_PROJECT: 'project-7a4fb531-414f-4ade-88e',
   MWA_AI_ENABLED: 'true',
   MWA_AI_MODEL: process.env.MWA_AI_MODEL || 'gemini-3.5-flash-lite',
-  MWA_AI_LOCATION: 'global'
+  MWA_AI_LOCATION: 'global',
+  MWA_AI_PROVIDER: process.env.MWA_AI_PROVIDER,
+  MWA_AI_OPENAI_MODEL: process.env.MWA_AI_OPENAI_MODEL,
+  OPENAI_API_KEY: process.env.OPENAI_API_KEY,
+  MWA_AI_BACKUP: 'off'
+};
+// Counts what each company charges for.
+const usage = { calls: 0, input: 0, cached: 0, written: 0, output: 0 },
+  send = globalThis.fetch;
+globalThis.fetch = async (...args) => {
+  const response = await send(...args),
+    read = response.json.bind(response);
+  response.json = async () => {
+    const body = await read(),
+      g = body.usageMetadata,
+      o = body.usage;
+    usage.calls += 1;
+    usage.input += g?.promptTokenCount || o?.input_tokens || 0;
+    usage.cached += g?.cachedContentTokenCount || o?.input_tokens_details?.cached_tokens || 0;
+    usage.written += o?.input_tokens_details?.cache_write_tokens || 0;
+    usage.output +=
+      (g?.candidatesTokenCount || 0) + (g?.thoughtsTokenCount || 0) + (o?.output_tokens || 0);
+    return body;
+  };
+  return response;
 };
 const waiting = questions.map((q, i) => [i + 1, ...q]),
   results = [];
 async function worker() {
   for (let next = waiting.shift(); next; next = waiting.shift()) {
     const [n, message, expected] = next;
+    const started = Date.now();
     let answer, page;
     try {
       const reply = await Khadim.handle(
@@ -104,11 +131,12 @@ async function worker() {
       message,
       answer,
       page,
+      seconds: (Date.now() - started) / 1000,
       ok: expected.test(answer) && !/CARD SHOWN|ERROR/.test(answer)
     });
   }
 }
-await Promise.all(Array.from({ length: 6 }, worker));
+await Promise.all(Array.from({ length: Number(process.env.AT_ONCE) || 6 }, worker));
 results.sort((a, b) => a.n - b.n);
 for (const r of results)
   if (!r.ok || show)
@@ -116,3 +144,8 @@ for (const r of results)
       `${r.ok ? 'ok ' : 'LOOK'} ${r.n}. ${r.message}\n   [page ${r.page}] ${r.answer.replace(/\n+/g, ' / ')}`
     );
 console.log(`${results.filter((r) => r.ok).length} of ${results.length} as expected`);
+const times = results.map((r) => r.seconds).sort((a, b) => a - b),
+  at = (share) => times[Math.min(times.length - 1, Math.floor(times.length * share))].toFixed(1);
+console.log(`half within ${at(0.5)}s, nine in ten within ${at(0.9)}s; ${JSON.stringify(usage)}`);
+if (process.env.SAVE)
+  writeFileSync(process.env.SAVE, JSON.stringify({ id, usage, results }, null, 1));
