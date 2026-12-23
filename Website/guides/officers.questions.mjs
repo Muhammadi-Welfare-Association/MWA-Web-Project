@@ -62,6 +62,8 @@ export default {
     ['Why is my youtube video not on the website?', /YouTube/]
   ],
   'website-cms': [
+    ['How do I replace the constitution with a new file?', /Replace file/],
+    ['How do I add a new document to the website?', /Add a document/],
     ['How do I change words on the website?', /Publish/],
     ['How do I change the logo?', /logo/i],
     ['How do I go back to the old website text?', /backup/i]
@@ -75,6 +77,8 @@ export default {
   ],
   'social-media': [['How do I hide a facebook post from our website?', /Hide from website/]],
   tools: [
+    ['How do I approve what Khadim reads from a document?', /Approve for Khadim/],
+    ['How do I stop Khadim using a document?', /Stop answering/],
     ['How do I turn off Khadim voice?', /voice/i],
     ['How do I see who approved something?', /audit/i],
     ['How do I stop a reminder email?', /Notification Settings/],

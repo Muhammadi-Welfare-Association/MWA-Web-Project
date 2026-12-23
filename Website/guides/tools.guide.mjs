@@ -151,6 +151,57 @@ ${card('Notes are public', '<p>Khadim may repeat them to anyone. Add a phone num
 <p>A contact named in a programme’s details is given before your notes. Up to 50 notes of 300 characters. Every save is shown in the Audit log.</p>`
   },
   {
+    title: 'What Khadim reads from documents',
+    flows: ['documents'],
+    body: `
+<p>Khadim can answer questions from MWA’s public documents, such as the Constitution. He uses only the text that an officer has checked and approved.</p>
+${steps([
+  'Open <b>Resources Library</b> in the Admin Console.',
+  'Find a document marked <b>Khadim: text waiting for approval</b>, and press <b>Khadim’s text</b>.',
+  'Press <b>Open</b> on the document too, and compare the two.',
+  'Correct any mistakes. Check numbers, dates and clause numbers with care.',
+  'Press <b>Approve for Khadim</b>. He uses it from the next question.'
+])}
+${table(
+  ['It says', 'What Khadim does'],
+  [
+    [
+      '<b>Khadim answers from it</b>',
+      'He answers, names the clause or section, and gives the link.'
+    ],
+    ['<b>Khadim: text waiting for approval</b>', 'He gives only the link.'],
+    [
+      '<b>Khadim: link only</b>',
+      'He gives only the link. Nobody has approved a text, or an officer stopped it.'
+    ]
+  ]
+)}
+${table(
+  ['Question', 'Answer'],
+  [
+    [
+      'How do I name a section?',
+      'Start a line with #, such as “# 45 VOTING”. Khadim uses these names to find the right part.'
+    ],
+    ['I have not finished checking', 'Press <b>Save without approving</b>.'],
+    [
+      'He should stop using a document',
+      'Press <b>Khadim’s text</b>, then <b>Stop answering from it</b>.'
+    ],
+    ['The file was replaced', 'He stops by himself. Check and approve the new text.'],
+    [
+      'The box is empty',
+      'The PDF is probably a scan. Type or paste the words, or leave it as a link.'
+    ],
+    [
+      'It says the text is too long',
+      'Khadim cannot answer from very long books yet. He gives the link.'
+    ]
+  ]
+)}
+${card('What he will not do', '<p>Khadim does not give legal advice or religious rulings. He tells people to speak to a solicitor or the Resident Aalim.</p>', 'info')}`
+  },
+  {
     title: 'Audit log and Admin team',
     flows: ['audit', 'team'],
     body: `
@@ -200,6 +251,7 @@ export default guide({
     'Centralised Calendar/src/components/NotificationSettings.jsx',
     'Centralised Calendar/src/components/NotificationRecipients.jsx',
     'Centralised Calendar/src/components/KhadimSettings.jsx',
+    'Website/website/ResourcesAdmin.jsx',
     'Centralised Calendar/src/components/AdminTeam.jsx'
   ],
   lead: 'Use this module to choose who gets each alert, turn Khadim on or off, and see who did what.',

@@ -3,6 +3,10 @@
 
 > **Competition Management handoff for Code:** [Continue the Logo Competition release](#code-takeover-for-the-logo-competition--21-december-2026-sydney).
 
+## Guides describe the Resources Library (Issue #414, branch `docs/414-resources-guides`) — 24 December 2026
+
+**State: approved by the owner on 24 December 2026; not published yet.** Website CMS (new page 5), Tools & Automation (new page 6) and Website (page 6). Approvals, the three PDFs, the Help Centre words and Khadim's guide text were rebuilt; PDFs of unchanged guides were left as they were. Guide and Help Centre tests pass, and real Khadim answers from the new pages were checked. **Publish only after the owner has brought the four documents into the library**, because **View all resources** shows only then: `hosting:website`, `hosting:calendar` and `mwaAiChat` from `release/20261223`. A permission letter to Sistani's office was drafted in chat for the owner to send; stage 2 has not been started.
+
 ## Resources Library, stage 1 (Issue #411, 24 December 2026)
 
 **State: live since 24 December 2026** (PR #412, merged as `2c05a2d`), released from local branch `release/20261223` at `409c58f` without the Expenses bank reconciliation. Both addresses serve `index-CfScMGUs.js`. The library is still empty: the owner has to press **Bring in the four documents** and approve each text, so the home page shows the earlier four links and Khadim only links to the documents.
