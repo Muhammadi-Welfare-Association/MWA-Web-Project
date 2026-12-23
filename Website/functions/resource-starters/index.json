@@ -1,0 +1,38 @@
+[
+  {
+    "title": "MWA Constitution",
+    "description": "How MWA is governed: membership, elections, the Executive Committee, the Board of Trustees and general meetings.",
+    "category": "Governance",
+    "date": "",
+    "url": "https://muhammadiwelfare.org.au/wp-content/uploads/2026/05/MWA-New-Constitution-2026.pdf",
+    "sha256": "37f22ad08398df743eeafd0de27606e469d1a5176b2ee989e8c04a89027108b5",
+    "text": "constitution.txt"
+  },
+  {
+    "title": "Code of Conduct for Members",
+    "description": "What MWA expects of members and visitors at our premises.",
+    "category": "Policies",
+    "date": "",
+    "url": "https://muhammadiwelfare.org.au/wp-content/uploads/2022/08/Code-of-Conducts-for-MWA-members-and-all-visitors_kc.pdf",
+    "sha256": "7aa77a4fd15a882d2e006ee93962a08c42134ad3c801370cdaa6509b8a511364",
+    "text": "code-of-conduct.txt"
+  },
+  {
+    "title": "MWAYG Governance Framework",
+    "description": "How the MWA Youth Group is organised and works with the Executive Committee.",
+    "category": "Youth",
+    "date": "",
+    "url": "https://muhammadiwelfare.org.au/wp-content/uploads/2026/08/MWAYG-Governance-Framework-Signed.pdf",
+    "sha256": "2974651e46197bc0ba4ca46ea39467aa192d0c068efd2c481ad8ac0abe2eabde",
+    "text": "youth-framework.txt"
+  },
+  {
+    "title": "Will Form",
+    "description": "A form (Wasiyatnama) to help you prepare an Islamic Will.",
+    "category": "Forms",
+    "date": "",
+    "url": "https://muhammadiwelfare.org.au/wp-content/uploads/2024/05/Will-Form.pdf",
+    "sha256": "9e60d534b39415275ad924f6a8976f7f1bbb9454dde24a06c0f8fce6a8c5339a",
+    "text": "will-form.txt"
+  }
+]

@@ -3,6 +3,19 @@
 
 > **Competition Management handoff for Code:** [Continue the Logo Competition release](#code-takeover-for-the-logo-competition--21-december-2026-sydney).
 
+## Resources Library, stage 1 (Issue #411, 24 December 2026)
+
+Status: built on `feature/resources-library`, pull request open, **not merged and not deployed**. Real Gemini answers have not been checked yet (the local Google sign-in expired).
+
+- **What it does:** Website CMS editors add, replace, hide and remove public PDFs at `/admin-login?module=resources`; Tools & Automation officers approve the text Khadim answers from; the Super Admin does both. No new permission. Every change is in the Audit log.
+- **Public side:** up to four featured documents on the home page with **View all resources**, and `/resources/` by category with search. The four existing CMS links stay until the library holds documents, or if it cannot be reached. Links are `/documents/<name>.pdf` and never change when a file is replaced.
+- **Server:** new Cloud Function `resourcesApi` (1 GiB, `resources-library.js`, `resource-storage.js`, `resource-text.js`), routed from `/api/resources`, `/api/resources/**` and `/documents/**`. Files go in the existing private R2 bucket under `resources/`, using the existing poster secrets. Data is in `resourceLibrary` and `resourceLibraryTexts`; clients have no direct access. New dependency: `unpdf` (MIT), which reads PDF text.
+- **Khadim (`mwa-ai-documents.js`):** reads only approved text of the current version of a visible document. Replacing, restoring or hiding a file stops him at once until the text is approved. Documents over 150,000 characters are link only (stage 3).
+- **Starter documents (`resource-starters/`):** prepared text of the Constitution, Code of Conduct, MWAYG Governance Framework and Will Form. **Bring in the four documents** copies the PDFs from the current MWA website only if they match the recorded fingerprints. The PDFs are not in this repository. The Constitution text is word for word, apart from one line rejoined in clause 10.3.
+- **Verification:** 260 website and guide tests, 678 function tests, 4 new emulator tests and the build passed; pages and admin screens checked at 1280 and 375 px on a local copy with the four real PDFs.
+- **Release needs:** `resourcesApi`, `mwaAiChat`, hosting and Firestore rules. Then **Bring in the four documents**, and approve each text.
+- **Next:** run `node guides/ask.mjs documents all`, show the owner the answers, then ask to merge. Guides for Website CMS, Tools and Website need lines about the library, with the owner's approval. Stage 2 (Sistani.org) and stage 3 (long books) follow as agreed in #411.
+
 ## Service pages show aalim@ (Issue #407, branch `feature/aalim-email-service-pages`) — 23 December 2026
 
 **State: live since 23 December 2026** (PR #408, merged as `9dab8a2`), released with Issue #405 from local branch `release/20261223` at `e3d02be`. Both addresses serve `index-r8bqnNBu.js`. The emails saved in Website CMS (revision 6) had not been changed at release. The built-in email of all four service pages and the Resident Aalim line of the Website guide are aalim@. The live pages use the emails saved in Website CMS (info@, treasurer@, none, info@ when checked), which an approved editor must change there. The two Cemetery contacts in the page text stay. Release: `hosting:website`, `hosting:calendar`, `websiteCmsApi` and `mwaAiChat`, without the Expenses bank reconciliation.

@@ -260,6 +260,25 @@ exports.expensesDocumentsApi = onRequest(
   }
 );
 
+// Resources Library (#411): larger memory, because it receives and reads PDFs of up to 20 MB.
+exports.resourcesApi = onRequest(
+  {
+    region: 'australia-southeast1',
+    memory: '1GiB',
+    concurrency: 4,
+    maxInstances: 3,
+    timeoutSeconds: 120,
+    secrets: [posterAccessKey, posterSecretKey]
+  },
+  (req, res) =>
+    require('./resources-library').handle(req, res, {
+      db,
+      getAuth,
+      origins,
+      storage: require('./resource-storage').storage
+    })
+);
+
 exports.websiteCmsApi = onRequest(
   {
     region: 'australia-southeast1',

@@ -322,6 +322,11 @@ service cloud.firestore {
     match /_expensesUat_idempotency/{path=**} { allow read, write: if false; }
     match /_expenseIdempotency/{path=**} { allow read, write: if false; }
 
+    // Resources Library (#411): the website reads it only through resourcesApi.
+    match /resourceLibrary/{path=**} { allow read, write: if false; }
+    match /resourceLibraryTexts/{path=**} { allow read, write: if false; }
+    match /_resourceUploadLimits/{path=**} { allow read, write: if false; }
+
     // ── Audit log ────────────────────────────────────────────────────────────
     // Admin-only, and only ever written by Cloud Functions (Admin SDK).
     match /auditLog/{entryId} {

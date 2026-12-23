@@ -221,6 +221,27 @@
           }
         },
         {
+          "source": "/api/resources",
+          "function": {
+            "functionId": "resourcesApi",
+            "region": "australia-southeast1"
+          }
+        },
+        {
+          "source": "/api/resources/**",
+          "function": {
+            "functionId": "resourcesApi",
+            "region": "australia-southeast1"
+          }
+        },
+        {
+          "source": "/documents/**",
+          "function": {
+            "functionId": "resourcesApi",
+            "region": "australia-southeast1"
+          }
+        },
+        {
           "source": "/api/**",
           "function": {
             "functionId": "websiteCmsApi",

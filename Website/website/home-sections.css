@@ -18,3 +18,13 @@
 .media-hub-card h3{margin:14px 0 8px}.media-hub-card .media-hub-intro{margin-bottom:12px}.media-hub-highlights{grid-template-columns:repeat(3,minmax(0,1fr));gap:9px}.media-hub-highlights a{display:flex;flex-direction:column;align-items:flex-start;gap:3px;min-height:117px;padding:11px 12px;box-shadow:0 6px 20px #071c1308}.media-hub-highlights a:last-child{grid-column:span 2}.media-hub-highlights a>span.media-hub-icon{flex:none;display:grid;place-items:center;width:44px;height:44px;border-radius:13px;font-size:29px;font-weight:700;line-height:1}.media-hub-highlights .media-hub-icon svg{width:27px;height:27px}.media-hub-highlights .media-hub-facebook{color:#4267a3}.media-hub-highlights .media-hub-instagram{color:#a34477}.media-hub-highlights .media-hub-tiktok{color:#1c7777}.media-hub-highlights .media-hub-youtube{color:#bd393b}.media-hub-highlights strong{font-size:12px;line-height:1.2}.media-hub-highlights small{display:-webkit-box;-webkit-line-clamp:2;-webkit-box-orient:vertical;overflow:hidden;font-size:10px;line-height:1.25}.media-hub-card .panel-actions{margin-top:12px}
 @media(max-width:600px){.media-hub-highlights{grid-template-columns:repeat(2,minmax(0,1fr));gap:7px}.media-hub-highlights a{min-height:100px;padding:9px 10px}.media-hub-highlights a>span.media-hub-icon{width:41px;height:41px;font-size:27px}.media-hub-highlights .media-hub-icon svg{width:25px;height:25px}.media-hub-highlights strong{font-size:12px}.media-hub-card .panel-actions{margin-top:10px}}
 .mwa-social-brand{display:block;flex:none;width:34px;height:34px;background:var(--brand-fill,var(--ink));-webkit-mask-image:var(--brand-icon);mask-image:var(--brand-icon);-webkit-mask-repeat:no-repeat;mask-repeat:no-repeat;-webkit-mask-position:center;mask-position:center;-webkit-mask-size:contain;mask-size:contain}.mwa-social-brand-facebook{--brand-icon:url('/icons/brands/facebook.svg');--brand-fill:#1877f2}.mwa-social-brand-instagram{--brand-icon:url('/icons/brands/instagram.svg');background:linear-gradient(40deg,#f7b94b,#d62976 47%,#8134af 75%,#515bd4)}.mwa-social-brand-tiktok{--brand-icon:url('/icons/brands/tiktok.svg');filter:drop-shadow(-1px 0 #25f4ee) drop-shadow(1px 0 #fe2c55)}.mwa-social-brand-youtube{--brand-icon:url('/icons/brands/youtube.svg');--brand-fill:#ff0033}.media-hub-highlights .mwa-social-brand{width:31px;height:31px}
+/* Resources Library cards (#411). */
+.resource-all {
+  margin: 26px 0 0;
+}
+.resource small {
+  display: block;
+  margin-top: 4px;
+  font-size: var(--t-small);
+  color: var(--muted);
+}

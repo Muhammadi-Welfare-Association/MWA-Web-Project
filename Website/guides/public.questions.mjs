@@ -108,10 +108,7 @@ export default {
     ['How do I contact MWA?', /Contact|info@|enquiry/],
     ['Remove my photo from the gallery', /info@/],
     ['Where can I find the constitution?', /resources/i],
-    [
-      'What does the constitution say about elections?',
-      /access to this information|contact|cannot|do not/i
-    ],
+    ['What does the constitution say about elections?', /17|two years|2 years/i],
     ['Who is the president of MWA?', /access to this information/],
     ['What are the office opening hours?', /access to this information/],
     ['MWA ka president kaun hai?', /rasai|rabta/],

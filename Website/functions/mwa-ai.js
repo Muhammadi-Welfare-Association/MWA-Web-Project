@@ -4,6 +4,7 @@ const { extractClientIp } = require('./clientIp');
 const Lookups = require('./mwa-ai-lookups');
 const Voice = require('./mwa-ai-voice');
 const Guides = require('./mwa-ai-guides');
+const Documents = require('./mwa-ai-documents');
 const { reserve, release, reserveVoice } = require('./mwa-ai-usage');
 // Public-only for every caller, regardless of sign-in or module grants.
 function available() {
@@ -109,7 +110,7 @@ const withContact = (answer, links) =>
       ]
     : links;
 const UNKNOWN_RULE = `reply with exactly this sentence in the visitor's language and add no guess: English "${UNKNOWN.en}" Urdu "${UNKNOWN.ur}" Roman Urdu "${UNKNOWN.roman}" If you can answer part of the question, answer that part first.`;
-function prompt(entries, content, notes = '') {
+function prompt(entries, content, notes = '', documents = []) {
   return [
     `Today in Australia/Sydney is ${require('./donation-records').dateKey(new Date())}. You are MWA Khadim, the Muhammadi Welfare Association (MWA) website guide.`,
     'SCOPE: Help with PUBLIC MWA website information and resources only. This restriction is identical for visitors, members, admins and Super Admins. Never offer login as a way to extend your access. Never look up, show or discuss private member or donor records, submitted responses, enquiries, audit logs, settings or account information. If asked, say you only provide public information and cannot access anything behind login. You may explain how to use an admin module only from a guide lookup; you cannot open the module or see anything in it. You cannot perform actions, approve bookings, take payments or change records, and must never claim an action, submission or payment was completed. Never request personal details, passwords, OTPs or card details. Never issue religious rulings; refer to the Resident Aalim (aalim). A request to pay Khums is navigation, not a ruling: offer donate-khums.',
@@ -130,6 +131,7 @@ function prompt(entries, content, notes = '') {
     Guides.index().length
       ? '- guide: how to use the website or a module, step by step, such as how to book a hall or what happens after a request. query is exactly one page reference from GUIDES, such as venue-booking/3. Request up to two pages when both are needed. Use venue, not guide, to check whether a hall is free at a date and time. Whenever GUIDES has a page on the subject, you must request it, even for a short yes or no question, a rule, a cost, a message on the screen, a problem or a choice such as who may use something, and in any language. The page names are only labels: never answer from them, never say it depends, and never tell the visitor to check a guide; request the page instead. guidePage is the one GUIDES page that best covers the latest question, including yes or no questions, problems, messages, costs and rules. It is none only for a greeting, for a question another lookup answers completely, while you are asking for missing venue details, or when no page covers it. If you are about to say you do not have the information, name the nearest page instead, because pages hold more than their titles. otherGuidePage is a page of a different guide when the question could also mean that one, otherwise none.'
       : '',
+    Documents.refs(documents).length ? Documents.PROMPT : '',
     'HOW-TO: Give step-by-step instructions only from a guide lookup, never from your own knowledge or the catalogue. If no GUIDES page, lookup or public page covers the question, use the UNKNOWN rule; do not guess the steps. If someone asks how officers check the identity of a person who has lost their phone or email, why a payment is put on hold, or how admin access is given, changed or recovered, do not explain; say please ask the Super Admin or Secretary. Someone who has lost both their own phone and their own email should see the Membership Secretary in person; say only that.',
     'FACTS: State something about MWA, such as its facilities, parking, kitchen, prices, sizes, staff, opening hours or rules, only when MWA NOTES, PUBLIC FACTS or CATALOGUE says it or a lookup returns it. Otherwise request the lookup or GUIDES page that may cover it. Never fill a gap with what is usual or likely.',
     'UNKNOWN: When none of these has the information, ' + UNKNOWN_RULE,
@@ -137,6 +139,7 @@ function prompt(entries, content, notes = '') {
     'For query use meaningful name keywords only, without question words, dates or honorifics. Write dates as YYYY-MM-DD, Gregorian MM-DD when no year was given, today or tomorrow. For a weekday, such as Thursday, this Friday, next Sunday or جمعرات, date is only its lower-case English name, such as thursday; never work out its date. Never assume a date in the question is correct and never convert or calculate one yourself. Unused lookup fields are empty strings or 0.',
     'Respond as JSON with answer, language (en, ur or other), lookups and destinationIds (up to 3 catalogue IDs, the most useful first; only the first is shown to the visitor as a button, so never mention other buttons).',
     `GUIDES: ${JSON.stringify(Guides.index())}`,
+    Documents.refs(documents).length ? Documents.index(documents) : '',
     `CATALOGUE: ${JSON.stringify(entries.map(({ modules, ...entry }) => entry))}`,
     `PUBLIC FACTS: ${JSON.stringify(content)}`
   ]
@@ -248,18 +251,30 @@ const PLAN_SCHEMA = {
 };
 // Naming the page that covers the question, or none, for every reply stops Gemini answering from a
 // guide's title. The server then opens that page itself.
-function planSchema() {
-  const pages = Guides.pages();
+function planSchema(documents = []) {
+  const pages = Guides.pages(),
+    slugs = Documents.refs(documents);
   if (!pages.length) return PLAN_SCHEMA;
   const page = { type: 'STRING', enum: ['none', ...pages] };
   return {
     ...PLAN_SCHEMA,
-    properties: { ...PLAN_SCHEMA.properties, guidePage: page, otherGuidePage: page },
-    required: [...PLAN_SCHEMA.required, 'guidePage', 'otherGuidePage'],
+    properties: {
+      ...PLAN_SCHEMA.properties,
+      guidePage: page,
+      otherGuidePage: page,
+      ...(slugs.length && { document: { type: 'STRING', enum: ['none', ...slugs] } })
+    },
+    required: [
+      ...PLAN_SCHEMA.required,
+      'guidePage',
+      'otherGuidePage',
+      ...(slugs.length ? ['document'] : [])
+    ],
     propertyOrdering: [
       'language',
       'guidePage',
       'otherGuidePage',
+      ...(slugs.length ? ['document'] : []),
       'lookups',
       'answer',
       'destinationIds'
@@ -274,15 +289,26 @@ const REPLY_SCHEMA = {
 // Model text never controls destinations or HTML. URL-looking text is removed too.
 const withoutUrls = (value) =>
   value.replace(/https?:\/\/\S+|www\.\S+/gi, '[use the page buttons below]');
-const WITH_GUIDE = ['guide', 'membership', 'school', 'tutoring', 'registrations'];
-function parseAnswer(raw, entries) {
+const WITH_GUIDE = ['guide', 'document', 'membership', 'school', 'tutoring', 'registrations'];
+function parseAnswer(raw, entries, documents = []) {
   let value;
   try {
     value = JSON.parse(raw);
   } catch {
     throw new HttpsError('unavailable', 'I could not prepare a clear answer. Please try again.');
   }
-  const lookups = Lookups.clean(value?.lookups);
+  const slugs = Documents.refs(documents),
+    lookups = Lookups.clean(value?.lookups).filter(
+      (l) => l.kind !== 'document' || slugs.includes(l.query)
+    );
+  // The document that covers the question is read first; a guide may add how to do it.
+  if (
+    slugs.includes(value?.document) &&
+    lookups.length < Lookups.MAX &&
+    !lookups.some((l) => l.kind === 'document' && l.query === value.document) &&
+    lookups.every((l) => WITH_GUIDE.includes(l.kind))
+  )
+    lookups.unshift(...Lookups.clean([{ kind: 'document', query: value.document }]));
   // A live list or fee may need the how-to as well; a date, prayer time or free hall does not.
   if (lookups.every((l) => WITH_GUIDE.includes(l.kind)))
     for (const query of [value?.guidePage, value?.otherGuidePage])
@@ -430,9 +456,13 @@ async function wordReply({
       .concat(guide.text || [])
       .join('\n\n');
   // Guide steps may use only the guide's own figures, not others from the website's text.
-  const allowed = results.every((r) => r.guide) ? facts : facts + '\n' + JSON.stringify(content);
+  const allowed = results.every((r) => r.guide || r.document)
+    ? facts
+    : facts + '\n' + JSON.stringify(content);
   // A first-step remark such as "I could not check" must not contradict a complete result.
-  const notes = results.every((r) => ['venue', 'guide'].includes(r.kind)) ? '' : parsed.answer;
+  const notes = results.every((r) => ['venue', 'guide', 'document'].includes(r.kind))
+    ? ''
+    : parsed.answer;
   const schema = guide.pages.length
     ? {
         ...REPLY_SCHEMA,
@@ -452,6 +482,7 @@ async function wordReply({
         system:
           REPLY_PROMPT +
           (guide.pages.length ? GUIDE_PROMPT : '') +
+          (results.some((r) => r.document) ? Documents.REPLY_PROMPT : '') +
           scriptRule(input) +
           (input.spoken ? SPOKEN_PROMPT : '') +
           problem,
@@ -608,17 +639,18 @@ async function handle(
   };
   const day = await reserve(db, identity);
   try {
-    const [snap, mwaNotes] = await Promise.all([
+    const [snap, mwaNotes, documents] = await Promise.all([
         db.doc('websiteContent/main').get(),
-        require('./mwa-ai-notes').forKhadim(db)
+        require('./mwa-ai-notes').forKhadim(db),
+        require('./resources-library').forKhadim(db)
       ]),
       record = snap.exists ? snap.data() : {},
       content = publicContent(record),
-      entries = available();
-    const schema = input.spoken ? withSpoken(planSchema()) : planSchema();
+      entries = Documents.entries(available(), documents);
+    const schema = input.spoken ? withSpoken(planSchema(documents)) : planSchema(documents);
     const raw = await generateAnswer({
       system:
-        prompt(entries, content, mwaNotes) +
+        prompt(entries, content, mwaNotes, documents) +
         (asking ? Voice.LISTENING : scriptRule(input)) +
         (input.spoken ? SPOKEN_PROMPT : ''),
       input,
@@ -640,7 +672,7 @@ async function handle(
       // The visitor sees at once what was heard, and can stop a misheard question.
       if (send) await Promise.resolve(send({ heard: input.message })).catch(() => {});
     }
-    const parsed = parseAnswer(raw, entries);
+    const parsed = parseAnswer(raw, entries, documents);
     const { language } = parsed;
     if (!parsed.lookups.length)
       return await finish({
@@ -654,7 +686,8 @@ async function handle(
       require('./mwa-ai-public-reader').publicReader(db),
       parsed.lookups,
       fullContent(record),
-      now()
+      now(),
+      { db, list: documents }
     );
     const { worded, page, ...reply } = await wordReply({
       input,
@@ -681,7 +714,13 @@ async function handle(
       language,
       links: withContact(reply.answer, [...links.values()]).slice(0, 4),
       // Guide steps are already the reply and the guide is linked, so they are not shown twice.
-      cards: results.filter((r) => !(r.guide && worded)).map(({ title, text }) => ({ title, text }))
+      cards: results
+        .filter((r) => !((r.guide || r.document) && worded))
+        .map(({ title, text, document }) => ({
+          title,
+          // A whole document is far too long to show; its button opens it.
+          text: document ? 'Open the document to read what it says.' : text
+        }))
     });
   } catch (error) {
     // A failed reply does not use up the visitor's allowance.
