@@ -13,6 +13,14 @@ export const CALL_TIMES = ['Any time', 'Morning', 'Afternoon', 'Evening'];
 // At least eight digits, with the usual spacing and an optional country code.
 export const MOBILE_PATTERN = '\\+?[0-9](?:[ \\(\\)\\-]*[0-9]){7,14}';
 
+// Wording of each service page's button and the heading above its contact panel (#402).
+export const SERVICE_REQUESTS = {
+  counselling: { button: 'Request Counselling', eyebrow: 'REQUEST SUPPORT' },
+  'community-support': { button: 'Request Community Support', eyebrow: 'REQUEST SUPPORT' },
+  'cemetery-services': { button: 'Request Cemetery Services', eyebrow: 'REQUEST ASSISTANCE' },
+  'resident-aalim': { button: 'Contact the Resident Aalim', eyebrow: 'RELIGIOUS GUIDANCE' }
+};
+
 export const isServiceTopic = (topic) => Object.values(SERVICE_TOPICS).includes(topic);
 export const serviceFormKey = (id) => 'service_' + id.replaceAll('-', '_') + '_enquiry_form';
 

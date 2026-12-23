@@ -1,10 +1,5 @@
 import defaults from '../shared/learning-pages.json';
-import {
-  LEARNING_PAGES,
-  learningEnquiryHref,
-  learningEnquiryLabel,
-  listLines
-} from './learning-links.mjs';
+import { LEARNING_PAGES, learningEnquiryHref, listLines } from './learning-links.mjs';
 import './service-pages.css';
 import './learning-pages.css';
 
@@ -15,7 +10,9 @@ const PAGES = {
     prefix: 'tutoring_page_',
     titleKey: 'tutoring_title',
     formKey: 'tutoring_enquiry_form',
-    enquire: 'Enquire about tutoring',
+    register: 'Register for Tutoring',
+    contactEyebrow: 'ENROL TODAY',
+    contactButton: 'Enrol for Tutoring',
     subjectsId: 'tutoring-subjects-title',
     cards: [
       { eyebrow: 'PRIMARY', title: 'primary_title', list: 'primary_subjects', icon: 'pencil' },
@@ -31,7 +28,9 @@ const PAGES = {
     prefix: 'saturday_school_page_',
     titleKey: 'copy_23',
     formKey: 'saturday_school_enquiry_form',
-    enquire: 'Registration enquiry',
+    register: 'Register for Saturday School',
+    contactEyebrow: 'REGISTER YOUR CHILD',
+    contactButton: 'Register for Saturday School',
     subjectsId: 'saturday-school-subjects-title',
     cards: [
       { eyebrow: 'QURAN', title: 'quran_title', list: 'quran_topics', icon: 'book' },
@@ -62,7 +61,7 @@ const value = (key) => {
   return typeof text === 'string' ? text : (defaults[key] ?? '');
 };
 
-// Every enquiry link (home panels and pages) follows its page's CMS form link.
+// The page's buttons open its form from Website CMS. Without one they open the enquiry pop-up.
 function updateEnquiryLinks() {
   for (const link of document.querySelectorAll('a[data-learning-enquire]')) {
     const id = link.dataset.learningEnquire,
@@ -70,12 +69,6 @@ function updateEnquiryLinks() {
     if (!config) continue;
     const href = learningEnquiryHref(id, value(config.formKey));
     if (link.getAttribute('href') !== href) link.setAttribute('href', href);
-    // Once a form is connected the button says so, instead of offering an enquiry (#385).
-    const label = learningEnquiryLabel(id, value(config.formKey), config.enquire) + ' ',
-      text = link.firstChild;
-    if (text?.nodeType === 3 && link.querySelector('span')) {
-      if (text.data !== label) text.data = label;
-    } else if (link.textContent !== label + '↗') link.textContent = label + '↗';
   }
 }
 window.addEventListener('mwa-content-rendered', updateEnquiryLinks);
@@ -90,8 +83,8 @@ export function pageMarkup(id) {
   const c = PAGES[id],
     p = c.prefix,
     fallback = LEARNING_PAGES[id].fallback,
-    enquire = (cls) =>
-      `<a class="${cls}" data-learning-enquire="${id}" href="${escapeAttr(fallback)}">${c.enquire} <span aria-hidden="true">↗</span></a>`;
+    enquire = (cls, label) =>
+      `<a class="${cls}" data-learning-enquire="${id}" href="${escapeAttr(fallback)}">${label} <span aria-hidden="true">↗</span></a>`;
   const cards = c.cards
     .map(
       (card, i) =>
@@ -110,11 +103,11 @@ export function pageMarkup(id) {
     .join('');
   return `<a class="service-back" href="/#school" aria-label="Back to Learning" title="Back to Learning">←</a>
  <nav class="service-breadcrumb" aria-label="Breadcrumb"><a href="/">Home</a><span aria-hidden="true">/</span><a href="/#school">Learning</a></nav>
- <section class="service-hero tutoring-hero"><div><div class="eyebrow" data-learning="${p}eyebrow"></div><h1 data-learning="${c.titleKey}"></h1><p class="service-lead" data-learning="${p}intro"></p>${enquire('btn')}</div>
+ <section class="service-hero tutoring-hero"><div><div class="eyebrow" data-learning="${p}eyebrow"></div><h1 data-learning="${c.titleKey}"></h1><p class="service-lead" data-learning="${p}intro"></p>${enquire('btn', c.register)}</div>
  <dl class="tutoring-facts"><div><dt>When</dt><dd data-learning="${p}when"></dd></div><div><dt>Where</dt><dd data-learning="${p}where"></dd></div><div><dt>Who</dt><dd data-learning="${p}who"></dd></div></dl></section>
  <section class="tutoring-subjects" aria-labelledby="${c.subjectsId}"><div class="tutoring-subjects-head"><h2 id="${c.subjectsId}" data-learning="${p}subjects_title"></h2><p data-learning="${p}subjects_intro"></p></div>
  <div class="tutoring-subject-grid${c.cards.length === 3 ? ' is-three' : ''}">${cards}</div></section>
- <div class="service-body-grid"><article class="service-prose"><p class="service-opening" data-learning="${p}body"></p><h2 data-learning="${p}how_title"></h2><ol class="tutoring-steps" data-learning-list="${p}how_body"></ol></article><aside class="service-contact"><div class="eyebrow">GET IN TOUCH</div><h2 data-learning="${p}contact_title"></h2><p data-learning="${p}contact_body"></p><a class="service-email"></a>${enquire('btn alt')}</aside></div>
+ <div class="service-body-grid"><article class="service-prose"><p class="service-opening" data-learning="${p}body"></p><h2 data-learning="${p}how_title"></h2><ol class="tutoring-steps" data-learning-list="${p}how_body"></ol></article><aside class="service-contact"><div class="eyebrow">${c.contactEyebrow}</div><h2 data-learning="${p}contact_title"></h2><p data-learning="${p}contact_body"></p><a class="service-email"></a>${enquire('btn alt', c.contactButton)}</aside></div>
  ${letter}<section class="service-more"><h2>Explore learning at MWA</h2><div class="service-siblings">${explore}</div></section>`;
 }
 

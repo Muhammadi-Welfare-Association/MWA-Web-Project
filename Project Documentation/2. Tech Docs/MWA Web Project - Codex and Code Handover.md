@@ -3,6 +3,18 @@
 
 > **Competition Management handoff for Code:** [Continue the Logo Competition release](#code-takeover-for-the-logo-competition--21-december-2026-sydney).
 
+## Pop-up enquiries and clear registration buttons (Issue #402, branch `feature/enquiry-popups`) — 23 December 2026
+
+**State: built and tested on the branch; not merged, not deployed.** The branch includes the Issue #400 fix below.
+
+- **Pop-up:** `enquiry-popup.js` moves the real `#contact-form` into a `<dialog>` with the topic chosen, and back when it closes. There is one form, so checks, recipients and Contacts & Enquiries are unchanged. `enquiry-popup-links.mjs` decides which links qualify; Form Builder links open as normal pages. Opening a link in a new tab still reaches the contact form.
+- **Home cards:** the six enquiry buttons carry `data-enquiry-popup` and always open the pop-up, even when a form is linked in Website CMS. Venue booking says **Book a Venue** and still opens the calendar.
+- **Learning and service pages:** buttons open the form linked in Website CMS, or the pop-up when none is linked. Labels are fixed in `learning-pages.js` and `SERVICE_REQUESTS` in `service-contact.mjs`; this replaces the label rule from Issue #385.
+- **Owner's CMS text:** the live Tutoring panel heading and the Counselling sentence naming "Make an enquiry" are saved in Website CMS, so only their defaults changed here.
+- **Guides:** `learning.guide.mjs` and `website.guide.mjs` still name the old buttons in three places; new wording needs the owner's approval.
+- **Tests:** website, guide and content function tests, the build, and Chrome at 1280px and 375px with sending faked.
+- **Release:** `hosting:website`, `hosting:calendar` and `websiteCmsApi` (default text).
+
 ## Enquiry buttons stop at the top of the home page (Issue #400, branch `fix/enquiry-scroll-to-form`) — 23 December 2026
 
 **State: built and tested on the branch; not merged, not deployed.**

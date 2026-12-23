@@ -15,7 +15,9 @@ document.addEventListener('click', (event) => {
   const form = cancel.closest('form');
   if (!form || !confirm('Cancel this form? Unsaved entries will be cleared.')) return;
   form.reset();
-  if (form.id === 'demo-form') document.getElementById('close-modal')?.click();
+  const popup = form.closest('#enquiry-dialog');
+  if (popup) popup.querySelector('.close').click();
+  else if (form.id === 'demo-form') document.getElementById('close-modal')?.click();
   else document.querySelector('.home-header')?.click();
 });
 

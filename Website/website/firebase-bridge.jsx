@@ -26,6 +26,7 @@ const MediaHubPage = lazy(() => import('./MediaHubPage.jsx'));
 const HelpCentre = lazy(() => import('./HelpCentre.jsx'));
 const CompetitionPublic = lazy(() => import('./CompetitionPublic.jsx'));
 import './contact-form.js';
+import './enquiry-popup.js';
 import { schemes, defaults, applyAppearance, normaliseSettings } from '../shared/appearance.js';
 import './firebase-website.css';
 import './website-polish.css';

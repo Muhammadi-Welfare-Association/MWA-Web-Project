@@ -6,7 +6,6 @@ import { fileURLToPath } from 'node:url';
 import {
   formBuilderId,
   learningEnquiryHref,
-  learningEnquiryLabel,
   registrationReturn,
   listLines,
   LEARNING_PAGES
@@ -17,15 +16,17 @@ const read = (file) => fs.readFileSync(path.join(dir, file), 'utf8');
 const json = (file) => JSON.parse(read(file));
 const id = '0f8fad5b-d9cb-469f-a165-70867728950e';
 
-test('the Saturday School button offers registration only once a form is connected', () => {
-  const label = (page, value) => learningEnquiryLabel(page, value, 'Enquire');
-  assert.equal(
-    label('saturday-school', '/registrations/?form=' + id),
-    'Register for Saturday School'
-  );
-  assert.equal(label('saturday-school', ''), 'Enquire');
-  assert.equal(label('saturday-school', 'not a form'), 'Enquire');
-  assert.equal(label('tutoring', id), 'Enquire');
+test('the learning pages invite people to register or enrol (#402)', () => {
+  const source = read('learning-pages.js');
+  for (const text of [
+    "register: 'Register for Saturday School'",
+    "contactEyebrow: 'REGISTER YOUR CHILD'",
+    "register: 'Register for Tutoring'",
+    "contactEyebrow: 'ENROL TODAY'",
+    "contactButton: 'Enrol for Tutoring'"
+  ])
+    assert(source.includes(text), text);
+  assert.doesNotMatch(source, /GET IN TOUCH/);
 });
 
 test('enquiry links use only a Form Builder form ID, otherwise the page contact topic', () => {
@@ -121,13 +122,13 @@ test('home panels link to their pages and enquiry links; routes are registered',
   assert.match(tutoring, /href="\/tutoring\/">Explore tutoring/);
   assert.match(
     tutoring,
-    /data-learning-enquire="tutoring" href="\/\?topic=Tutoring#contact">Enquire about tutoring/
+    /data-enquiry-popup href="\/\?topic=Tutoring#contact">Enquire about MWA Tutoring/
   );
   assert.match(school, /<h3><a href="\/saturday-school\/" data-cms="copy_23">/);
   assert.match(school, /href="\/saturday-school\/">Explore Saturday School/);
   assert.match(
     school,
-    /data-learning-enquire="saturday-school" href="\/\?topic=Saturday\+School#contact">Registration enquiry/
+    /data-enquiry-popup href="\/\?topic=Saturday\+School#contact">Enquire about Saturday School/
   );
   assert.match(school, /parent portal/);
   for (const [route, name] of [
