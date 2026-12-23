@@ -5,7 +5,9 @@
 
 ## MWA Khadim: moving from Google Gemini to OpenAI (Issue #416, branch `feature/416-khadim-openai`) — 24 December 2026
 
-**State: the owner approved the answers, the Website guide sentence and the switch on 24 December 2026; release in progress.** Owner's decisions: move written answers now, before launch, with Google as the backup; choose the English and Urdu voices by ear afterwards.
+**State: LIVE since 24 December 2026.** The owner approved the answers, the Website guide sentence and the switch. PR #417 merged as `829ef32`; hosting and `mwaAiChat` (revision `mwaaichat-00047-jeq`) were released from `release/20261223` without the Expenses bank reconciliation. Four live questions in English, Urdu and Roman Urdu were answered correctly in 2 to 4 seconds, with no backup or error lines in the log.
+
+**Voice (Issue #418, branch `feature/khadim-ash-voice`): built, not merged or published.** The owner compared Google with OpenAI Cedar, Ash and Onyx and chose Ash for both languages. `MWA_AI_VOICE=ash` switches it on (it needs the OpenAI key, so also `MWA_AI_PROVIDER=openai`). The Google voices take over if OpenAI fails, does not start in 6 seconds, or fails the pitch check. Recordings are still written down by Google. Contact names have their own pronunciations in `mwa-ai-pronunciation.json`; a new contact with an uncommon name may need one too. Owner's decisions: move written answers now, before launch, with Google as the backup; choose the English and Urdu voices by ear afterwards.
 
 - **Settings** in the private functions env file: `MWA_AI_PROVIDER=openai` switches it on, `MWA_AI_OPENAI_MODEL` (default `gpt-6-luna`), `MWA_AI_BACKUP=off` for tests only. Without the first, Khadim uses Google exactly as before.
 - **`mwa-ai-openai.js`:** Responses API, `store: false`, no reasoning, strict reply shape made from the same schemas, no visitor identifiers. Any failure, refusal or 10-second delay goes to Google, and only the reason is logged. Recordings still go to Google, because this model does not accept sound.
@@ -18,7 +20,7 @@
 - **Changes from the test:** extra rules for OpenAI only (`PLAN_RULES`, `REPLY_RULES`); for both companies, a number in the officers' notes now counts as an approved figure (a correct phone number was being thrown away), and an English question gets an English-only rule and one retry.
 - **Limits:** 2 million tokens a minute, about 100 questions a minute. Beyond that OpenAI returns 429 and Google answers.
 - **Known, both companies:** "What about Sunday instead?" after asking about a date in January checks the coming Sunday, not the one near that date. The reply states the date.
-- **Next:** owner's approval of the answers and of the Website guide sentence, then the switch, then voice samples.
+- **Next:** the owner's approval to publish the Ash voice, then one spoken question in each language on a phone.
 
 **Facts.** Prices read from the official pages on 24 December 2026, US dollars per million tokens (input / output): Gemini 3.5 Flash-Lite, used now, 0.30 / 2.50; `gpt-6-luna` 0.10 / 0.50; `gpt-6.1-terra` 1.00 / 5.00. A Khadim question takes about 2 calls, 20,000 input and 200 output tokens. `mwaAiChat` had 346 requests in 30 days. `gpt-6-luna` accepts text and images only, so spoken questions would need a separate transcription model and the voice another one. OpenAI does not train on API data by default and keeps abuse logs for up to 30 days. Answer quality, Urdu and speed on OpenAI are untested. A change would also need new wording wherever the website or the Sistani letter names Google AI.
 

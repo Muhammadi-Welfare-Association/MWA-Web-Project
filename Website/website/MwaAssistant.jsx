@@ -571,7 +571,7 @@ export default function MwaAssistant({
                 guided form panel. Your chat stays in this browser tab until you close it, clear it
                 or leave it unused for 30 minutes.
                 {voice &&
-                  ' If you use the microphone, your recording is sent to Google to be written down and MWA does not keep it. Spoken replies use a computer-generated voice.'}
+                  ' If you use the microphone, your recording is sent to Google to be written down and MWA does not keep it. The words of a spoken reply are sent to OpenAI or Google to make a computer-generated voice.'}
               </p>
             </details>
           </form>

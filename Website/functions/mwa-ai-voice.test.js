@@ -64,6 +64,58 @@ test('a male voice is streamed in pieces, complete and in order, using Puck', as
   assert.equal(speech.voiceConfig.prebuiltVoiceConfig.voiceName, 'Puck');
   assert.equal(speech.languageCode, 'en-AU');
 });
+const ash = { ...env, MWA_AI_VOICE: 'ash', OPENAI_API_KEY: 'test-key' };
+async function sayWithAsh(first) {
+  const urls = [],
+    heard = [];
+  let sent;
+  const spoke = await V.speak({
+    text: 'Salaam',
+    language: 'en',
+    env: ash,
+    token,
+    onAudio: (a) => heard.push(Buffer.from(a.data, 'base64')),
+    fetcher: async (url, options) => {
+      urls.push(new URL(url).host);
+      if (urls.length > 1) return streamed(tone(120, 3));
+      sent = JSON.parse(options.body);
+      return first();
+    }
+  });
+  return { spoke, urls, sent, heard: Buffer.concat(heard) };
+}
+test('Ash from OpenAI speaks when switched on, complete and in order', async () => {
+  const pcm = tone(120, 3);
+  const { spoke, urls, sent, heard } = await sayWithAsh(() => ({
+    ok: true,
+    body: (async function* () {
+      for (let i = 0; i < pcm.length; i += 5001) yield new Uint8Array(pcm.subarray(i, i + 5001));
+    })()
+  }));
+  assert.equal(spoke, true);
+  assert.deepEqual(urls, ['api.openai.com']);
+  assert.equal(sent.voice, 'ash');
+  assert.equal(sent.response_format, 'pcm');
+  assert(heard.equals(pcm));
+});
+test('the Google voice speaks if OpenAI fails or sounds wrong', async () => {
+  for (const first of [
+    () => ({ ok: false, status: 429 }),
+    () => {
+      throw Error('network');
+    },
+    () => ({
+      ok: true,
+      body: (async function* () {
+        yield tone(230, 3);
+      })()
+    })
+  ]) {
+    const { spoke, urls } = await sayWithAsh(first);
+    assert.equal(spoke, true);
+    assert.deepEqual(urls, ['api.openai.com', 'aiplatform.googleapis.com']);
+  }
+});
 test('a voice that is too high is never heard: it is remade, then left as text', async () => {
   const remade = await say(tone(210), tone(120));
   assert.equal(remade.requests.length, 2);
@@ -80,6 +132,10 @@ test('words are sent to the voice in their own script, with Urdu clock times in 
   );
   assert.equal(V.pronounce('8:00 pm', 'ur'), 'آٹھ بجے');
   assert.equal(V.pronounce('Fajr and fajri', 'en'), 'فجر and fajri');
+});
+test('contacts written in English letters are said clearly in both languages', () => {
+  assert.equal(V.pronounce('Contact Qamber Rizvi.', 'en'), 'Contact Qambar Rizvi.');
+  assert.match(V.pronounce('Salman Kazmi سے رابطہ کریں۔', 'ur'), /^سلمان کاظمی سے/);
 });
 test('only short recordings from the microphone button are accepted', () => {
   assert(V.readWav(wav()));

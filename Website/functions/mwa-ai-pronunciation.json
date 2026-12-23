@@ -1,4 +1,11 @@
 {
+  "people": [
+    ["قمبر رضوی", "qamber rizvi"],
+    ["سلمان کاظمی", "salman kazmi"],
+    ["عظیم زیدی", "azeem zaidi"],
+    ["ارم رضوی", "iram rizvi"]
+  ],
+  "englishNames": [["Qambar", "qamber"]],
   "urduWords": [
     [
       "السلام علیکم",
