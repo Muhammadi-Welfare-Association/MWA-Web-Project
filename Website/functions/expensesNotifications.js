@@ -24,6 +24,11 @@ const NOTIFICATION_TEMPLATES = Object.freeze({
   CLAIM_PAID: 'claim_paid'
 });
 
+const DIGEST_NOTIFICATION_TEMPLATES = Object.freeze({
+  MONTHLY_RECONCILIATION_DIGEST: 'monthly_reconciliation_digest',
+  OVERDUE_PORTFOLIO_DIGEST: 'overdue_portfolio_digest'
+});
+
 const TEMPLATE_LABELS = Object.freeze({
   claim_submitted: 'Claim submitted',
   claim_resubmitted: 'Claim resubmitted',
@@ -31,7 +36,9 @@ const TEMPLATE_LABELS = Object.freeze({
   claim_returned: 'Returned for correction',
   claim_rejected: 'Claim rejected',
   claim_approved: 'Claim approved',
-  claim_paid: 'Claim paid'
+  claim_paid: 'Claim paid',
+  monthly_reconciliation_digest: 'Monthly reconciliation & overdue approvals digest',
+  overdue_portfolio_digest: 'Overdue portfolio approvals digest'
 });
 
 const DEFAULT_UAT_ALLOWED_DOMAINS = Object.freeze(['muhammadiwelfare.org.au']);
@@ -240,6 +247,73 @@ function renderExpenseEmail({ template, audience = 'claimant', payload = {}, isU
       '',
       `Note: For your security, bank account details are never included in emails. View your claim receipt and status at: ${PORTAL_URLS.volunteer}`
     );
+  } else if (template === DIGEST_NOTIFICATION_TEMPLATES.MONTHLY_RECONCILIATION_DIGEST) {
+    const periodLabel = String(
+      payload.priorMonthLabel || payload.periodKey || 'prior month'
+    ).trim();
+    const unmatchedCount = Number(payload.priorMonthUnmatchedCount ?? 0);
+    const unmatchedCents = Number(payload.priorMonthUnmatchedCents ?? 0);
+    const paidUnreconciledCount = Number(payload.paidUnreconciledCount ?? 0);
+    const paidUnreconciledCents = Number(payload.paidUnreconciledCents ?? 0);
+    const overdueCount = Number(payload.overdueApprovalsCount ?? 0);
+    const overdueCents = Number(payload.overdueApprovalsCents ?? 0);
+    const totalActionItems = unmatchedCount + paidUnreconciledCount + overdueCount;
+    const overdueDays = Number(payload.overdueApprovalDays ?? 7);
+    const graceDays = Number(payload.paidUnreconciledGraceDays ?? 14);
+    const sampleClaims = Array.isArray(payload.sampleClaimNumbers)
+      ? payload.sampleClaimNumbers.filter(Boolean).slice(0, 8)
+      : [];
+
+    rawSubject =
+      totalActionItems > 0
+        ? `MWA Expenses — Monthly Reconciliation & Approvals Digest (${periodLabel}: ${totalActionItems} item${totalActionItems === 1 ? '' : 's'})`
+        : `MWA Expenses — Monthly Reconciliation Health: All Clear (${periodLabel})`;
+
+    lines.push(
+      `Assalamu Alaikum,`,
+      '',
+      totalActionItems > 0
+        ? `Monthly Expenses reconciliation and approval health summary for ${periodLabel} (evaluated on the 1st business day, Australia/Sydney):`
+        : `All monthly Expenses reconciliation and approval health checks for ${periodLabel} are clear (evaluated on the 1st business day, Australia/Sydney):`,
+      '',
+      `• Prior-month unmatched / partially matched bank debits (${periodLabel}): ${unmatchedCount} (${formatAudCents(unmatchedCents)})`,
+      `• Paid / initiated claims unreconciled > ${graceDays}d: ${paidUnreconciledCount} (${formatAudCents(paidUnreconciledCents)})`,
+      `• Overdue pending approvals (> ${overdueDays}d): ${overdueCount} (${formatAudCents(overdueCents)})`
+    );
+    if (sampleClaims.length > 0) {
+      lines.push('', `Highlighted claims: ${sampleClaims.join(', ')}`);
+    }
+    lines.push(
+      '',
+      `Open Bank Reconciliation: ${PORTAL_URLS.admin}&tab=bank-reconciliation`,
+      `Open Pending Approvals: ${PORTAL_URLS.admin}&tab=pending-approvals`,
+      '',
+      `Note: For security, bank account details and receipt URLs are never included in emails.`
+    );
+  } else if (template === DIGEST_NOTIFICATION_TEMPLATES.OVERDUE_PORTFOLIO_DIGEST) {
+    const periodLabel = String(
+      payload.priorMonthLabel || payload.periodKey || 'current month'
+    ).trim();
+    const overdueCount = Number(payload.overdueApprovalsCount ?? 0);
+    const overdueCents = Number(payload.overdueApprovalsCents ?? 0);
+    const overdueDays = Number(payload.overdueApprovalDays ?? 7);
+    const portfolioNames = Array.isArray(payload.portfolioNames)
+      ? payload.portfolioNames.filter(Boolean)
+      : [];
+    const sampleClaims = Array.isArray(payload.sampleClaimNumbers)
+      ? payload.sampleClaimNumbers.filter(Boolean).slice(0, 8)
+      : [];
+
+    rawSubject = `MWA Expenses — ${overdueCount} overdue portfolio claim${overdueCount === 1 ? '' : 's'} awaiting review (${periodLabel})`;
+    lines.push(
+      `Assalamu Alaikum,`,
+      '',
+      `You have ${overdueCount} expense claim${overdueCount === 1 ? '' : 's'} (${formatAudCents(overdueCents)}) waiting for Portfolio Manager review for more than ${overdueDays} days.`,
+      ...(portfolioNames.length > 0 ? [`Portfolios: ${portfolioNames.join(', ')}`] : []),
+      ...(sampleClaims.length > 0 ? [`Claims: ${sampleClaims.join(', ')}`] : []),
+      '',
+      `Review in MWA Expenses Pending Approvals: ${PORTAL_URLS.admin}&tab=pending-approvals`
+    );
   } else {
     lines.push(
       `Expense claim ${claimNumber} (${totalFormatted}) has an update.`,
@@ -333,6 +407,72 @@ function enqueueClaimNotificationInTx(
     ...validated,
     audience: audience === 'reviewer' ? 'reviewer' : 'claimant',
     entityVersion: Number(claim.version ?? 1),
+    environment: isUat ? 'uat' : 'production',
+    subjectPreview: preview.subject.slice(0, 160),
+    payload,
+    leaseId: null,
+    leaseUntil: null,
+    gmailId: null,
+    redirectedTo: null,
+    suppressedInUat: false,
+    sentAt: null,
+    completedAt: null,
+    createdAt: serverNow,
+    updatedAt: serverNow
+  };
+
+  const outboxCol = expensesCollection('outbox', env);
+  tx.set(db.doc(`${outboxCol}/${id}`), record);
+  return record;
+}
+
+function enqueueDigestNotificationInTx(
+  tx,
+  db,
+  {
+    template,
+    periodKey,
+    recipientEmail,
+    audience = 'office_bearer',
+    payload = {},
+    now = null,
+    env = process.env
+  }
+) {
+  const cleanRecipient = normalizeEmail(recipientEmail);
+  const safePeriodKey = String(periodKey || '').trim();
+  const nextAttemptIso = now instanceof Date ? now.toISOString() : new Date().toISOString();
+  const serverNow = FieldValue.serverTimestamp();
+  const id = buildOutboxDocId({
+    template,
+    entityType: 'monthly_reminder',
+    entityId: safePeriodKey,
+    entityVersion: 1,
+    audience,
+    recipientEmail: cleanRecipient
+  });
+
+  assertNoPlaintextBankSecrets(payload, '_expenseOutbox');
+  const isUat = isUatEnvironment(env);
+  const preview = renderExpenseEmail({ template, audience, payload, isUat });
+
+  const validated = validateOutboxRecord({
+    id,
+    template,
+    entityType: 'monthly_reminder',
+    entityId: safePeriodKey,
+    recipientEmail: cleanRecipient,
+    state: 'pending',
+    attempts: 0,
+    nextAttempt: nextAttemptIso,
+    lastError: null,
+    version: 1
+  });
+
+  const record = {
+    ...validated,
+    audience,
+    entityVersion: 1,
     environment: isUat ? 'uat' : 'production',
     subjectPreview: preview.subject.slice(0, 160),
     payload,
@@ -772,6 +912,7 @@ function serializeOutboxNotification(docData = {}) {
 
 module.exports = {
   NOTIFICATION_TEMPLATES,
+  DIGEST_NOTIFICATION_TEMPLATES,
   TEMPLATE_LABELS,
   DEFAULT_UAT_ALLOWED_DOMAINS,
   MAX_DELIVERY_ATTEMPTS,
@@ -782,6 +923,7 @@ module.exports = {
   renderExpenseEmail,
   buildSafeClaimNotificationPayload,
   enqueueClaimNotificationInTx,
+  enqueueDigestNotificationInTx,
   resolveSubmitReviewerRecipients,
   resolveOfficeBearerRecipients,
   loadNotificationSettings,

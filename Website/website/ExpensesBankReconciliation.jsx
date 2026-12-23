@@ -40,6 +40,7 @@ import {
   formatSydneyDateTime,
   parseAudDollarsToCents
 } from './expenses-model.mjs';
+import ExpensesHealthBanner from './ExpensesHealthBanner.jsx';
 
 const MAX_STATEMENT_BYTES = 2 * 1024 * 1024;
 
@@ -84,10 +85,21 @@ export default function ExpensesBankReconciliation({
   initialTransactions = null,
   initialQueue = null,
   initialSubView = null,
-  onBankRegisterChanged = null
+  onBankRegisterChanged = null,
+  onNavigateTab = null
 }) {
   const canManage = canManageBankReconciliation(principal);
   const canAudit = Boolean(principal?.capabilities?.includes('audit.read'));
+  const canSeeApprovals = Boolean(
+    principal?.capabilities?.some((c) =>
+      ['claims.review_portfolio', 'claims.approve', 'claims.read_all'].includes(c)
+    )
+  );
+  const canSeeSettings = Boolean(
+    principal?.capabilities?.some((c) =>
+      ['roles.manage', 'settings.manage', 'audit.read', 'backups.export'].includes(c)
+    )
+  );
 
   const [subView, setSubView] = useState(() => {
     if (initialSubView) return initialSubView;
@@ -924,6 +936,15 @@ export default function ExpensesBankReconciliation({
           </div>
         </div>
       )}
+
+      <ExpensesHealthBanner
+        health={queueData?.health || null}
+        context="bank-reconciliation"
+        canSeeBankReconciliation={true}
+        canSeeApprovals={canSeeApprovals}
+        canSeeSettings={canSeeSettings}
+        onNavigateTab={onNavigateTab}
+      />
 
       {notice && (
         <div className="expenses-notice" role="status">

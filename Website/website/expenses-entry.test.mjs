@@ -1005,3 +1005,137 @@ test('ExpensesBankReconciliation renders upload wizard & canonical Bank Register
   assert.match(audRegisterHtml, /Read-only oversight mode:/);
   assert.doesNotMatch(audRegisterHtml, /Upload Statement Wizard/);
 });
+
+test('VS-14 Reconciliation Health Banner & Monthly Reminder Settings SSR render (Treasurer editable vs Auditor read-only vs PM scoped)', async () => {
+  const { default: React } = await import('react');
+  const { renderToStaticMarkup } = await import('react-dom/server');
+  const { default: ExpensesHealthBanner } = await import('./ExpensesHealthBanner.jsx');
+  const { default: ExpensesReminderSettings } = await import('./ExpensesReminderSettings.jsx');
+
+  const noopApi = async () => ({});
+  const attentionHealth = {
+    visible: true,
+    scope: 'organization',
+    status: 'attention_required',
+    totalActionItems: 4,
+    schedule: {
+      priorMonthKey: '2026-11',
+      priorMonthLabel: 'November 2026',
+      nextScheduledRunDate: '2027-01-04'
+    },
+    thresholds: {
+      enabled: true,
+      overdueApprovalDays: 7,
+      paidUnreconciledGraceDays: 14,
+      sendHealthyDigest: false
+    },
+    priorMonthUnmatchedDebits: {
+      periodKey: '2026-11',
+      periodLabel: 'November 2026',
+      count: 2,
+      totalCents: 17000,
+      allUnmatchedCount: 3
+    },
+    paidUnreconciledClaims: {
+      graceDays: 14,
+      count: 1,
+      totalCents: 25000
+    },
+    overdueApprovals: {
+      thresholdDays: 7,
+      count: 1,
+      totalCents: 15000
+    }
+  };
+
+  const bannerHtml = renderToStaticMarkup(
+    React.createElement(ExpensesHealthBanner, {
+      health: attentionHealth,
+      context: 'overview',
+      canSeeBankReconciliation: true,
+      canSeeApprovals: true,
+      canSeeSettings: true,
+      onNavigateTab: () => {}
+    })
+  );
+  assert.match(bannerHtml, /Reconciliation &amp; Approval Health — Action Required/);
+  assert.match(bannerHtml, /Unmatched debits \(November 2026\)/);
+  assert.match(bannerHtml, /\$170\.00/);
+  assert.match(bannerHtml, /2027-01-04/);
+  assert.match(bannerHtml, /Review Bank Queue/);
+  assert.match(bannerHtml, /Open Pending Approvals/);
+
+  const healthyHtml = renderToStaticMarkup(
+    React.createElement(ExpensesHealthBanner, {
+      health: {
+        ...attentionHealth,
+        status: 'healthy',
+        totalActionItems: 0,
+        priorMonthUnmatchedDebits: {
+          ...attentionHealth.priorMonthUnmatchedDebits,
+          count: 0,
+          totalCents: 0
+        },
+        paidUnreconciledClaims: {
+          ...attentionHealth.paidUnreconciledClaims,
+          count: 0,
+          totalCents: 0
+        },
+        overdueApprovals: { ...attentionHealth.overdueApprovals, count: 0, totalCents: 0 }
+      },
+      context: 'overview'
+    })
+  );
+  assert.match(healthyHtml, /Reconciliation &amp; Approval Health — All Clear/);
+
+  const pmBannerHtml = renderToStaticMarkup(
+    React.createElement(ExpensesHealthBanner, {
+      health: {
+        ...attentionHealth,
+        scope: 'portfolio',
+        totalActionItems: 1,
+        priorMonthUnmatchedDebits: null,
+        paidUnreconciledClaims: null
+      },
+      context: 'overview',
+      canSeeApprovals: true,
+      onNavigateTab: () => {}
+    })
+  );
+  assert.match(pmBannerHtml, /Portfolio Approval Health — Action Required/);
+  assert.doesNotMatch(pmBannerHtml, /Unmatched debits/);
+  assert.doesNotMatch(pmBannerHtml, /Review Bank Queue/);
+
+  // Treasurer editable vs Auditor read-only Reminder Settings
+  const sampleSettings = {
+    enabled: true,
+    overdueApprovalDays: 7,
+    paidUnreconciledGraceDays: 14,
+    sendHealthyDigest: false,
+    version: 2
+  };
+  const trSettingsHtml = renderToStaticMarkup(
+    React.createElement(ExpensesReminderSettings, {
+      api: noopApi,
+      principal: { roles: ['treasurer'], capabilities: ['settings.manage', 'audit.read'] },
+      initialSettings: sampleSettings,
+      initialSchedule: { nextScheduledRunDate: '2027-01-04' }
+    })
+  );
+  assert.match(trSettingsHtml, /Monthly Reminders &amp; Health Thresholds/);
+  assert.match(trSettingsHtml, /Configurable/);
+  assert.match(trSettingsHtml, /Save Reminder Thresholds/);
+  assert.match(trSettingsHtml, /Preview Next Digest \(Dry-Run\)/);
+
+  const audSettingsHtml = renderToStaticMarkup(
+    React.createElement(ExpensesReminderSettings, {
+      api: noopApi,
+      principal: { roles: ['auditor'], capabilities: ['audit.read'] },
+      initialSettings: sampleSettings,
+      initialSchedule: { nextScheduledRunDate: '2027-01-04' }
+    })
+  );
+  assert.match(audSettingsHtml, /Read-only/);
+  assert.doesNotMatch(audSettingsHtml, /Save Reminder Thresholds/);
+  assert.match(audSettingsHtml, /Preview Next Digest \(Dry-Run\)/);
+});

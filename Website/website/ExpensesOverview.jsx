@@ -20,12 +20,19 @@ import {
   formatAudCents,
   formatSydneyDateTime
 } from './expenses-model.mjs';
+import ExpensesHealthBanner from './ExpensesHealthBanner.jsx';
 
-export default function ExpensesOverview({ api, principal, portfolios = [], onNavigateTab }) {
+export default function ExpensesOverview({
+  api,
+  principal,
+  portfolios = [],
+  onNavigateTab,
+  initialSummary = null
+}) {
   const canReadClaims = canReadOverviewClaims(principal);
   const hasAnyRole = (principal?.roles || []).length > 0;
-  const [summary, setSummary] = useState(null);
-  const [loading, setLoading] = useState(canReadClaims);
+  const [summary, setSummary] = useState(initialSummary);
+  const [loading, setLoading] = useState(canReadClaims && !initialSummary);
   const [error, setError] = useState('');
 
   const loadOverview = useCallback(async () => {
@@ -48,8 +55,8 @@ export default function ExpensesOverview({ api, principal, portfolios = [], onNa
   }, [api, canReadClaims]);
 
   useEffect(() => {
-    loadOverview();
-  }, [loadOverview]);
+    if (!initialSummary) loadOverview();
+  }, [initialSummary, loadOverview]);
 
   const portfolioMap = new Map(portfolios.map((p) => [p.id, p.name || p.id]));
   const canSubmit = Boolean(principal?.capabilities?.includes('claims.submit'));
@@ -153,6 +160,15 @@ export default function ExpensesOverview({ api, principal, portfolios = [], onNa
             </div>
           ) : summary ? (
             <>
+              <ExpensesHealthBanner
+                health={summary.reconciliationHealth}
+                context="overview"
+                canSeeBankReconciliation={canSeeBankReconciliation}
+                canSeeApprovals={canSeeApprovals}
+                canSeeSettings={canSeeSettings}
+                onNavigateTab={onNavigateTab}
+              />
+
               <div className="expenses-stats" aria-label="Expenses KPI summary">
                 <div className="expenses-stat">
                   <span>Visible claims</span>

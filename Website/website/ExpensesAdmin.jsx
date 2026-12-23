@@ -27,6 +27,7 @@ import ExpensesClaimsList from './ExpensesClaimsList.jsx';
 import ExpensesPendingApprovals from './ExpensesPendingApprovals.jsx';
 import ExpensesPayments from './ExpensesPayments.jsx';
 import ExpensesBankReconciliation from './ExpensesBankReconciliation.jsx';
+import ExpensesReminderSettings from './ExpensesReminderSettings.jsx';
 import './expenses.css';
 
 const TAB_ICONS = {
@@ -172,7 +173,7 @@ export default function ExpensesAdmin() {
             remains <code>live: false</code> until Brief §10 sign-off.
           </div>
         </div>
-        <span className="expenses-badge is-uat">UAT Preview · VS-11</span>
+        <span className="expenses-badge is-uat">UAT Preview · v0.2</span>
       </div>
 
       <div className="expenses-header">
@@ -323,12 +324,17 @@ export default function ExpensesAdmin() {
               api={api}
               principal={principal}
               onBankRegisterChanged={() => setClaimsRefresh((n) => n + 1)}
+              onNavigateTab={(tabId) => selectTab(tabId)}
             />
           ) : currentTab?.id === 'settings' ? (
             <>
               {(principal?.capabilities?.includes('settings.manage') ||
                 principal?.capabilities?.includes('audit.read')) && (
                 <ExpensesApprovalPolicies api={api} principal={principal} />
+              )}
+              {(principal?.capabilities?.includes('settings.manage') ||
+                principal?.capabilities?.includes('audit.read')) && (
+                <ExpensesReminderSettings api={api} principal={principal} />
               )}
               {(principal?.capabilities?.includes('payees.verify') ||
                 principal?.capabilities?.includes('payees.manage') ||

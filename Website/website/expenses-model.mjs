@@ -584,7 +584,9 @@ export const ACTIVITY_ACTION_LABELS = Object.freeze({
   'bankTransaction.excluded': 'Bank debit excluded (non-expense)',
   'bankTransaction.unexcluded': 'Excluded bank debit restored',
   'bankAccount.created': 'MWA bank account configured',
-  'bankAccount.updated': 'MWA bank account mapping updated'
+  'bankAccount.updated': 'MWA bank account mapping updated',
+  'reminderSettings.updated': 'Monthly reminder thresholds updated',
+  'monthlyReminder.evaluated': 'Monthly reconciliation reminder evaluated'
 });
 
 export const BANK_PRESET_META = Object.freeze({

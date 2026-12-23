@@ -1204,3 +1204,193 @@
   max-height: 280px;
   overflow-y: auto;
 }
+
+/* VS-14: Reconciliation & Overdue-Approval Health Banner + Reminder Settings */
+.expenses-health-banner {
+  border: 1px solid var(--line);
+  border-radius: 14px;
+  padding: 14px 16px;
+  margin-bottom: 18px;
+  display: grid;
+  gap: 12px;
+}
+
+.expenses-health-banner.is-healthy {
+  border-color: color-mix(in srgb, #15803d 35%, var(--line));
+  background: color-mix(in srgb, #15803d 5%, var(--surface));
+}
+
+.expenses-health-banner.is-attention {
+  border-color: color-mix(in srgb, #b45309 45%, var(--line));
+  background: color-mix(in srgb, #f59e0b 7%, var(--surface));
+}
+
+.expenses-health-head {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: flex-start;
+  justify-content: space-between;
+  gap: 10px;
+}
+
+.expenses-health-title-wrap {
+  display: flex;
+  align-items: flex-start;
+  gap: 10px;
+}
+
+.expenses-health-icon {
+  flex-shrink: 0;
+  margin-top: 2px;
+}
+
+.expenses-health-icon.is-healthy {
+  color: #15803d;
+}
+
+.expenses-health-icon.is-attention {
+  color: #b45309;
+}
+
+.expenses-health-title {
+  margin: 0;
+  font-size: 16px;
+  line-height: 1.3;
+}
+
+.expenses-health-sub {
+  margin: 3px 0 0;
+  font-size: 13.5px;
+  color: var(--muted);
+}
+
+.expenses-health-badges {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 6px;
+}
+
+.expenses-health-signals {
+  display: grid;
+  grid-template-columns: repeat(auto-fit, minmax(190px, 1fr));
+  gap: 10px;
+}
+
+.expenses-health-signal {
+  border: 1px solid var(--line);
+  border-radius: 10px;
+  padding: 10px 12px;
+  background: var(--paper);
+  display: grid;
+  gap: 2px;
+}
+
+.expenses-health-signal.has-items {
+  border-color: color-mix(in srgb, #b45309 38%, var(--line));
+}
+
+.expenses-health-signal-label {
+  font-size: 12.5px;
+  color: var(--muted);
+  font-weight: 600;
+}
+
+.expenses-health-signal strong {
+  font-size: 1.25rem;
+  font-variant-numeric: tabular-nums;
+}
+
+.expenses-health-signal-meta {
+  font-size: 12.5px;
+  color: var(--muted);
+}
+
+.expenses-health-actions {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 8px;
+}
+
+.expenses-reminder-meta-grid {
+  display: grid;
+  grid-template-columns: repeat(auto-fit, minmax(240px, 1fr));
+  gap: 12px;
+  margin-bottom: 16px;
+}
+
+.expenses-reminder-form {
+  display: grid;
+  gap: 12px;
+}
+
+.expenses-checkbox-row {
+  display: flex;
+  align-items: flex-start;
+  gap: 10px;
+  font-size: 14px;
+  line-height: 1.45;
+  cursor: pointer;
+}
+
+.expenses-checkbox-row input[type='checkbox'] {
+  margin-top: 3px;
+  width: 16px;
+  height: 16px;
+  flex-shrink: 0;
+}
+
+.expenses-reminder-preview {
+  margin-top: 16px;
+  border: 1px dashed var(--line);
+  border-radius: 12px;
+  padding: 14px;
+  background: var(--paper);
+  display: grid;
+  gap: 10px;
+}
+
+.expenses-reminder-preview-head {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  justify-content: space-between;
+  gap: 8px;
+}
+
+.expenses-reminder-preview-list {
+  display: grid;
+  gap: 10px;
+}
+
+.expenses-reminder-preview-card {
+  border: 1px solid var(--line);
+  border-radius: 10px;
+  padding: 10px 12px;
+  background: var(--surface);
+  display: grid;
+  gap: 6px;
+}
+
+.expenses-reminder-preview-meta {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: 8px;
+}
+
+.expenses-reminder-preview-subject {
+  font-weight: 700;
+  font-size: 13.5px;
+}
+
+.expenses-reminder-preview-body {
+  margin: 0;
+  padding: 8px 10px;
+  border-radius: 8px;
+  background: var(--paper);
+  font-size: 12.5px;
+  line-height: 1.45;
+  white-space: pre-wrap;
+  word-break: break-word;
+  overflow-x: auto;
+}

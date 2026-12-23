@@ -581,6 +581,21 @@ exports.expensesWorker = require('firebase-functions/v2/scheduler').onSchedule(
   () => require('./expensesNotifications').runExpensesWorker(db)
 );
 
+// Scheduled Monthly Reconciliation & Overdue-Approval Reminder Worker (#187 / VS-14):
+// Runs 09:00 Australia/Sydney on days 1-5, evaluates 1st Mon-Fri business day (skipping Jan 1),
+// and enqueues idempotent digests into _expenseOutbox (zero mail secrets required).
+exports.expensesMonthlyReminder = require('firebase-functions/v2/scheduler').onSchedule(
+  {
+    schedule: '0 9 1-5 * *',
+    timeZone: 'Australia/Sydney',
+    region: 'australia-southeast1',
+    timeoutSeconds: 180,
+    maxInstances: 1,
+    concurrency: 1
+  },
+  () => require('./expensesReminders').runExpensesMonthlyReminder(db)
+);
+
 exports.insightsMultiSnapshotCleanup = require('firebase-functions/v2/scheduler').onSchedule(
   {
     schedule: 'every 15 minutes',
