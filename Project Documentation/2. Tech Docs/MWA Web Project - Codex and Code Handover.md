@@ -3,9 +3,30 @@
 
 > **Competition Management handoff for Code:** [Continue the Logo Competition release](#code-takeover-for-the-logo-competition--21-december-2026-sydney).
 
-## Contact details and form links for service enquiries (Issue #398, branch `feature/398-service-enquiry-details`) — 23 December 2026
+## Pop-up enquiries and clear registration buttons (Issue #402, branch `feature/enquiry-popups`) — 23 December 2026
+
+**State: built and tested on the branch; not merged, not deployed.** The branch includes the Issue #400 fix below.
+
+- **Pop-up:** `enquiry-popup.js` moves the real `#contact-form` into a `<dialog>` with the topic chosen, and back when it closes. There is one form, so checks, recipients and Contacts & Enquiries are unchanged. `enquiry-popup-links.mjs` decides which links qualify; Form Builder links open as normal pages. Opening a link in a new tab still reaches the contact form.
+- **Home cards:** the six enquiry buttons carry `data-enquiry-popup` and always open the pop-up, even when a form is linked in Website CMS. Venue booking says **Book a Venue** and still opens the calendar.
+- **Learning and service pages:** buttons open the form linked in Website CMS, or the pop-up when none is linked. Labels are fixed in `learning-pages.js` and `SERVICE_REQUESTS` in `service-contact.mjs`; this replaces the label rule from Issue #385.
+- **Owner's CMS text:** the live Tutoring panel heading and the Counselling sentence naming "Make an enquiry" are saved in Website CMS, so only their defaults changed here.
+- **Guides:** `learning.guide.mjs` and `website.guide.mjs` still name the old buttons in three places; new wording needs the owner's approval.
+- **Tests:** website, guide and content function tests, the build, and Chrome at 1280px and 375px with sending faked.
+- **Release:** `hosting:website`, `hosting:calendar`, plus `websiteCmsApi` and `mwaAiChat` (default text).
+
+## Enquiry buttons stop at the top of the home page (Issue #400, branch `fix/enquiry-scroll-to-form`) — 23 December 2026
 
 **State: built and tested on the branch; not merged, not deployed.**
+
+- **Fault, live now:** `/?topic=…#contact` links choose the topic but often stop well above the form, because `website-polish.js` keeps only listed sections in place while content loads.
+- **Fix:** `contact` added to that list. In Chrome, two service buttons at 1280px and 375px: the live site missed the form 4 of 4 times, the fixed build reached it 4 of 4.
+- **Testing tip:** the app's Browser pane pauses `requestAnimationFrame` while hidden, so scroll checks there are not reliable. Use a separate headless Chrome.
+- **Release:** `hosting:website` and `hosting:calendar` only.
+
+## Contact details and form links for service enquiries (Issue #398, branch `feature/398-service-enquiry-details`) — 23 December 2026
+
+**State: live since 23 December 2026** (PR #399, merged as `db94d2f`): `websiteCmsApi`, `mwaAiChat`, `hosting:website` and `hosting:calendar`, again without the Expenses bank reconciliation. Both addresses serve `index-CzS4Wn75.js`; on the live site the extra fields show for the four service topics only.
 
 - **Owner's choice:** the four service topics also ask for a mobile number (required), preferred contact and best time to call (optional). Same for all four, nothing sensitive. Other topics are unchanged.
 - **How:** `website/service-contact.mjs` holds the services and choices; `contact-form.js` and Khadim's contact flow show them; `functions/enquiries-core.js` checks them and adds them below the message, so the alert and Contacts & Enquiries both show them. The server still accepts an enquiry without a mobile, from pages opened before the release.

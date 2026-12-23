@@ -1,0 +1,14 @@
+#enquiry-dialog {
+  width: min(640px, calc(100% - 30px));
+  max-height: calc(100dvh - 30px);
+  box-sizing: border-box;
+  overflow: auto;
+}
+#enquiry-dialog h2 {
+  margin-bottom: 20px;
+}
+@media (max-width: 600px) {
+  #enquiry-dialog {
+    padding: 28px 20px;
+  }
+}

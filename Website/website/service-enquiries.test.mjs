@@ -3,6 +3,7 @@ import assert from 'node:assert/strict';
 import { createRequire } from 'node:module';
 import { readFileSync } from 'node:fs';
 import * as Service from './service-contact.mjs';
+import { popupTopic } from './enquiry-popup-links.mjs';
 
 const read = (file) => readFileSync(new URL(file, import.meta.url), 'utf8');
 const services = JSON.parse(read('../shared/service-pages.json'));
@@ -93,7 +94,7 @@ test('a form linked in Website CMS replaces the contact form for that service', 
       field = model.fields.find((f) => f.key === key);
     assert.equal(model.defaults.content[key], '');
     assert.equal(field?.optional, true, key);
-    assert.ok(home.includes(`data-service-enquire="${id}"`), id);
+    assert.ok(Service.SERVICE_REQUESTS[id].button && Service.SERVICE_REQUESTS[id].eyebrow, id);
     assert.equal(
       Service.serviceEnquiryHref(id, 'https://example.org/registrations/?form=' + form),
       `/registrations/?form=${form}&from=${id}`
@@ -102,4 +103,25 @@ test('a form linked in Website CMS replaces the contact form for that service', 
     assert.equal(Service.serviceReturn(id).href, `/services/${id}/`);
   }
   assert.equal(Service.serviceReturn('toString'), null);
+});
+test('an enquiry button stays at the contact form while the home page loads', () => {
+  const aligned = read('./website-polish.js').match(/\[([^\]]*)\]\.includes\(id\)/)[1];
+  assert.match(aligned, /'contact'/);
+});
+test('home enquiry buttons open the pop-up; form links open normally (#402)', () => {
+  const links = [...home.matchAll(/<a[^>]*data-enquiry-popup[^>]*href="([^"]+)"/g)].map(
+    (m) => m[1]
+  );
+  assert.equal(links.length, 6);
+  for (const href of links) assert.ok(TOPICS.includes(popupTopic(href)?.topic), href);
+  assert.equal(popupTopic('/?topic=Tutoring#contact').title, 'Enquire about MWA Tutoring');
+  for (const href of [
+    '/registrations/?form=x',
+    '/#contact',
+    'https://e.example/?topic=a#contact',
+    null
+  ])
+    assert.equal(popupTopic(href), null);
+  assert.match(home, /href="\/calendar\/"[^>]*>Book a Venue/);
+  assert.match(read('./firebase-bridge.jsx'), /contact-form\.js';\nimport '\.\/enquiry-popup\.js/);
 });

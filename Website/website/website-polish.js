@@ -91,7 +91,7 @@ let stopLinkedFocus = () => {};
 function focusLinkedSection() {
   stopLinkedFocus();
   const id = location.hash.slice(1);
-  if (!['today-panels', 'events', 'services', 'school', 'tutoring'].includes(id)) return;
+  if (!['today-panels', 'events', 'services', 'school', 'tutoring', 'contact'].includes(id)) return;
   const target = document.getElementById(id);
   if (!target) return;
   const align = () => {
