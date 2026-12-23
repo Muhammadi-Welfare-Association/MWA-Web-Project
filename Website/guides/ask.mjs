@@ -5,6 +5,7 @@
 import console from 'node:console';
 import { readdirSync, readFileSync } from 'node:fs';
 import process from 'node:process';
+import { URL } from 'node:url';
 import { createRequire } from 'node:module';
 import * as G from './content.mjs';
 const require = createRequire(import.meta.url),

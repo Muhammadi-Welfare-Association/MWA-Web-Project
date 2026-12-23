@@ -94,7 +94,7 @@ function tidy(pages) {
     .filter((lines) => lines.length)
     .map((lines) => lines.join('\n'))
     .join('\n')
-    .replace(/[\u0000-\u0008\u000b-\u001f]/g, '')
+    .replace(/(?!\n)\p{Cc}/gu, '')
     .trim();
 }
 // A line that starts with "# " names a section. Khadim chooses sections by these names.

@@ -555,11 +555,9 @@ async function handle(req, res, { db, getAuth, origins, storage }) {
     if (!error.status)
       console.error('Resources Library request failed:', error.name, error.code || '');
     res.set('Cache-Control', 'no-store');
-    return res
-      .status(error.status || 503)
-      .json({
-        error: error.status ? error.message : 'The Resources Library is temporarily unavailable.'
-      });
+    return res.status(error.status || 503).json({
+      error: error.status ? error.message : 'The Resources Library is temporarily unavailable.'
+    });
   }
 }
 module.exports = {
