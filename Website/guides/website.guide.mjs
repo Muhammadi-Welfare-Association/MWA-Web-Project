@@ -190,7 +190,7 @@ ${table(
     [
       '<b>Resident Aalim</b>',
       'Religious guidance from Moulana Syed Shoaib Naqvi',
-      `Open <b>Resident Aalim</b> and press <b>Contact the Resident Aalim</b>, or write to ${INFO}.`
+      `Open <b>Resident Aalim</b> and press <b>Contact the Resident Aalim</b>, or write to ${MAIL('aalim')}.`
     ]
   ]
 )}

@@ -3,6 +3,10 @@
 
 > **Competition Management handoff for Code:** [Continue the Logo Competition release](#code-takeover-for-the-logo-competition--21-december-2026-sydney).
 
+## Service pages show aalim@ (Issue #407, branch `feature/aalim-email-service-pages`) — 23 December 2026
+
+**State: approved wording, built and tested on the branch; not merged, not deployed.** The built-in email of all four service pages and the Resident Aalim line of the Website guide are aalim@. The live pages use the emails saved in Website CMS (info@, treasurer@, none, info@ when checked), which an approved editor must change there. The two Cemetery contacts in the page text stay. Release: `hosting:website`, `hosting:calendar`, `websiteCmsApi` and `mwaAiChat`, without the Expenses bank reconciliation.
+
 ## Guides name the new enquiry buttons and aalim@ (Issue #405, branch `docs/405-guide-button-names`) — 23 December 2026
 
 **State: approved by the owner and tested on the branch; not merged, not deployed.** Learning, Website, Enquiries and Tools & Automation guides use the new button names and list the four service topics with aalim@. Their approvals, PDFs and Khadim's guide text were rebuilt. Release: `hosting:website`, `hosting:calendar` and `mwaAiChat`, without the Expenses bank reconciliation.
