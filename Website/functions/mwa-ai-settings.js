@@ -8,12 +8,30 @@ const PATH = '_mwaAiSettings/main';
 const MODULE = ['tools-automation'];
 // Khadim: never saved means on, as before this switch existed. Voice starts off. A malformed saved
 // value means off for both, and voice is never available while Khadim is off.
+// Who speaks (#421): OpenAI's Ash unless turned off, Google only once turned on. Both on means Ash
+// speaks and Google is the backup; both off means text only.
+const SWITCHES = {
+  enabled: { action: 'khadim.', name: 'MWA Khadim' },
+  voiceEnabled: { action: 'khadim.voice_', name: 'MWA Khadim voice' },
+  ashEnabled: { action: 'khadim.openai_voice_', name: 'MWA Khadim OpenAI voice (Ash)' },
+  googleVoiceEnabled: { action: 'khadim.google_voice_', name: 'MWA Khadim Google voice' }
+};
 function parse(snap) {
-  if (!snap.exists) return { enabled: true, voiceEnabled: false, revision: 0, updatedAt: null };
+  if (!snap.exists)
+    return {
+      enabled: true,
+      voiceEnabled: false,
+      ashEnabled: true,
+      googleVoiceEnabled: false,
+      revision: 0,
+      updatedAt: null
+    };
   const data = snap.data();
   return {
     enabled: data.enabled === true,
     voiceEnabled: data.voiceEnabled === true,
+    ashEnabled: (data.ashEnabled ?? true) === true,
+    googleVoiceEnabled: data.googleVoiceEnabled === true,
     revision: Number.isSafeInteger(data.revision) ? data.revision : 0,
     updatedAt: data.updatedAt || null
   };
@@ -47,6 +65,10 @@ async function save(db, actor, input, now = Date.now()) {
   if (
     typeof input?.enabled !== 'boolean' ||
     typeof input.voiceEnabled !== 'boolean' ||
+    // A page opened before these two switches existed does not send them; they then stay as saved.
+    ['ashEnabled', 'googleVoiceEnabled'].some(
+      (key) => input[key] !== undefined && typeof input[key] !== 'boolean'
+    ) ||
     !Number.isSafeInteger(input.revision) ||
     input.revision < 0
   )
@@ -57,26 +79,28 @@ async function save(db, actor, input, now = Date.now()) {
       before = parse(await tx.get(ref));
     if (before.revision !== input.revision)
       M.fail(409, 'These settings were changed by someone else. Reload and try again.');
-    const changed = ['enabled', 'voiceEnabled'].filter((key) => before[key] !== input[key]);
+    const next = Object.fromEntries(
+      Object.keys(SWITCHES).map((key) => [key, input[key] ?? before[key]])
+    );
+    const changed = Object.keys(SWITCHES).filter((key) => before[key] !== next[key]);
     if (!changed.length) return;
     const at = new Date(now).toISOString(),
       revision = before.revision + 1;
     tx.set(ref, {
-      enabled: input.enabled,
-      voiceEnabled: input.voiceEnabled,
+      ...next,
       revision,
       updatedAt: at,
       updatedBy: actor.uid
     });
     for (const key of changed) {
-      const voice = key === 'voiceEnabled',
-        on = input[key];
+      const { action, name } = SWITCHES[key],
+        on = next[key];
       tx.create(db.collection('auditLog').doc(), {
         module: 'tools-automation',
-        action: (voice ? 'khadim.voice_' : 'khadim.') + (on ? 'enabled' : 'disabled'),
+        action: action + (on ? 'enabled' : 'disabled'),
         userId: actor.uid,
         userEmail: actor.token?.email || null,
-        note: (voice ? 'MWA Khadim voice turned ' : 'MWA Khadim turned ') + (on ? 'on' : 'off'),
+        note: name + ' turned ' + (on ? 'on' : 'off'),
         diff: { [key]: { before: before[key], after: on } },
         timestamp: at
       });

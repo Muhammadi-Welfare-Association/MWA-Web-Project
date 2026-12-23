@@ -30,7 +30,11 @@ const activityLabel = (action) =>
     'khadim.enabled': 'MWA Khadim turned on',
     'khadim.disabled': 'MWA Khadim turned off',
     'khadim.voice_enabled': 'MWA Khadim voice turned on',
-    'khadim.voice_disabled': 'MWA Khadim voice turned off'
+    'khadim.voice_disabled': 'MWA Khadim voice turned off',
+    'khadim.openai_voice_enabled': 'MWA Khadim OpenAI voice (Ash) turned on',
+    'khadim.openai_voice_disabled': 'MWA Khadim OpenAI voice (Ash) turned off',
+    'khadim.google_voice_enabled': 'MWA Khadim Google voice turned on',
+    'khadim.google_voice_disabled': 'MWA Khadim Google voice turned off'
   })[action] || action;
 const activityNote = (row) =>
   row.note ||

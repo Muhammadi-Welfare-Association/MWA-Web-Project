@@ -60,6 +60,41 @@ test('Khadim is on and voice off until changed; a change is saved, audited and p
     ['khadim.disabled', 'khadim.voice_enabled']
   );
 });
+test('Ash is on and Google off until changed; each switch is saved, audited and kept by older pages (#421)', async () => {
+  const db = database();
+  const first = await S.view(db, actor);
+  assert.deepEqual([first.ashEnabled, first.googleVoiceEnabled], [true, false]);
+  const base = { enabled: true, voiceEnabled: true };
+  const both = await S.save(db, actor, {
+    ...base,
+    ashEnabled: true,
+    googleVoiceEnabled: true,
+    revision: 0
+  });
+  assert.deepEqual([both.ashEnabled, both.googleVoiceEnabled], [true, true]);
+  const google = await S.save(db, actor, {
+    ...base,
+    ashEnabled: false,
+    googleVoiceEnabled: true,
+    revision: 1
+  });
+  assert.deepEqual([google.ashEnabled, google.googleVoiceEnabled], [false, true]);
+  // Sent by a page opened before these switches existed.
+  const older = await S.save(db, actor, { enabled: true, voiceEnabled: false, revision: 2 });
+  assert.deepEqual([older.ashEnabled, older.googleVoiceEnabled], [false, true]);
+  assert.deepEqual(
+    db.audit.map((entry) => entry.action),
+    [
+      'khadim.voice_enabled',
+      'khadim.google_voice_enabled',
+      'khadim.openai_voice_disabled',
+      'khadim.voice_disabled'
+    ]
+  );
+  await assert.rejects(S.save(db, actor, { ...base, ashEnabled: 'yes', revision: 3 }), {
+    status: 400
+  });
+});
 test('people without Tools & Automation access can neither view nor change the switch', async () => {
   const db = database(),
     other = { uid: 'x', token: { uid: 'x', email: 'x@example.org', email_verified: true } };

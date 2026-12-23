@@ -65,7 +65,7 @@ test('a male voice is streamed in pieces, complete and in order, using Puck', as
   assert.equal(speech.languageCode, 'en-AU');
 });
 const ash = { ...env, MWA_AI_VOICE: 'ash', OPENAI_API_KEY: 'test-key' };
-async function sayWithAsh(first) {
+async function sayWithAsh(first, voices) {
   const urls = [],
     heard = [];
   let sent;
@@ -73,11 +73,12 @@ async function sayWithAsh(first) {
     text: 'Salaam',
     language: 'en',
     env: ash,
+    ...(voices && { voices }),
     token,
     onAudio: (a) => heard.push(Buffer.from(a.data, 'base64')),
     fetcher: async (url, options) => {
       urls.push(new URL(url).host);
-      if (urls.length > 1) return streamed(tone(120, 3));
+      if (urls.at(-1) !== 'api.openai.com') return streamed(tone(120, 3));
       sent = JSON.parse(options.body);
       return first();
     }
@@ -113,8 +114,20 @@ test('the Google voice speaks if OpenAI fails or sounds wrong', async () => {
   ]) {
     const { spoke, urls } = await sayWithAsh(first);
     assert.equal(spoke, true);
-    assert.deepEqual(urls, ['api.openai.com', 'aiplatform.googleapis.com']);
+    assert.deepEqual(urls, ['api.openai.com', 'api.openai.com', 'aiplatform.googleapis.com']);
   }
+});
+test('only the voices that are switched on ever speak (#421)', async () => {
+  const fails = () => ({ ok: false, status: 429 });
+  const onlyAsh = await sayWithAsh(fails, { ash: true, google: false });
+  assert.equal(onlyAsh.spoke, false);
+  assert.deepEqual(onlyAsh.urls, ['api.openai.com', 'api.openai.com']);
+  assert.equal(onlyAsh.heard.length, 0);
+  const onlyGoogle = await sayWithAsh(fails, { ash: false, google: true });
+  assert.equal(onlyGoogle.spoke, true);
+  assert.deepEqual(onlyGoogle.urls, ['aiplatform.googleapis.com']);
+  const nobody = await sayWithAsh(fails, { ash: false, google: false });
+  assert.deepEqual([nobody.spoke, nobody.urls], [false, []]);
 });
 test('a voice that is too high is never heard: it is remade, then left as text', async () => {
   const remade = await say(tone(210), tone(120));
@@ -250,7 +263,8 @@ test('voice trouble, a spent limit or another language still gives the written r
     { language: 'other' },
     { streaming: false },
     { ask: false },
-    { db: database({ enabled: true, voiceEnabled: false }) }
+    { db: database({ enabled: true, voiceEnabled: false }) },
+    { db: database({ enabled: true, voiceEnabled: true, ashEnabled: false }) }
   ]) {
     const { reply, said } = await ask({ spoken: 'It is $50.', ...options });
     assert.equal(reply.answer, 'The fee is $50.');
