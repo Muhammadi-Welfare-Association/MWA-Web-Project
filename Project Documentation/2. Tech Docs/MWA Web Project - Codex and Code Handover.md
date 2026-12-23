@@ -5,7 +5,7 @@
 
 ## Resources Library, stage 1 (Issue #411, 24 December 2026)
 
-Status: built on `feature/resources-library`, pull request open, **not merged and not deployed**. Real Gemini answers have not been checked yet (the local Google sign-in expired).
+Status: built on `feature/resources-library`, pull request open, **not merged and not deployed**. Real Gemini answers checked on 24 December 2026; waiting for the owner's review.
 
 - **What it does:** Website CMS editors add, replace, hide and remove public PDFs at `/admin-login?module=resources`; Tools & Automation officers approve the text Khadim answers from; the Super Admin does both. No new permission. Every change is in the Audit log.
 - **Public side:** up to four featured documents on the home page with **View all resources**, and `/resources/` by category with search. The four existing CMS links stay until the library holds documents, or if it cannot be reached. Links are `/documents/<name>.pdf` and never change when a file is replaced.
@@ -14,7 +14,8 @@ Status: built on `feature/resources-library`, pull request open, **not merged an
 - **Starter documents (`resource-starters/`):** prepared text of the Constitution, Code of Conduct, MWAYG Governance Framework and Will Form. **Bring in the four documents** copies the PDFs from the current MWA website only if they match the recorded fingerprints. The PDFs are not in this repository. The Constitution text is word for word, apart from one line rejoined in clause 10.3.
 - **Verification:** 260 website and guide tests, 678 function tests, 4 new emulator tests and the build passed; pages and admin screens checked at 1280 and 375 px on a local copy with the four real PDFs.
 - **Release needs:** `resourcesApi`, `mwaAiChat`, hosting and Firestore rules. Then **Bring in the four documents**, and approve each text.
-- **Next:** run `node guides/ask.mjs documents all`, show the owner the answers, then ask to merge. Guides for Website CMS, Tools and Website need lines about the library, with the owner's approval. Stage 2 (Sistani.org) and stage 3 (long books) follow as agreed in #411.
+- **Real answers:** `node guides/ask.mjs documents all` asks 32 questions in English, Urdu and Roman Urdu. The reply rules now follow clause references, give a disciplined member's right of appeal and time limit first, and send inheritance questions to the Resident Aalim. Venue questions scored the same with and without the library (`NO_DOCUMENTS=1`). Run question sets one after another: many at once made Gemini calls fail, and live Khadim uses the same project. Known gap: a Roman Urdu question about the committee ending a membership got the reinstatement steps, not the appeal clause.
+- **Next:** the owner reviews the answers, then ask to merge. Guides for Website CMS, Tools and Website need lines about the library, with the owner's approval. Stage 2 (Sistani.org) and stage 3 (long books) follow as agreed in #411.
 
 ## Service pages show aalim@ (Issue #407, branch `feature/aalim-email-service-pages`) — 23 December 2026
 

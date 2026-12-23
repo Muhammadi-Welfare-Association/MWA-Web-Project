@@ -18,33 +18,35 @@ const [id, show] = process.argv.slice(2),
 let questions;
 for (const file of readdirSync(G.here).filter((name) => name.endsWith('.questions.mjs'))) {
   const bank = (await import('./' + file)).default;
-  if (file === id + '.questions.mjs') questions = bank;
-  else if (bank[id]) questions = bank[id];
+  if (bank[id]) questions = bank[id];
+  else if (file === id + '.questions.mjs' && Array.isArray(bank)) questions = bank;
 }
 if (!questions) throw Error('There are no questions for ' + id);
 const approvals = Object.fromEntries(
   guides.map((g) => [g.id, { by: 'Test', on: '', guide: G.fingerprint(g) }])
 );
 held.splice(0, held.length, ...G.forKhadim(guides, approvals));
-// The prepared documents, as if an officer had approved them (#411).
-const library = starters.map(({ title, description, text }, i) => {
-  const words = readFileSync(
-    new URL('../functions/resource-starters/' + text, import.meta.url),
-    'utf8'
-  );
-  return {
-    id: 'starter-' + i,
-    words,
-    data: {
-      title,
-      description,
-      slug: title.toLowerCase().replace(/ /g, '-'),
-      state: 'visible',
-      current: { version: 1 },
-      khadim: { version: 1, sections: Text.sections(words).map((s) => s.title) }
-    }
-  };
-});
+// The prepared documents, as if an officer had approved them (#411). NO_DOCUMENTS=1 leaves them out.
+const library = (process.env.NO_DOCUMENTS ? [] : starters).map(
+  ({ title, description, text }, i) => {
+    const words = readFileSync(
+      new URL('../functions/resource-starters/' + text, import.meta.url),
+      'utf8'
+    );
+    return {
+      id: 'starter-' + i,
+      words,
+      data: {
+        title,
+        description,
+        slug: title.toLowerCase().replace(/ /g, '-'),
+        state: 'visible',
+        current: { version: 1 },
+        khadim: { version: 1, sections: Text.sections(words).map((s) => s.title) }
+      }
+    };
+  }
+);
 const stored = (path) => {
   const found = library.find((d) => path.startsWith('resourceLibrary') && path.includes(d.id));
   return (

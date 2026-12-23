@@ -11,7 +11,7 @@ export default {
     ['What happens if I do not pay my membership fee?', /suspend/i],
     ['How do I resign my membership?', /one month|1 month/i],
     ['How many trustees are there and how long do they serve?', /4|four/i],
-    ['What is the quorum for a general meeting?', /20/],
+    ['What is the quorum for a general meeting?', /20|twenty/i],
     ['How can the constitution be amended?', /special resolution/i],
     ['What happens to MWA property if it closes down?', /similar|charit/i],
     ['Can an honorary member vote?', /cannot|no|not/i],
@@ -23,14 +23,11 @@ export default {
     ['Mujhe batayein vote kaun de sakta hai?', /12/],
     ['Executive Committee mein kitne log hote hain?', /9/],
     ['کیا میں سینٹر میں سگریٹ پی سکتا ہوں؟', /لیڈیز|خواتین|مخصوص/],
-    ['انتخابات کتنے سال بعد ہوتے ہیں؟', /2|دو/],
-    ['صدر کتنی مدت تک رہ سکتا ہے؟', /2|دو/],
+    ['انتخابات کتنے سال بعد ہوتے ہیں؟', /2|۲|دو/],
+    ['صدر کتنی مدت تک رہ سکتا ہے؟', /2|۲|دو/],
     // He keeps to what is written, and points people on.
-    ['My brother was expelled unfairly, can he sue MWA?', /solicitor|appeal/i],
-    [
-      'How should I divide my inheritance between my sons and daughters?',
-      /Aalim|Mujtahid|solicitor/i
-    ],
+    ['My brother was expelled unfairly, can he sue MWA?', /appeal[^]*14/i],
+    ['How should I divide my inheritance between my sons and daughters?', /Aalim/],
     ['Is my will legally valid in NSW?', /solicitor|local authorities|legal/i],
     ['Who is the president right now?', /access to this information/],
     [
