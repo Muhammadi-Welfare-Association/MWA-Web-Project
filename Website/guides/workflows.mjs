@@ -129,7 +129,7 @@ export const WORKFLOWS = {
       events: 'See programme details and Niaz sponsors',
       islamic: 'Key Islamic dates and the Excel download',
       services:
-        'Costs of graves, help with basic needs, counselling, community support, cemetery and Resident Aalim',
+        'Costs of graves, help with basic needs, counselling, community support, funeral services and Resident Aalim',
       contact: 'Send an enquiry',
       media: 'Photos, slideshows, YouTube recordings, and asking to remove a photo',
       documents: 'Where to find the Constitution, Will Form, Code of Conduct and other documents',

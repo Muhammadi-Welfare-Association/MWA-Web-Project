@@ -427,6 +427,11 @@
   background: var(--surface);
   overflow: hidden;
 }
+/* As specific as the card above, or its background would hide the hover text. */
+.service-page .service-siblings a:hover,
+.service-page .service-siblings a:focus-visible {
+  background: var(--primary);
+}
 .service-page .service-siblings a::before {
   content: '';
   position: absolute;

@@ -25,8 +25,8 @@
   },
   "enquiries": {
     "by": "Project Owner",
-    "on": "2026-12-23",
-    "guide": "d68e8b71a615bbb7",
+    "on": "2026-12-24",
+    "guide": "3a6e9768776ae547",
     "module": "3e8502f14ea2bc9a"
   },
   "events-bookings": {
@@ -104,7 +104,7 @@
   "tools": {
     "by": "Project Owner",
     "on": "2026-12-24",
-    "guide": "8f930307b49f8cba",
+    "guide": "3b006771bdf6ed59",
     "module": "d54b1b91aacdd699"
   },
   "venue-booking": {
@@ -122,7 +122,7 @@
   "website": {
     "by": "Project Owner",
     "on": "2026-12-24",
-    "guide": "96aa4614190ac9fc",
-    "module": "1ea874dacd09babf"
+    "guide": "e223e1fc976ee46d",
+    "module": "bdecf37aa4abebe3"
   }
 }
