@@ -3,9 +3,18 @@
 
 > **Competition Management handoff for Code:** [Continue the Logo Competition release](#code-takeover-for-the-logo-competition--21-december-2026-sydney).
 
-## MWA Khadim: moving from Google Gemini to OpenAI (owner's request, 24 December 2026)
+## MWA Khadim: moving from Google Gemini to OpenAI (Issue #416, branch `feature/416-khadim-openai`) — 24 December 2026
 
-**State: facts gathered, nothing decided or built.** Prices read from the official pages on 24 December 2026, US dollars per million tokens (input / output): Gemini 3.5 Flash-Lite, used now, 0.30 / 2.50; `gpt-6-luna` 0.10 / 0.50; `gpt-6.1-terra` 1.00 / 5.00. A Khadim question takes about 2 calls, 20,000 input and 200 output tokens. `mwaAiChat` had 346 requests in 30 days. `gpt-6-luna` accepts text and images only, so spoken questions would need a separate transcription model and the voice another one. OpenAI does not train on API data by default and keeps abuse logs for up to 30 days. Answer quality, Urdu and speed on OpenAI are untested. A change would also need new wording wherever the website or the Sistani letter names Google AI.
+**State: built, not merged, not published, and not tried with real OpenAI yet** (the owner is waiting for the account). Owner's decisions: move written answers now, before launch, with Google as the backup; choose the English and Urdu voices by ear afterwards.
+
+- **Settings** in the private functions env file: `MWA_AI_PROVIDER=openai` switches it on, `MWA_AI_OPENAI_MODEL` (default `gpt-6-luna`), `MWA_AI_BACKUP=off` for tests only. Without the first, Khadim uses Google exactly as before.
+- **`mwa-ai-openai.js`:** Responses API, `store: false`, no reasoning, strict reply shape made from the same schemas, no visitor identifiers. Any failure, refusal or 10-second delay goes to Google, and only the reason is logged. Recordings still go to Google, because this model does not accept sound.
+- **Key:** `OPENAI_API_KEY` in Secret Manager, typed in by the owner. `index.js` asks for it only when OpenAI is on, so other releases do not need it.
+- **Privacy note** on Khadim now says questions go to OpenAI or Google. The Website guide sentence still names Google AI and needs the owner's approval to change.
+- **Comparison:** `guides/ask.mjs` can ask either company and prints times and usage; `SAVE=<file>` keeps the answers.
+- **Next:** key, full question set on both, owner's approval of the answers, then the switch, then voice samples.
+
+**Facts.** Prices read from the official pages on 24 December 2026, US dollars per million tokens (input / output): Gemini 3.5 Flash-Lite, used now, 0.30 / 2.50; `gpt-6-luna` 0.10 / 0.50; `gpt-6.1-terra` 1.00 / 5.00. A Khadim question takes about 2 calls, 20,000 input and 200 output tokens. `mwaAiChat` had 346 requests in 30 days. `gpt-6-luna` accepts text and images only, so spoken questions would need a separate transcription model and the voice another one. OpenAI does not train on API data by default and keeps abuse logs for up to 30 days. Answer quality, Urdu and speed on OpenAI are untested. A change would also need new wording wherever the website or the Sistani letter names Google AI.
 
 ## Guides describe the Resources Library (Issue #414, branch `docs/414-resources-guides`) — 24 December 2026
 

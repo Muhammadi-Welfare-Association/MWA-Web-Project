@@ -437,7 +437,9 @@ async function generate({
     .map((p) => p.text)
     .join('');
 }
-// Second step: Gemini words the reply from the lookup results. Any failure, or any figure that is
+// The company chosen in the settings, with Google as the backup.
+const generateWritten = require('./mwa-ai-openai').withBackup(generate);
+// Second step: the model words the reply from the lookup results. Any failure, or any figure that is
 // not in those results, falls back to a fixed line above the same server-built cards.
 async function wordReply({
   input,
@@ -559,7 +561,7 @@ async function handle(
   {
     db,
     env = process.env,
-    generateAnswer = generate,
+    generateAnswer = generateWritten,
     transcribe = Voice.transcribe,
     speak = Voice.speak,
     token,
@@ -733,6 +735,7 @@ module.exports = {
   validateInput,
   publicContent,
   prompt,
+  planSchema,
   parseAnswer,
   reserve,
   generate,

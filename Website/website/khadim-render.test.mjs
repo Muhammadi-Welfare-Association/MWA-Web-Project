@@ -90,7 +90,10 @@ test('Khadim opens with only a greeting, the question box, the microphone and a 
     assert.doesNotMatch(render(null), part);
   }
   assert.match(render({}), /How can I help you\?/);
-  assert.match(render({}), /<summary>[^]*Questions go to Google AI[^]*Privacy[^]*<\/summary>/);
+  assert.match(
+    render({}),
+    /<summary>[^]*Questions go to OpenAI or Google[^]*Privacy[^]*<\/summary>/
+  );
   // Mute waits until the microphone is used; there are no language or task buttons.
   assert.doesNotMatch(render({}), /اردو|Mute voice|Book an event|Offer Niaz|Donate/);
 });
