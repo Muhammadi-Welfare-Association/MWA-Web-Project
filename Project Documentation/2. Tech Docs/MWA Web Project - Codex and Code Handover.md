@@ -5,11 +5,11 @@
 
 ## Service pages show aalim@ (Issue #407, branch `feature/aalim-email-service-pages`) — 23 December 2026
 
-**State: approved wording, built and tested on the branch; not merged, not deployed.** The built-in email of all four service pages and the Resident Aalim line of the Website guide are aalim@. The live pages use the emails saved in Website CMS (info@, treasurer@, none, info@ when checked), which an approved editor must change there. The two Cemetery contacts in the page text stay. Release: `hosting:website`, `hosting:calendar`, `websiteCmsApi` and `mwaAiChat`, without the Expenses bank reconciliation.
+**State: live since 23 December 2026** (PR #408, merged as `9dab8a2`), released with Issue #405 from local branch `release/20261223` at `e3d02be`. Both addresses serve `index-r8bqnNBu.js`. The emails saved in Website CMS (revision 6) had not been changed at release. The built-in email of all four service pages and the Resident Aalim line of the Website guide are aalim@. The live pages use the emails saved in Website CMS (info@, treasurer@, none, info@ when checked), which an approved editor must change there. The two Cemetery contacts in the page text stay. Release: `hosting:website`, `hosting:calendar`, `websiteCmsApi` and `mwaAiChat`, without the Expenses bank reconciliation.
 
 ## Guides name the new enquiry buttons and aalim@ (Issue #405, branch `docs/405-guide-button-names`) — 23 December 2026
 
-**State: approved by the owner and tested on the branch; not merged, not deployed.** Learning, Website, Enquiries and Tools & Automation guides use the new button names and list the four service topics with aalim@. Their approvals, PDFs and Khadim's guide text were rebuilt. Release: `hosting:website`, `hosting:calendar` and `mwaAiChat`, without the Expenses bank reconciliation.
+**State: live since 23 December 2026** (PR #406, merged as `e631a55`). The four PDFs and the Help Centre text were compared with the release on both addresses. Learning, Website, Enquiries and Tools & Automation guides use the new button names and list the four service topics with aalim@. Their approvals, PDFs and Khadim's guide text were rebuilt. Release: `hosting:website`, `hosting:calendar` and `mwaAiChat`, without the Expenses bank reconciliation.
 
 ## Pop-up enquiries and clear registration buttons (Issue #402, branch `feature/enquiry-popups`) — 23 December 2026
 
