@@ -3,6 +3,10 @@
 
 > **Competition Management handoff for Code:** [Continue the Logo Competition release](#code-takeover-for-the-logo-competition--21-december-2026-sydney).
 
+## Service pages: links hidden on hover (Issue #423, branch `fix/service-links-hover`) — 24 December 2026
+
+Built, not merged or published. The links at the bottom of the service, Saturday School and Tutoring pages went white on white on hover, because the later card style in `service-pages.css` overrode the hover background. A hover rule with the same weight now follows it. Contrast on hover went from 1.0 to 7.1.
+
 ## MWA Khadim: moving from Google Gemini to OpenAI (Issue #416, branch `feature/416-khadim-openai`) — 24 December 2026
 
 **State: LIVE since 24 December 2026.** The owner approved the answers, the Website guide sentence and the switch. PR #417 merged as `829ef32`; hosting and `mwaAiChat` (revision `mwaaichat-00047-jeq`) were released from `release/20261223` without the Expenses bank reconciliation. Four live questions in English, Urdu and Roman Urdu were answered correctly in 2 to 4 seconds, with no backup or error lines in the log.
