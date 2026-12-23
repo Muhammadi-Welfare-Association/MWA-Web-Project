@@ -13,7 +13,7 @@
 - **Owner's CMS text:** the live Tutoring panel heading and the Counselling sentence naming "Make an enquiry" are saved in Website CMS, so only their defaults changed here.
 - **Guides:** `learning.guide.mjs` and `website.guide.mjs` still name the old buttons in three places; new wording needs the owner's approval.
 - **Tests:** website, guide and content function tests, the build, and Chrome at 1280px and 375px with sending faked.
-- **Release:** `hosting:website`, `hosting:calendar` and `websiteCmsApi` (default text).
+- **Release:** `hosting:website`, `hosting:calendar`, plus `websiteCmsApi` and `mwaAiChat` (default text).
 
 ## Enquiry buttons stop at the top of the home page (Issue #400, branch `fix/enquiry-scroll-to-form`) — 23 December 2026
 
