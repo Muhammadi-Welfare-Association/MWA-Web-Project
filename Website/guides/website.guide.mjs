@@ -334,7 +334,7 @@ ${table(
     ]
   ]
 )}
-${card('What Khadim knows and keeps', list(['Khadim sees only what any visitor can see. It cannot see accounts, payments, bookings or enquiries, even if you are signed in.', 'Questions go to Google AI to prepare the answer. Please do not type personal details, passwords or card numbers.', 'Khadim can make mistakes. Check important dates on the page itself.', 'Khadim does not give religious rulings. Please ask the Resident Aalim.']), 'warn')}`
+${card('What Khadim knows and keeps', list(['Khadim sees only what any visitor can see. It cannot see accounts, payments, bookings or enquiries, even if you are signed in.', 'Questions go to OpenAI or Google to prepare the answer. Please do not type personal details, passwords or card numbers.', 'Khadim can make mistakes. Check important dates on the page itself.', 'Khadim does not give religious rulings. Please ask the Resident Aalim.']), 'warn')}`
   }
 ];
 export default guide({

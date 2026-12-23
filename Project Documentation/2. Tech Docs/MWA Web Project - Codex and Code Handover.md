@@ -5,12 +5,12 @@
 
 ## MWA Khadim: moving from Google Gemini to OpenAI (Issue #416, branch `feature/416-khadim-openai`) — 24 December 2026
 
-**State: built and tested with real OpenAI; not merged, not switched on, waiting for the owner's approval of the answers.** Owner's decisions: move written answers now, before launch, with Google as the backup; choose the English and Urdu voices by ear afterwards.
+**State: the owner approved the answers, the Website guide sentence and the switch on 24 December 2026; release in progress.** Owner's decisions: move written answers now, before launch, with Google as the backup; choose the English and Urdu voices by ear afterwards.
 
 - **Settings** in the private functions env file: `MWA_AI_PROVIDER=openai` switches it on, `MWA_AI_OPENAI_MODEL` (default `gpt-6-luna`), `MWA_AI_BACKUP=off` for tests only. Without the first, Khadim uses Google exactly as before.
 - **`mwa-ai-openai.js`:** Responses API, `store: false`, no reasoning, strict reply shape made from the same schemas, no visitor identifiers. Any failure, refusal or 10-second delay goes to Google, and only the reason is logged. Recordings still go to Google, because this model does not accept sound.
 - **Key:** `OPENAI_API_KEY` in Secret Manager, typed in by the owner. `index.js` asks for it only when OpenAI is on, so other releases do not need it.
-- **Privacy note** on Khadim now says questions go to OpenAI or Google. The Website guide sentence still names Google AI and needs the owner's approval to change.
+- **Privacy note** on Khadim now says questions go to OpenAI or Google. The Website guide says the same (approved).
 - **Comparison:** `guides/ask.mjs` can ask either company and prints times and usage; `SAVE=<file>` keeps the answers.
 - **Key:** stored by the owner in Secret Manager (version 2; version 1 is disabled). The personal account used by Firebase CLI cannot create secrets; the MWA admin account can. Before the switch, the function's service account needs read access to this one secret.
 - **Full question set, 283 questions on each (22 sets, including the new `languages` set in Urdu, Roman Urdu and questions to turn down):** OpenAI 272 as expected, median 1.5 s, about US$0.70 per 1,000 questions when asked close together and at most about US$1.80 when not; Google 267, median 2.7 s, about US$5.30 to 5.90. After two last fixes (Sehm e Imam, applying without knowing a member) six affected sets were repeated: 123 of 127, and the four left are right answers in other words. The other 16 sets were not repeated after those two fixes.
