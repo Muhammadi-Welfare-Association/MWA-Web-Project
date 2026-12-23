@@ -31,6 +31,11 @@ ${table(
     ['<b>Tutoring enquiries</b>', 'The Tutoring topic', 'tutoring@'],
     ['<b>Saturday School enquiries</b>', 'The Saturday School topic', 'school@'],
     ['<b>Membership enquiries</b>', 'The Membership topic', 'secretary@'],
+    [
+      '<b>Resident Aalim and services enquiries</b>',
+      'Counselling, Community support, Cemetery services and Resident Aalim',
+      'aalim@'
+    ],
     ['<b>Donations team</b>', 'Each donation, once online donations are live', 'treasurer@'],
     ['<b>Membership officers</b>', 'New applications, once Membership launches', 'secretary@']
   ]

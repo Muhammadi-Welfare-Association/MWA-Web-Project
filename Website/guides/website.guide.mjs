@@ -175,7 +175,7 @@ ${table(
     [
       '<b>Counselling</b>',
       'A counselling service for community members',
-      'Press <b>Services</b>, then <b>Counselling</b>, then <b>Make an enquiry</b>.'
+      'Press <b>Services</b>, then <b>Explore service</b> on the Counselling card, then <b>Request Counselling</b>.'
     ],
     [
       '<b>Community support</b>',
@@ -190,7 +190,7 @@ ${table(
     [
       '<b>Resident Aalim</b>',
       'Religious guidance from Moulana Syed Shoaib Naqvi',
-      `Open <b>Resident Aalim</b> and press <b>Make an enquiry</b>, or write to ${INFO}.`
+      `Open <b>Resident Aalim</b> and press <b>Contact the Resident Aalim</b>, or write to ${INFO}.`
     ]
   ]
 )}
