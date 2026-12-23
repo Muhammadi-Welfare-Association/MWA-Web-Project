@@ -3,6 +3,10 @@
 
 > **Competition Management handoff for Code:** [Continue the Logo Competition release](#code-takeover-for-the-logo-competition--21-december-2026-sydney).
 
+## Guides name the new enquiry buttons and aalim@ (Issue #405, branch `docs/405-guide-button-names`) — 23 December 2026
+
+**State: approved by the owner and tested on the branch; not merged, not deployed.** Learning, Website, Enquiries and Tools & Automation guides use the new button names and list the four service topics with aalim@. Their approvals, PDFs and Khadim's guide text were rebuilt. Release: `hosting:website`, `hosting:calendar` and `mwaAiChat`, without the Expenses bank reconciliation.
+
 ## Pop-up enquiries and clear registration buttons (Issue #402, branch `feature/enquiry-popups`) — 23 December 2026
 
 **State: live since 23 December 2026** (PR #403, merged as `af0ff63`, including the Issue #400 fix below). Released from local branch `release/20261223` at `cff77ce`, without the Expenses bank reconciliation: `hosting:website`, `hosting:calendar`, `websiteCmsApi` and `mwaAiChat`. Both addresses serve `index-4xI4D6Ee.js`. Checked live at 1280px and 375px: the home buttons, the six inner pages and the contact link. No enquiry was sent.
@@ -11,7 +15,7 @@
 - **Home cards:** the six enquiry buttons carry `data-enquiry-popup` and always open the pop-up, even when a form is linked in Website CMS. Venue booking says **Book a Venue** and still opens the calendar.
 - **Learning and service pages:** buttons open the form linked in Website CMS, or the pop-up when none is linked. Labels are fixed in `learning-pages.js` and `SERVICE_REQUESTS` in `service-contact.mjs`; this replaces the label rule from Issue #385.
 - **Owner's CMS text:** the live Tutoring panel heading and the Counselling sentence naming "Make an enquiry" are saved in Website CMS, so only their defaults changed here.
-- **Guides:** `learning.guide.mjs` and `website.guide.mjs` still name the old buttons in three places; new wording needs the owner's approval.
+- **Guides:** updated under Issue #405 above.
 - **Tests:** website, guide and content function tests, the build, and Chrome at 1280px and 375px with sending faked.
 - **Release:** `hosting:website`, `hosting:calendar`, plus `websiteCmsApi` and `mwaAiChat` (default text).
 

@@ -103,7 +103,7 @@ ${line(
 )}
 ${steps([
   'On the website open <b>Learn together</b>, then <b>Explore tutoring</b>.',
-  'Press <b>Enquire about tutoring</b>. Use <b>one form for each child</b>.',
+  'Press <b>Register for Tutoring</b>. Use <b>one form for each child</b>.',
   'Give the year level, the subjects and what your child needs help with.',
   'The tutoring team reviews it and contacts you to confirm the class, start date and other details.'
 ])}
