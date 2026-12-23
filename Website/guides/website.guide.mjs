@@ -241,8 +241,9 @@ ${table(
     body: `
 <h2>Documents</h2>
 ${steps([
-  'Press <b>Resources</b>.',
-  'Choose a document. It opens on the official MWA website.',
+  'Press <b>Resources</b>, then <b>View all resources</b> to see every document.',
+  'Choose a category, or type a word in the search box.',
+  'Press the document to open it.',
   'To keep it, use the download button of your browser or PDF reader.'
 ])}
 ${table(
@@ -254,7 +255,7 @@ ${table(
     ['<b>MWAYG Governance Framework</b>', 'How the youth group is run']
   ]
 )}
-${card('Khadim does not read these documents', '<p>Khadim can open them for you, but cannot explain what they say. For questions about the rules, contact the Secretary.</p>', 'info')}
+${card('Ask Khadim about a document', '<p>Try “Who can vote at the AGM?” Khadim answers from the documents MWA has approved for him, names the clause or section, and gives you the link. For the others he gives only the link. He does not give legal advice.</p>', 'info')}
 <h2>Photos</h2>
 ${steps([
   'Press <b>Media Hub</b>, then <b>Photo Gallery</b>.',
@@ -346,6 +347,7 @@ export default guide({
     'Website/website/contact-form.js',
     'Website/website/MediaHubPage.jsx',
     'Website/website/MwaAssistant.jsx',
+    'Website/website/ResourcesPage.jsx',
     'Centralised Calendar/src/pages/CalendarPage.jsx',
     'Centralised Calendar/src/components/PdfExportModal.jsx'
   ],

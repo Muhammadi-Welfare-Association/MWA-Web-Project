@@ -3,6 +3,10 @@
 
 > **Competition Management handoff for Code:** [Continue the Logo Competition release](#code-takeover-for-the-logo-competition--21-december-2026-sydney).
 
+## Guides describe the Resources Library (Issue #414, branch `docs/414-resources-guides`) — 24 December 2026
+
+**State: drafts, waiting for the owner's approval; no pull request yet, nothing published.** Website CMS (new page 5), Tools & Automation (new page 6) and Website (page 6). The approval tests fail on this branch on purpose until the guides are approved. Next: `node guides/build.mjs approve <guide> "Project Owner"` for the three, then the pull request. Publish after the owner has brought the four documents into the library, because **View all resources** shows only then. A permission letter to Sistani's office was drafted in chat for the owner to send; stage 2 has not been started.
+
 ## Resources Library, stage 1 (Issue #411, 24 December 2026)
 
 **State: live since 24 December 2026** (PR #412, merged as `2c05a2d`), released from local branch `release/20261223` at `409c58f` without the Expenses bank reconciliation. Both addresses serve `index-CfScMGUs.js`. The library is still empty: the owner has to press **Bring in the four documents** and approve each text, so the home page shows the earlier four links and Khadim only links to the documents.

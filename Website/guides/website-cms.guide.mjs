@@ -31,7 +31,7 @@ ${table(
     ['The contact email or a link', 'Here. A link must start with https, or be an email address'],
     [
       'A document, such as the Constitution',
-      'Change its link here if the search finds one. The file itself must be put online first. Ask the Super Admin'
+      '<b>Resources Library</b> in the Admin Console. See page 5'
     ],
     ['Events and hall bookings', 'Events and Bookings'],
     ['Photographs in the gallery', 'Media Hub'],
@@ -121,6 +121,49 @@ ${table(
     ['You published, but a friend sees the old words', 'Ask them to reload the page.']
   ]
 )}`
+  },
+  {
+    title: 'Resources Library',
+    flows: ['resources'],
+    body: `
+<p>MWA’s public documents, such as the Constitution, are kept in the <b>Resources Library</b>. Everyone with Website CMS access can change them.</p>
+<h2>Add a document</h2>
+${steps([
+  'Open <b>Resources Library</b> in the Admin Console, and press <b>Add a document</b>.',
+  'Enter a title, a short description and a category. The date is optional.',
+  'Tick <b>Show on the home page</b> if you want it there. Up to four can be shown.',
+  'Choose a PDF up to 20 MB. Save a Word document as a PDF first.',
+  'Tick that MWA may publish it, and press <b>Publish document</b>.'
+])}
+${table(
+  ['To…', 'Press', 'What happens'],
+  [
+    [
+      'Put in a new file',
+      '<b>Replace file</b>',
+      'The web link stays the same. The old file is kept privately.'
+    ],
+    ['Change the title or category', '<b>Edit details</b>', 'The file does not change.'],
+    [
+      'Take it off for a while',
+      '<b>Hide</b>',
+      'Visitors cannot open it. Press <b>Show</b> to put it back.'
+    ],
+    [
+      'Take it off the list',
+      '<b>Remove</b>',
+      'It moves to <b>Removed documents</b>. Press <b>Bring back</b> there.'
+    ],
+    [
+      'Go back to an old file',
+      '<b>Earlier versions</b>, then <b>Use this version</b>',
+      'The old file is on the website again.'
+    ]
+  ]
+)}
+<p>Visitors press <b>View all resources</b> on the home page to see every document, by category, with a search box.</p>
+${card('Khadim waits for approval', '<p>After you add or replace a file, Khadim only gives its link. A Tools and Automation officer must approve its text before he answers from it.</p>', 'info')}
+${card('Everything here is public', '<p>Never add a document with private, member or bank details. Add a book or another person’s work only if MWA has permission to publish it.</p>', 'stop')}`
   }
 ];
 export default guide({
@@ -128,7 +171,7 @@ export default guide({
   title: 'Website CMS',
   sub: 'A guide for officers who change the website’s words and pictures',
   audience: 'officers',
-  covers: ['Website/website/index.html'],
+  covers: ['Website/website/index.html', 'Website/website/ResourcesAdmin.jsx'],
   lead: 'Use this editor to change words, pictures, colours and the logo on the MWA website. You see each change before anyone else does.',
   chart: line([
     { t: 'Find the words', k: 'start' },

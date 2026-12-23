@@ -277,6 +277,7 @@ export const WORKFLOWS = {
       image: 'Change a picture',
       services: 'Edit service pages',
       documents: 'Replace a document',
+      resources: 'Add, replace, hide or remove a public document in the Resources Library',
       publish: 'Save a draft, preview and publish',
       undo: 'Go back to an earlier version'
     }
@@ -315,6 +316,7 @@ export const WORKFLOWS = {
       'send-to': 'Choose who receives staff alerts: the Send to lists',
       notices: 'Turn automatic emails and reminders on or off',
       khadim: 'Turn Khadim or its voice on or off',
+      documents: 'Check and approve the text Khadim answers from in a document',
       audit: 'Search the audit log: who approved, changed or deleted something',
       team: 'See who has admin access, and who to ask for a new admin'
     },
