@@ -5,7 +5,7 @@
 
 ## Guides describe the Resources Library (Issue #414, branch `docs/414-resources-guides`) — 24 December 2026
 
-**State: drafts, waiting for the owner's approval; no pull request yet, nothing published.** Website CMS (new page 5), Tools & Automation (new page 6) and Website (page 6). The approval tests fail on this branch on purpose until the guides are approved. Next: `node guides/build.mjs approve <guide> "Project Owner"` for the three, then the pull request. Publish after the owner has brought the four documents into the library, because **View all resources** shows only then. A permission letter to Sistani's office was drafted in chat for the owner to send; stage 2 has not been started.
+**State: approved by the owner on 24 December 2026; not published yet.** Website CMS (new page 5), Tools & Automation (new page 6) and Website (page 6). Approvals, the three PDFs, the Help Centre words and Khadim's guide text were rebuilt; PDFs of unchanged guides were left as they were. Guide and Help Centre tests pass, and real Khadim answers from the new pages were checked. **Publish only after the owner has brought the four documents into the library**, because **View all resources** shows only then: `hosting:website`, `hosting:calendar` and `mwaAiChat` from `release/20261223`. A permission letter to Sistani's office was drafted in chat for the owner to send; stage 2 has not been started.
 
 ## Resources Library, stage 1 (Issue #411, 24 December 2026)
 
