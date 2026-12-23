@@ -1,6 +1,6 @@
 'use strict';
 // Spoken questions and replies for MWA Khadim (#287). Recordings and speech are handled in memory
-// and sent to Google only; nothing here writes audio or words to the database or logs.
+// and sent to Google or OpenAI only; nothing here writes audio or words to the database or logs.
 const { HttpsError } = require('firebase-functions/v2/https');
 const Words = require('./mwa-ai-pronunciation.json');
 const VOICE = 'Puck';
@@ -51,6 +51,41 @@ const TRIES = {
   ],
   ur: [URDU, URDU, URDU]
 };
+// The owner then compared both companies by ear and chose OpenAI's Ash for both languages.
+// MWA_AI_VOICE=ash switches it on, and the Google voices above become the backup.
+// This version is kept on purpose: the December 2025 one added words of its own to about one Urdu
+// reply in ten, and this one to none of 170 (#418).
+const OPENAI_VOICE = 'gpt-4o-mini-tts-2025-03-20';
+const ONCE =
+  ' Say every word exactly once, exactly as written, and stop straight after the last word.';
+const OPENAI_STYLE = {
+  en: 'A deep, low, warm male voice. A bilingual Pakistani-Australian man with a light, natural Australian accent, talking face to face like a friendly helper: lively and natural, at a fairly quick everyday pace, with short pauses. Islamic and Urdu words and names are said as a native Urdu speaker would.',
+  ur: 'A deep, low, warm male voice. A native Urdu speaker from Lucknow with a refined, gentle manner and a clear Indian Urdu accent, talking face to face like a friendly helper, at a fairly quick everyday pace with short pauses. Urdu sounds such as kh, gh, q, z and f are correct, not as in Hindi. No American or English accent.'
+};
+const triesFor = (language, env) =>
+  env.OPENAI_API_KEY && /^[a-z]{2,12}$/.test(env.MWA_AI_VOICE || '')
+    ? [{ openai: env.MWA_AI_VOICE }, ...TRIES[language]]
+    : TRIES[language];
+async function* openAiStream({ voice, text, language, env, fetcher, signal }) {
+  const response = await fetcher('https://api.openai.com/v1/audio/speech', {
+    method: 'POST',
+    headers: {
+      Authorization: 'Bearer ' + env.OPENAI_API_KEY.trim(),
+      'Content-Type': 'application/json'
+    },
+    signal,
+    body: JSON.stringify({
+      model: OPENAI_VOICE,
+      voice,
+      input: pronounce(text, language),
+      instructions: OPENAI_STYLE[language] + ONCE,
+      // 24 kHz 16-bit mono, the same as Google's.
+      response_format: 'pcm'
+    })
+  });
+  if (!response.ok) throw Error('OpenAI voice returned ' + response.status);
+  for await (const piece of response.body) yield Buffer.from(piece);
+}
 // Longer than these words could take means the voice is adding some, so it is stopped.
 const longest = (text, language) => 2.5 + pronounce(text, language).length * 0.2;
 const LOCALE = { en: 'en-AU', ur: 'ur-IN' };
@@ -77,13 +112,20 @@ function urduClock(_, hour, minute) {
     m = Number(minute);
   return m ? `${h} بج کر ${NUMBERS[m - 1]} منٹ` : `${h} بجے`;
 }
+// "$50" was once said as five dollars, so an Urdu price is written the way it is spoken.
+function urduMoney(_, amount) {
+  const n = Number(amount.replace(/,/g, ''));
+  return `${NUMBERS[n - 1] || amount.replace(/\.00$/, '')} ڈالر`;
+}
 // What the voice is given. The visitor still sees the normal spelling on screen.
 function pronounce(text, language) {
+  // Contacts are shown in English letters in every language. English sentences need only a
+  // clearer spelling (Qamber was said as Comber); Urdu ones need Urdu script.
+  text = swap(text, language === 'ur' ? Words.people : Words.englishNames, 'giu');
   if (language === 'ur')
-    return swap(digits(text), Words.englishWords, 'gu').replace(
-      /\b([01]?\d|2[0-3]):([0-5]\d)(?:\s*[ap]\.?\s?m\b\.?)?(?:\s*بجے)?/gi,
-      urduClock
-    );
+    return swap(digits(text), Words.englishWords, 'gu')
+      .replace(/\$\s?(\d[\d,]*(?:\.\d{2})?)(?:\s*ڈالر)?/g, urduMoney)
+      .replace(/\b([01]?\d|2[0-3]):([0-5]\d)(?:\s*[ap]\.?\s?m\b\.?)?(?:\s*بجے)?/gi, urduClock);
   return swap(text, Words.urduWords, 'giu');
 }
 // Times must be in figures so the server can check them against its own facts.
@@ -244,9 +286,11 @@ async function speak({ text, language, onAudio, env = process.env, token, fetche
   if (!TRIES[language] || !text || text.length > MAX_SPOKEN) return false;
   const deadline = AbortSignal.timeout(40000);
   const most = longest(text, language) * RATE * 2;
-  for (const { model, style } of TRIES[language]) {
+  for (const { model, style, openai } of triesFor(language, env)) {
     const stop = new AbortController(),
-      signal = AbortSignal.any([deadline, stop.signal]);
+      signal = AbortSignal.any([deadline, stop.signal]),
+      // A slow start goes to the backup voice.
+      late = openai && setTimeout(() => stop.abort(), 6000);
     let held = [],
       size = 0,
       total = 0,
@@ -264,16 +308,11 @@ async function speak({ text, language, onAudio, env = process.env, token, fetche
     };
     let rejected = false;
     try {
-      for await (const piece of voiceStream({
-        model,
-        style,
-        text,
-        language,
-        env,
-        token,
-        fetcher,
-        signal
-      })) {
+      const options = { text, language, env, fetcher, signal };
+      for await (const piece of openai
+        ? openAiStream({ ...options, voice: openai })
+        : voiceStream({ ...options, model, style, token })) {
+        clearTimeout(late);
         held.push(piece);
         size += piece.length;
         total += piece.length;
@@ -298,6 +337,7 @@ async function speak({ text, language, onAudio, env = process.env, token, fetche
       if (approved || deadline.aborted) throw error;
       rejected = true;
     }
+    clearTimeout(late);
     stop.abort();
     if (rejected) continue;
     // A very short reply ends before the opening check.
