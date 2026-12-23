@@ -3,9 +3,13 @@
 
 > **Competition Management handoff for Code:** [Continue the Logo Competition release](#code-takeover-for-the-logo-competition--21-december-2026-sydney).
 
+## MWA Khadim: moving from Google Gemini to OpenAI (owner's request, 24 December 2026)
+
+**State: facts gathered, nothing decided or built.** Prices read from the official pages on 24 December 2026, US dollars per million tokens (input / output): Gemini 3.5 Flash-Lite, used now, 0.30 / 2.50; `gpt-6-luna` 0.10 / 0.50; `gpt-6.1-terra` 1.00 / 5.00. A Khadim question takes about 2 calls, 20,000 input and 200 output tokens. `mwaAiChat` had 346 requests in 30 days. `gpt-6-luna` accepts text and images only, so spoken questions would need a separate transcription model and the voice another one. OpenAI does not train on API data by default and keeps abuse logs for up to 30 days. Answer quality, Urdu and speed on OpenAI are untested. A change would also need new wording wherever the website or the Sistani letter names Google AI.
+
 ## Guides describe the Resources Library (Issue #414, branch `docs/414-resources-guides`) — 24 December 2026
 
-**State: approved by the owner on 24 December 2026; not published yet.** Website CMS (new page 5), Tools & Automation (new page 6) and Website (page 6). Approvals, the three PDFs, the Help Centre words and Khadim's guide text were rebuilt; PDFs of unchanged guides were left as they were. Guide and Help Centre tests pass, and real Khadim answers from the new pages were checked. **Publish only after the owner has brought the four documents into the library**, because **View all resources** shows only then: `hosting:website`, `hosting:calendar` and `mwaAiChat` from `release/20261223`. A permission letter to Sistani's office was drafted in chat for the owner to send; stage 2 has not been started.
+**State: live since 24 December 2026** (PR #415, merged as `950868a`), approved by the owner, released from `release/20261223` at `80a644a` without the Expenses bank reconciliation: `hosting:website`, `hosting:calendar` and `mwaAiChat`. Both addresses serve `index-B21s8KDN.js`; the three PDFs and the Help Centre words match the release. Website CMS (new page 5), Tools & Automation (new page 6) and Website (page 6). Approvals, the three PDFs, the Help Centre words and Khadim's guide text were rebuilt; PDFs of unchanged guides were left as they were. Guide and Help Centre tests pass, and real Khadim answers from the new pages were checked. The owner brought the four documents in first; the home page and `/resources/` show them. A permission letter to Sistani's office was drafted in chat for the owner to send; stage 2 has not been started.
 
 ## Resources Library, stage 1 (Issue #411, 24 December 2026)
 
