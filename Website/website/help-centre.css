@@ -1,5 +1,6 @@
 /* Help Centre (#392): the home page's panels and icon art, on the shared type scale. */
-#help-main {
+#help-main,
+#resources-main {
   background: var(--paper);
   color: var(--ink);
 }

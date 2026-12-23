@@ -14,7 +14,8 @@ const KINDS = [
   'tutoring',
   'registrations',
   'venue',
-  'guide'
+  'guide',
+  'document'
 ];
 const MAX = 3;
 const TITLES = {
@@ -67,7 +68,7 @@ function asHijriDate(item) {
     date: (year ? year + '-' : '') + two(found.month) + '-' + two(found.day)
   };
 }
-async function one(reader, item, content, now) {
+async function one(reader, item, content, now, documents) {
   if (item.kind === 'programme' || item.kind === 'islamic-date')
     return require('./mwa-ai-events').eventAnswer(
       reader,
@@ -87,19 +88,24 @@ async function one(reader, item, content, now) {
       { calendarKind: item.kind, calendarDate: item.date, prayerName: item.prayerName },
       now
     );
+  if (item.kind === 'document')
+    return require('./mwa-ai-documents').answer(documents.db, item.query, documents.list);
   if (item.kind === 'guide') return require('./mwa-ai-guides').guideAnswer(item.query);
   if (item.kind === 'venue') return require('./mwa-ai-venues').venueAnswer(reader, item, now);
   return require('./mwa-ai-public-info').infoAnswer(reader, item.kind, content, now);
 }
-async function run(reader, asked, content, now = new Date()) {
+async function run(reader, asked, content, now = new Date(), documents = { list: [] }) {
   const lookups = asked.map(asHijriDate);
-  const results = await Promise.all(lookups.map((item) => one(reader, item, content, now)));
+  const results = await Promise.all(
+    lookups.map((item) => one(reader, item, content, now, documents))
+  );
   return results.map((result, i) => ({
     kind: lookups[i].kind,
     title: result.title || TITLES[lookups[i].kind],
     text: result.answer,
     links: result.links || [],
-    ...(result.guide && { guide: lookups[i].query })
+    ...(result.guide && { guide: lookups[i].query }),
+    ...(result.document && { document: lookups[i].query })
   }));
 }
 // Urdu and Arabic digits count as the same numbers; 08, 8 and 1,300 / 1300 match.

@@ -18,6 +18,7 @@ const modules = {
   'help-centre': lazy(() =>
     import('./HelpCentre.jsx').then((m) => ({ default: m.AdminHelpCentre }))
   ),
+  resources: lazy(() => import('./ResourcesAdmin.jsx')),
   gallery: lazy(() => import('./GalleryPage.jsx').then((m) => ({ default: m.AdminGallery })))
 };
 const AdminConsole = lazy(() => import('./AdminConsole.jsx'));
@@ -27,33 +28,35 @@ export default function AdminEntry() {
   const returnTo = adminReturnTarget(query.get('returnTo'));
   const destination = returnTo?.includes('module=help-centre')
     ? 'Help Centre'
-    : returnTo?.includes('module=membership')
-      ? 'Membership Management'
-      : returnTo?.includes('module=competitions')
-        ? 'Competition Management'
-        : returnTo?.includes('module=treasurer')
-          ? "Treasurer's Dashboard"
-          : returnTo?.includes('module=social-media')
-            ? 'Social Media Administration'
-            : returnTo?.includes('module=donations')
-              ? 'Donation Administration'
-              : returnTo?.includes('module=expenses')
-                ? 'Expenses Administration (UAT Preview)'
-                : returnTo?.includes('module=niaz')
-                  ? 'Niaz Administration'
-                  : returnTo?.includes('module=form-builder')
-                    ? 'Form Builder'
-                    : returnTo?.includes('insights')
-                      ? 'Form Insights'
-                      : returnTo?.startsWith('/cms')
-                        ? 'Website CMS'
-                        : returnTo?.startsWith('/enquiries')
-                          ? 'Contact & Enquiries'
-                          : returnTo?.startsWith('/tools-automation')
-                            ? 'Tools & Automation'
-                            : returnTo?.startsWith('/calendar-management')
-                              ? 'Calendar Management'
-                              : 'Events & Bookings';
+    : returnTo?.includes('module=resources')
+      ? 'Resources Library'
+      : returnTo?.includes('module=membership')
+        ? 'Membership Management'
+        : returnTo?.includes('module=competitions')
+          ? 'Competition Management'
+          : returnTo?.includes('module=treasurer')
+            ? "Treasurer's Dashboard"
+            : returnTo?.includes('module=social-media')
+              ? 'Social Media Administration'
+              : returnTo?.includes('module=donations')
+                ? 'Donation Administration'
+                : returnTo?.includes('module=expenses')
+                  ? 'Expenses Administration (UAT Preview)'
+                  : returnTo?.includes('module=niaz')
+                    ? 'Niaz Administration'
+                    : returnTo?.includes('module=form-builder')
+                      ? 'Form Builder'
+                      : returnTo?.includes('insights')
+                        ? 'Form Insights'
+                        : returnTo?.startsWith('/cms')
+                          ? 'Website CMS'
+                          : returnTo?.startsWith('/enquiries')
+                            ? 'Contact & Enquiries'
+                            : returnTo?.startsWith('/tools-automation')
+                              ? 'Tools & Automation'
+                              : returnTo?.startsWith('/calendar-management')
+                                ? 'Calendar Management'
+                                : 'Events & Bookings';
   useEffect(() => {
     window.mwaPageReady?.();
   }, []);

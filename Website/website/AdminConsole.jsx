@@ -18,7 +18,8 @@ import {
   ArrowUpRight,
   Images,
   Trophy,
-  LifeBuoy
+  LifeBuoy,
+  FolderOpen
 } from 'lucide-react';
 
 export const adminModules = [
@@ -112,6 +113,14 @@ export const adminModules = [
     icon: PanelsTopLeft,
     description: 'Publish website content, branding and appearance.',
     href: '/cms'
+  },
+  {
+    id: 'resources',
+    access: ['website-cms', 'tools-automation'],
+    name: 'Resources Library',
+    icon: FolderOpen,
+    description: 'Keep public documents up to date and choose what Khadim may answer from.',
+    href: '/admin-login?module=resources'
   },
   {
     id: 'gallery',

@@ -1,0 +1,230 @@
+/* Resources Library (#411): the Help Centre's cards and panels, on the shared type scale. */
+#resources-main .sr-only,
+.resource-admin .sr-only {
+  position: absolute;
+  width: 1px;
+  height: 1px;
+  margin: -1px;
+  padding: 0;
+  overflow: hidden;
+  clip: rect(0, 0, 0, 0);
+  white-space: nowrap;
+}
+.resource-card .help-card-text {
+  align-content: start;
+}
+.resource-filter {
+  display: flex;
+  gap: 8px;
+  margin: 18px 0 0;
+  padding: 4px 2px;
+  overflow-x: auto;
+}
+.resource-filter button {
+  flex: none;
+  min-height: 42px;
+  padding: 8px 18px;
+  border: 1px solid var(--line);
+  border-radius: 999px;
+  background: var(--surface);
+  color: var(--ink);
+  font: inherit;
+  font-size: var(--t-label);
+  font-weight: 650;
+  cursor: pointer;
+}
+.resource-filter button[aria-pressed='true'] {
+  background: var(--primary);
+  color: var(--on-primary, #fff);
+}
+.resource-roles {
+  display: grid;
+  grid-template-columns: repeat(auto-fit, minmax(min(100%, 300px), 1fr));
+  gap: 14px;
+  margin: 24px 0;
+  padding: 0;
+  list-style: none;
+}
+.resource-roles li {
+  display: flex;
+  gap: 14px;
+  align-items: flex-start;
+  padding: 18px 20px;
+  border: 1px solid var(--line);
+  border-radius: 18px;
+  background: var(--soft);
+  font-size: var(--t-label);
+  line-height: 1.5;
+}
+.resource-roles svg {
+  flex: none;
+  width: 22px;
+  color: var(--accent);
+}
+.resource-list {
+  display: grid;
+  gap: 16px;
+  margin-top: 22px;
+}
+.resource-item {
+  display: grid;
+  grid-template-columns: 58px minmax(0, 1fr);
+  gap: 18px;
+  padding: 22px;
+  border: 1px solid var(--line);
+  border-radius: 20px;
+  background: var(--surface);
+}
+.resource-item.is-hidden,
+.resource-item.is-removed {
+  border-style: dashed;
+}
+.resource-item-icon {
+  display: grid;
+  place-items: center;
+  width: 58px;
+  height: 58px;
+  border-radius: 29px 12px 12px;
+  background: var(--soft);
+  color: var(--accent);
+}
+.resource-item h3,
+.resource-form h3 {
+  margin: 0;
+  font:
+    400 var(--t-card) / 1.25 var(--display, Georgia),
+    Georgia,
+    serif;
+}
+.resource-form h3:focus {
+  outline: none;
+}
+.resource-item p {
+  margin: 6px 0 0;
+  font-size: var(--t-label);
+  line-height: 1.5;
+}
+.resource-item .resource-facts {
+  font-size: var(--t-small);
+  color: var(--muted);
+}
+.resource-states {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 8px;
+}
+.resource-states span {
+  padding: 4px 12px;
+  border: 1px solid var(--line);
+  border-radius: 999px;
+  font-size: var(--t-small);
+  font-weight: 650;
+}
+.resource-states .is-on {
+  background: var(--soft);
+  color: var(--accent);
+}
+/* One row that slides sideways, never wraps. */
+.resource-actions {
+  display: flex;
+  gap: 8px;
+  margin-top: 14px;
+  padding: 3px 3px 10px;
+  overflow-x: auto;
+}
+.resource-actions .btn {
+  flex: none;
+  display: inline-flex;
+  align-items: center;
+  gap: 8px;
+  white-space: nowrap;
+}
+.resource-actions .btn svg {
+  width: 18px;
+}
+.resource-form {
+  display: grid;
+  gap: 16px;
+  margin: 18px 0 0;
+  padding: clamp(18px, 3vw, 30px);
+  border: 1px solid var(--accent);
+  border-radius: 20px;
+  background: var(--surface);
+}
+.resource-form p {
+  margin: 0;
+  font-size: var(--t-label);
+  line-height: 1.55;
+}
+.resource-form label {
+  display: grid;
+  gap: 6px;
+  min-width: 0;
+  font-size: var(--t-label);
+}
+.resource-form label > span {
+  font-weight: 650;
+}
+.resource-form :is(input:not([type='checkbox']), select, textarea) {
+  width: 100%;
+  min-height: 46px;
+  padding: 10px 14px;
+  box-sizing: border-box;
+  border: 1px solid var(--line);
+  border-radius: 12px;
+  background: var(--paper);
+  color: var(--ink);
+  font: inherit;
+}
+.resource-form .resource-text {
+  line-height: 1.55;
+  resize: vertical;
+}
+.resource-fields {
+  display: grid;
+  grid-template-columns: repeat(auto-fit, minmax(min(100%, 220px), 1fr));
+  gap: 16px;
+}
+.resource-form .resource-tick {
+  display: flex;
+  align-items: flex-start;
+  gap: 10px;
+}
+.resource-tick input {
+  flex: none;
+  width: 20px;
+  height: 20px;
+  margin: 1px 0 0;
+}
+.resource-form .resource-public {
+  padding: 14px 18px;
+  border-radius: 12px;
+  background: var(--soft);
+}
+.resource-versions,
+.resource-removed {
+  margin-top: 16px;
+  font-size: var(--t-label);
+}
+:is(.resource-versions, .resource-removed) summary {
+  padding: 8px 0;
+  color: var(--accent);
+  font-weight: 650;
+  cursor: pointer;
+}
+.resource-versions ul {
+  display: grid;
+  gap: 12px;
+  margin: 6px 0 0;
+  padding: 0;
+  list-style: none;
+}
+.resource-versions .resource-actions {
+  margin-top: 6px;
+}
+@media (max-width: 600px) {
+  .resource-item {
+    grid-template-columns: minmax(0, 1fr);
+    padding: 18px;
+  }
+}
