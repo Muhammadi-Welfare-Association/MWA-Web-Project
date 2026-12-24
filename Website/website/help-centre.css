@@ -9,8 +9,7 @@
   line-height: 1.15;
   margin: 44px 0 20px;
 }
-.help-centre .help-hero-art,
-.help-card-art {
+.help-centre .help-hero-art {
   display: grid;
   place-items: center;
   color: var(--accent);
@@ -55,50 +54,60 @@
   font: inherit;
   font-size: var(--t-body);
 }
+/* The size of an Admin Console module card, with the icon beside the words. */
 .help-grid {
   display: grid;
-  grid-template-columns: repeat(auto-fill, minmax(min(100%, 290px), 1fr));
-  gap: 18px;
+  grid-template-columns: repeat(auto-fill, minmax(min(100%, 260px), 1fr));
+  gap: 11px;
 }
 .help-card {
   display: flex;
-  flex-direction: column;
-  overflow: hidden;
-  border: 1px solid var(--line);
-  border-radius: 20px;
+  align-items: flex-start;
+  gap: 12px;
+  padding: 13px;
+  border: 1px solid color-mix(in srgb, var(--accent) 40%, var(--line));
+  border-radius: 12px;
   background: var(--surface);
   color: var(--ink);
   transition:
-    transform 0.2s,
-    box-shadow 0.2s;
+    transform 0.15s,
+    border-color 0.15s;
 }
 .help-card:hover {
-  transform: translateY(-3px);
-  box-shadow: 0 18px 36px -26px rgb(16 63 48 / 0.5);
+  transform: translateY(-2px);
+  border-color: var(--accent);
 }
 .help-card-art {
-  height: 104px;
-  border-width: 0 0 1px;
+  flex: none;
+  display: grid;
+  place-items: center;
+  width: 34px;
+  height: 34px;
+  border-radius: 9px;
+  background: var(--soft);
+  color: var(--accent);
 }
 .help-card-art svg {
-  width: 42px;
-  height: 42px;
-  stroke-width: 1.4;
+  width: 19px;
+  height: 19px;
+  stroke-width: 1.6;
 }
 .help-card-text {
   display: grid;
-  gap: 8px;
-  padding: 20px 22px 22px;
+  align-content: start;
+  gap: 5px;
+  min-width: 0;
 }
 .help-card strong {
-  font:
-    400 var(--t-card) / 1.25 var(--display, Georgia),
-    Georgia,
-    serif;
+  font-size: 19px;
+  font-weight: 550;
+  letter-spacing: -0.02em;
+  line-height: 1.3;
 }
 .help-card-text > span {
-  font-size: var(--t-label);
-  line-height: 1.5;
+  font-size: var(--t-small);
+  line-height: 1.4;
+  color: var(--muted);
 }
 .help-card small,
 .help-results small {
