@@ -99,6 +99,11 @@ test('every question and ruling keeps its own number and link', () => {
   );
   assert.equal(ur.id, 'B61R80');
 });
+test('no part of a tag is left in the text of a page', () => {
+  for (const page of ['<scr<script>ipt>x', '&lt;script&gt;x', 'x<script', '<<b>script>x'])
+    assert(!S.plain(page).includes('<'), page);
+  assert.equal(S.plain('<b>One</b><br />two &amp; three'), 'One\ntwo & three');
+});
 test('the kept list holds titles and links only', () => {
   for (const language of ['en', 'ur']) {
     const list = S.pages(language);

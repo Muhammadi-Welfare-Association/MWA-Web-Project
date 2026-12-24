@@ -10,15 +10,18 @@ const MAX_PAGES = 6,
   // Long Urdu chapters are cut to the rulings that share the most words with the question.
   MAX_TEXT = 40000;
 const URDU = /[\u0600-\u06ff]/;
-const plain = (html) =>
+// Every "<" is a cut point, so no part of a tag can be left behind.
+const withoutTags = (html) =>
   html
-    .replace(/<br\s*\/?>|<\/(?:p|div|li|h\d)>/gi, '\n')
-    .replace(/<[^>]+>/g, '')
+    .split('<')
+    .map((part, i) => (i ? part.slice(part.indexOf('>') + 1) : part))
+    .join('');
+const plain = (html) =>
+  withoutTags(html.replace(/<br\s*\/?>|<\/(?:p|div|li|h\d)>/gi, '\n'))
     .replace(/&nbsp;|&#160;/g, ' ')
     .replace(/&quot;/g, '"')
     .replace(/&#0?39;|&rsquo;/g, '’')
-    .replace(/&lt;/g, '<')
-    .replace(/&gt;/g, '>')
+    .replace(/&[lg]t;/g, ' ')
     .replace(/&amp;/g, '&')
     .replace(/[ \t\r]+/g, ' ')
     .replace(/\s*\n\s*/g, '\n')
