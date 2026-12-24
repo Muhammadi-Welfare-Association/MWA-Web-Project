@@ -34,7 +34,7 @@
 
 **State: built, not merged or published.** Only `help-centre.css` and `resources-library.css` changed. `.help-card` on `/resources/`, `/help-centre/` and the Admin Console Help Centre now uses the module card's padding, corners, spacing, icon and text sizes, with the icon beside the words (about 288 × 146 px on a computer; the module card is 215 × 141). Checked on the live pages with the new styles applied, at computer, tablet and phone widths.
 
-**Next (Sistani.org, #411 stage 2):** the owner decided on 24 December 2026 to go ahead without asking the office first. Sources: Questions & Answers plus the Islamic Laws book, always with a link to the exact page. Before the first religious answer of a session Khadim asks about taqleed. Design being confirmed; nothing built.
+**Next (Sistani.org, #411 stage 2):** the owner decided on 24 December 2026 to go ahead without asking the office first. Sources: Questions & Answers plus the Islamic Laws book, always with a link to the exact page. Before the first religious answer of a session Khadim asks about taqleed. Design confirmed the same day in issue #432. **Part 1, branch `feature/432-sistani-books`: built, not merged or published:** a Religious books group on `/resources/` with six cards (`sistani-books.mjs`) that open the books on Sistani.org. No copies are kept: *Islamic Laws* is © The World Federation of KSIMC, all rights reserved, and the other five carry no notice. Part 2, Khadim's answers and the taqleed question, is not built yet.
 
 ## Cemetery services renamed Funeral Services (Issue #425, branch `feature/funeral-services`) — 24 December 2026
 
