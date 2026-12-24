@@ -104,13 +104,13 @@ ${table(
       'The microphone disappears. People can still type their questions.'
     ],
     [
-      '<b>OpenAI voice (Ash)</b>',
-      'Ash does not speak. If the Google voice is on, it speaks every reply.'
+      '<b>OpenAI voice (Cedar)</b>',
+      'Cedar does not speak. If the Google voice is on, it speaks every reply.'
     ],
-    ['<b>Google voice</b>', 'Only Ash speaks. If he fails, that reply stays as text.']
+    ['<b>Google voice</b>', 'Only Cedar speaks. If he fails, that reply stays as text.']
   ]
 )}
-<p>With both voices on, Ash speaks and Google is the backup. With both off, people can still ask by microphone and read the reply.</p>
+<p>With both voices on, Cedar speaks and Google is the backup. With both off, people can still ask by microphone and read the reply.</p>
 <h2>What the numbers mean</h2>
 ${table(
   ['Number', 'What it counts'],
