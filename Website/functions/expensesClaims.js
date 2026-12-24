@@ -40,6 +40,7 @@ const {
   serializeApprovalSummary
 } = require('./expensesApprovals');
 const { getBankRegisterSummaryForOverview } = require('./expensesBankImports');
+const { evaluateReconciliationHealth } = require('./expensesReminders');
 
 const EXPENSE_CATEGORIES = Object.freeze([
   'Catering & Hospitality',
@@ -1196,6 +1197,11 @@ async function getOverviewSummary(db, principal, { env = process.env } = {}) {
   }
 
   summary.bankRegisterSummary = await getBankRegisterSummaryForOverview(db, principal, { env });
+  try {
+    summary.reconciliationHealth = await evaluateReconciliationHealth(db, { principal, env });
+  } catch {
+    summary.reconciliationHealth = null;
+  }
 
   return summary;
 }

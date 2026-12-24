@@ -3,6 +3,33 @@
 
 > **Competition Management handoff for Code:** [Continue the Logo Competition release](#code-takeover-for-the-logo-competition--21-december-2026-sydney).
 
+## Expenses VS-14 — Scheduled Monthly Reconciliation & Overdue-Approval Reminder Worker + Health Banner UI (Issue #187 / PR #409) — 24 December 2026 (Antigravity)
+
+**State: implemented, locally verified (format, lint, syntax, Website unit/SSR, Functions unit/HTTP RBAC, 5/5 Firestore Emulator suites & production build all green), rebased onto `origin/main` (`68844af`), and approved by owner for squash merge into `main` once CI & CodeQL pass. Not deployed.** Final vertical slice of Milestone 4 Epic `#170` (`VS-11`..`VS-14`) and Release `v0.2`.
+
+- **GitHub Issue / PR:** `#187` / PR `#409` (*[P0][Expenses VS-14] Scheduled monthly reconciliation & overdue-approval reminder worker (Australia/Sydney) + Reconciliation Health Banner UI*, assigned to `abulhasanlakhani`, Milestone `2 · Expenses v0.2`, labels `task`, `area:website`, `area:functions`, `area:design-system`, `priority:p0-active-release`, `area:finance`).
+- **`/grill-me` Decisions Confirmed & Implemented:**
+  1. **Schedule & 1st-business-day rule (`Australia/Sydney`):** Exported `expensesMonthlyReminder` (2nd Gen `onSchedule`, `0 9 1-5 * *`, `timeZone: 'Australia/Sydney'`, `region: 'australia-southeast1'`, **zero mail secrets** — enqueues into `_expenseOutbox` for existing `expensesWorker`). Pure Gregorian + Sydney calendar engine handles AEST/AEDT DST transitions, skips Sat/Sun and fixed Jan 1 New Year's Day (rolling Jan 1 to the next weekday), and tracks per-month idempotency in `settings/reminderState` (`lastEvaluatedPeriodKey`) plus deterministic `_expenseOutbox` doc IDs keyed by `priorMonthKey` (`YYYY-MM`).
+  2. **Role-targeted digests (`DIGEST_NOTIFICATION_TEMPLATES`):** Enqueues `monthly_reconciliation_digest` for active Office Bearers (Treasurer, President, Secretary) covering all 3 signals (prior-month unmatched/partially-matched debits, paid-but-unreconciled claims past grace window, overdue pending approvals) and `overdue_portfolio_digest` for Portfolio Managers with overdue claims in their assigned portfolios (deduplicated against Office Bearers). Quiet by default when 0 action items exist (configurable via `sendHealthyDigest`). Enforces `[UAT TEST]` prefixing and `assertSafeEmailContent` (zero bank numbers or private R2 URLs).
+  3. **Configurable Thresholds & Dry-Run Preview (`Settings` tab):** Added `GET`/`POST /api/expenses/settings/reminders` (`settings/reminders`: `enabled`, `overdueApprovalDays` 1–60 default 7, `paidUnreconciledGraceDays` 0–90 default 14, `sendHealthyDigest`, optimistic `version` check with `409` on stale saves, audited in `financeAudit`; editable by `settings.manage`, read-only for `audit.read`) and read-only `GET /api/expenses/settings/reminders/preview` dry-run simulation (0 writes / 0 emails), plus `ExpensesReminderSettings.jsx`.
+  4. **Reconciliation & Approval Health Banner (`Overview` & `Bank Reconciliation`):** Added `GET /api/expenses/reconciliation/health` (also embedded in `/overview` as `summary.reconciliationHealth` and `/reconciliation/queue` as `health`) and shared `ExpensesHealthBanner.jsx` (amber action-required state with counts, AUD totals, next Sydney 1st-business-day date, and quick-jump buttons; compact green "All Clear" state when healthy; Portfolio Managers see only their overdue portfolio approvals). Updated `ExpensesAdmin.jsx` header badge from `UAT Preview · VS-11` to `UAT Preview · v0.2`.
+- **Affected Files:**
+  - `Website/functions/expensesReminders.js` (new)
+  - `Website/functions/expensesNotifications.js`, `Website/functions/expensesClaims.js`, `Website/functions/expenses-api.js`, `Website/functions/index.js`, `Website/functions/package.json`
+  - `Website/functions/expensesReminders.test.js` (new), `Website/functions/expensesReminders.emulator.test.js` (new)
+  - `Website/website/ExpensesHealthBanner.jsx` (new), `Website/website/ExpensesReminderSettings.jsx` (new)
+  - `Website/website/ExpensesOverview.jsx`, `Website/website/ExpensesBankReconciliation.jsx`, `Website/website/ExpensesAdmin.jsx`, `Website/website/expenses-model.mjs`, `Website/website/expenses.css`, `Website/website/expenses-entry.test.mjs`
+- **Verification:**
+  - `node --test Website/functions/expensesReminders.test.js Website/functions/expensesNotifications.test.js`: 11/11 passed (Sydney DST/weekend/Jan 1 rollovers, 3-signal role-scoped health, idempotent outbox digests, dry-run safety, HTTP RBAC & 409 versioning).
+  - `npm --prefix Website test`: passed (including `VS-14` Health Banner & Reminder Settings Treasurer/Auditor/PM SSR render checks).
+  - `npm run lint`: 0 errors (0 warnings in touched/new files).
+  - `npm run lint:syntax`: passed across all packages.
+  - `npm run format:check`: passed.
+  - Firestore Emulator suite (`expensesSchema`, `expensesPayments`, `expensesBankImports`, `expensesReconciliation`, `expensesReminders`): 5/5 passed.
+  - `VITE_MWA_AI_ENABLED=false npm --prefix Website run build`: both Website and embedded Calendar bundles built cleanly.
+- **Git / Deployment status:** Rebased onto `origin/main` (`68844af`) and approved by owner for squash merge into `main` (PR `#409`, closes `#187`). Zero live Firebase/production deployments executed.
+- **Next action:** Complete squash merge of PR `#409` once CI & CodeQL pass, tick off `#187` & `#338` in Epic `#170`, and close Epic `#170` to complete Milestone 4 / Release `v0.2`.
+
 ## Cemetery services renamed Funeral Services (Issue #425, branch `feature/funeral-services`) — 24 December 2026
 
 **LIVE since 24 December 2026** (`index-DTj8QpPF.js`, `mwaaichat-00050-reb`, `websitecmsapi-00057-lug`, `enquiriesmailworker-00024-doy`). The owner renamed the service in Website CMS and asked for the code to match. Changed: CMS defaults and field labels, service button, contact topics, Khadim catalogue and forms, Notification Settings help, enquiry topics. `enquiries-core.js` treats the old topic name as the new one, so past enquiries, open pages and old links still reach aalim@. Kept on purpose: Kemps Creek Cemetery (the place), `/services/cemetery-services/`, the `service_cemetery_services_*` CMS keys (they hold the saved text) and Khadim's `cemetery` id. Three guides (Enquiries, Tools, Website) have the same rename, approved by the owner on 24 December 2026.

@@ -59,6 +59,14 @@ const {
   excludeBankTransaction,
   unexcludeBankTransaction
 } = require('./expensesReconciliation');
+const {
+  loadReminderSettings,
+  loadReminderState,
+  saveReminderSettings,
+  evaluateReconciliationHealth,
+  evaluateSydneyScheduleContext,
+  runExpensesMonthlyReminder
+} = require('./expensesReminders');
 
 const ALLOWED_AUDIT_ENTITY_TYPES = new Set([
   'all',
@@ -826,15 +834,28 @@ async function handle(req, res, { db, getAuth, origins, payeeKey = null, env = p
       if (req.method !== 'GET') return res.status(405).json({ error: 'Method not allowed.' });
       const str = (v) => (typeof v === 'string' && v.trim() ? v.trim() : null);
       const limit = Number.parseInt(String(req.query?.limit ?? '200'), 10);
-      const queue = await listReconciliationQueue(db, principal, {
-        bankAccountId: str(req.query?.bankAccountId),
-        financialYear: str(req.query?.financialYear),
-        search: str(req.query?.search),
-        limit: Number.isFinite(limit) ? limit : 200,
-        env
-      });
+      const [queue, health] = await Promise.all([
+        listReconciliationQueue(db, principal, {
+          bankAccountId: str(req.query?.bankAccountId),
+          financialYear: str(req.query?.financialYear),
+          search: str(req.query?.search),
+          limit: Number.isFinite(limit) ? limit : 200,
+          env
+        }),
+        evaluateReconciliationHealth(db, { principal, env }).catch(() => null)
+      ]);
       return res.json({
         ...queue,
+        health,
+        environment
+      });
+    }
+
+    if (subPath === '/reconciliation/health') {
+      if (req.method !== 'GET') return res.status(405).json({ error: 'Method not allowed.' });
+      const health = await evaluateReconciliationHealth(db, { principal, env });
+      return res.json({
+        health,
         environment
       });
     }
@@ -1177,6 +1198,91 @@ async function handle(req, res, { db, getAuth, origins, payeeKey = null, env = p
       }
 
       return res.status(405).json({ error: 'Method not allowed.' });
+    }
+
+    if (subPath === '/settings/reminders') {
+      const canManage = canPerform(principal, CAPABILITIES.SETTINGS_MANAGE).allowed;
+      const canAudit = canPerform(principal, CAPABILITIES.AUDIT_READ).allowed;
+      if (req.method === 'GET') {
+        if (!canManage && !canAudit) {
+          return res.status(403).json({
+            error: 'Your account does not have permission to view reminder settings.',
+            code: 'missing-capability'
+          });
+        }
+        const [settings, lastRun] = await Promise.all([
+          loadReminderSettings(db, { env }),
+          loadReminderState(db, { env })
+        ]);
+        return res.json({
+          settings,
+          lastRun,
+          schedule: evaluateSydneyScheduleContext(),
+          canManage,
+          environment
+        });
+      }
+
+      if (req.method === 'POST') {
+        if (!origin || !origins.has(origin)) {
+          return res.status(403).json({ error: 'Request origin is not allowed.' });
+        }
+        if (!req.is('application/json')) {
+          return res.status(415).json({ error: 'Use a JSON request body.' });
+        }
+        const body = req.body && typeof req.body === 'object' ? req.body : {};
+        const expectedVersion =
+          body.expectedVersion === null || body.expectedVersion === undefined
+            ? null
+            : Number(body.expectedVersion);
+        if (
+          expectedVersion !== null &&
+          (!Number.isInteger(expectedVersion) || expectedVersion < 0)
+        ) {
+          return res
+            .status(400)
+            .json({ error: 'expectedVersion must be a non-negative integer or null.' });
+        }
+
+        const settings = await saveReminderSettings(db, {
+          actor: principal,
+          enabled: body.enabled,
+          overdueApprovalDays: body.overdueApprovalDays,
+          paidUnreconciledGraceDays: body.paidUnreconciledGraceDays,
+          sendHealthyDigest: body.sendHealthyDigest,
+          expectedVersion,
+          note: body.note || '',
+          env
+        });
+        const lastRun = await loadReminderState(db, { env });
+        return res.json({
+          ok: true,
+          settings,
+          lastRun,
+          schedule: evaluateSydneyScheduleContext(),
+          canManage: true,
+          environment
+        });
+      }
+
+      return res.status(405).json({ error: 'Method not allowed.' });
+    }
+
+    if (subPath === '/settings/reminders/preview') {
+      if (req.method !== 'GET') return res.status(405).json({ error: 'Method not allowed.' });
+      const canManage = canPerform(principal, CAPABILITIES.SETTINGS_MANAGE).allowed;
+      const canAudit = canPerform(principal, CAPABILITIES.AUDIT_READ).allowed;
+      if (!canManage && !canAudit) {
+        return res.status(403).json({
+          error: 'Your account does not have permission to preview monthly reminders.',
+          code: 'missing-capability'
+        });
+      }
+      const preview = await runExpensesMonthlyReminder(db, { dryRun: true, env });
+      return res.json({
+        preview,
+        environment
+      });
     }
 
     if (subPath === '/audit') {
