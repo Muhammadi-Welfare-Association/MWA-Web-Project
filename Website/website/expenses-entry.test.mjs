@@ -49,6 +49,8 @@ const output = await build({
       export { default as ExpensesPendingApprovals } from './website/ExpensesPendingApprovals.jsx';
       export { default as ExpensesPayments } from './website/ExpensesPayments.jsx';
       export { default as ExpensesBankReconciliation } from './website/ExpensesBankReconciliation.jsx';
+      export { default as ExpensesHealthBanner } from './website/ExpensesHealthBanner.jsx';
+      export { default as ExpensesReminderSettings } from './website/ExpensesReminderSettings.jsx';
       export { default as ExpensesTransferStatementModal } from './website/ExpensesTransferStatementModal.jsx';
       export { default as ExpensesNewClaimForm } from './website/ExpensesNewClaimForm.jsx';
       export { default as ExpensesClaimsList } from './website/ExpensesClaimsList.jsx';
@@ -116,6 +118,8 @@ const {
   ExpensesPendingApprovals,
   ExpensesPayments,
   ExpensesBankReconciliation,
+  ExpensesHealthBanner,
+  ExpensesReminderSettings,
   ExpensesTransferStatementModal,
   ExpensesNewClaimForm,
   ExpensesClaimsList,
@@ -198,7 +202,7 @@ test('ExpensesAdmin renders UAT banner when authorised and access alert when not
   };
   const okHtml = renderToStaticMarkup(React.createElement(ExpensesAdmin));
   assert.match(okHtml, /MWA · UAT TEST ENVIRONMENT/);
-  assert.match(okHtml, /UAT Preview · VS-11/);
+  assert.match(okHtml, /UAT Preview · v0\.2/);
   assert.match(okHtml, /Expenses Administration/);
 });
 
@@ -1006,12 +1010,7 @@ test('ExpensesBankReconciliation renders upload wizard & canonical Bank Register
   assert.doesNotMatch(audRegisterHtml, /Upload Statement Wizard/);
 });
 
-test('VS-14 Reconciliation Health Banner & Monthly Reminder Settings SSR render (Treasurer editable vs Auditor read-only vs PM scoped)', async () => {
-  const { default: React } = await import('react');
-  const { renderToStaticMarkup } = await import('react-dom/server');
-  const { default: ExpensesHealthBanner } = await import('./ExpensesHealthBanner.jsx');
-  const { default: ExpensesReminderSettings } = await import('./ExpensesReminderSettings.jsx');
-
+test('VS-14 Reconciliation Health Banner & Monthly Reminder Settings SSR render (Treasurer editable vs Auditor read-only vs PM scoped)', () => {
   const noopApi = async () => ({});
   const attentionHealth = {
     visible: true,
