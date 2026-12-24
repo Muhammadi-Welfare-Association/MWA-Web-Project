@@ -8,6 +8,7 @@ import { fileURLToPath } from 'node:url';
 import React from 'react';
 import { renderToStaticMarkup } from 'react-dom/server';
 import { facts, fileSize, safeDocument, searchDocuments } from './resource-format.mjs';
+import { SISTANI_BOOKS } from './sistani-books.mjs';
 import { adminReturnTarget } from './admin-entry-route.mjs';
 const here = path.dirname(fileURLToPath(import.meta.url)),
   require = createRequire(import.meta.url);
@@ -93,6 +94,21 @@ test('the public page groups documents by category and opens the PDF', async () 
   assert.match(page, /href="\/documents\/will-form\.pdf" target="_blank" rel="noopener"/);
   assert(!page.includes('Policies'), 'an empty category is not offered');
   assert.match(html(ResourcesView, { documents: [], categories: [] }), /href="\/#resources"/);
+});
+test('religious books open on Sistani.org and are never copies kept by MWA', async () => {
+  const { ResourcesView, withBooks } = await load('ResourcesPage.jsx');
+  assert.equal(SISTANI_BOOKS.length, 6);
+  for (const book of SISTANI_BOOKS)
+    assert.match(book.href, /^https:\/\/www\.sistani\.org\/english\/book\/\d+\/$/);
+  assert.deepEqual(withBooks([]), []);
+  const page = html(ResourcesView, {
+    documents: withBooks([doc(), form]),
+    categories: ['Governance', 'Forms', 'Religious']
+  });
+  assert.match(page, /<h2>Religious books<\/h2>/);
+  assert.match(page, /Islamic Laws\..* Opens Sistani\.org\./);
+  assert.equal(page.match(/Opens on Sistani\.org/g).length, 6);
+  assert(!/sistani[^"]*\.pdf/i.test(page));
 });
 test('officers see only the buttons their access allows', async () => {
   const { LibraryView, TextReview, DocumentForm, fileProblem } = await load('ResourcesAdmin.jsx');

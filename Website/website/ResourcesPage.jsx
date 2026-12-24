@@ -11,6 +11,7 @@ import {
   Users
 } from 'lucide-react';
 import { facts, safeDocument, searchDocuments } from './resource-format.mjs';
+import { SISTANI_BOOKS } from './sistani-books.mjs';
 import './help-centre.css';
 import './resources-library.css';
 export const CATEGORY_ICONS = {
@@ -34,7 +35,7 @@ function Cards({ documents }) {
             href={d.href}
             target="_blank"
             rel="noopener"
-            aria-label={`${d.title}. ${d.description} Opens a PDF.`}
+            aria-label={`${d.title}. ${d.description} Opens ${d.source || 'a PDF'}.`}
           >
             <span className="help-card-art" aria-hidden="true">
               <Icon />
@@ -42,7 +43,7 @@ function Cards({ documents }) {
             <span className="help-card-text">
               <strong>{d.title}</strong>
               <span>{d.description}</span>
-              <small>{facts(d)}</small>
+              <small>{d.source ? `Opens on ${d.source}` : facts(d)}</small>
             </span>
           </a>
         );
@@ -72,7 +73,7 @@ export function ResourcesView({ documents, categories }) {
           type="search"
           value={query}
           onChange={(event) => setQuery(event.target.value)}
-          placeholder="Try “constitution” or “form”"
+          placeholder="Try “constitution”, “form” or “hajj”"
           aria-label="Search the documents"
         />
       </form>
@@ -85,7 +86,7 @@ export function ResourcesView({ documents, categories }) {
               aria-pressed={category === c}
               onClick={() => setCategory(c)}
             >
-              {c || 'All'}
+              {c === 'Religious' ? 'Religious books' : c || 'All'}
             </button>
           ))}
         </div>
@@ -108,7 +109,7 @@ export function ResourcesView({ documents, categories }) {
           .filter((c) => !category || c === category)
           .map((c) => (
             <section key={c}>
-              <h2>{c}</h2>
+              <h2>{c === 'Religious' ? 'Religious books' : c}</h2>
               <Cards documents={shown.filter((d) => d.category === c)} />
             </section>
           ))
@@ -116,6 +117,9 @@ export function ResourcesView({ documents, categories }) {
     </>
   );
 }
+// Shown after MWA's own documents, and only when those are here too.
+export const withBooks = (documents) =>
+  documents.length ? [...documents, ...SISTANI_BOOKS] : documents;
 export default function ResourcesPage() {
   const [state, setState] = useState({ loading: true }),
     [attempt, setAttempt] = useState(0);
@@ -127,7 +131,7 @@ export default function ResourcesPage() {
         (result) =>
           active &&
           setState({
-            documents: result.documents.filter((d) => safeDocument(d.href)),
+            documents: withBooks(result.documents.filter((d) => safeDocument(d.href))),
             categories: result.categories
           })
       )
@@ -144,7 +148,8 @@ export default function ResourcesPage() {
           <div className="eyebrow">Resources</div>
           <h1>Documents and forms.</h1>
           <p className="service-lead">
-            MWA’s constitution, policies, forms and guidance, kept up to date in one place.
+            MWA’s constitution, policies, forms and guidance, with religious books to read on
+            Sistani.org.
           </p>
         </div>
         <div className="help-hero-art" aria-hidden="true">
