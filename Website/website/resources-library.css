@@ -10,9 +10,6 @@
   clip: rect(0, 0, 0, 0);
   white-space: nowrap;
 }
-.resource-card .help-card-text {
-  align-content: start;
-}
 .resource-filter {
   display: flex;
   gap: 8px;
