@@ -13,7 +13,10 @@ ${table(
     ['See what is coming up', '<b>Upcoming Programs</b>'],
     ['Open the calendar or ask for a hall', '<b>Events &amp; Booking</b>'],
     ['See important Islamic dates', '<b>Islamic Events</b>'],
-    ['Get help: counselling, community support, cemetery, Resident Aalim', '<b>Services</b>'],
+    [
+      'Get help: counselling, community support, funeral services, Resident Aalim',
+      '<b>Services</b>'
+    ],
     ['See Saturday School and Tutoring', '<b>Learn together</b>'],
     ['Read the Constitution, Will Form and other documents', '<b>Resources</b>'],
     ['See photos and recorded programmes', '<b>Media Hub</b>'],
@@ -183,9 +186,9 @@ ${table(
       `Speak to the Resident Aalim, or write to ${MAIL('treasurer')} with your full name and contact number.`
     ],
     [
-      '<b>Cemetery services</b>',
+      '<b>Funeral Services</b>',
       'Graves in the Muslim section of Kemps Creek Cemetery, about five minutes from the centre',
-      'Open <b>Cemetery services</b> for the contacts and forms.'
+      'Open <b>Funeral Services</b> for the contacts and forms.'
     ],
     [
       '<b>Resident Aalim</b>',
@@ -209,7 +212,7 @@ ${table(
     ['Interment fee, single or double depth', '$2,200']
   ]
 )}
-<p>You need identification and a completed lawn grave application, and an instalment form if you pay monthly. You pay <b>Kemps Creek Cemetery</b>, not MWA. Please check the price and what is available with the contacts on the Cemetery services page.</p>
+<p>You need identification and a completed lawn grave application, and an instalment form if you pay monthly. You pay <b>Kemps Creek Cemetery</b>, not MWA. Please check the price and what is available with the contacts on the Funeral Services page.</p>
 <h2>Send an enquiry</h2>
 ${steps([
   'Press <b>Contact</b>, or ask Khadim to help you contact MWA.',

@@ -355,7 +355,7 @@ test('team alerts are routed to the mailbox for each topic (#378)', () => {
       Membership: 'secretary' + D,
       Counselling: 'aalim' + D,
       'Community support': 'aalim' + D,
-      'Cemetery services': 'aalim' + D,
+      'Funeral Services': 'aalim' + D,
       'Resident Aalim': 'aalim' + D
     };
   assert.deepEqual(Object.keys(expected).sort(), [...C.TOPICS].sort());
@@ -624,3 +624,20 @@ test(
     }
   }
 );
+test('the old Cemetery services name still reaches the Funeral Services team (#425)', () => {
+  const core = require('./enquiries-core');
+  const sent = core.submission({
+    name: 'A Visitor',
+    email: 'visitor@example.org',
+    topic: 'Cemetery services',
+    message: 'A question about graves.',
+    mobile: '0400 000 000',
+    requestId: 'funeral-services-rename'
+  });
+  assert.equal(sent.topic, 'Funeral Services');
+  assert.match(sent.body, /Mobile: 0400 000 000/);
+  for (const topic of ['Funeral Services', 'Cemetery services']) {
+    assert.equal(core.teamMailbox(topic), 'aalim@muhammadiwelfare.org.au');
+    assert.equal(core.recipientGroup(topic), 'enquiries-aalim');
+  }
+});

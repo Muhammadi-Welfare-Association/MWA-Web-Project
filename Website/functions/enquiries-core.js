@@ -19,9 +19,13 @@ const TOPICS = [
   'Saturday School',
   'Counselling',
   'Community support',
-  'Cemetery services',
+  'Funeral Services',
   'Resident Aalim'
 ];
+// Renamed in #425. Past enquiries keep the old name, and pages or links opened earlier still send it.
+const currentTopic = (topic) => (topic === 'Cemetery services' ? 'Funeral Services' : topic);
+const teamFor = (topic) =>
+  TEAM_MAILBOXES.find((m) => m.topics.includes(currentTopic(topic))) || TEAM_MAILBOXES[0];
 // Each topic's team alert goes to the team mailbox that handles it (#378).
 const DOMAIN = 'muhammadiwelfare.org.au';
 const TEAM_MAILBOXES = [
@@ -43,17 +47,15 @@ const TEAM_MAILBOXES = [
     key: 'aalim',
     address: 'aalim@' + DOMAIN,
     team: 'Resident Aalim and services',
-    topics: ['Counselling', 'Community support', 'Cemetery services', 'Resident Aalim']
+    topics: ['Counselling', 'Community support', 'Funeral Services', 'Resident Aalim']
   }
 ];
 function teamMailbox(topic) {
-  return (TEAM_MAILBOXES.find((m) => m.topics.includes(topic)) || TEAM_MAILBOXES[0]).address;
+  return teamFor(topic).address;
 }
 /** Recipient group in Notification Settings that a topic's alerts follow (#384). */
 function recipientGroup(topic) {
-  return (
-    'enquiries-' + (TEAM_MAILBOXES.find((m) => m.topics.includes(topic)) || TEAM_MAILBOXES[0]).key
-  );
+  return 'enquiries-' + teamFor(topic).key;
 }
 function isTeamAddress(address) {
   return TEAM_MAILBOXES.some((m) => m.address === address);
@@ -96,7 +98,8 @@ function submission(input = {}) {
   if (input.website) throw fault(400, 'The form could not be submitted.');
   const name = text(input.name, 'your name', 120),
     address = email(input.email),
-    topic = TOPICS.includes(input.topic) ? input.topic : 'General enquiry',
+    chosen = currentTopic(input.topic),
+    topic = TOPICS.includes(chosen) ? chosen : 'General enquiry',
     body = text(input.message, 'your message', 10000, 5) + contactDetails(topic, input),
     key = text(input.requestId, 'the submission reference', 64);
   if (!/^[a-zA-Z0-9_-]{16,64}$/.test(key)) throw fault(400, 'Reload the form and try again.');

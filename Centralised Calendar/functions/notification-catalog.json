@@ -497,7 +497,7 @@
       "id": "enquiries-aalim",
       "module": "enquiries",
       "name": "Resident Aalim and services enquiries",
-      "help": "Counselling, Community support, Cemetery services and Resident Aalim enquiries.",
+      "help": "Counselling, Community support, Funeral Services and Resident Aalim enquiries.",
       "viewScopes": ["enquiries"],
       "defaults": ["aalim@muhammadiwelfare.org.au"]
     },

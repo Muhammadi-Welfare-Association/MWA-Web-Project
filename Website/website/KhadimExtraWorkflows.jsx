@@ -75,7 +75,7 @@ const CONTACT_TOPICS = [
   'Saturday School',
   'Counselling',
   'Community support',
-  'Cemetery services',
+  'Funeral Services',
   'Resident Aalim'
 ];
 function ContactFlow({ topic, onClose }) {

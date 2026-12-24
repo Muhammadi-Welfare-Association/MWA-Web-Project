@@ -33,7 +33,7 @@ ${table(
     ['<b>Membership enquiries</b>', 'The Membership topic', 'secretary@'],
     [
       '<b>Resident Aalim and services enquiries</b>',
-      'Counselling, Community support, Cemetery services and Resident Aalim',
+      'Counselling, Community support, Funeral Services and Resident Aalim',
       'aalim@'
     ],
     ['<b>Donations team</b>', 'Each donation, once online donations are live', 'treasurer@'],

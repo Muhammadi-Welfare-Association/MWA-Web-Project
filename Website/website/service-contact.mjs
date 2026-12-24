@@ -4,7 +4,7 @@ import { formBuilderId } from './learning-links.mjs';
 export const SERVICE_TOPICS = {
   counselling: 'Counselling',
   'community-support': 'Community support',
-  'cemetery-services': 'Cemetery services',
+  'cemetery-services': 'Funeral Services',
   'resident-aalim': 'Resident Aalim'
 };
 // Basic details asked for service enquiries only (#398). The server accepts exactly these choices.
@@ -17,7 +17,7 @@ export const MOBILE_PATTERN = '\\+?[0-9](?:[ \\(\\)\\-]*[0-9]){7,14}';
 export const SERVICE_REQUESTS = {
   counselling: { button: 'Request Counselling', eyebrow: 'REQUEST SUPPORT' },
   'community-support': { button: 'Request Community Support', eyebrow: 'REQUEST SUPPORT' },
-  'cemetery-services': { button: 'Request Cemetery Services', eyebrow: 'REQUEST ASSISTANCE' },
+  'cemetery-services': { button: 'Request Funeral Services', eyebrow: 'REQUEST ASSISTANCE' },
   'resident-aalim': { button: 'Contact the Resident Aalim', eyebrow: 'RELIGIOUS GUIDANCE' }
 };
 

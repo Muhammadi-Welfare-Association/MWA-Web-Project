@@ -36,7 +36,7 @@ Team alerts (new enquiry and "Customer replied") go to the team mailbox for the 
 | Tutoring | `tutoring@` |
 | Saturday School | `school@` |
 | Membership | `secretary@` |
-| Counselling, Community support, Cemetery services, Resident Aalim | `aalim@` |
+| Counselling, Community support, Funeral Services, Resident Aalim | `aalim@` |
 
 - The alert is still sent by the service mailbox. It includes the visitor's full message, and its `Reply-To` is the visitor **and** the service mailbox. Pressing Reply therefore answers the visitor from the team member's own mailbox and copies the service mailbox. Team members must keep that copy in the reply.
 - Each alert's Message-ID (and its Gmail thread in the service mailbox) is linked to the enquiry, so emails that reference it are matched.

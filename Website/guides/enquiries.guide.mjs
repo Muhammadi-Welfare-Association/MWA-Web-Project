@@ -73,7 +73,7 @@ ${table(
     ['Tutoring', MAIL('tutoring')],
     ['Saturday School', MAIL('school')],
     ['Membership', MAIL('secretary')],
-    ['Counselling, Community support, Cemetery services or Resident Aalim', MAIL('aalim')]
+    ['Counselling, Community support, Funeral Services or Resident Aalim', MAIL('aalim')]
   ]
 )}
 <p>The Super Admin can change who gets each alert in <b>Tools &amp; Automation</b>, <b>Notification Settings</b>.</p>

@@ -15,7 +15,7 @@ const enquiries = {
   volunteer: 'Volunteering',
   counselling: 'Counselling',
   support: 'Community support',
-  cemetery: 'Cemetery services',
+  cemetery: 'Funeral Services',
   aalim: 'Resident Aalim'
 };
 const AUDIENCES = ['family', 'ladies', 'gents', 'kids'];

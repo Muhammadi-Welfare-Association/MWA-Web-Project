@@ -52,7 +52,7 @@
     "id": "services",
     "title": "Community services",
     "href": "/#services",
-    "description": "Find venue booking, community support, counselling, cemetery services and religious guidance contacts.",
+    "description": "Find venue booking, community support, counselling, funeral services and religious guidance contacts.",
     "public": true
   },
   {
@@ -148,9 +148,9 @@
   },
   {
     "id": "cemetery",
-    "title": "Cemetery services",
+    "title": "Funeral Services",
     "href": "/services/cemetery-services/",
-    "description": "Find cemetery service guidance and contacts.",
+    "description": "Find funeral, burial, grave and cemetery guidance and contacts.",
     "public": true
   },
   {
