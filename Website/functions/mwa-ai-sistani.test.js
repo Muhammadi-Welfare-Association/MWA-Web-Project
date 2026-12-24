@@ -190,11 +190,20 @@ test('no reference means no answer, and figures must be in the passage named', a
       { generateAnswer: async () => queue.shift(), fetcher: async () => page(QA) }
     );
   };
-  const good = await run([{ refs: ['Q10'], answer: 'Stop within 45 minutes if you can.' }]);
+  const good = await run([
+    { refs: ['Q10'], covers: 'fully', answer: 'Stop within 45 minutes if you can.' }
+  ]);
   assert.equal(good.sources[0].title, 'Question 10');
-  assert.deepEqual(await run([{ refs: [], answer: 'It is allowed.' }]), { say: 'missing' });
-  assert.deepEqual(await run([{ refs: ['Q999'], answer: 'It is allowed.' }]), { say: 'missing' });
-  const wrong = { refs: ['Q10'], answer: 'Stop within 50 minutes.' };
+  assert.deepEqual(await run([{ refs: [], covers: 'fully', answer: 'It is allowed.' }]), {
+    say: 'missing'
+  });
+  assert.deepEqual(await run([{ refs: ['Q999'], covers: 'fully', answer: 'It is allowed.' }]), {
+    say: 'missing'
+  });
+  // A ruling on something nearby is not an answer either.
+  const near = { refs: ['Q10'], covers: 'partly', answer: 'It is allowed.' };
+  assert.deepEqual(await run([near]), { say: 'missing' });
+  const wrong = { refs: ['Q10'], covers: 'fully', answer: 'Stop within 50 minutes.' };
   assert.deepEqual(await run([wrong, wrong]), { say: 'missing' });
   assert.deepEqual(await run([], { personal: true }), { say: 'personal' });
   assert.deepEqual(await run([], { pages: [] }), { say: 'missing' });
