@@ -12,12 +12,12 @@ import {
 } from 'lucide-react';
 import './mwa-assistant.css';
 import FloatingLauncher, { readLauncherPreference } from './FloatingLauncher.jsx';
-import { safeAssistantHref } from './mwa-assistant-links.mjs';
+import { safeAssistantHref, safeSourceHref } from './mwa-assistant-links.mjs';
 import KhadimPublicWorkflow from './KhadimPublicWorkflow.jsx';
 import KhadimExtraWorkflows from './KhadimExtraWorkflows.jsx';
 import { publicAction } from './mwa-assistant-actions.mjs';
 import { loadCues } from './khadim-cues.mjs';
-import { CHAT_IDLE_MS } from './mwa-assistant-session.mjs';
+import { CHAT_IDLE_MS, taqleedFrom } from './mwa-assistant-session.mjs';
 function AssistantName() {
   return (
     <span className="mwa-khadim-name">
@@ -54,6 +54,31 @@ export function GuideLink({ links }) {
       <BookOpen size={16} aria-hidden="true" />
       Open the full guide: {link.title}
     </a>
+  );
+}
+// The exact ruling or question on Sistani.org that a religious answer came from (#432).
+export function SourceLinks({ sources }) {
+  return (sources || [])
+    .filter((s) => safeSourceHref(s.href))
+    .map(({ title, href }) => (
+      <a key={href} href={href} target="_blank" rel="noopener noreferrer" className="mwa-ai-guide">
+        <BookOpen size={16} aria-hidden="true" />
+        <span dir="auto">{title}</span> on Sistani.org
+      </a>
+    ));
+}
+// Yes and No under Khadim's own question; saying or typing the answer works too.
+export function TaqleedChoices({ taqleed, onAnswer }) {
+  if (!taqleed?.step) return null;
+  const urdu = /[\u0600-\u06ff]/.test(taqleed.question);
+  return (
+    <div className="mwa-ai-choices" dir={urdu ? 'rtl' : undefined}>
+      {(urdu ? ['جی ہاں', 'جی نہیں'] : ['Yes', 'No']).map((word) => (
+        <button key={word} type="button" onClick={() => onAnswer(word)}>
+          {word}
+        </button>
+      ))}
+    </div>
   );
 }
 // One clear next step under each reply: the guided form when Khadim has one, otherwise the page.
@@ -274,6 +299,7 @@ export default function MwaAssistant({
     setBusy(true);
     setError('');
     if (aloud) setVoiceState('thinking');
+    const taqleed = taqleedFrom(messages);
     const history = messages.slice(-8).map((m) => ({ role: m.role, text: m.text }));
     let shown = false,
       talking = false;
@@ -307,7 +333,14 @@ export default function MwaAssistant({
       setBusy(false);
       setMessages((prev) => [
         ...prev,
-        { role: 'model', text: reply.answer, links: reply.links || [], cards: reply.cards || [] }
+        {
+          role: 'model',
+          text: reply.answer,
+          links: reply.links || [],
+          cards: reply.cards || [],
+          ...(reply.sources && { sources: reply.sources }),
+          ...(reply.taqleed && { taqleed: reply.taqleed })
+        }
       ]);
       if (aloud && turn === listening.current) setVoiceState('preparing');
     };
@@ -326,6 +359,7 @@ export default function MwaAssistant({
         {
           ...(audio ? { mode: 'ask', audio } : { message: text }),
           history,
+          ...(taqleed ? { taqleed } : {}),
           ...(aloud ? { spoken: true } : {})
         },
         onPart
@@ -450,6 +484,10 @@ export default function MwaAssistant({
                       <p dir="auto">{card.text}</p>
                     </section>
                   ))}
+                  {message.role === 'model' && <SourceLinks sources={message.sources} />}
+                  {index === messages.length - 1 && !busy && (
+                    <TaqleedChoices taqleed={message.taqleed} onAnswer={(word) => send(word)} />
+                  )}
                   {message.role === 'model' && <GuideLink links={message.links} />}
                   {message.role === 'model' && (
                     <MainButton links={message.links} onStart={startWorkflow} onLeave={close} />

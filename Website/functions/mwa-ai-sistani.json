@@ -1,0 +1,3146 @@
+{
+ "en": {
+  "topics": [
+   [
+    "/english/qa/01120/",
+    "Ahl-e Kitab"
+   ],
+   [
+    "/english/qa/01121/",
+    "Abortion"
+   ],
+   [
+    "/english/qa/01122/",
+    "Adoption"
+   ],
+   [
+    "/english/qa/01123/",
+    "Alcohol"
+   ],
+   [
+    "/english/qa/01125/",
+    "Azadari (Lamentation)"
+   ],
+   [
+    "/english/qa/01126/",
+    "Autopsy"
+   ],
+   [
+    "/english/qa/01127/",
+    "Adulthood - Puberty (Buloogh)"
+   ],
+   [
+    "/english/qa/01128/",
+    "Artificial Insemination"
+   ],
+   [
+    "/english/qa/01129/",
+    "Adultery"
+   ],
+   [
+    "/english/qa/01130/",
+    "Animals"
+   ],
+   [
+    "/english/qa/01131/",
+    "Adhan and Iqamah"
+   ],
+   [
+    "/english/qa/01133/",
+    "Buying & Selling"
+   ],
+   [
+    "/english/qa/01134/",
+    "Black Clothes"
+   ],
+   [
+    "/english/qa/01167/",
+    "Burial of the Dead"
+   ],
+   [
+    "/english/qa/01135/",
+    "Backbiting"
+   ],
+   [
+    "/english/qa/01136/",
+    "Beard"
+   ],
+   [
+    "/english/qa/01171/",
+    "Blood money - (Diyyah)"
+   ],
+   [
+    "/english/qa/01137/",
+    "Blood Donation"
+   ],
+   [
+    "/english/qa/01138/",
+    "Black Magic"
+   ],
+   [
+    "/english/qa/01143/",
+    "Bribery"
+   ],
+   [
+    "/english/qa/01146/",
+    "Business"
+   ],
+   [
+    "/english/qa/01147/",
+    "Blood"
+   ],
+   [
+    "/english/qa/01149/",
+    "Cologne & Perfume"
+   ],
+   [
+    "/english/qa/01151/",
+    "Chat between Male & Female"
+   ],
+   [
+    "/english/qa/01152/",
+    "Clothing"
+   ],
+   [
+    "/english/qa/01153/",
+    "Copyrights"
+   ],
+   [
+    "/english/qa/01154/",
+    "Congregational Prayers"
+   ],
+   [
+    "/english/qa/01139/",
+    "Contraceptives - Birth Control"
+   ],
+   [
+    "/english/qa/01155/",
+    "Cheating"
+   ],
+   [
+    "/english/qa/01157/",
+    "Crescent Sighting"
+   ],
+   [
+    "/english/qa/01159/",
+    "Cheese"
+   ],
+   [
+    "/english/qa/01161/",
+    "Chess & Backgammon"
+   ],
+   [
+    "/english/qa/01163/",
+    "Cloning"
+   ],
+   [
+    "/english/qa/01164/",
+    "Child Custody"
+   ],
+   [
+    "/english/qa/01165/",
+    "Cosmetics"
+   ],
+   [
+    "/english/qa/01166/",
+    "Divorce"
+   ],
+   [
+    "/english/qa/01168/",
+    "Doubts"
+   ],
+   [
+    "/english/qa/01172/",
+    "Dancing"
+   ],
+   [
+    "/english/qa/01174/",
+    "Dues"
+   ],
+   [
+    "/english/qa/01175/",
+    "Drawing"
+   ],
+   [
+    "/english/qa/01176/",
+    "Depositing Money"
+   ],
+   [
+    "/english/qa/02801/",
+    "Disbelievers - Kafir"
+   ],
+   [
+    "/english/qa/01177/",
+    "Eid Crescent"
+   ],
+   [
+    "/english/qa/01178/",
+    "Eating & Drinking"
+   ],
+   [
+    "/english/qa/01180/",
+    "Eid Prayer"
+   ],
+   [
+    "/english/qa/01181/",
+    "Ejaculation"
+   ],
+   [
+    "/english/qa/01183/",
+    "Endowment - Waqf"
+   ],
+   [
+    "/english/qa/01184/",
+    "Fish"
+   ],
+   [
+    "/english/qa/01185/",
+    "Friday Prayer (Jumu'ah)"
+   ],
+   [
+    "/english/qa/01186/",
+    "Friendship"
+   ],
+   [
+    "/english/qa/01188/",
+    "Forbidden Acts During Ihram"
+   ],
+   [
+    "/english/qa/01191/",
+    "Following a Mujtahid"
+   ],
+   [
+    "/english/qa/01192/",
+    "Forgery"
+   ],
+   [
+    "/english/qa/01193/",
+    "Funeral Prayer"
+   ],
+   [
+    "/english/qa/01195/",
+    "Films and movies"
+   ],
+   [
+    "/english/qa/02662/",
+    "Fasting"
+   ],
+   [
+    "/english/qa/02649/",
+    "Fasting - Intention (Niyah)"
+   ],
+   [
+    "/english/qa/02650/",
+    "Fasting - Working"
+   ],
+   [
+    "/english/qa/02651/",
+    "Fasting - Weakness"
+   ],
+   [
+    "/english/qa/02652/",
+    "Fasting - Education"
+   ],
+   [
+    "/english/qa/02653/",
+    "Fasting - Thirst"
+   ],
+   [
+    "/english/qa/02654/",
+    "Fasting - Old Age"
+   ],
+   [
+    "/english/qa/02655/",
+    "Fasting - Illness"
+   ],
+   [
+    "/english/qa/02656/",
+    "Fasting - Pregnancy"
+   ],
+   [
+    "/english/qa/02657/",
+    "Fasting - Breastfeeding"
+   ],
+   [
+    "/english/qa/02658/",
+    "Fast - Broken Intentionally"
+   ],
+   [
+    "/english/qa/02661/",
+    "Fasting - Puberty"
+   ],
+   [
+    "/english/qa/02659/",
+    "Fasting - Masturbation"
+   ],
+   [
+    "/english/qa/02660/",
+    "Fasting - Intimacy"
+   ],
+   [
+    "/english/qa/02663/",
+    "Fasting - Janabah"
+   ],
+   [
+    "/english/qa/02664/",
+    "Fasting - Long Days"
+   ],
+   [
+    "/english/qa/01196/",
+    "Gold"
+   ],
+   [
+    "/english/qa/01197/",
+    "Gifts"
+   ],
+   [
+    "/english/qa/01198/",
+    "Ghusl - Ritual Bath"
+   ],
+   [
+    "/english/qa/01199/",
+    "Games"
+   ],
+   [
+    "/english/qa/01200/",
+    "Ghina (Songs)"
+   ],
+   [
+    "/english/qa/01201/",
+    "Gelatin"
+   ],
+   [
+    "/english/qa/01202/",
+    "Gambling"
+   ],
+   [
+    "/english/qa/01205/",
+    "Graves"
+   ],
+   [
+    "/english/qa/01206/",
+    "Hajj - Pilgrimage"
+   ],
+   [
+    "/english/qa/02763/",
+    "Hajj - Ability"
+   ],
+   [
+    "/english/qa/01207/",
+    "Hand-shaking"
+   ],
+   [
+    "/english/qa/01208/",
+    "Hijab (Islamic Dress)"
+   ],
+   [
+    "/english/qa/01209/",
+    "Hypnotism"
+   ],
+   [
+    "/english/qa/01210/",
+    "Halal & Haram Foods"
+   ],
+   [
+    "/english/qa/01211/",
+    "Horse Riding"
+   ],
+   [
+    "/english/qa/01212/",
+    "Haydh - Menstruation / Monthly Period"
+   ],
+   [
+    "/english/qa/01222/",
+    "Hajj - Ihram"
+   ],
+   [
+    "/english/qa/01214/",
+    "Holy Names"
+   ],
+   [
+    "/english/qa/01215/",
+    "Interaction in Social Life"
+   ],
+   [
+    "/english/qa/01216/",
+    "Istikhara"
+   ],
+   [
+    "/english/qa/01217/",
+    "Inheritance"
+   ],
+   [
+    "/english/qa/01219/",
+    "Identifying the Most Learned Mujtahid"
+   ],
+   [
+    "/english/qa/01220/",
+    "Interest"
+   ],
+   [
+    "/english/qa/01221/",
+    "Insurance"
+   ],
+   [
+    "/english/qa/01223/",
+    "Iddah (waiting period)"
+   ],
+   [
+    "/english/qa/01224/",
+    "Invocation of Jinn"
+   ],
+   [
+    "/english/qa/01226/",
+    "Istibra"
+   ],
+   [
+    "/english/qa/01227/",
+    "Investment"
+   ],
+   [
+    "/english/qa/01228/",
+    "Islamic Slaughtering"
+   ],
+   [
+    "/english/qa/01229/",
+    "Janabah"
+   ],
+   [
+    "/english/qa/01230/",
+    "Jabirah"
+   ],
+   [
+    "/english/qa/01232/",
+    "Justice"
+   ],
+   [
+    "/english/qa/01233/",
+    "Kissing"
+   ],
+   [
+    "/english/qa/01234/",
+    "Khums"
+   ],
+   [
+    "/english/qa/01236/",
+    "Kaffarah"
+   ],
+   [
+    "/english/qa/01237/",
+    "Leather Products"
+   ],
+   [
+    "/english/qa/01238/",
+    "Lying"
+   ],
+   [
+    "/english/qa/01179/",
+    "Legal Issues"
+   ],
+   [
+    "/english/qa/01239/",
+    "Loan"
+   ],
+   [
+    "/english/qa/01240/",
+    "Lottery"
+   ],
+   [
+    "/english/qa/01241/",
+    "Looking"
+   ],
+   [
+    "/english/qa/01244/",
+    "Masturbation"
+   ],
+   [
+    "/english/qa/01246/",
+    "Music"
+   ],
+   [
+    "/english/qa/01247/",
+    "Matches"
+   ],
+   [
+    "/english/qa/01248/",
+    "Migration to non-Muslim Countries"
+   ],
+   [
+    "/english/qa/01249/",
+    "Medical Issues"
+   ],
+   [
+    "/english/qa/01250/",
+    "Marriage"
+   ],
+   [
+    "/english/qa/01273/",
+    "Maintenance"
+   ],
+   [
+    "/english/qa/01251/",
+    "Meat"
+   ],
+   [
+    "/english/qa/01252/",
+    "Modharabah (Sleeping partnership)"
+   ],
+   [
+    "/english/qa/01253/",
+    "Miscellaneous"
+   ],
+   [
+    "/english/qa/01256/",
+    "Mortgage"
+   ],
+   [
+    "/english/qa/01257/",
+    "Male and Female Relations"
+   ],
+   [
+    "/english/qa/01263/",
+    "Musical Instrument"
+   ],
+   [
+    "/english/qa/01264/",
+    "Movies"
+   ],
+   [
+    "/english/qa/01265/",
+    "Make-up"
+   ],
+   [
+    "/english/qa/01266/",
+    "Moon Sighting"
+   ],
+   [
+    "/english/qa/01267/",
+    "Mosque"
+   ],
+   [
+    "/english/qa/01268/",
+    "Najasat"
+   ],
+   [
+    "/english/qa/01269/",
+    "Nail Polish"
+   ],
+   [
+    "/english/qa/01270/",
+    "Nafilah Prayer"
+   ],
+   [
+    "/english/qa/01272/",
+    "Nifas"
+   ],
+   [
+    "/english/qa/01274/",
+    "Night Prayer"
+   ],
+   [
+    "/english/qa/01275/",
+    "Non-Muslims"
+   ],
+   [
+    "/english/qa/02414/",
+    "Nahjul Balaghah"
+   ],
+   [
+    "/english/qa/02673/",
+    "Network Marketing"
+   ],
+   [
+    "/english/qa/01276/",
+    "Ornaments"
+   ],
+   [
+    "/english/qa/01277/",
+    "Organ Donation"
+   ],
+   [
+    "/english/qa/01278/",
+    "Oath"
+   ],
+   [
+    "/english/qa/01280/",
+    "Prayer"
+   ],
+   [
+    "/english/qa/01281/",
+    "Purity"
+   ],
+   [
+    "/english/qa/01282/",
+    "Pictures"
+   ],
+   [
+    "/english/qa/01283/",
+    "Prostration"
+   ],
+   [
+    "/english/qa/01284/",
+    "Permanent Marriage"
+   ],
+   [
+    "/english/qa/01285/",
+    "Palmistry"
+   ],
+   [
+    "/english/qa/01286/",
+    "Perfume & Clogne"
+   ],
+   [
+    "/english/qa/01287/",
+    "Pre-marital Relation"
+   ],
+   [
+    "/english/qa/01288/",
+    "Pornography"
+   ],
+   [
+    "/english/qa/01289/",
+    "Prayer Timings"
+   ],
+   [
+    "/english/qa/01292/",
+    "Paintings"
+   ],
+   [
+    "/english/qa/01293/",
+    "Pork"
+   ],
+   [
+    "/english/qa/01294/",
+    "People of the Book"
+   ],
+   [
+    "/english/qa/01295/",
+    "Polytheism"
+   ],
+   [
+    "/english/qa/02800/",
+    "Prayer - Clothing"
+   ],
+   [
+    "/english/qa/01296/",
+    "Quran"
+   ],
+   [
+    "/english/qa/01297/",
+    "Qaza Prayers and Fasts"
+   ],
+   [
+    "/english/qa/01298/",
+    "Qasr Prayers"
+   ],
+   [
+    "/english/qa/01299/",
+    "Qasam"
+   ],
+   [
+    "/english/qa/01300/",
+    "Qibla"
+   ],
+   [
+    "/english/qa/02825/",
+    "Qurbani - Animal Sacrifice"
+   ],
+   [
+    "/english/qa/01301/",
+    "Rules of Slaughtering during Hajj"
+   ],
+   [
+    "/english/qa/01306/",
+    "Rules of Sa'y"
+   ],
+   [
+    "/english/qa/01314/",
+    "Sexual Intercourse"
+   ],
+   [
+    "/english/qa/01245/",
+    "Temporary Marriage - Mutah"
+   ],
+   [
+    "/english/qa/01331/",
+    "Tawaf"
+   ],
+   [
+    "/english/qa/01336/",
+    "Tattoos"
+   ],
+   [
+    "/english/qa/01337/",
+    "Tashahhud"
+   ],
+   [
+    "/english/qa/02423/",
+    "Tawaf - Different floors"
+   ],
+   [
+    "/english/qa/02907/",
+    "Vinegar"
+   ],
+   [
+    "/english/qa/01350/",
+    "Wudhu"
+   ],
+   [
+    "/english/qa/01355/",
+    "Wine"
+   ],
+   [
+    "/english/qa/01357/",
+    "Wrestling"
+   ],
+   [
+    "/english/qa/01358/",
+    "Zakat"
+   ]
+  ],
+  "sections": [
+   [
+    "/english/book/48/2117/",
+    "Following a Jurist (Taqlīd)"
+   ],
+   [
+    "/english/book/48/2118/",
+    "Purification (Ṭahārah)"
+   ],
+   [
+    "/english/book/48/2119/",
+    "Purification (Ṭahārah): 1. Kurr water"
+   ],
+   [
+    "/english/book/48/2120/",
+    "Purification (Ṭahārah): 2. Qalīl water"
+   ],
+   [
+    "/english/book/48/2121/",
+    "Purification (Ṭahārah): 3. Flowing water"
+   ],
+   [
+    "/english/book/48/2122/",
+    "Purification (Ṭahārah): 4. Rainwater"
+   ],
+   [
+    "/english/book/48/2123/",
+    "Purification (Ṭahārah): 5. Well water"
+   ],
+   [
+    "/english/book/48/2124/",
+    "Purification (Ṭahārah): LAWS RELATING TO THE DIFFERENT TYPES OF WATER"
+   ],
+   [
+    "/english/book/48/2125/",
+    "Purification (Ṭahārah): LAWS RELATING TO EMPTYING THE BOWELS AND THE BLADDER"
+   ],
+   [
+    "/english/book/48/2126/",
+    "Purification (Ṭahārah): CLEARING THE MALE URETHRA OF URINE (ISTIBRĀʾ)"
+   ],
+   [
+    "/english/book/48/2127/",
+    "Purification (Ṭahārah): RECOMMENDED (MUSTAḤABB) AND DISAPPROVED (MAKRŪH) ACTS WHEN EMPTYING THE BOWELS AND THE BLADDER"
+   ],
+   [
+    "/english/book/48/2128/",
+    "Purification (Ṭahārah): IMPURITIES (NAJĀSĀT)"
+   ],
+   [
+    "/english/book/48/2129/",
+    "Purification (Ṭahārah): 1. & 2. Urine and faeces"
+   ],
+   [
+    "/english/book/48/2130/",
+    "Purification (Ṭahārah): 3. Semen"
+   ],
+   [
+    "/english/book/48/2131/",
+    "Purification (Ṭahārah): 4. Corpse"
+   ],
+   [
+    "/english/book/48/2132/",
+    "Purification (Ṭahārah): 5. Blood"
+   ],
+   [
+    "/english/book/48/2133/",
+    "Purification (Ṭahārah): 6. & 7. Dog and pig"
+   ],
+   [
+    "/english/book/48/2134/",
+    "Purification (Ṭahārah): 8. Disbeliever (kāfir)"
+   ],
+   [
+    "/english/book/48/2135/",
+    "Purification (Ṭahārah): 9. Wine"
+   ],
+   [
+    "/english/book/48/2136/",
+    "Purification (Ṭahārah): 10. Sweat of an excrement-eating animal"
+   ],
+   [
+    "/english/book/48/2137/",
+    "Purification (Ṭahārah): WAYS OF ESTABLISHING IMPURITY (NAJĀSAH)"
+   ],
+   [
+    "/english/book/48/2138/",
+    "Purification (Ṭahārah): HOW A PURE (ṬĀHIR) OBJECT BECOMES IMPURE (NAJIS)"
+   ],
+   [
+    "/english/book/48/2139/",
+    "Purification (Ṭahārah): LAWS OF IMPURITIES (NAJĀSĀT)"
+   ],
+   [
+    "/english/book/48/2140/",
+    "Purification (Ṭahārah): THINGS THAT PURIFY AN IMPURE OBJECT (MUṬAHHIRĀT)"
+   ],
+   [
+    "/english/book/48/2141/",
+    "Purification (Ṭahārah): 1. Water"
+   ],
+   [
+    "/english/book/48/2142/",
+    "Purification (Ṭahārah): 2. Earth"
+   ],
+   [
+    "/english/book/48/2143/",
+    "Purification (Ṭahārah): 3. The sun"
+   ],
+   [
+    "/english/book/48/2144/",
+    "Purification (Ṭahārah): 4. Transformation (istiḥālah)"
+   ],
+   [
+    "/english/book/48/2145/",
+    "Purification (Ṭahārah): 5. Change (inqilāb)"
+   ],
+   [
+    "/english/book/48/2146/",
+    "Purification (Ṭahārah): 6. Transfer (intiqāl)"
+   ],
+   [
+    "/english/book/48/2147/",
+    "Purification (Ṭahārah): 7. Islam"
+   ],
+   [
+    "/english/book/48/2148/",
+    "Purification (Ṭahārah): 8. Subsequence (tabaʿiyyah)"
+   ],
+   [
+    "/english/book/48/2149/",
+    "Purification (Ṭahārah): 9. Removal of intrinsic impurity (ʿayn al‑najāsah)"
+   ],
+   [
+    "/english/book/48/2150/",
+    "Purification (Ṭahārah): 10. Istibrāʾ[1] of an excrement-eating animal"
+   ],
+   [
+    "/english/book/48/2151/",
+    "Purification (Ṭahārah): 11. Absence of a Muslim"
+   ],
+   [
+    "/english/book/48/2152/",
+    "Purification (Ṭahārah): 12. Flowing out of blood [of a slaughtered animal] in a normal quantity"
+   ],
+   [
+    "/english/book/48/2153/",
+    "Purification (Ṭahārah): LAWS OF UTENSILS"
+   ],
+   [
+    "/english/book/48/2154/",
+    "Purification (Ṭahārah): ABLUTION (WUḌŪʾ)"
+   ],
+   [
+    "/english/book/48/2155/",
+    "Purification (Ṭahārah): IMMERSIVE ABLUTION (AL‑WUḌŪʾ AL‑IRTIMĀSĪ)"
+   ],
+   [
+    "/english/book/48/2156/",
+    "Purification (Ṭahārah): RECOMMENDED SUPPLICATION (DUʿĀʾ) WHILE PERFORMING WUḌŪʾ[1]"
+   ],
+   [
+    "/english/book/48/8295/",
+    "Purification (Ṭahārah): CONDITIONS FOR THE VALIDITY OF WUḌŪʾ"
+   ],
+   [
+    "/english/book/48/2157/",
+    "Purification (Ṭahārah): LAWS OF WUḌŪʾ"
+   ],
+   [
+    "/english/book/48/2158/",
+    "Purification (Ṭahārah): THINGS FOR WHICH ONE MUST PERFORM WUḌŪʾ"
+   ],
+   [
+    "/english/book/48/2159/",
+    "Purification (Ṭahārah): THINGS THAT INVALIDATE WUḌŪʾ"
+   ],
+   [
+    "/english/book/48/2160/",
+    "Purification (Ṭahārah): LAWS OF JABĪRAH WUḌŪʾ"
+   ],
+   [
+    "/english/book/48/2161/",
+    "Purification (Ṭahārah): OBLIGATORY (WĀJIB) RITUAL BATHING (GHUSL)"
+   ],
+   [
+    "/english/book/48/2162/",
+    "Purification (Ṭahārah): LAWS OF RITUAL IMPURITY (JANĀBAH)"
+   ],
+   [
+    "/english/book/48/2163/",
+    "Purification (Ṭahārah): THINGS THAT ARE UNLAWFUL (ḤARĀM) FOR A JUNUB"
+   ],
+   [
+    "/english/book/48/2164/",
+    "Purification (Ṭahārah): THINGS THAT ARE DISAPPROVED (MAKRŪH) FOR A JUNUB"
+   ],
+   [
+    "/english/book/48/2165/",
+    "Purification (Ṭahārah): THE GHUSL FOR JANĀBAH"
+   ],
+   [
+    "/english/book/48/2166/",
+    "Purification (Ṭahārah): SEQUENTIAL RITUAL BATHING (AL‑GHUSL AL‑TARTĪBĪ)"
+   ],
+   [
+    "/english/book/48/2167/",
+    "Purification (Ṭahārah): IMMERSIVE RITUAL BATHING (AL‑GHUSL AL‑IRTIMĀSĪ)"
+   ],
+   [
+    "/english/book/48/2168/",
+    "Purification (Ṭahārah): LAWS OF PERFORMING GHUSL"
+   ],
+   [
+    "/english/book/48/2169/",
+    "Purification (Ṭahārah): IRREGULAR BLOOD DISCHARGE (ISTIḤĀḌAH)"
+   ],
+   [
+    "/english/book/48/2170/",
+    "Purification (Ṭahārah): LAWS OF ISTIḤĀḌAH"
+   ],
+   [
+    "/english/book/48/2171/",
+    "Purification (Ṭahārah): MENSTRUATION (ḤAYḌ)"
+   ],
+   [
+    "/english/book/48/2172/",
+    "Purification (Ṭahārah): LAWS OF A WOMAN IN MENSTRUATION (ḤĀʾIḌ)"
+   ],
+   [
+    "/english/book/48/2173/",
+    "Purification (Ṭahārah): CATEGORIES OF WOMEN IN MENSTRUATION"
+   ],
+   [
+    "/english/book/48/2174/",
+    "Purification (Ṭahārah): 1. A woman with a habit of time and duration"
+   ],
+   [
+    "/english/book/48/2175/",
+    "Purification (Ṭahārah): 2. A woman with a habit of time"
+   ],
+   [
+    "/english/book/48/2176/",
+    "Purification (Ṭahārah): 3. A woman with a habit of duration"
+   ],
+   [
+    "/english/book/48/2177/",
+    "Purification (Ṭahārah): 4. A woman with a disordered habit (muḍṭaribah)"
+   ],
+   [
+    "/english/book/48/2178/",
+    "Purification (Ṭahārah): 5. A menarcheal woman (mubtadiʾah)"
+   ],
+   [
+    "/english/book/48/2179/",
+    "Purification (Ṭahārah): 6. A forgetful woman (nāsiyah)"
+   ],
+   [
+    "/english/book/48/2180/",
+    "Purification (Ṭahārah): MISCELLANEOUS RULINGS ON ḤAYḌ"
+   ],
+   [
+    "/english/book/48/2181/",
+    "Purification (Ṭahārah): LOCHIA (NIFĀS)"
+   ],
+   [
+    "/english/book/48/2182/",
+    "Purification (Ṭahārah): THE GHUSL FOR TOUCHING A CORPSE (MASS AL‑MAYYIT)"
+   ],
+   [
+    "/english/book/48/2183/",
+    "Purification (Ṭahārah): LAWS RELATING TO A DYING PERSON (MUḤTAḌAR)"
+   ],
+   [
+    "/english/book/48/2184/",
+    "Purification (Ṭahārah): LAWS RELATING TO AFTER DEATH"
+   ],
+   [
+    "/english/book/48/2185/",
+    "Purification (Ṭahārah): THE OBLIGATION TO GIVE GHUSL, SHROUD (TAKFĪN), PRAY OVER, CAMPHORATE (TAḤNĪṬ), AND BURY (DAFN)"
+   ],
+   [
+    "/english/book/48/2186/",
+    "Purification (Ṭahārah): METHOD OF PERFORMING THE GHUSL GIVEN TO A CORPSE (MAYYIT)"
+   ],
+   [
+    "/english/book/48/2187/",
+    "Purification (Ṭahārah): LAWS OF SHROUDING (TAKFĪN) A CORPSE"
+   ],
+   [
+    "/english/book/48/2188/",
+    "Purification (Ṭahārah): LAWS OF CAMPHORATING (TAḤNĪṬ) A CORPSE"
+   ],
+   [
+    "/english/book/48/2189/",
+    "Purification (Ṭahārah): LAWS OF THE FUNERAL PRAYER (ṢALĀT AL‑MAYYIT)"
+   ],
+   [
+    "/english/book/48/2190/",
+    "Purification (Ṭahārah): METHOD OF PERFORMING ṢALĀT AL‑MAYYIT"
+   ],
+   [
+    "/english/book/48/2191/",
+    "Purification (Ṭahārah): RECOMMENDED (MUSTAḤABB) ACTS OF ṢALĀT AL‑MAYYIT"
+   ],
+   [
+    "/english/book/48/2192/",
+    "Purification (Ṭahārah): LAWS OF BURIAL (DAFN)"
+   ],
+   [
+    "/english/book/48/8296/",
+    "Purification (Ṭahārah): THE PRAYER OF LONELINESS (ṢALĀT AL‑WAḤSHAH)"
+   ],
+   [
+    "/english/book/48/8297/",
+    "Purification (Ṭahārah): EXHUMATION OF A GRAVE"
+   ],
+   [
+    "/english/book/48/2193/",
+    "Purification (Ṭahārah): RECOMMENDED (MUSTAḤABB) ACTS OF BURIAL (DAFN)"
+   ],
+   [
+    "/english/book/48/2194/",
+    "Purification (Ṭahārah): RECOMMENDED (MUSTAḤABB) GHUSLS"
+   ],
+   [
+    "/english/book/48/2195/",
+    "Purification (Ṭahārah): DRY ABLUTION (TAYAMMUM)"
+   ],
+   [
+    "/english/book/48/2196/",
+    "Purification (Ṭahārah): 1. Not having water"
+   ],
+   [
+    "/english/book/48/2197/",
+    "Purification (Ṭahārah): 2. Not having access to water"
+   ],
+   [
+    "/english/book/48/2198/",
+    "Purification (Ṭahārah): 3. Using water is harmful"
+   ],
+   [
+    "/english/book/48/2199/",
+    "Purification (Ṭahārah): 4. Hardship (ḥaraj) and excessive difficulty (mashaqqah)"
+   ],
+   [
+    "/english/book/48/2200/",
+    "Purification (Ṭahārah): 5. Needing water to quench thirst"
+   ],
+   [
+    "/english/book/48/2201/",
+    "Purification (Ṭahārah): 6. Performing wuḍūʾ or ghusl conflicts with another legal responsibility that is more important or just as important"
+   ],
+   [
+    "/english/book/48/2202/",
+    "Purification (Ṭahārah): 7. Shortage of time"
+   ],
+   [
+    "/english/book/48/2203/",
+    "Purification (Ṭahārah): THINGS WITH WHICH PERFORMING TAYAMMUM IS VALID (ṢAḤĪḤ)"
+   ],
+   [
+    "/english/book/48/2204/",
+    "Purification (Ṭahārah): METHOD OF PERFORMING TAYAMMUM IN PLACE OF WUḌŪʾ OR GHUSL"
+   ],
+   [
+    "/english/book/48/2205/",
+    "Purification (Ṭahārah): LAWS OF TAYAMMUM"
+   ],
+   [
+    "/english/book/48/2206/",
+    "Prayer (Ṣalāh)"
+   ],
+   [
+    "/english/book/48/2207/",
+    "Prayer (Ṣalāh): THE OBLIGATORY (WĀJIB) PRAYERS"
+   ],
+   [
+    "/english/book/48/2208/",
+    "Prayer (Ṣalāh): THE OBLIGATORY DAILY PRAYERS"
+   ],
+   [
+    "/english/book/48/2209/",
+    "Prayer (Ṣalāh): THE TIME FOR THE MIDDAY (ẒUHR) AND AFTERNOON (ʿAṢR) PRAYERS"
+   ],
+   [
+    "/english/book/48/2210/",
+    "Prayer (Ṣalāh): THE FRIDAY PRAYER (ṢALĀT AL‑JUMUʿAH) AND ITS LAWS"
+   ],
+   [
+    "/english/book/48/2211/",
+    "Prayer (Ṣalāh): SOME LAWS CONCERNING THE FRIDAY PRAYER"
+   ],
+   [
+    "/english/book/48/2212/",
+    "Prayer (Ṣalāh): THE TIME FOR THE PRAYER AFTER SUNSET (MAGHRIB) AND THE EVENING (ʿISHĀʾ) PRAYER"
+   ],
+   [
+    "/english/book/48/2213/",
+    "Prayer (Ṣalāh): THE TIME FOR THE MORNING (ṢUBḤ) PRAYER"
+   ],
+   [
+    "/english/book/48/5418/",
+    "Prayer (Ṣalāh): LAWS RELATING TO THE TIME OF PRAYERS"
+   ],
+   [
+    "/english/book/48/2214/",
+    "Prayer (Ṣalāh): PRAYERS THAT MUST BE PERFORMED IN ORDER"
+   ],
+   [
+    "/english/book/48/2215/",
+    "Prayer (Ṣalāh): RECOMMENDED (MUSTAḤABB) PRAYERS"
+   ],
+   [
+    "/english/book/48/2216/",
+    "Prayer (Ṣalāh): TIMINGS FOR THE DAILY SUPEREROGATORY (NĀFILAH) PRAYERS"
+   ],
+   [
+    "/english/book/48/2217/",
+    "Prayer (Ṣalāh): THE GHUFAYLAH PRAYER"
+   ],
+   [
+    "/english/book/48/2218/",
+    "Prayer (Ṣalāh): RULES OF QIBLA"
+   ],
+   [
+    "/english/book/48/2219/",
+    "Prayer (Ṣalāh): COVERING THE BODY IN PRAYERS"
+   ],
+   [
+    "/english/book/48/2220/",
+    "Prayer (Ṣalāh): CONDITIONS OF CLOTHING WORN BY SOMEONE PERFORMING PRAYERS"
+   ],
+   [
+    "/english/book/48/2221/",
+    "Prayer (Ṣalāh): CASES WHEN IT IS NOT NECESSARY FOR THE BODY AND CLOTHING OF SOMEONE PERFORMING PRAYERS TO BE PURE"
+   ],
+   [
+    "/english/book/48/2222/",
+    "Prayer (Ṣalāh): THINGS THAT ARE RECOMMENDED (MUSTAḤABB) FOR THE CLOTHING OF SOMEONE PERFORMING PRAYERS"
+   ],
+   [
+    "/english/book/48/2223/",
+    "Prayer (Ṣalāh): THINGS THAT ARE DISAPPROVED (MAKRŪH) FOR THE CLOTHING OF SOMEONE PERFORMING PRAYERS"
+   ],
+   [
+    "/english/book/48/2224/",
+    "Prayer (Ṣalāh): THE PLACE WHERE PRAYERS ARE PERFORMED"
+   ],
+   [
+    "/english/book/48/2225/",
+    "Prayer (Ṣalāh): PLACES WHERE PERFORMING PRAYERS IS RECOMMENDED (MUSTAḤABB)"
+   ],
+   [
+    "/english/book/48/2226/",
+    "Prayer (Ṣalāh): PLACES WHERE PERFORMING PRAYERS IS DISAPPROVED (MAKRŪH)"
+   ],
+   [
+    "/english/book/48/2227/",
+    "Prayer (Ṣalāh): LAWS OF A MOSQUE"
+   ],
+   [
+    "/english/book/48/2228/",
+    "Prayer (Ṣalāh): THE CALL TO PRAYER (ADHĀN) AND THE CALL TO STAND FOR PRAYER (IQĀMAH)"
+   ],
+   [
+    "/english/book/48/2229/",
+    "Prayer (Ṣalāh): OBLIGATORY COMPONENTS OF THE PRAYER"
+   ],
+   [
+    "/english/book/48/2230/",
+    "Prayer (Ṣalāh): INTENTION (NIYYAH)"
+   ],
+   [
+    "/english/book/48/2231/",
+    "Prayer (Ṣalāh): TAKBĪRAT AL‑IḤRĀM"
+   ],
+   [
+    "/english/book/48/2232/",
+    "Prayer (Ṣalāh): STANDING (QIYĀM)"
+   ],
+   [
+    "/english/book/48/2233/",
+    "Prayer (Ṣalāh): RECITATION (QIRĀʾAH)"
+   ],
+   [
+    "/english/book/48/2234/",
+    "Prayer (Ṣalāh): BOWING (RUKŪʿ)"
+   ],
+   [
+    "/english/book/48/2235/",
+    "Prayer (Ṣalāh): PROSTRATING (SUJŪD)"
+   ],
+   [
+    "/english/book/48/2236/",
+    "Prayer (Ṣalāh): THINGS ON WHICH SAJDAH IS PERMITTED (JĀʾIZ)"
+   ],
+   [
+    "/english/book/48/2237/",
+    "Prayer (Ṣalāh): RECOMMENDED (MUSTAḤABB) AND DISAPPROVED (MAKRŪH) ACTS OF SAJDAH"
+   ],
+   [
+    "/english/book/48/2238/",
+    "Prayer (Ṣalāh): OBLIGATORY (WĀJIB) PROSTRATIONS OF THE QUR’AN"
+   ],
+   [
+    "/english/book/48/2239/",
+    "Prayer (Ṣalāh): TESTIFYING (TASHAHHUD)"
+   ],
+   [
+    "/english/book/48/2240/",
+    "Prayer (Ṣalāh): SALUTATION (SALĀM)"
+   ],
+   [
+    "/english/book/48/2241/",
+    "Prayer (Ṣalāh): SEQUENCE (TARTĪB)"
+   ],
+   [
+    "/english/book/48/2242/",
+    "Prayer (Ṣalāh): CLOSE SUCCESSION (MUWĀLĀH)"
+   ],
+   [
+    "/english/book/48/2243/",
+    "Prayer (Ṣalāh): QUNŪT"
+   ],
+   [
+    "/english/book/48/2244/",
+    "Prayer (Ṣalāh): TRANSLATION OF PRAYERS"
+   ],
+   [
+    "/english/book/48/2245/",
+    "Prayer (Ṣalāh): SUPPLICATIONS AFTER PRAYERS (TAʿQĪBĀT)"
+   ],
+   [
+    "/english/book/48/2246/",
+    "Prayer (Ṣalāh): ṢALAWĀT"
+   ],
+   [
+    "/english/book/48/2247/",
+    "Prayer (Ṣalāh): THINGS THAT INVALIDATE (MUBṬILĀT) PRAYERS"
+   ],
+   [
+    "/english/book/48/2248/",
+    "Prayer (Ṣalāh): THINGS THAT ARE DISAPPROVED (MAKRŪH) IN PRAYERS"
+   ],
+   [
+    "/english/book/48/2249/",
+    "Prayer (Ṣalāh): INSTANCES OF WHEN IT IS PERMITTED (JĀʾIZ) TO BREAK AN OBLIGATORY (WĀJIB) PRAYER"
+   ],
+   [
+    "/english/book/48/2250/",
+    "Prayer (Ṣalāh): DOUBTS THAT ARISE IN PRAYERS (SHAKKIYĀT)"
+   ],
+   [
+    "/english/book/48/2251/",
+    "Prayer (Ṣalāh): DOUBTS THAT INVALIDATE PRAYERS"
+   ],
+   [
+    "/english/book/48/2252/",
+    "Prayer (Ṣalāh): DOUBTS THAT MUST BE DISMISSED"
+   ],
+   [
+    "/english/book/48/8298/",
+    "Prayer (Ṣalāh): 1. A doubt about an act for which the time of performance has passed"
+   ],
+   [
+    "/english/book/48/2253/",
+    "Prayer (Ṣalāh): 2. Doubt after salām"
+   ],
+   [
+    "/english/book/48/2254/",
+    "Prayer (Ṣalāh): 3. Doubt after the time of prayers"
+   ],
+   [
+    "/english/book/48/2255/",
+    "Prayer (Ṣalāh): 4. An excessive doubter (kathīr al‑shakk)"
+   ],
+   [
+    "/english/book/48/2256/",
+    "Prayer (Ṣalāh): 5. Doubt of an imam and a follower in congregational prayers"
+   ],
+   [
+    "/english/book/48/2257/",
+    "Prayer (Ṣalāh): 6. Doubts in recommended prayers"
+   ],
+   [
+    "/english/book/48/2258/",
+    "Prayer (Ṣalāh): DOUBTS THAT ARE VALID (ṢAḤĪḤ)"
+   ],
+   [
+    "/english/book/48/2259/",
+    "Prayer (Ṣalāh): METHOD OF PERFORMING THE PRECAUTIONARY PRAYER (ṢALĀT AL‑IḤTIYĀṬ)"
+   ],
+   [
+    "/english/book/48/2260/",
+    "Prayer (Ṣalāh): THE TWO PROSTRATIONS FOR INADVERTENCE (SAJDATĀ AL‑SAHW)"
+   ],
+   [
+    "/english/book/48/2261/",
+    "Prayer (Ṣalāh): METHOD OF PERFORMING SAJDATĀ AL‑SAHW"
+   ],
+   [
+    "/english/book/48/2262/",
+    "Prayer (Ṣalāh): MAKING UP (QAḌĀʾ) A FORGOTTEN SAJDAH"
+   ],
+   [
+    "/english/book/48/2263/",
+    "Prayer (Ṣalāh): OMITTING OR ADDING COMPONENTS OR CONDITIONS OF THE PRAYER"
+   ],
+   [
+    "/english/book/48/2264/",
+    "Prayer (Ṣalāh): PRAYERS OF A TRAVELLER"
+   ],
+   [
+    "/english/book/48/2265/",
+    "Prayer (Ṣalāh): MISCELLANEOUS RULINGS ON THE PRAYER OF A TRAVELLER"
+   ],
+   [
+    "/english/book/48/2266/",
+    "Prayer (Ṣalāh): LAPSED (QAḌĀʾ) PRAYERS"
+   ],
+   [
+    "/english/book/48/2267/",
+    "Prayer (Ṣalāh): LAPSED (QAḌĀʾ) PRAYERS OF A FATHER THAT ARE OBLIGATORY (WĀJIB) ON THE ELDEST SON"
+   ],
+   [
+    "/english/book/48/2268/",
+    "Prayer (Ṣalāh): CONGREGATIONAL PRAYERS (ṢALĀT AL‑JAMĀʿAH)"
+   ],
+   [
+    "/english/book/48/2269/",
+    "Prayer (Ṣalāh): CONDITIONS OF THE IMAM OF CONGREGATIONAL PRAYERS"
+   ],
+   [
+    "/english/book/48/2270/",
+    "Prayer (Ṣalāh): RULES OF CONGREGATIONAL PRAYERS"
+   ],
+   [
+    "/english/book/48/2271/",
+    "Prayer (Ṣalāh): DUTIES OF THE IMAM AND THE FOLLOWER IN CONGREGATIONAL PRAYERS"
+   ],
+   [
+    "/english/book/48/2272/",
+    "Prayer (Ṣalāh): THINGS THAT ARE DISAPPROVED (MAKRŪH) IN CONGREGATIONAL PRAYERS"
+   ],
+   [
+    "/english/book/48/2273/",
+    "Prayer (Ṣalāh): THE PRAYER OF SIGNS (ṢALĀT AL‑ĀYĀT)"
+   ],
+   [
+    "/english/book/48/2274/",
+    "Prayer (Ṣalāh): METHOD OF PERFORMING ṢALĀT AL‑ĀYĀT"
+   ],
+   [
+    "/english/book/48/2275/",
+    "Prayer (Ṣalāh): THE EID AL‑FIṬR[1] & EID AL‑AḌḤĀ PRAYERS[2]"
+   ],
+   [
+    "/english/book/48/2276/",
+    "Prayer (Ṣalāh): HIRING SOMEONE TO PERFORM PRAYERS[1]"
+   ],
+   [
+    "/english/book/48/2277/",
+    "Fasting (Ṣawm)"
+   ],
+   [
+    "/english/book/48/2278/",
+    "Fasting (Ṣawm): INTENTION (NIYYAH)"
+   ],
+   [
+    "/english/book/48/2279/",
+    "Fasting (Ṣawm): THINGS THAT INVALIDATE (MUBṬILĀT) A FAST"
+   ],
+   [
+    "/english/book/48/2280/",
+    "Fasting (Ṣawm): 1. Eating and drinking"
+   ],
+   [
+    "/english/book/48/2281/",
+    "Fasting (Ṣawm): 2. Sexual intercourse"
+   ],
+   [
+    "/english/book/48/2282/",
+    "Fasting (Ṣawm): 3. Masturbation"
+   ],
+   [
+    "/english/book/48/2284/",
+    "Fasting (Ṣawm): 4. Ascribing something false to Allah the Exalted, the Most Noble Prophet (Ṣ), or the Infallible Imams (ʿA)"
+   ],
+   [
+    "/english/book/48/2285/",
+    "Fasting (Ṣawm): 5. Causing thick dust to reach the throat"
+   ],
+   [
+    "/english/book/48/2286/",
+    "Fasting (Ṣawm): 6. Remaining in a state of janābah, ḥayḍ, or nifās until the time of ṣubḥ prayers"
+   ],
+   [
+    "/english/book/48/2287/",
+    "Fasting (Ṣawm): 7. Applying enema[1]"
+   ],
+   [
+    "/english/book/48/2288/",
+    "Fasting (Ṣawm): 8. Vomiting"
+   ],
+   [
+    "/english/book/48/2289/",
+    "Fasting (Ṣawm): LAWS OF THINGS THAT INVALIDATE A FAST"
+   ],
+   [
+    "/english/book/48/2290/",
+    "Fasting (Ṣawm): THINGS THAT ARE DISAPPROVED (MAKRŪH) FOR A FASTING PERSON TO DO"
+   ],
+   [
+    "/english/book/48/2291/",
+    "Fasting (Ṣawm): TIMES WHEN IT IS OBLIGATORY (WĀJIB) TO BOTH MAKE UP (QAḌĀʾ) AND GIVE RECOMPENSE (KAFFĀRAH)"
+   ],
+   [
+    "/english/book/48/2292/",
+    "Fasting (Ṣawm): RECOMPENSE (KAFFĀRAH) OF A FAST"
+   ],
+   [
+    "/english/book/48/2293/",
+    "Fasting (Ṣawm): TIMES WHEN IT IS OBLIGATORY (WĀJIB) TO ONLY MAKE UP (QAḌĀʾ) A FAST"
+   ],
+   [
+    "/english/book/48/2294/",
+    "Fasting (Ṣawm): LAWS OF A LAPSED (QAḌĀʾ) FAST"
+   ],
+   [
+    "/english/book/48/2295/",
+    "Fasting (Ṣawm): LAWS OF FASTING FOR A TRAVELLER"
+   ],
+   [
+    "/english/book/48/2296/",
+    "Fasting (Ṣawm): THOSE ON WHOM FASTING IS NOT OBLIGATORY (WĀJIB)"
+   ],
+   [
+    "/english/book/48/2297/",
+    "Fasting (Ṣawm): WAYS OF ESTABLISHING THE FIRST OF THE MONTH"
+   ],
+   [
+    "/english/book/48/2298/",
+    "Fasting (Ṣawm): UNLAWFUL (ḤARĀM) AND DISAPPROVED (MAKRŪH) FASTS"
+   ],
+   [
+    "/english/book/48/2299/",
+    "Fasting (Ṣawm): RECOMMENDED (MUSTAḤABB) FASTS"
+   ],
+   [
+    "/english/book/48/2300/",
+    "Fasting (Ṣawm): TIMES WHEN IT IS RECOMMENDED (MUSTAḤABB) FOR ONE TO ABSTAIN FROM THINGS THAT INVALIDATE A FAST"
+   ],
+   [
+    "/english/book/48/2301/",
+    "Spiritual Retreat (Iʿtikāf)"
+   ],
+   [
+    "/english/book/48/2302/",
+    "Spiritual Retreat (Iʿtikāf): CONDITIONS FOR THE VALIDITY OF IʿTIKĀF"
+   ],
+   [
+    "/english/book/48/2303/",
+    "Spiritual Retreat (Iʿtikāf): LEAVING THE PLACE OF IʿTIKĀF"
+   ],
+   [
+    "/english/book/48/2304/",
+    "Spiritual Retreat (Iʿtikāf): MISCELLANEOUS RULINGS ON IʿTIKĀF"
+   ],
+   [
+    "/english/book/48/2305/",
+    "The One-Fifth Tax (Khums)"
+   ],
+   [
+    "/english/book/48/2306/",
+    "The One-Fifth Tax (Khums): 1. SURPLUS INCOME FROM EARNINGS AND GAINS"
+   ],
+   [
+    "/english/book/48/2307/",
+    "The One-Fifth Tax (Khums): 2. MINED PRODUCTS"
+   ],
+   [
+    "/english/book/48/2308/",
+    "The One-Fifth Tax (Khums): 3. TREASURE TROVES"
+   ],
+   [
+    "/english/book/48/2309/",
+    "The One-Fifth Tax (Khums): 4. LAWFUL PROPERTY THAT HAS BECOME MIXED WITH UNLAWFUL PROPERTY"
+   ],
+   [
+    "/english/book/48/2310/",
+    "The One-Fifth Tax (Khums): 5. GEMS ACQUIRED BY UNDERWATER DIVING"
+   ],
+   [
+    "/english/book/48/8299/",
+    "The One-Fifth Tax (Khums): 7. LAND THAT A DHIMMĪ PURCHASES FROM A MUSLIM"
+   ],
+   [
+    "/english/book/48/2311/",
+    "The One-Fifth Tax (Khums): 6. SPOILS OF WAR"
+   ],
+   [
+    "/english/book/48/2312/",
+    "The One-Fifth Tax (Khums): DISTRIBUTION OF KHUMS"
+   ],
+   [
+    "/english/book/48/2313/",
+    "Enjoining Good and Forbidding Evil"
+   ],
+   [
+    "/english/book/48/2314/",
+    "Alms Tax (Zakat)"
+   ],
+   [
+    "/english/book/48/2315/",
+    "Alms Tax (Zakat): CONDITIONS FOR ZAKAT TO BECOME OBLIGATORY (WĀJIB)"
+   ],
+   [
+    "/english/book/48/2316/",
+    "Alms Tax (Zakat): ZAKAT OF WHEAT, BARLEY, AND RAISINS"
+   ],
+   [
+    "/english/book/48/2318/",
+    "Alms Tax (Zakat): THE NIṢĀB FOR SILVER"
+   ],
+   [
+    "/english/book/48/2319/",
+    "Alms Tax (Zakat): ZAKAT OF CAMELS, COWS, AND SHEEP"
+   ],
+   [
+    "/english/book/48/2320/",
+    "Alms Tax (Zakat): The niṣāb for camels"
+   ],
+   [
+    "/english/book/48/2321/",
+    "Alms Tax (Zakat): The niṣāb for cows"
+   ],
+   [
+    "/english/book/48/2322/",
+    "Alms Tax (Zakat): The niṣāb for sheep"
+   ],
+   [
+    "/english/book/48/2323/",
+    "Alms Tax (Zakat): ZAKAT ON BUSINESS GOODS"
+   ],
+   [
+    "/english/book/48/2324/",
+    "Alms Tax (Zakat): DISTRIBUTION OF ZAKAT"
+   ],
+   [
+    "/english/book/48/2325/",
+    "Alms Tax (Zakat): CRITERIA FOR BEING ENTITLED (MUSTAḤIQQ) TO RECEIVE ZAKAT"
+   ],
+   [
+    "/english/book/48/2326/",
+    "Alms Tax (Zakat): INTENTION (NIYYAH) FOR GIVING ZAKAT"
+   ],
+   [
+    "/english/book/48/2327/",
+    "Alms Tax (Zakat): MISCELLANEOUS RULINGS ON ZAKAT"
+   ],
+   [
+    "/english/book/48/2328/",
+    "Alms Tax (Zakat): THE FIṬRAH ALMS TAX (ZAKĀT AL‑FIṬRAH)"
+   ],
+   [
+    "/english/book/48/2329/",
+    "Alms Tax (Zakat): DISTRIBUTION OF ZAKĀT AL‑FIṬRAH"
+   ],
+   [
+    "/english/book/48/2330/",
+    "Alms Tax (Zakat): MISCELLANEOUS RULINGS ON ZAKĀT AL‑FIṬRAH"
+   ],
+   [
+    "/english/book/48/2331/",
+    "Hajj[1]"
+   ],
+   [
+    "/english/book/48/2332/",
+    "Buying and Selling"
+   ],
+   [
+    "/english/book/48/2333/",
+    "Buying and Selling: RECOMMENDED (MUSTAḤABB) ACTS OF BUYING AND SELLING"
+   ],
+   [
+    "/english/book/48/2334/",
+    "Buying and Selling: DISAPPROVED (MAKRŪH) TRANSACTIONS"
+   ],
+   [
+    "/english/book/48/2335/",
+    "Buying and Selling: UNLAWFUL (ḤARĀM) TRANSACTIONS"
+   ],
+   [
+    "/english/book/48/2336/",
+    "Buying and Selling: CONDITIONS RELATING TO THE SELLER AND THE BUYER"
+   ],
+   [
+    "/english/book/48/8300/",
+    "Buying and Selling: CONDITIONS RELATING TO THE COMMODITY AND THE PAYMENT IN EXCHANGE"
+   ],
+   [
+    "/english/book/48/2337/",
+    "Buying and Selling: THE TRANSACTION FORMULA (ṢĪGHAH)"
+   ],
+   [
+    "/english/book/48/2338/",
+    "Buying and Selling: BUYING AND SELLING FRUIT"
+   ],
+   [
+    "/english/book/48/2339/",
+    "Buying and Selling: IMMEDIATE EXCHANGE (NAQD) AND CREDIT (NASĪʾAH) TRANSACTIONS"
+   ],
+   [
+    "/english/book/48/2340/",
+    "Buying and Selling: PREPAYMENT (SALAF) TRANSACTION AND ITS CONDITIONS"
+   ],
+   [
+    "/english/book/48/2341/",
+    "Buying and Selling: LAWS RELATING TO PREPAYMENT (SALAF) TRANSACTIONS"
+   ],
+   [
+    "/english/book/48/2342/",
+    "Buying and Selling: SELLING GOLD AND SILVER FOR GOLD AND SILVER"
+   ],
+   [
+    "/english/book/48/2343/",
+    "Buying and Selling: CASES WHEN A PERSON CAN ANNUL A TRANSACTION"
+   ],
+   [
+    "/english/book/48/2344/",
+    "Buying and Selling: MISCELLANEOUS RULINGS"
+   ],
+   [
+    "/english/book/48/2345/",
+    "Partnership (Shirkah)"
+   ],
+   [
+    "/english/book/48/2346/",
+    "Settlement (Ṣulḥ)"
+   ],
+   [
+    "/english/book/48/2347/",
+    "Hiring/Renting (Ijārah)[1]"
+   ],
+   [
+    "/english/book/48/2348/",
+    "Hiring/Renting (Ijārah)[1]: CONDITIONS FOR PROPERTY GIVEN ON RENT"
+   ],
+   [
+    "/english/book/48/2349/",
+    "Hiring/Renting (Ijārah)[1]: CONDITIONS RELATING TO THE USE OF THE PROPERTY WHICH IS GIVEN ON RENT"
+   ],
+   [
+    "/english/book/48/2350/",
+    "Hiring/Renting (Ijārah)[1]: MISCELLANEOUS RULINGS ON HIRING/RENTING"
+   ],
+   [
+    "/english/book/48/2351/",
+    "Sleeping Partnership (Muḍārabah)"
+   ],
+   [
+    "/english/book/48/2352/",
+    "Reward (Juʿālah)"
+   ],
+   [
+    "/english/book/48/2353/",
+    "Sharecropping (Muzāraʿah)"
+   ],
+   [
+    "/english/book/48/2354/",
+    "Tree Tending Contract (Musāqāh) and Tree Planting Contract (Mughārasah)"
+   ],
+   [
+    "/english/book/48/2355/",
+    "Those Prohibited from having Disposal over their Property"
+   ],
+   [
+    "/english/book/48/2356/",
+    "Agency (Wikālah)"
+   ],
+   [
+    "/english/book/48/2357/",
+    "Loan (Qarḍ)"
+   ],
+   [
+    "/english/book/48/2358/",
+    "Transfer of Debt (Ḥawālah)"
+   ],
+   [
+    "/english/book/48/2359/",
+    "Security (Rahn)[1]"
+   ],
+   [
+    "/english/book/48/2360/",
+    "Suretyship (Ḍamān)"
+   ],
+   [
+    "/english/book/48/2361/",
+    "Surety for the Appearance of a Debtor (Kafālah)"
+   ],
+   [
+    "/english/book/48/2362/",
+    "Deposit (Wadīʿah) and Trust (Amānah)"
+   ],
+   [
+    "/english/book/48/2363/",
+    "Gratuitous Loan (ʿĀriyah)"
+   ],
+   [
+    "/english/book/48/2364/",
+    "Marriage"
+   ],
+   [
+    "/english/book/48/2365/",
+    "Marriage: METHOD OF SAYING THE MARRIAGE CONTRACT FORMULA (ṢĪGHAH)"
+   ],
+   [
+    "/english/book/48/2366/",
+    "Marriage: CONDITIONS OF A MARRIAGE CONTRACT"
+   ],
+   [
+    "/english/book/48/2367/",
+    "Marriage: SITUATIONS IN WHICH A MAN AND A WOMAN CAN ANNUL THE MARRIAGE CONTRACT"
+   ],
+   [
+    "/english/book/48/2368/",
+    "Marriage: WOMEN WITH WHOM MARRIAGE IS UNLAWFUL (ḤARĀM)"
+   ],
+   [
+    "/english/book/48/2369/",
+    "Marriage: LAWS OF PERMANENT MARRIAGE"
+   ],
+   [
+    "/english/book/48/2370/",
+    "Marriage: LAWS OF TEMPORARY MARRIAGE (MUTʿAH)"
+   ],
+   [
+    "/english/book/48/2371/",
+    "Marriage: LOOKING AT NON‑MAḤRAM"
+   ],
+   [
+    "/english/book/48/2372/",
+    "Marriage: MISCELLANEOUS RULINGS ON MARRIAGE"
+   ],
+   [
+    "/english/book/48/2373/",
+    "Breastfeeding"
+   ],
+   [
+    "/english/book/48/8204/",
+    "Breastfeeding: CONDITIONS FOR BREASTFEEDING TO CAUSE SOMEONE TO BECOME MAḤRAM"
+   ],
+   [
+    "/english/book/48/8205/",
+    "Breastfeeding: THE ETIQUETTES OF BREASTFEEDING"
+   ],
+   [
+    "/english/book/48/8206/",
+    "Breastfeeding: MISCELLANEOUS RULINGS ON BREASTFEEDING"
+   ],
+   [
+    "/english/book/48/8207/",
+    "Divorce"
+   ],
+   [
+    "/english/book/48/8208/",
+    "Divorce: THE PRESCRIBED WAITING PERIOD (ʿIDDAH) OF A DIVORCE"
+   ],
+   [
+    "/english/book/48/8210/",
+    "Divorce: THE ʿIDDAH OF A WOMAN WHOSE HUSBAND HAS DIED"
+   ],
+   [
+    "/english/book/48/8211/",
+    "Divorce: IRREVOCABLE (BĀʾIN) AND REVOCABLE (RIJʿĪ) DIVORCE"
+   ],
+   [
+    "/english/book/48/8212/",
+    "Divorce: LAWS OF RETURNING TO ONE’S WIFE"
+   ],
+   [
+    "/english/book/48/8213/",
+    "Divorce: KHULʿ DIVORCE"
+   ],
+   [
+    "/english/book/48/8214/",
+    "Divorce: MUBĀRĀH DIVORCE"
+   ],
+   [
+    "/english/book/48/8215/",
+    "Divorce: MISCELLANEOUS RULINGS ON DIVORCE"
+   ],
+   [
+    "/english/book/48/8216/",
+    "Usurpation (Ghaṣb)"
+   ],
+   [
+    "/english/book/48/8217/",
+    "Found Property"
+   ],
+   [
+    "/english/book/48/8218/",
+    "Slaughtering and Hunting Animals"
+   ],
+   [
+    "/english/book/48/8219/",
+    "Slaughtering and Hunting Animals: METHOD OF SLAUGHTERING AN ANIMAL"
+   ],
+   [
+    "/english/book/48/8220/",
+    "Slaughtering and Hunting Animals: CONDITIONS OF SLAUGHTERING AN ANIMAL"
+   ],
+   [
+    "/english/book/48/8221/",
+    "Slaughtering and Hunting Animals: METHOD OF SLAUGHTERING A CAMEL"
+   ],
+   [
+    "/english/book/48/8222/",
+    "Slaughtering and Hunting Animals: RECOMMENDED (MUSTAḤABB) ACTS WHEN SLAUGHTERING AN ANIMAL"
+   ],
+   [
+    "/english/book/48/8223/",
+    "Slaughtering and Hunting Animals: DISAPPROVED (MAKRŪH) ACTS WHEN SLAUGHTERING AN ANIMAL"
+   ],
+   [
+    "/english/book/48/8224/",
+    "Slaughtering and Hunting Animals: LAWS RELATING TO HUNTING WITH WEAPONS"
+   ],
+   [
+    "/english/book/48/8225/",
+    "Slaughtering and Hunting Animals: HUNTING WITH A HUNTING DOG"
+   ],
+   [
+    "/english/book/48/8226/",
+    "Slaughtering and Hunting Animals: FISHING AND HUNTING LOCUSTS"
+   ],
+   [
+    "/english/book/48/8227/",
+    "Eating and Drinking"
+   ],
+   [
+    "/english/book/48/8228/",
+    "Eating and Drinking: ETIQUETTES OF EATING"
+   ],
+   [
+    "/english/book/48/8229/",
+    "Eating and Drinking: THINGS THAT ARE DISCOURAGED (MADHMŪM) WHEN EATING"
+   ],
+   [
+    "/english/book/48/8230/",
+    "Eating and Drinking: ETIQUETTES OF DRINKING"
+   ],
+   [
+    "/english/book/48/8231/",
+    "Eating and Drinking: THINGS THAT ARE DISCOURAGED (MADHMŪM) WHEN DRINKING"
+   ],
+   [
+    "/english/book/48/8232/",
+    "Vow (Nadhr) and Covenant (ʿAhd)"
+   ],
+   [
+    "/english/book/48/8233/",
+    "Oath (Qasam)"
+   ],
+   [
+    "/english/book/48/8234/",
+    "Charitable Endowment (Waqf)"
+   ],
+   [
+    "/english/book/48/8235/",
+    "Will (Waṣiyyah)"
+   ],
+   [
+    "/english/book/48/8236/",
+    "Inheritance (Irth)"
+   ],
+   [
+    "/english/book/48/8237/",
+    "Inheritance (Irth): INHERITANCE OF THE FIRST GROUP"
+   ],
+   [
+    "/english/book/48/8238/",
+    "Inheritance (Irth): INHERITANCE OF THE SECOND GROUP"
+   ],
+   [
+    "/english/book/48/8239/",
+    "Inheritance (Irth): INHERITANCE OF THE THIRD GROUP"
+   ],
+   [
+    "/english/book/48/8240/",
+    "Inheritance (Irth): INHERITANCE OF HUSBAND AND WIFE"
+   ],
+   [
+    "/english/book/48/8241/",
+    "Inheritance (Irth): MISCELLANEOUS RULES OF INHERITANCE"
+   ],
+   [
+    "/english/book/48/8242/",
+    "Inheritance (Irth): Glossary"
+   ],
+   [
+    "/english/book/48/8243/",
+    "Inheritance (Irth): Appendix 1: Table of Weights, Measures, Values, and Quantities"
+   ],
+   [
+    "/english/book/48/8244/",
+    "Inheritance (Irth): Appendix 2: Biography of His Eminence al-Sayyid Ali al-Husayni al-Sistani"
+   ],
+   [
+    "/english/book/48/8245/",
+    "Inheritance (Irth): Appendix 3: List of Updated Rulings"
+   ],
+   [
+    "/english/book/48/8246/",
+    "Inheritance (Irth): Works Consulted"
+   ]
+  ]
+ },
+ "ur": {
+  "topics": [
+   [
+    "/urdu/qa/01714/",
+    "اعتکاف"
+   ],
+   [
+    "/urdu/qa/01715/",
+    "آب کر"
+   ],
+   [
+    "/urdu/qa/01716/",
+    "امر بالمعروف"
+   ],
+   [
+    "/urdu/qa/01717/",
+    "امانت"
+   ],
+   [
+    "/urdu/qa/01719/",
+    "ارتداد"
+   ],
+   [
+    "/urdu/qa/01720/",
+    "آیات سجدہ"
+   ],
+   [
+    "/urdu/qa/01721/",
+    "اجارہ (کرایہ)"
+   ],
+   [
+    "/urdu/qa/01722/",
+    "اجرت"
+   ],
+   [
+    "/urdu/qa/01723/",
+    "احضار روح"
+   ],
+   [
+    "/urdu/qa/01724/",
+    "اذان و اقامت"
+   ],
+   [
+    "/urdu/qa/01725/",
+    "استبراء"
+   ],
+   [
+    "/urdu/qa/01726/",
+    "استحاضہ"
+   ],
+   [
+    "/urdu/qa/01727/",
+    "استحالہ"
+   ],
+   [
+    "/urdu/qa/01728/",
+    "استخارہ"
+   ],
+   [
+    "/urdu/qa/01731/",
+    "الکحل"
+   ],
+   [
+    "/urdu/qa/01732/",
+    "اقرار"
+   ],
+   [
+    "/urdu/qa/01733/",
+    "آلات قمار (جوا)"
+   ],
+   [
+    "/urdu/qa/01734/",
+    "استمناء"
+   ],
+   [
+    "/urdu/qa/01735/",
+    "اخوت و برادری"
+   ],
+   [
+    "/urdu/qa/01738/",
+    "اہل کتاب"
+   ],
+   [
+    "/urdu/qa/01739/",
+    "انٹرنیٹ"
+   ],
+   [
+    "/urdu/qa/02436/",
+    "ارشادات برائے زیارت امام حسین ؑ بروز چہلم"
+   ],
+   [
+    "/urdu/qa/02849/",
+    "الکٹرانک سگریٹ"
+   ],
+   [
+    "/urdu/qa/02852/",
+    "انقلابی نغمے"
+   ],
+   [
+    "/urdu/qa/02853/",
+    "احترام نعمت"
+   ],
+   [
+    "/urdu/qa/02873/",
+    "اسلامی ممالک"
+   ],
+   [
+    "/urdu/qa/01740/",
+    "برتھ کنٹرل"
+   ],
+   [
+    "/urdu/qa/01741/",
+    "بلوغ"
+   ],
+   [
+    "/urdu/qa/01742/",
+    "بیت المال"
+   ],
+   [
+    "/urdu/qa/01743/",
+    "بیمہ"
+   ],
+   [
+    "/urdu/qa/01744/",
+    "بیوی کے حقوق"
+   ],
+   [
+    "/urdu/qa/01745/",
+    "بینک"
+   ],
+   [
+    "/urdu/qa/02643/",
+    "بیوٹی پالر"
+   ],
+   [
+    "/urdu/qa/02740/",
+    "بییر"
+   ],
+   [
+    "/urdu/qa/02854/",
+    "بهتان"
+   ],
+   [
+    "/urdu/qa/02859/",
+    "ہوائی فائرنگ"
+   ],
+   [
+    "/urdu/qa/02894/",
+    "بچوں کے کھلونے"
+   ],
+   [
+    "/urdu/qa/02897/",
+    "باپ- دادا کی ولایت"
+   ],
+   [
+    "/urdu/qa/01746/",
+    "پردہ"
+   ],
+   [
+    "/urdu/qa/01747/",
+    "پڑوسی کے حقوق"
+   ],
+   [
+    "/urdu/qa/01748/",
+    "پلاسٹک سرجری"
+   ],
+   [
+    "/urdu/qa/01749/",
+    "پوسٹ مارٹم"
+   ],
+   [
+    "/urdu/qa/01750/",
+    "پیوند اعضاء"
+   ],
+   [
+    "/urdu/qa/02847/",
+    "پانی پینے کہ آداب"
+   ],
+   [
+    "/urdu/qa/02856/",
+    "پروویزن فنڈز (احتیاطی سرمایہ)"
+   ],
+   [
+    "/urdu/qa/02882/",
+    "جھوٹی بولی لگانا"
+   ],
+   [
+    "/urdu/qa/01751/",
+    "تارک الصلاۃ"
+   ],
+   [
+    "/urdu/qa/01752/",
+    "تجوید"
+   ],
+   [
+    "/urdu/qa/01753/",
+    "تخلی"
+   ],
+   [
+    "/urdu/qa/01754/",
+    "تدلیس"
+   ],
+   [
+    "/urdu/qa/01755/",
+    "تذکیہ"
+   ],
+   [
+    "/urdu/qa/01756/",
+    "تربيت اولاد"
+   ],
+   [
+    "/urdu/qa/01757/",
+    "تسبیحات اربعہ"
+   ],
+   [
+    "/urdu/qa/01758/",
+    "تشھد"
+   ],
+   [
+    "/urdu/qa/01759/",
+    "تصاویر"
+   ],
+   [
+    "/urdu/qa/01760/",
+    "تظلیل (حج)"
+   ],
+   [
+    "/urdu/qa/01761/",
+    "تعقیبات نماز"
+   ],
+   [
+    "/urdu/qa/01762/",
+    "تغییر جنسیت"
+   ],
+   [
+    "/urdu/qa/01763/",
+    "تقلید"
+   ],
+   [
+    "/urdu/qa/01764/",
+    "تقیہ"
+   ],
+   [
+    "/urdu/qa/01765/",
+    "تکبیرۃ الاحرام"
+   ],
+   [
+    "/urdu/qa/01766/",
+    "توبہ"
+   ],
+   [
+    "/urdu/qa/01767/",
+    "تہمت"
+   ],
+   [
+    "/urdu/qa/01768/",
+    "تیراکی"
+   ],
+   [
+    "/urdu/qa/01769/",
+    "تیمم"
+   ],
+   [
+    "/urdu/qa/02861/",
+    "تالیاں بجانا"
+   ],
+   [
+    "/urdu/qa/02874/",
+    "ترک وطن"
+   ],
+   [
+    "/urdu/qa/01770/",
+    "ٹیلیویژن"
+   ],
+   [
+    "/urdu/qa/02840/",
+    "ٹیسٹ ٹیوب بیبی"
+   ],
+   [
+    "/urdu/qa/01771/",
+    "جادو"
+   ],
+   [
+    "/urdu/qa/01772/",
+    "جانور"
+   ],
+   [
+    "/urdu/qa/01773/",
+    "جبیرہ"
+   ],
+   [
+    "/urdu/qa/01774/",
+    "جمع دو نماز"
+   ],
+   [
+    "/urdu/qa/01775/",
+    "جہر و اخفات"
+   ],
+   [
+    "/urdu/qa/01776/",
+    "جھوٹ"
+   ],
+   [
+    "/urdu/qa/02865/",
+    "جنسی تربیت"
+   ],
+   [
+    "/urdu/qa/02866/",
+    "جیلاٹین"
+   ],
+   [
+    "/urdu/qa/02867/",
+    "جیناتی تبدیلی"
+   ],
+   [
+    "/urdu/qa/02878/",
+    "جھوٹا کھانا"
+   ],
+   [
+    "/urdu/qa/01777/",
+    "چاند"
+   ],
+   [
+    "/urdu/qa/01778/",
+    "چوری"
+   ],
+   [
+    "/urdu/qa/01779/",
+    "چیک"
+   ],
+   [
+    "/urdu/qa/02642/",
+    "چمڑا"
+   ],
+   [
+    "/urdu/qa/02875/",
+    "چاند گرھن"
+   ],
+   [
+    "/urdu/qa/01780/",
+    "حج"
+   ],
+   [
+    "/urdu/qa/02687/",
+    "حج ۔ استطاعت"
+   ],
+   [
+    "/urdu/qa/02688/",
+    "حج ۔ احرام"
+   ],
+   [
+    "/urdu/qa/01788/",
+    "حج ۔ حلق و تقصیر"
+   ],
+   [
+    "/urdu/qa/01783/",
+    "حج ۔ حرم"
+   ],
+   [
+    "/urdu/qa/02689/",
+    "حج ۔ رمی جمرہ"
+   ],
+   [
+    "/urdu/qa/02690/",
+    "حج ۔ طواف"
+   ],
+   [
+    "/urdu/qa/02691/",
+    "حج ۔ نماز طواف"
+   ],
+   [
+    "/urdu/qa/02692/",
+    "حج ۔ منیٰ"
+   ],
+   [
+    "/urdu/qa/02693/",
+    "حج ۔ میقات"
+   ],
+   [
+    "/urdu/qa/01784/",
+    "حریم و حدود"
+   ],
+   [
+    "/urdu/qa/01785/",
+    "حق چاپ"
+   ],
+   [
+    "/urdu/qa/01786/",
+    "حق حضانت"
+   ],
+   [
+    "/urdu/qa/01787/",
+    "حق الناس"
+   ],
+   [
+    "/urdu/qa/01789/",
+    "حمل"
+   ],
+   [
+    "/urdu/qa/01790/",
+    "حوالہ"
+   ],
+   [
+    "/urdu/qa/01791/",
+    "حیض"
+   ],
+   [
+    "/urdu/qa/01792/",
+    "حاملہ کا روزہ"
+   ],
+   [
+    "/urdu/qa/02862/",
+    "حنوط حیوان"
+   ],
+   [
+    "/urdu/qa/02863/",
+    "حسد"
+   ],
+   [
+    "/urdu/qa/02864/",
+    "حقد -كينه"
+   ],
+   [
+    "/urdu/qa/02901/",
+    "حقوق الزوجیہ"
+   ],
+   [
+    "/urdu/qa/01793/",
+    "ختنہ"
+   ],
+   [
+    "/urdu/qa/01794/",
+    "خرید و فروخت"
+   ],
+   [
+    "/urdu/qa/01795/",
+    "خطاطی"
+   ],
+   [
+    "/urdu/qa/01796/",
+    "خود کشی"
+   ],
+   [
+    "/urdu/qa/01797/",
+    "خمس"
+   ],
+   [
+    "/urdu/qa/02440/",
+    "خواتین کا نا مناسب لباس"
+   ],
+   [
+    "/urdu/qa/02629/",
+    "خرید و فروخت قسطی"
+   ],
+   [
+    "/urdu/qa/02883/",
+    "خواتین کی آواز"
+   ],
+   [
+    "/urdu/qa/01798/",
+    "درخت کاری"
+   ],
+   [
+    "/urdu/qa/01799/",
+    "دودھ"
+   ],
+   [
+    "/urdu/qa/01800/",
+    "دعا"
+   ],
+   [
+    "/urdu/qa/01801/",
+    "دفن"
+   ],
+   [
+    "/urdu/qa/01802/",
+    "دیت"
+   ],
+   [
+    "/urdu/qa/02741/",
+    "دوا"
+   ],
+   [
+    "/urdu/qa/02752/",
+    "داڑھی"
+   ],
+   [
+    "/urdu/qa/02885/",
+    "دوستی و محبت"
+   ],
+   [
+    "/urdu/qa/01804/",
+    "ڈرائوینگ"
+   ],
+   [
+    "/urdu/qa/01805/",
+    "ڈش انٹینا"
+   ],
+   [
+    "/urdu/qa/01806/",
+    "ذبح"
+   ],
+   [
+    "/urdu/qa/01807/",
+    "رد مظالم"
+   ],
+   [
+    "/urdu/qa/01808/",
+    "رشوت"
+   ],
+   [
+    "/urdu/qa/01809/",
+    "رقص"
+   ],
+   [
+    "/urdu/qa/01812/",
+    "روزہ"
+   ],
+   [
+    "/urdu/qa/01813/",
+    "رہن"
+   ],
+   [
+    "/urdu/qa/01814/",
+    "زکات"
+   ],
+   [
+    "/urdu/qa/01815/",
+    "زنا"
+   ],
+   [
+    "/urdu/qa/01816/",
+    "زیارت"
+   ],
+   [
+    "/urdu/qa/01817/",
+    "زینت"
+   ],
+   [
+    "/urdu/qa/02877/",
+    "آداب الزواج"
+   ],
+   [
+    "/urdu/qa/01818/",
+    "سائیکل سواری"
+   ],
+   [
+    "/urdu/qa/01819/",
+    "سجدہ"
+   ],
+   [
+    "/urdu/qa/01820/",
+    "سجدہ سہو"
+   ],
+   [
+    "/urdu/qa/01821/",
+    "سلام"
+   ],
+   [
+    "/urdu/qa/01822/",
+    "سود"
+   ],
+   [
+    "/urdu/qa/01823/",
+    "سحر"
+   ],
+   [
+    "/urdu/qa/01825/",
+    "سگریٹ"
+   ],
+   [
+    "/urdu/qa/02850/",
+    "سگریٹ نوشی اور روزہ"
+   ],
+   [
+    "/urdu/qa/02872/",
+    "سورج گرھن"
+   ],
+   [
+    "/urdu/qa/02895/",
+    "سفر معصیت"
+   ],
+   [
+    "/urdu/qa/01826/",
+    "شادی"
+   ],
+   [
+    "/urdu/qa/01828/",
+    "شرط بندی"
+   ],
+   [
+    "/urdu/qa/01829/",
+    "شطرنج"
+   ],
+   [
+    "/urdu/qa/01830/",
+    "شعائر دینی"
+   ],
+   [
+    "/urdu/qa/01831/",
+    "شعبدہ بازی"
+   ],
+   [
+    "/urdu/qa/01832/",
+    "شعر"
+   ],
+   [
+    "/urdu/qa/01833/",
+    "شکار"
+   ],
+   [
+    "/urdu/qa/01835/",
+    "شئرز"
+   ],
+   [
+    "/urdu/qa/02434/",
+    "شعایر حسینیہ"
+   ],
+   [
+    "/urdu/qa/02439/",
+    "شادی کی محفلیں"
+   ],
+   [
+    "/urdu/qa/02843/",
+    "شکی انسان"
+   ],
+   [
+    "/urdu/qa/01836/",
+    "صدقہ"
+   ],
+   [
+    "/urdu/qa/01837/",
+    "صلہ رحم"
+   ],
+   [
+    "/urdu/qa/01838/",
+    "طبابت"
+   ],
+   [
+    "/urdu/qa/01839/",
+    "طلاق"
+   ],
+   [
+    "/urdu/qa/02888/",
+    "طلاق حاکم شرعی"
+   ],
+   [
+    "/urdu/qa/02902/",
+    "ظلم"
+   ],
+   [
+    "/urdu/qa/01842/",
+    "عاق"
+   ],
+   [
+    "/urdu/qa/01843/",
+    "عدت"
+   ],
+   [
+    "/urdu/qa/01844/",
+    "عزاداری"
+   ],
+   [
+    "/urdu/qa/01845/",
+    "عشق"
+   ],
+   [
+    "/urdu/qa/01846/",
+    "عطر"
+   ],
+   [
+    "/urdu/qa/01847/",
+    "عقیقہ"
+   ],
+   [
+    "/urdu/qa/02880/",
+    "دعوت و تبلیغ دین"
+   ],
+   [
+    "/urdu/qa/02890/",
+    "عاق والدین"
+   ],
+   [
+    "/urdu/qa/01849/",
+    "غسل جنابت"
+   ],
+   [
+    "/urdu/qa/01850/",
+    "غسل جمعہ"
+   ],
+   [
+    "/urdu/qa/01851/",
+    "غصب"
+   ],
+   [
+    "/urdu/qa/01852/",
+    "غیبت"
+   ],
+   [
+    "/urdu/qa/02723/",
+    "مستحب غسل"
+   ],
+   [
+    "/urdu/qa/01853/",
+    "فیلم ( سینما)"
+   ],
+   [
+    "/urdu/qa/01854/",
+    "فطرہ"
+   ],
+   [
+    "/urdu/qa/01855/",
+    "فوٹو گرافی"
+   ],
+   [
+    "/urdu/qa/02837/",
+    "فال"
+   ],
+   [
+    "/urdu/qa/01857/",
+    "قرائت"
+   ],
+   [
+    "/urdu/qa/01858/",
+    "قرض"
+   ],
+   [
+    "/urdu/qa/01859/",
+    "قضاء روزے"
+   ],
+   [
+    "/urdu/qa/02443/",
+    "مستحب قربانی کے احکام"
+   ],
+   [
+    "/urdu/qa/02674/",
+    "قضا نمازیں"
+   ],
+   [
+    "/urdu/qa/02879/",
+    "قرعہ اندازی"
+   ],
+   [
+    "/urdu/qa/02881/",
+    "قسم -حلف -یمین"
+   ],
+   [
+    "/urdu/qa/01860/",
+    "کمپنی"
+   ],
+   [
+    "/urdu/qa/01861/",
+    "کمپیوٹر"
+   ],
+   [
+    "/urdu/qa/01862/",
+    "کمپیوٹر گیمز"
+   ],
+   [
+    "/urdu/qa/01863/",
+    "کھانا پینا"
+   ],
+   [
+    "/urdu/qa/02731/",
+    "کام"
+   ],
+   [
+    "/urdu/qa/02857/",
+    "کرنسی نوٹ"
+   ],
+   [
+    "/urdu/qa/02858/",
+    "کریڈٹ کارڈ"
+   ],
+   [
+    "/urdu/qa/02889/",
+    "کافر عورت/نکاح"
+   ],
+   [
+    "/urdu/qa/02893/",
+    "کثیر السفر"
+   ],
+   [
+    "/urdu/qa/01864/",
+    "گفتگو"
+   ],
+   [
+    "/urdu/qa/01865/",
+    "گواہی"
+   ],
+   [
+    "/urdu/qa/02838/",
+    "گود لینا"
+   ],
+   [
+    "/urdu/qa/02851/",
+    "ليزر"
+   ],
+   [
+    "/urdu/qa/02887/",
+    "لاپتہ شوہر"
+   ],
+   [
+    "/urdu/qa/02891/",
+    "لباس- مقدس نام"
+   ],
+   [
+    "/urdu/qa/01866/",
+    "مار پیٹ"
+   ],
+   [
+    "/urdu/qa/01867/",
+    "متعہ"
+   ],
+   [
+    "/urdu/qa/01869/",
+    "مشغلہ"
+   ],
+   [
+    "/urdu/qa/01870/",
+    "مطالعہ کتب"
+   ],
+   [
+    "/urdu/qa/01872/",
+    "میراث"
+   ],
+   [
+    "/urdu/qa/01874/",
+    "میکپ"
+   ],
+   [
+    "/urdu/qa/01875/",
+    "مستحب روزے"
+   ],
+   [
+    "/urdu/qa/01876/",
+    "مہاجرت"
+   ],
+   [
+    "/urdu/qa/01877/",
+    "مسافر کا روزہ"
+   ],
+   [
+    "/urdu/qa/01878/",
+    "مریض کا روزہ"
+   ],
+   [
+    "/urdu/qa/02842/",
+    "مجسمہ سازی"
+   ],
+   [
+    "/urdu/qa/02855/",
+    "مهر"
+   ],
+   [
+    "/urdu/qa/02860/",
+    "متعدد زوجات"
+   ],
+   [
+    "/urdu/qa/02871/",
+    "محرمات شريعت اسلامی"
+   ],
+   [
+    "/urdu/qa/02892/",
+    "مقدس اوراق"
+   ],
+   [
+    "/urdu/qa/02903/",
+    "مٹی کھانا"
+   ],
+   [
+    "/urdu/qa/01879/",
+    "نرس"
+   ],
+   [
+    "/urdu/qa/01880/",
+    "نقل"
+   ],
+   [
+    "/urdu/qa/01881/",
+    "نیابتی روزہ"
+   ],
+   [
+    "/urdu/qa/02421/",
+    "نہج البلاغہ"
+   ],
+   [
+    "/urdu/qa/02441/",
+    "نجومی کی خبر"
+   ],
+   [
+    "/urdu/qa/02442/",
+    "نماز آيات"
+   ],
+   [
+    "/urdu/qa/02697/",
+    "نماز"
+   ],
+   [
+    "/urdu/qa/02698/",
+    "نماز ۔ تارک الصلاۃ"
+   ],
+   [
+    "/urdu/qa/02699/",
+    "نماز ۔ اوقات نماز"
+   ],
+   [
+    "/urdu/qa/02700/",
+    "نماز ۔ احکام مسافر"
+   ],
+   [
+    "/urdu/qa/02701/",
+    "نماز ۔ رکوع"
+   ],
+   [
+    "/urdu/qa/02702/",
+    "نماز ۔ سجدہ"
+   ],
+   [
+    "/urdu/qa/02703/",
+    "نماز ۔ شکیات"
+   ],
+   [
+    "/urdu/qa/02704/",
+    "نماز جمعہ"
+   ],
+   [
+    "/urdu/qa/02742/",
+    "نجاسات"
+   ],
+   [
+    "/urdu/qa/02796/",
+    "نماز وحشت"
+   ],
+   [
+    "/urdu/qa/02841/",
+    "نماز احتیاط"
+   ],
+   [
+    "/urdu/qa/02868/",
+    "نماز –تکبیرۃ الاحرام"
+   ],
+   [
+    "/urdu/qa/02870/",
+    "نماز- مقامات مقدسہ"
+   ],
+   [
+    "/urdu/qa/02884/",
+    "نامحرم-خلوت- تنھائی"
+   ],
+   [
+    "/urdu/qa/02904/",
+    "نظر حرام"
+   ],
+   [
+    "/urdu/qa/01882/",
+    "والدین کے حقوق"
+   ],
+   [
+    "/urdu/qa/02844/",
+    "وسوسہ شیطان"
+   ],
+   [
+    "/urdu/qa/02900/",
+    "وضوء"
+   ],
+   [
+    "/urdu/qa/01883/",
+    "ہاتھ ملانا"
+   ],
+   [
+    "/urdu/qa/01884/",
+    "ہم بستری"
+   ],
+   [
+    "/urdu/qa/02839/",
+    "ہجرت"
+   ],
+   [
+    "/urdu/qa/02899/",
+    "يتيم"
+   ]
+  ],
+  "sections": [
+   [
+    "/urdu/book/61/3332/",
+    "احکام تقلید"
+   ],
+   [
+    "/urdu/book/61/3627/",
+    "احکام طہارت"
+   ],
+   [
+    "/urdu/book/61/3628/",
+    "نجاسات"
+   ],
+   [
+    "/urdu/book/61/3629/",
+    "مُطہّرات"
+   ],
+   [
+    "/urdu/book/61/3630/",
+    "عبادات (وضو)"
+   ],
+   [
+    "/urdu/book/61/3631/",
+    "واجب غسل"
+   ],
+   [
+    "/urdu/book/61/3632/",
+    "اِستِحاضَہ"
+   ],
+   [
+    "/urdu/book/61/3633/",
+    "غسل مس میت"
+   ],
+   [
+    "/urdu/book/61/3634/",
+    "محتضر ، میت کے احکام"
+   ],
+   [
+    "/urdu/book/61/3635/",
+    "مستحب غسل"
+   ],
+   [
+    "/urdu/book/61/3636/",
+    "تیمم"
+   ],
+   [
+    "/urdu/book/61/3637/",
+    "احکام نماز"
+   ],
+   [
+    "/urdu/book/61/3638/",
+    "مبطلات نماز ، شکّیات نماز ، سجدہ سہو"
+   ],
+   [
+    "/urdu/book/61/3639/",
+    "مسافر کی نماز"
+   ],
+   [
+    "/urdu/book/61/3640/",
+    "نماز جماعت"
+   ],
+   [
+    "/urdu/book/61/3641/",
+    "نماز آیات"
+   ],
+   [
+    "/urdu/book/61/3642/",
+    "عید فطر اور عید قربان کی نماز"
+   ],
+   [
+    "/urdu/book/61/3643/",
+    "نماز کے لیے اجیر بنانا (یعنی اجرت دے کر نماز پڑھوانا)"
+   ],
+   [
+    "/urdu/book/61/3644/",
+    "روزے کے احکام"
+   ],
+   [
+    "/urdu/book/61/3645/",
+    "خمس کے احکام"
+   ],
+   [
+    "/urdu/book/61/3646/",
+    "زکوۃ کے احکام"
+   ],
+   [
+    "/urdu/book/61/3647/",
+    "حج کے اَحکام"
+   ],
+   [
+    "/urdu/book/61/3648/",
+    "مُعَامَلات"
+   ],
+   [
+    "/urdu/book/61/3649/",
+    "نکاح کے احکام"
+   ],
+   [
+    "/urdu/book/61/3650/",
+    "طلاق کے احکام"
+   ],
+   [
+    "/urdu/book/61/3651/",
+    "غصب کے احکام"
+   ],
+   [
+    "/urdu/book/61/3652/",
+    "گم شدہ مال پانے کے احکام"
+   ],
+   [
+    "/urdu/book/61/3653/",
+    "حیوانات کو شکار اور ذبح کرنے کے احکام"
+   ],
+   [
+    "/urdu/book/61/3654/",
+    "کھانا کھانے کے آداب"
+   ],
+   [
+    "/urdu/book/61/3655/",
+    "منت اور عہد کے احکام"
+   ],
+   [
+    "/urdu/book/61/3656/",
+    "وقف کے احکام"
+   ],
+   [
+    "/urdu/book/61/4795/",
+    "قسم کھانے کے احکام"
+   ],
+   [
+    "/urdu/book/61/3657/",
+    "وصیت کے احکام"
+   ],
+   [
+    "/urdu/book/61/3658/",
+    "چند فِقہی اصطلاحات"
+   ],
+   [
+    "/urdu/book/61/4558/",
+    "ملحقات توضیح المسائل ـ بینک کے معاملات ـ (۱) قرض لینا"
+   ],
+   [
+    "/urdu/book/61/4559/",
+    "(۲) بینک گارنٹی"
+   ],
+   [
+    "/urdu/book/61/4560/",
+    "(۳) سرمایہ کی حفاظت"
+   ],
+   [
+    "/urdu/book/61/4561/",
+    "(۴) اموال متروکہ کو بیچنا"
+   ],
+   [
+    "/urdu/book/61/4562/",
+    "(5) بينك كي كفالت (بینک گارانتی)"
+   ],
+   [
+    "/urdu/book/61/4563/",
+    "(۶)حصص (شیئرز)کی فروخت"
+   ],
+   [
+    "/urdu/book/61/4564/",
+    "(۷) قرض کے بونڈ کا بیچنا"
+   ],
+   [
+    "/urdu/book/61/4565/",
+    "(۸) ملکی اور غیر ملکی حوالے(ڈرافٹ)"
+   ],
+   [
+    "/urdu/book/61/4566/",
+    "(۹) بینک کے انعامات"
+   ],
+   [
+    "/urdu/book/61/4567/",
+    "(۱۰) سفتہ (پرونوٹ کے احکام)"
+   ],
+   [
+    "/urdu/book/61/4568/",
+    "(۱۱) کرنسی کی خرید وفروخت"
+   ],
+   [
+    "/urdu/book/61/4569/",
+    "(۱۲) بینکوں سے اکاؤنٹ میں موجود ہ رقم سے زیادہ لینا (Over Draft)"
+   ],
+   [
+    "/urdu/book/61/4570/",
+    "(۱۳) تنزیل برات"
+   ],
+   [
+    "/urdu/book/61/4571/",
+    "(۱۴) بینک میں نوکری کرنا"
+   ],
+   [
+    "/urdu/book/61/4572/",
+    "(۱۵) انشورنس (بیمہ)کامعاہدہ"
+   ],
+   [
+    "/urdu/book/61/4573/",
+    "(۱۶) سرقفلی (پگڑی)"
+   ],
+   [
+    "/urdu/book/61/4574/",
+    "(۱۷) قانون اقرار اور قرض وصولنے کے رائج طریقہ سے متعلق مسائل"
+   ],
+   [
+    "/urdu/book/61/4575/",
+    "(۱۸) پوسٹ مارٹم کے احکام"
+   ],
+   [
+    "/urdu/book/61/4576/",
+    "(۱۹) پیوند اعضاء کے احکام"
+   ],
+   [
+    "/urdu/book/61/4577/",
+    "(۲۰) مصنوعی طریقے سے حمل"
+   ],
+   [
+    "/urdu/book/61/4578/",
+    "(۲۱) فیملی پلاننگ کے احکام"
+   ],
+   [
+    "/urdu/book/61/4579/",
+    "(۲۲) حکومت کی بنائی ہوئی سڑکوں کا حکم"
+   ],
+   [
+    "/urdu/book/61/4580/",
+    "(۲۳) روزہ و نماز کے بارے میں چند مسائل"
+   ],
+   [
+    "/urdu/book/61/4581/",
+    "(۲۴) لاٹری کے ٹکٹ"
+   ],
+   [
+    "/urdu/book/61/4582/",
+    "چندفقہی اصطلاحات (جواس کتاب میں استعمال ہوئی ہیں )"
+   ],
+   [
+    "/urdu/book/61/4583/",
+    "شرعی اوزان اور اعشاری اوزان"
+   ]
+  ]
+ }
+}
