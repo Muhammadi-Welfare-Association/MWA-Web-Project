@@ -5,6 +5,7 @@ const Lookups = require('./mwa-ai-lookups');
 const Voice = require('./mwa-ai-voice');
 const Guides = require('./mwa-ai-guides');
 const Documents = require('./mwa-ai-documents');
+const Sistani = require('./mwa-ai-sistani');
 const { reserve, release, reserveVoice } = require('./mwa-ai-usage');
 // Public-only for every caller, regardless of sign-in or module grants.
 function available() {
@@ -298,6 +299,20 @@ const REPLY_SCHEMA = {
 const withoutUrls = (value) =>
   value.replace(/https?:\/\/\S+|www\.\S+/gi, '[use the page buttons below]');
 const WITH_GUIDE = ['guide', 'document', 'membership', 'school', 'tutoring', 'registrations'];
+// Religious questions leave the usual reply empty, and are answered from Sistani.org (#432).
+const withReligious = (schema) => ({
+  ...schema,
+  properties: { religious: { type: 'BOOLEAN' }, ...schema.properties },
+  required: ['religious', ...schema.required],
+  propertyOrdering: ['religious', ...schema.propertyOrdering]
+});
+const isReligious = (raw) => {
+  try {
+    return JSON.parse(raw).religious === true;
+  } catch {
+    return false;
+  }
+};
 function parseAnswer(raw, entries, documents = []) {
   let value;
   try {
@@ -578,6 +593,7 @@ async function handle(
     transcribe = Voice.transcribe,
     speak = Voice.speak,
     prepareVoice = Voice.prepare,
+    sistani = Sistani.answer,
     token,
     now = () => new Date(),
     // Streams the written reply and then its sound to the browser.
@@ -630,6 +646,7 @@ async function handle(
   // The written reply never depends on voice being available.
   const voices = { openai: settings.ashEnabled, google: settings.googleVoiceEnabled };
   if (!settings.voiceEnabled || !(voices.openai || voices.google)) input.spoken = false;
+  const known = settings.sistaniEnabled ? Sistani.remembered(request.data) : {};
   let line = null;
   const finish = async ({ speech, language, ...rest }) => {
     const reply = asking ? { heard: input.message, ...rest } : rest;
@@ -657,10 +674,85 @@ async function handle(
     }
     return reply;
   };
+  // One religious question: first the taqleed question, once in a chat, then Sistani.org or the Aalim.
+  const religious = async (question, state) => {
+    const script =
+        URDU_SCRIPT.test(question) || input.urdu
+          ? 'ur'
+          : ROMAN_URDU.test(question)
+            ? 'roman'
+            : 'en',
+      language = script === 'roman' ? 'other' : script,
+      say = (key, extra = {}) =>
+        finish({
+          answer: Sistani.SAY[key][script],
+          speech: Sistani.SAY[key][script],
+          links: ['taqleed', 'offer'].includes(key) ? [] : [Sistani.AALIM],
+          cards: [],
+          language,
+          ...extra
+        });
+    if (!state) return say('taqleed', { taqleed: { step: 'taqleed', question } });
+    const taqleed = { state };
+    if (state === 'declined') return say('declined', { taqleed });
+    const asked = { message: question, urdu: script === 'ur' };
+    const found = await sistani(
+      { question, history: input.history, spoken: input.spoken },
+      {
+        generateAnswer,
+        env,
+        token,
+        languageRule: script === 'en' ? ENGLISH_RULE : scriptRule(asked),
+        schema: withSpoken,
+        spokenPrompt:
+          SPOKEN_PROMPT +
+          ' In spoken, say it is a summary from Sistani.org and the link is on the screen.'
+      }
+    ).catch(() => {
+      throw new HttpsError(
+        'unavailable',
+        'I could not get an answer from Sistani.org just now. Please try again, or ask our Resident Aalim.'
+      );
+    });
+    if (found.say) return say(found.say, { taqleed });
+    const text = withoutUrls(found.text);
+    return finish({
+      answer: Sistani.SAY.summary[script] + '\n\n' + text,
+      speech: spokenText(found.spoken, text, found.source),
+      sources: found.sources,
+      links: [],
+      cards: [],
+      language,
+      taqleed
+    });
+  };
+  // Yes or no to Khadim's own question about taqleed; '' when the visitor said something else.
+  const replied = () => {
+    const reply = known.step ? Sistani.yesOrNo(input.message) : '';
+    if (!reply) return null;
+    if (reply === 'yes')
+      return religious(known.question, known.step === 'taqleed' ? 'follows' : 'accepts');
+    return known.step === 'taqleed' ? offer(known.question) : religious(known.question, 'declined');
+  };
+  const offer = (question) => {
+    const script = URDU_SCRIPT.test(question) ? 'ur' : ROMAN_URDU.test(question) ? 'roman' : 'en';
+    return finish({
+      answer: Sistani.SAY.offer[script],
+      speech: Sistani.SAY.offer[script],
+      links: [],
+      cards: [],
+      language: script === 'roman' ? 'other' : script,
+      taqleed: { step: 'offer', question }
+    });
+  };
   const day = await reserve(db, identity);
   try {
     // The voice connects while the answer is being written, so he starts to speak sooner.
     if (input.spoken && send) line = prepareVoice(env, voices);
+    if (!asking) {
+      const reply = replied();
+      if (reply) return await reply;
+    }
     const [snap, mwaNotes, documents] = await Promise.all([
         db.doc('websiteContent/main').get(),
         require('./mwa-ai-notes').forKhadim(db),
@@ -669,10 +761,14 @@ async function handle(
       record = snap.exists ? snap.data() : {},
       content = publicContent(record),
       entries = Documents.entries(available(), documents);
-    const schema = input.spoken ? withSpoken(planSchema(documents)) : planSchema(documents);
+    const plan = settings.sistaniEnabled
+      ? withReligious(planSchema(documents))
+      : planSchema(documents);
+    const schema = input.spoken ? withSpoken(plan) : plan;
     const raw = await generateAnswer({
       system:
         prompt(entries, content, mwaNotes, documents) +
+        (settings.sistaniEnabled ? '\n' + Sistani.PLAN_RULE : '') +
         (asking ? Voice.LISTENING : scriptRule(input)) +
         (input.spoken ? SPOKEN_PROMPT : ''),
       input,
@@ -694,6 +790,12 @@ async function handle(
       // The visitor sees at once what was heard, and can stop a misheard question.
       if (send) await Promise.resolve(send({ heard: input.message })).catch(() => {});
     }
+    if (asking) {
+      const reply = replied();
+      if (reply) return await reply;
+    }
+    if (settings.sistaniEnabled && isReligious(raw))
+      return await religious(input.message, known.state);
     const parsed = parseAnswer(raw, entries, documents);
     const { language } = parsed;
     // An Urdu question asked aloud was sometimes answered in English letters, which no voice can

@@ -39,15 +39,19 @@ export const whoSpeaks = ({ ashEnabled, googleVoiceEnabled }) =>
       ? 'Only the Google voice speaks.'
       : 'Nobody speaks. Visitors can still ask by microphone and read the reply.';
 export const savedMessage = (change, settings) =>
-  'ashEnabled' in change || 'googleVoiceEnabled' in change
-    ? 'Saved. ' + whoSpeaks(settings)
-    : 'voiceEnabled' in change
-      ? settings.voiceEnabled
-        ? settings.enabled
-          ? 'Saved. Voice is on. Open Khadim on the website to see the microphone.'
-          : 'Saved. Voice is on, but stays unavailable while MWA Khadim is off.'
-        : 'Saved. Voice is off.'
-      : 'Saved. MWA Khadim is ' + (settings.enabled ? 'on.' : 'off.');
+  'sistaniEnabled' in change
+    ? settings.sistaniEnabled
+      ? 'Saved. Khadim now answers religious questions from Sistani.org.'
+      : 'Saved. Khadim now sends religious questions to the Resident Aalim.'
+    : 'ashEnabled' in change || 'googleVoiceEnabled' in change
+      ? 'Saved. ' + whoSpeaks(settings)
+      : 'voiceEnabled' in change
+        ? settings.voiceEnabled
+          ? settings.enabled
+            ? 'Saved. Voice is on. Open Khadim on the website to see the microphone.'
+            : 'Saved. Voice is on, but stays unavailable while MWA Khadim is off.'
+          : 'Saved. Voice is off.'
+        : 'Saved. MWA Khadim is ' + (settings.enabled ? 'on.' : 'off.');
 export function KhadimSwitch({ settings, busy, onChange }) {
   return (
     <article className="notification-rule">
@@ -73,6 +77,26 @@ export function KhadimSwitch({ settings, busy, onChange }) {
       <p>
         Questions answered today: {settings.usage.today} of {settings.usage.limit}. The count resets
         at midnight Sydney time. Conversations are not stored.
+      </p>
+      <div className="notification-row">
+        <h3>Answers from Sistani.org</h3>
+        <label className="notification-check">
+          <input
+            type="checkbox"
+            role="switch"
+            aria-label="Religious answers from Sistani.org"
+            aria-describedby="khadim-sistani-help"
+            checked={settings.sistaniEnabled}
+            disabled={busy}
+            onChange={(e) => onChange({ sistaniEnabled: e.target.checked })}
+          />{' '}
+          {settings.sistaniEnabled ? 'On' : 'Off'}
+        </label>
+      </div>
+      <p id="khadim-sistani-help">
+        When on, Khadim asks once in a chat about taqleed, then gives a short summary with a link to
+        the exact ruling. Turn it on only after the Resident Aalim has tested the answers. When off,
+        religious questions go to the Resident Aalim.
       </p>
       <div className="notification-row">
         <h3>Voice</h3>
@@ -189,6 +213,7 @@ export default function KhadimSettings({ request = api }) {
                 voiceEnabled: settings.voiceEnabled,
                 ashEnabled: settings.ashEnabled,
                 googleVoiceEnabled: settings.googleVoiceEnabled,
+                sistaniEnabled: settings.sistaniEnabled,
                 revision: settings.revision,
                 ...requested
               },

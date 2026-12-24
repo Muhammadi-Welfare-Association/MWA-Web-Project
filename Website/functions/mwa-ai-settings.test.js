@@ -64,6 +64,7 @@ test('the OpenAI voice is on and Google off until changed; each switch is saved,
   const db = database();
   const first = await S.view(db, actor);
   assert.deepEqual([first.ashEnabled, first.googleVoiceEnabled], [true, false]);
+  assert.equal(first.sistaniEnabled, false);
   const base = { enabled: true, voiceEnabled: true };
   const both = await S.save(db, actor, {
     ...base,

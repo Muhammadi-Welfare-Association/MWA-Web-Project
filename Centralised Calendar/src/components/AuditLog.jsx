@@ -34,7 +34,9 @@ const activityLabel = (action) =>
     'khadim.openai_voice_enabled': 'MWA Khadim OpenAI voice turned on',
     'khadim.openai_voice_disabled': 'MWA Khadim OpenAI voice turned off',
     'khadim.google_voice_enabled': 'MWA Khadim Google voice turned on',
-    'khadim.google_voice_disabled': 'MWA Khadim Google voice turned off'
+    'khadim.google_voice_disabled': 'MWA Khadim Google voice turned off',
+    'khadim.sistani_enabled': 'MWA Khadim answers from Sistani.org turned on',
+    'khadim.sistani_disabled': 'MWA Khadim answers from Sistani.org turned off'
   })[action] || action;
 const activityNote = (row) =>
   row.note ||

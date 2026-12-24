@@ -1,6 +1,6 @@
 import test from 'node:test';
 import assert from 'node:assert/strict';
-import { createChatStore, CHAT_IDLE_MS, CHAT_KEY } from './mwa-assistant-session.mjs';
+import { createChatStore, CHAT_IDLE_MS, CHAT_KEY, taqleedFrom } from './mwa-assistant-session.mjs';
 function setup() {
   const data = new Map();
   let time = 1000;
@@ -62,4 +62,40 @@ test('event details for the booking panel survive a page change; anything else i
     { role: 'model', text: 'x', links: [{ ...link, booking: { ...booking, contactName: 'x' } }] }
   ]);
   assert.deepEqual(store.load(null)[0].links, [{ ...link, booking }]);
+});
+test('the taqleed answer stays with the chat, so it is asked once and cleared with it (#432)', () => {
+  const step = { step: 'taqleed', question: 'Is fish halal?' },
+    model = (taqleed) => ({ role: 'model', text: 'x', taqleed });
+  assert.equal(taqleedFrom([]), null);
+  assert.deepEqual(taqleedFrom([model(step)]), step);
+  assert.equal(taqleedFrom([model(step), { role: 'user', text: 'Hello' }, model()]), null);
+  assert.deepEqual(
+    taqleedFrom([model({ state: 'follows' }), { role: 'user', text: 'x' }, model()]),
+    {
+      state: 'follows'
+    }
+  );
+  const kept = new Map(),
+    store = createChatStore({
+      getItem: (k) => kept.get(k) ?? null,
+      setItem: (k, v) => kept.set(k, v),
+      removeItem: (k) => kept.delete(k)
+    });
+  store.save(null, [
+    {
+      ...model({ state: 'follows', extra: 1 }),
+      sources: [
+        { title: 'Question 10', href: 'https://www.sistani.org/english/qa/01/#10' },
+        { title: 'Bad', href: 'https://evil.example/' }
+      ]
+    }
+  ]);
+  const [message] = store.load(null);
+  assert.deepEqual(message.taqleed, { state: 'follows' });
+  assert.deepEqual(
+    message.sources.map((x) => x.title),
+    ['Question 10']
+  );
+  store.clear();
+  assert.deepEqual(store.load(null), []);
 });

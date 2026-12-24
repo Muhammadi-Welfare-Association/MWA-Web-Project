@@ -76,6 +76,10 @@ test('saving a Khadim switch says clearly what was saved', async () => {
     '../../Centralised Calendar/src/components/KhadimSettings.jsx'
   );
   const say = (change, enabled, voiceEnabled) => savedMessage(change, { enabled, voiceEnabled });
+  assert.match(
+    savedMessage({ sistaniEnabled: true }, { sistaniEnabled: true }),
+    /from Sistani\.org/
+  );
   assert.match(say({ voiceEnabled: true }, true, true), /Voice is on\. Open Khadim/);
   assert.match(say({ voiceEnabled: true }, false, true), /unavailable while MWA Khadim is off/);
   assert.match(say({ voiceEnabled: false }, true, false), /Voice is off/);
@@ -115,6 +119,24 @@ test('each reply offers one main button: the guided form, or else the page', asy
   assert.match(show({ id: 'contact', title: 'Contact', href: '/#contact' }), /Send an enquiry/);
   assert.equal(show({ id: 'x', title: 'x', href: 'https://evil.example/' }), '');
   assert.equal(show(), '');
+});
+test('religious answers link the exact ruling, and the taqleed question has Yes and No (#432)', async () => {
+  const { SourceLinks, TaqleedChoices } = await load('MwaAssistant.jsx');
+  const sources = [
+    {
+      title: 'Islamic Laws, Ruling 177',
+      href: 'https://www.sistani.org/english/book/48/2142/#:~:text=Ruling%20177.'
+    },
+    { title: 'Elsewhere', href: 'https://evil.example/english/qa/1/' }
+  ];
+  const shown = renderToStaticMarkup(React.createElement(SourceLinks, { sources }));
+  assert.match(shown, /Ruling 177<\/span> on Sistani\.org/);
+  assert.equal(shown.match(/<a /g).length, 1);
+  const ask = (taqleed) =>
+    renderToStaticMarkup(React.createElement(TaqleedChoices, { taqleed, onAnswer() {} }));
+  assert.match(ask({ step: 'taqleed', question: 'Is fish halal?' }), /Yes[^]*No/);
+  assert.match(ask({ step: 'offer', question: 'کیا مچھلی حلال ہے؟' }), /جی ہاں[^]*جی نہیں/);
+  assert.equal(ask({ state: 'follows' }), '');
 });
 test('a how-to answer links its approved guide as well as the main button', async () => {
   const { MainButton, GuideLink } = await load('MwaAssistant.jsx');

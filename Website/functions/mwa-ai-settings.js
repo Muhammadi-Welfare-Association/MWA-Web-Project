@@ -15,7 +15,9 @@ const SWITCHES = {
   voiceEnabled: { action: 'khadim.voice_', name: 'MWA Khadim voice' },
   // Named after the first OpenAI voice; it now means Cedar (#427).
   ashEnabled: { action: 'khadim.openai_voice_', name: 'MWA Khadim OpenAI voice' },
-  googleVoiceEnabled: { action: 'khadim.google_voice_', name: 'MWA Khadim Google voice' }
+  googleVoiceEnabled: { action: 'khadim.google_voice_', name: 'MWA Khadim Google voice' },
+  // Answers to religious questions from Sistani.org (#432). Off until the Resident Aalim has tested them.
+  sistaniEnabled: { action: 'khadim.sistani_', name: 'MWA Khadim answers from Sistani.org' }
 };
 function parse(snap) {
   if (!snap.exists)
@@ -24,6 +26,7 @@ function parse(snap) {
       voiceEnabled: false,
       ashEnabled: true,
       googleVoiceEnabled: false,
+      sistaniEnabled: false,
       revision: 0,
       updatedAt: null
     };
@@ -33,6 +36,7 @@ function parse(snap) {
     voiceEnabled: data.voiceEnabled === true,
     ashEnabled: (data.ashEnabled ?? true) === true,
     googleVoiceEnabled: data.googleVoiceEnabled === true,
+    sistaniEnabled: data.sistaniEnabled === true,
     revision: Number.isSafeInteger(data.revision) ? data.revision : 0,
     updatedAt: data.updatedAt || null
   };
@@ -66,8 +70,8 @@ async function save(db, actor, input, now = Date.now()) {
   if (
     typeof input?.enabled !== 'boolean' ||
     typeof input.voiceEnabled !== 'boolean' ||
-    // A page opened before these two switches existed does not send them; they then stay as saved.
-    ['ashEnabled', 'googleVoiceEnabled'].some(
+    // A page opened before these switches existed does not send them; they then stay as saved.
+    ['ashEnabled', 'googleVoiceEnabled', 'sistaniEnabled'].some(
       (key) => input[key] !== undefined && typeof input[key] !== 'boolean'
     ) ||
     !Number.isSafeInteger(input.revision) ||
