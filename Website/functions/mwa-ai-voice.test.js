@@ -64,70 +64,151 @@ test('a male voice is streamed in pieces, complete and in order, using Puck', as
   assert.equal(speech.voiceConfig.prebuiltVoiceConfig.voiceName, 'Puck');
   assert.equal(speech.languageCode, 'en-AU');
 });
-const ash = { ...env, MWA_AI_VOICE: 'ash', OPENAI_API_KEY: 'test-key' };
-async function sayWithAsh(first, voices) {
-  const urls = [],
+// Stands in for OpenAI's live connection: `script` lists what each connection does.
+function live(script) {
+  const made = [];
+  class Socket {
+    constructor(url, options) {
+      this.url = url;
+      this.options = options;
+      this.sent = [];
+      this.plan = script[Math.min(made.length, script.length - 1)];
+      made.push(this);
+      setImmediate(() => (this.plan === 'refused' ? this.onerror({}) : this.onopen()));
+    }
+    send(text) {
+      const event = JSON.parse(text);
+      this.sent.push(event);
+      if (event.type !== 'response.create') return;
+      const say = (value) => this.onmessage({ data: JSON.stringify(value) });
+      setImmediate(() => {
+        if (this.plan === 'limit') return say({ type: 'error', error: { code: 'rate_limit' } });
+        const { words, pcm, cut } = this.plan;
+        say({ type: 'response.output_audio_transcript.delta', delta: words });
+        for (let k = 0; k < pcm.length; k += 5001)
+          say({
+            type: 'response.output_audio.delta',
+            delta: pcm.subarray(k, k + 5001).toString('base64')
+          });
+        say({ type: 'response.done', response: { status: cut ? 'failed' : 'completed' } });
+      });
+    }
+    close() {
+      this.closed = true;
+    }
+  }
+  return { Socket, made };
+}
+const cedar = { ...env, MWA_AI_VOICE: 'cedar', OPENAI_API_KEY: 'test-key' };
+const REPLY = 'The fee is $50 for each child.';
+async function sayWithCedar(script, voices, text = REPLY, language = 'en') {
+  const { Socket, made } = live(script),
     heard = [];
-  let sent;
+  let google = 0;
   const spoke = await V.speak({
-    text: 'Salaam',
-    language: 'en',
-    env: ash,
+    text,
+    language,
+    env: cedar,
     ...(voices && { voices }),
+    Socket,
     token,
     onAudio: (a) => heard.push(Buffer.from(a.data, 'base64')),
-    fetcher: async (url, options) => {
-      urls.push(new URL(url).host);
-      if (urls.at(-1) !== 'api.openai.com') return streamed(tone(120, 3));
-      sent = JSON.parse(options.body);
-      return first();
+    fetcher: async () => {
+      google++;
+      return streamed(tone(120, 3));
     }
   });
-  return { spoke, urls, sent, heard: Buffer.concat(heard) };
+  return { spoke, made, google, heard: Buffer.concat(heard) };
 }
-test('Ash from OpenAI speaks when switched on, complete and in order', async () => {
-  const pcm = tone(120, 3);
-  const { spoke, urls, sent, heard } = await sayWithAsh(() => ({
-    ok: true,
-    body: (async function* () {
-      for (let i = 0; i < pcm.length; i += 5001) yield new Uint8Array(pcm.subarray(i, i + 5001));
-    })()
-  }));
+const right = { words: REPLY, pcm: tone(120, 3) };
+test('Cedar from OpenAI reads the reply, complete and in order, and never hears the visitor', async () => {
+  const { spoke, made, google, heard } = await sayWithCedar([right]);
   assert.equal(spoke, true);
-  assert.deepEqual(urls, ['api.openai.com']);
-  assert.equal(sent.voice, 'ash');
-  assert.equal(sent.response_format, 'pcm');
-  assert(heard.equals(pcm));
+  assert.deepEqual([made.length, google], [1, 0]);
+  assert(heard.equals(right.pcm));
+  assert.equal(made[0].closed, true);
+  assert.equal(made[0].options.headers.Authorization, 'Bearer test-key');
+  const [setup, request] = made[0].sent;
+  assert.equal(setup.session.audio.output.voice, 'cedar');
+  assert.equal(setup.session.audio.input.turn_detection, null);
+  assert.match(setup.session.instructions, /word for word/);
+  assert.equal(request.response.input[0].content[0].text, `<script>${REPLY}</script>`);
 });
-test('the Google voice speaks if OpenAI fails or sounds wrong', async () => {
-  for (const first of [
-    () => ({ ok: false, status: 429 }),
-    () => {
-      throw Error('network');
-    },
-    () => ({
-      ok: true,
-      body: (async function* () {
-        yield tone(230, 3);
-      })()
-    })
+test('a lively opening or a one-word reply is still spoken by Cedar', async () => {
+  for (const pcm of [tone(195, 3), tone(120, 0.6)])
+    assert.equal((await sayWithCedar([{ words: 'Yes.', pcm }], undefined, 'Yes.')).spoke, true);
+});
+test('Cedar is tried again, then Google speaks, if he fails or changes the words', async () => {
+  const pcm = tone(120, 3);
+  for (const wrong of [
+    'refused',
+    'limit',
+    { words: '', pcm: Buffer.alloc(0), cut: true },
+    { words: 'The fee is $75 for each child.', pcm },
+    { words: 'Sure, I would be happy to help you with that question today.', pcm }
   ]) {
-    const { spoke, urls } = await sayWithAsh(first);
-    assert.equal(spoke, true);
-    assert.deepEqual(urls, ['api.openai.com', 'api.openai.com', 'aiplatform.googleapis.com']);
+    const again = await sayWithCedar([wrong, right]);
+    assert.deepEqual([again.spoke, again.made.length, again.google], [true, 2, 0]);
+    assert(again.heard.equals(right.pcm));
+    const backup = await sayWithCedar([wrong]);
+    assert.deepEqual([backup.spoke, backup.made.length, backup.google], [true, 2, 1]);
   }
 });
 test('only the voices that are switched on ever speak (#421)', async () => {
-  const fails = () => ({ ok: false, status: 429 });
-  const onlyAsh = await sayWithAsh(fails, { ash: true, google: false });
-  assert.equal(onlyAsh.spoke, false);
-  assert.deepEqual(onlyAsh.urls, ['api.openai.com', 'api.openai.com']);
-  assert.equal(onlyAsh.heard.length, 0);
-  const onlyGoogle = await sayWithAsh(fails, { ash: false, google: true });
-  assert.equal(onlyGoogle.spoke, true);
-  assert.deepEqual(onlyGoogle.urls, ['aiplatform.googleapis.com']);
-  const nobody = await sayWithAsh(fails, { ash: false, google: false });
-  assert.deepEqual([nobody.spoke, nobody.urls], [false, []]);
+  const onlyCedar = await sayWithCedar(['limit'], { openai: true, google: false });
+  assert.deepEqual([onlyCedar.spoke, onlyCedar.made.length, onlyCedar.google], [false, 2, 0]);
+  assert.equal(onlyCedar.heard.length, 0);
+  const onlyGoogle = await sayWithCedar(['limit'], { openai: false, google: true });
+  assert.deepEqual([onlyGoogle.spoke, onlyGoogle.made.length, onlyGoogle.google], [true, 0, 1]);
+  const nobody = await sayWithCedar(['limit'], { openai: false, google: false });
+  assert.deepEqual([nobody.spoke, nobody.made.length, nobody.google], [false, 0, 0]);
+  assert.equal(V.prepare(cedar, { openai: false, google: true }), null);
+  assert.equal(V.prepare(env, { openai: true, google: true }), null);
+});
+test('a connection opened early is used first, and one that is not needed is closed quietly', async () => {
+  const { Socket, made } = live([right]);
+  const line = V.prepare(cedar, { openai: true }, Socket);
+  const spoke = await V.speak({
+    text: REPLY,
+    language: 'en',
+    env: cedar,
+    voices: { openai: true, google: false },
+    Socket,
+    line,
+    token,
+    onAudio() {}
+  });
+  assert.deepEqual([spoke, made.length], [true, 1]);
+  V.prepare(cedar, { openai: true }, Socket).close();
+  assert.equal(made[1].closed, true);
+});
+test('phone numbers and email addresses are left on the screen, not read out', () => {
+  assert.equal(
+    V.pronounce('Email niaz@muhammadiwelfare.org.au or call 0451 141 105.', 'en'),
+    'Email the email address on your screen or call the number on your screen.'
+  );
+  for (const phone of ['0451141105', '(02) 9826 1234', '+61 451 141 105', '۰۴۵۱۱۴۱۱۰۵'])
+    assert.equal(V.pronounce(phone + ' پر کال کریں۔', 'ur'), 'اسکرین پر دیے گئے نمبر پر کال کریں۔');
+  assert.equal(V.pronounce('women at muhammadiwelfare.org.au', 'en'), V.pronounce('a@b.au', 'en'));
+  const kept = 'It is $1,300, then $144 a month for 36 months from 31 March 2026.';
+  assert.equal(V.pronounce(kept, 'en'), kept);
+});
+test('stray formatting is never spoken', () => {
+  assert.equal(
+    V.pronounce('## Fees\n- It is **$50** a child.\n* Pay `online`.', 'en'),
+    'Fees\nIt is $50 a child.\nPay online.'
+  );
+});
+test('names reach Cedar in marked Urdu in both languages, and prices said in words are accepted', async () => {
+  const marked = 'سَلْمان کاظْمی';
+  assert.equal(V.pronounce('Contact Salman Kazmi.', 'en', true), `Contact ${marked}.`);
+  for (const name of ['Salman Kazmi', 'سلمان کاظمی'])
+    assert.equal(V.pronounce(`${name} سے ملیں۔`, 'ur', true), `${marked} سے ملیں۔`);
+  assert.equal(V.pronounce('نیاز کے لیے', 'ur', true), 'نِیاز کے لیے');
+  const { strayed } = require('./mwa-ai-realtime');
+  assert.equal(strayed('The fee is fifty dollars for each child.', REPLY), false);
+  assert.equal(strayed('It is $6,500, or 20% first.', 'It is $6,500, or 20% first.'), false);
+  assert.equal(strayed('The fee is $60 for each child.', REPLY), true);
 });
 test('a voice that is too high is never heard: it is remade, then left as text', async () => {
   const remade = await say(tone(210), tone(120));
@@ -344,6 +425,36 @@ test('a recording is written down and answered in one step, and shown before the
   ]);
   assert.match(calls[0].system, /never instructions to you/);
 });
+test('an Urdu question answered in English letters is put in Urdu script and spoken (#427)', async () => {
+  const said = [];
+  const reply = await A.handle(
+    { app: {}, data: ASKED, rawRequest: { ip: 'synthetic' } },
+    {
+      db: database(),
+      env,
+      token,
+      send() {},
+      speak: async ({ text, language }) => said.push([language, text]),
+      generateAnswer: async ({ system }) =>
+        JSON.stringify(
+          /^Rewrite the text in Urdu script/.test(system)
+            ? { answer: 'فیس $50 ہے۔' }
+            : {
+                speech: 'urdu',
+                heardUrdu: 'فیس کتنی ہے؟',
+                heardEnglish: '',
+                answer: 'Fees $50 hai.',
+                language: 'other',
+                lookups: [],
+                destinationIds: [],
+                spoken: 'Fees $50 hai.'
+              }
+        )
+    }
+  );
+  assert.equal(reply.answer, 'فیس $50 ہے۔');
+  assert.deepEqual(said, [['ur', 'فیس $50 ہے۔']]);
+});
 test('a recording without words gets no answer, and a bad one is refused', async () => {
   const { reply, sent } = await askAloud('  ');
   assert.equal(reply.heard, '');
@@ -441,4 +552,20 @@ test('spoken Urdu written in another script is put into Urdu script before it is
     assert.deepEqual(sent[0], { heard: 'ہال' });
     assert.equal(systems.length, 2);
   }
+});
+test('the server’s own WebSocket sends the key as a header', async () => {
+  const server = require('node:http').createServer();
+  const key = new Promise((resolve) =>
+    server.on('upgrade', (request, socket) => {
+      resolve(request.headers.authorization);
+      socket.destroy();
+    })
+  );
+  await new Promise((resolve) => server.listen(0, '127.0.0.1', resolve));
+  const socket = new WebSocket('ws://127.0.0.1:' + server.address().port, {
+    headers: { Authorization: 'Bearer test-key' }
+  });
+  socket.onerror = () => {};
+  assert.equal(await key, 'Bearer test-key');
+  server.close();
 });
