@@ -3,6 +3,7 @@
 // and sent to Google or OpenAI only; nothing here writes audio or words to the database or logs.
 const { HttpsError } = require('firebase-functions/v2/https');
 const Words = require('./mwa-ai-pronunciation.json');
+const Realtime = require('./mwa-ai-realtime');
 const VOICE = 'Puck';
 const RATE = 24000;
 const MAX_SECONDS = 20;
@@ -13,6 +14,9 @@ const CHECK_SECONDS = 2.5;
 // A clearly male opening may start sooner, so that the visitor waits less.
 const EARLY_PITCH = 150;
 const EARLY_SECONDS = 1.6;
+// Cedar's whole replies all measured as male (148 Hz usual, 167 at most, of 97), though a lively first
+// second can reach 200. So only his words are checked, and he may start sooner (#427).
+const OPENAI_SECONDS = 1;
 // Notes and words are kept apart under headings. Run together, the voice sometimes read the notes
 // aloud or added sentences of its own (#318).
 const notes = (voice) =>
@@ -51,44 +55,22 @@ const TRIES = {
   ],
   ur: [URDU, URDU, URDU]
 };
-// The owner then compared both companies by ear and chose OpenAI's Ash for both languages.
-// MWA_AI_VOICE=ash makes it available. Officers then choose who speaks on the Khadim settings page
-// (#421): with both on, Google is the backup. Ash gets a second try, because about 3 in 100 replies
-// start higher than the pitch check allows.
-// This version is kept on purpose: the December 2025 one added words of its own to about one Urdu
-// reply in ten, and this one to none of 170 (#418).
-const OPENAI_VOICE = 'gpt-4o-mini-tts-2025-03-20';
-const ONCE =
-  ' Say every word exactly once, exactly as written, and stop straight after the last word.';
+// The owner chose OpenAI's Cedar by ear for both languages, with an Australian accent in English and
+// Urdu names said as in Urdu (#427). MWA_AI_VOICE=cedar makes it available. Officers then choose who
+// speaks on the Khadim settings page (#421): with both on, Google is the backup.
 const OPENAI_STYLE = {
-  en: 'A deep, low, warm male voice. A bilingual Pakistani-Australian man with a light, natural Australian accent, talking face to face like a friendly helper: lively and natural, at a fairly quick everyday pace, with short pauses. Islamic and Urdu words and names are said as a native Urdu speaker would.',
+  en: 'A deep, low, warm male voice. A bilingual Pakistani-Australian man with a light, natural Australian accent, talking face to face like a friendly helper: lively and natural, at a fairly quick everyday pace, with short pauses. Islamic and Urdu words and names are said as a native Urdu speaker would. MOST IMPORTANT: some words are in Urdu script. Say each of those words exactly as a native Urdu speaker from Lucknow says it in an Urdu sentence, with Urdu consonants and Urdu vowels, never with an English or Australian accent, then carry on in English.',
   ur: 'A deep, low, warm male voice. A native Urdu speaker from Lucknow with a refined, gentle manner and a clear Indian Urdu accent, talking face to face like a friendly helper, at a fairly quick everyday pace with short pauses. Urdu sounds such as kh, gh, q, z and f are correct, not as in Hindi. No American or English accent.'
 };
-const triesFor = (language, env, { ash, google }) => {
-  const openai = env.MWA_AI_VOICE || '',
-    ready = ash && env.OPENAI_API_KEY && /^[a-z]{2,12}$/.test(openai);
-  return [...(ready ? [{ openai }, { openai }] : []), ...(google ? TRIES[language] : [])];
+const openAiVoice = (env) =>
+  env.OPENAI_API_KEY && /^[a-z]{2,12}$/.test(env.MWA_AI_VOICE || '') ? env.MWA_AI_VOICE : '';
+const triesFor = (language, env, { openai: allowed, google }) => {
+  const openai = allowed && openAiVoice(env);
+  return [...(openai ? [{ openai }, { openai }] : []), ...(google ? TRIES[language] : [])];
 };
-async function* openAiStream({ voice, text, language, env, fetcher, signal }) {
-  const response = await fetcher('https://api.openai.com/v1/audio/speech', {
-    method: 'POST',
-    headers: {
-      Authorization: 'Bearer ' + env.OPENAI_API_KEY.trim(),
-      'Content-Type': 'application/json'
-    },
-    signal,
-    body: JSON.stringify({
-      model: OPENAI_VOICE,
-      voice,
-      input: pronounce(text, language),
-      instructions: OPENAI_STYLE[language] + ONCE,
-      // 24 kHz 16-bit mono, the same as Google's.
-      response_format: 'pcm'
-    })
-  });
-  if (!response.ok) throw Error('OpenAI voice returned ' + response.status);
-  for await (const piece of response.body) yield Buffer.from(piece);
-}
+/** Connects while the answer is still being written. Returns null when OpenAI will not speak. */
+const prepare = (env, voices, Socket) =>
+  voices.openai && openAiVoice(env) ? Realtime.open({ env, Socket }) : null;
 // Longer than these words could take means the voice is adding some, so it is stopped.
 const longest = (text, language) => 2.5 + pronounce(text, language).length * 0.2;
 const LOCALE = { en: 'en-AU', ur: 'ur-IN' };
@@ -121,7 +103,22 @@ function urduMoney(_, amount) {
   return `${NUMBERS[n - 1] || amount.replace(/\.00$/, '')} ڈالر`;
 }
 // What the voice is given. The visitor still sees the normal spelling on screen.
-function pronounce(text, language) {
+// A voice can drop or swap a digit of a phone number (#427), and the reply on screen has it to tap.
+const ON_SCREEN = {
+  en: { phone: 'the number on your screen', email: 'the email address on your screen' },
+  ur: { phone: 'اسکرین پر دیے گئے نمبر', email: 'اسکرین پر دیے گئے ای میل پتے' }
+};
+const contactsOnScreen = (text, language) =>
+  digits(text)
+    .replace(/[\w.+-]+(?:@| at )[\w-]+(?:\.[\w-]+)+/gi, ON_SCREEN[language].email)
+    .replace(/(?<![\d$.,])(?:\+?61|\(?0)[\d ()-]{7,14}\d(?!\d)/g, ON_SCREEN[language].phone);
+function pronounce(text, language, marked = false) {
+  text = contactsOnScreen(text, language);
+  // Leftover formatting would be read out or break the rhythm.
+  text = text.replace(/^\s*(?:[-•*]|#+)\s+/gm, '').replace(/[*`~|]+|_{2,}/g, '');
+  // OpenAI's voice says a name rightly in both languages once its vowels are marked (#427).
+  if (marked) text = swap(text, Words.marked, 'giu');
+  if (marked && language === 'ur') text = swap(text, Words.markedUrdu, 'gu');
   // Contacts are shown in English letters in every language. English sentences need only a
   // clearer spelling (Qamber was said as Comber); Urdu ones need Urdu script.
   text = swap(text, language === 'ur' ? Words.people : Words.englishNames, 'giu');
@@ -292,7 +289,9 @@ async function speak({
   env = process.env,
   token,
   fetcher = fetch,
-  voices = { ash: true, google: true }
+  voices = { openai: true, google: true },
+  Socket,
+  line = null
 }) {
   if (!TRIES[language] || !text || text.length > MAX_SPOKEN) return false;
   const deadline = AbortSignal.timeout(40000);
@@ -307,6 +306,7 @@ async function speak({
       total = 0,
       approved = false;
     const acceptable = (highest = MAX_PITCH) => {
+      if (openai) return true;
       const hz = pitch(Buffer.concat(held));
       return hz > 0 && hz <= highest;
     };
@@ -321,7 +321,12 @@ async function speak({
     try {
       const options = { text, language, env, fetcher, signal };
       for await (const piece of openai
-        ? openAiStream({ ...options, voice: openai })
+        ? (line || Realtime.open({ env, Socket })).read({
+            voice: openai,
+            text: pronounce(text, language, true),
+            style: OPENAI_STYLE[language],
+            signal
+          })
         : voiceStream({ ...options, model, style, token })) {
         clearTimeout(late);
         held.push(piece);
@@ -339,7 +344,7 @@ async function speak({
             rejected = true;
             break;
           }
-        } else if (!approved && size >= EARLY_SECONDS * RATE * 2)
+        } else if (!approved && size >= (openai ? OPENAI_SECONDS : EARLY_SECONDS) * RATE * 2)
           approved = acceptable(EARLY_PITCH);
         if (approved && size >= RATE / 2) release();
       }
@@ -350,6 +355,8 @@ async function speak({
     }
     clearTimeout(late);
     stop.abort();
+    // Each connection carries one reply.
+    line = null;
     if (rejected) continue;
     // A very short reply ends before the opening check.
     if (!approved && !acceptable()) continue;
@@ -368,5 +375,6 @@ module.exports = {
   transcribe,
   LISTENING,
   pitch,
+  prepare,
   speak
 };

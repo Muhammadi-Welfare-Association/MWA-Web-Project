@@ -21,20 +21,20 @@ async function api(body) {
 const SPEAKERS = [
   {
     key: 'ashEnabled',
-    title: 'OpenAI voice (Ash)',
-    help: 'The voice MWA chose for English and Urdu. When it is on, Ash always speaks first.'
+    title: 'OpenAI voice (Cedar)',
+    help: 'The voice MWA chose for English and Urdu. When it is on, Cedar always speaks first.'
   },
   {
     key: 'googleVoiceEnabled',
     title: 'Google voice',
-    help: 'With Ash also on, Google speaks a reply only if Ash fails. With Ash off, Google speaks every reply.'
+    help: 'With Cedar also on, Google speaks a reply only if Cedar fails. With Cedar off, Google speaks every reply.'
   }
 ];
 export const whoSpeaks = ({ ashEnabled, googleVoiceEnabled }) =>
   ashEnabled
     ? googleVoiceEnabled
-      ? 'Ash speaks. Google is the backup, so visitors may now and then hear a different voice.'
-      : 'Only Ash speaks. If he fails, that reply stays as text.'
+      ? 'Cedar speaks. Google is the backup, so visitors may now and then hear a different voice.'
+      : 'Only Cedar speaks. If he fails, that reply stays as text.'
     : googleVoiceEnabled
       ? 'Only the Google voice speaks.'
       : 'Nobody speaks. Visitors can still ask by microphone and read the reply.';

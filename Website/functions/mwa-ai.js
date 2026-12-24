@@ -180,7 +180,7 @@ const GUIDE_PROMPT =
   ' RESULTS hold whole guides. Read every page before saying the information is missing, then answer only what was asked. page is the page you used most, or none if no page helped. Never mention page numbers or guide names in answer.';
 // Added only when the visitor asked by voice and wants to hear the reply.
 const SPOKEN_PROMPT =
-  ' Also return spoken: what you would say aloud if answering in person, in the same language, at most 45 words. Make it natural and conversational rather than reading answer out; leave out details the visitor can read on screen. State only facts that are in answer. If you request lookups, spoken is an empty string. Write every date number and price in figures and every clock time as H:MM in figures, never in words.';
+  ' Also return spoken: what you would say aloud if answering in person, in the same language, at most 45 words. Make it warm, natural and conversational rather than reading answer out: short sentences and, in English, everyday contractions such as it’s, you’ll and there’s. Usually go straight to the answer, because the visitor has just heard you say you are checking; vary how you begin. Never say a phone number or email address: name the person and say their contact details are on the screen. Never write symbols, lists or headings in spoken. Leave out details the visitor can read on screen. State only facts that are in answer. If you request lookups, spoken is an empty string. Write every date number and price in figures and every clock time as H:MM in figures, never in words.';
 const withSpoken = (schema) => ({
   ...schema,
   properties: { ...schema.properties, spoken: { type: 'STRING' } },
@@ -577,6 +577,7 @@ async function handle(
     generateAnswer = generateWritten,
     transcribe = Voice.transcribe,
     speak = Voice.speak,
+    prepareVoice = Voice.prepare,
     token,
     now = () => new Date(),
     // Streams the written reply and then its sound to the browser.
@@ -627,8 +628,9 @@ async function handle(
       };
   }
   // The written reply never depends on voice being available.
-  const voices = { ash: settings.ashEnabled, google: settings.googleVoiceEnabled };
-  if (!settings.voiceEnabled || !(voices.ash || voices.google)) input.spoken = false;
+  const voices = { openai: settings.ashEnabled, google: settings.googleVoiceEnabled };
+  if (!settings.voiceEnabled || !(voices.openai || voices.google)) input.spoken = false;
+  let line = null;
   const finish = async ({ speech, language, ...rest }) => {
     const reply = asking ? { heard: input.message, ...rest } : rest;
     // Sound needs a streamed response; without one the visitor still gets the written reply.
@@ -644,6 +646,7 @@ async function handle(
           text: speech,
           language: spokenLanguage,
           voices,
+          line,
           env,
           token,
           onAudio: (audio) => part({ audio })
@@ -656,6 +659,8 @@ async function handle(
   };
   const day = await reserve(db, identity);
   try {
+    // The voice connects while the answer is being written, so he starts to speak sooner.
+    if (input.spoken && send) line = prepareVoice(env, voices);
     const [snap, mwaNotes, documents] = await Promise.all([
         db.doc('websiteContent/main').get(),
         require('./mwa-ai-notes').forKhadim(db),
@@ -691,6 +696,14 @@ async function handle(
     }
     const parsed = parseAnswer(raw, entries, documents);
     const { language } = parsed;
+    // An Urdu question asked aloud was sometimes answered in English letters, which no voice can
+    // read, so the reply stayed silent (#427).
+    if (asking && input.urdu && !parsed.lookups.length && !URDU_SCRIPT.test(parsed.answer))
+      [parsed.answer, parsed.spoken] = await Promise.all(
+        [parsed.answer, parsed.spoken].map((words) =>
+          words ? inUrduScript(words, { generateAnswer, env, token }) : words
+        )
+      );
     if (!parsed.lookups.length)
       return await finish({
         answer: parsed.answer,
@@ -743,6 +756,8 @@ async function handle(
     // A failed reply does not use up the visitor's allowance.
     await release(db, identity, day).catch(() => {});
     throw error;
+  } finally {
+    line?.close();
   }
 }
 module.exports = {

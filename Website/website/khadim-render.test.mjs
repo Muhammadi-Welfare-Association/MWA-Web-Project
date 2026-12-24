@@ -82,7 +82,7 @@ test('saving a Khadim switch says clearly what was saved', async () => {
   assert.match(say({ enabled: false }, false, true), /Khadim is off/);
   assert.match(
     savedMessage({ googleVoiceEnabled: false }, { ashEnabled: true }),
-    /Only Ash speaks/
+    /Only Cedar speaks/
   );
   assert.match(whoSpeaks({ ashEnabled: true, googleVoiceEnabled: true }), /Google is the backup/);
   assert.match(whoSpeaks({ googleVoiceEnabled: true }), /Only the Google voice/);

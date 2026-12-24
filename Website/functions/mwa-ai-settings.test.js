@@ -60,7 +60,7 @@ test('Khadim is on and voice off until changed; a change is saved, audited and p
     ['khadim.disabled', 'khadim.voice_enabled']
   );
 });
-test('Ash is on and Google off until changed; each switch is saved, audited and kept by older pages (#421)', async () => {
+test('the OpenAI voice is on and Google off until changed; each switch is saved, audited and kept by older pages (#421)', async () => {
   const db = database();
   const first = await S.view(db, actor);
   assert.deepEqual([first.ashEnabled, first.googleVoiceEnabled], [true, false]);

@@ -8,12 +8,13 @@ const PATH = '_mwaAiSettings/main';
 const MODULE = ['tools-automation'];
 // Khadim: never saved means on, as before this switch existed. Voice starts off. A malformed saved
 // value means off for both, and voice is never available while Khadim is off.
-// Who speaks (#421): OpenAI's Ash unless turned off, Google only once turned on. Both on means Ash
+// Who speaks (#421): OpenAI's voice unless turned off, Google only once turned on. Both on means OpenAI's
 // speaks and Google is the backup; both off means text only.
 const SWITCHES = {
   enabled: { action: 'khadim.', name: 'MWA Khadim' },
   voiceEnabled: { action: 'khadim.voice_', name: 'MWA Khadim voice' },
-  ashEnabled: { action: 'khadim.openai_voice_', name: 'MWA Khadim OpenAI voice (Ash)' },
+  // Named after the first OpenAI voice; it now means Cedar (#427).
+  ashEnabled: { action: 'khadim.openai_voice_', name: 'MWA Khadim OpenAI voice' },
   googleVoiceEnabled: { action: 'khadim.google_voice_', name: 'MWA Khadim Google voice' }
 };
 function parse(snap) {
