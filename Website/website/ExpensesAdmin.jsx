@@ -28,6 +28,7 @@ import ExpensesPendingApprovals from './ExpensesPendingApprovals.jsx';
 import ExpensesPayments from './ExpensesPayments.jsx';
 import ExpensesBankReconciliation from './ExpensesBankReconciliation.jsx';
 import ExpensesReminderSettings from './ExpensesReminderSettings.jsx';
+import ExpensesSuppliers from './ExpensesSuppliers.jsx';
 import './expenses.css';
 
 const TAB_ICONS = {
@@ -173,7 +174,7 @@ export default function ExpensesAdmin() {
             remains <code>live: false</code> until Brief §10 sign-off.
           </div>
         </div>
-        <span className="expenses-badge is-uat">UAT Preview · v0.2</span>
+        <span className="expenses-badge is-uat">UAT Preview · v1.0</span>
       </div>
 
       <div className="expenses-header">
@@ -325,6 +326,13 @@ export default function ExpensesAdmin() {
               principal={principal}
               onBankRegisterChanged={() => setClaimsRefresh((n) => n + 1)}
               onNavigateTab={(tabId) => selectTab(tabId)}
+            />
+          ) : currentTab?.id === 'suppliers' ? (
+            <ExpensesSuppliers
+              api={api}
+              principal={principal}
+              categories={categories}
+              onSuppliersChanged={() => setClaimsRefresh((n) => n + 1)}
             />
           ) : currentTab?.id === 'settings' ? (
             <>

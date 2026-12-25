@@ -1,5 +1,6 @@
 import React, { useEffect, useMemo, useRef, useState } from 'react';
 import {
+  AlertTriangle,
   Camera,
   Download,
   Eye,
@@ -19,6 +20,7 @@ import {
   DEFAULT_DECLARATION_TEMPLATES,
   DEFAULT_EXPENSE_CATEGORIES,
   DEFAULT_UPLOAD_POLICY,
+  PAYEE_VERIFICATION_META,
   SETTLEMENT_MODE_META,
   centsToInputString,
   computeGst10Cents,
@@ -89,6 +91,7 @@ export default function ExpensesNewClaimForm({
   const cameraInputRef = useRef(null);
 
   const [events, setEvents] = useState([]);
+  const [suppliers, setSuppliers] = useState([]);
   const [ownPayeeStatus, setOwnPayeeStatus] = useState(null);
 
   // Track claim identity/version locally so partial upload recovery never duplicates drafts.
@@ -103,8 +106,18 @@ export default function ExpensesNewClaimForm({
   const [eventId, setEventId] = useState(initialClaim?.eventId || '');
   const [incurredDate, setIncurredDate] = useState(initialClaim?.incurredDate || todaySydneyIso());
   const [description, setDescription] = useState(initialClaim?.description || '');
+  const [supplierId, setSupplierId] = useState(initialClaim?.supplierId || '');
+  const [manualSupplierMode, setManualSupplierMode] = useState(
+    Boolean(initialClaim && !initialClaim.supplierId && initialClaim.supplierName)
+  );
+  const [supplierSearch, setSupplierSearch] = useState('');
   const [supplierName, setSupplierName] = useState(initialClaim?.supplierName || '');
   const [invoiceNumber, setInvoiceNumber] = useState(initialClaim?.invoiceNumber || '');
+  const [duplicateMatches, setDuplicateMatches] = useState([]);
+  const [duplicateChecking, setDuplicateChecking] = useState(false);
+  const [duplicateAcknowledged, setDuplicateAcknowledged] = useState(
+    Boolean(initialClaim?.duplicateInvoiceAcknowledged)
+  );
   const [paymentMethodNote, setPaymentMethodNote] = useState(initialClaim?.paymentMethodNote || '');
   const [lines, setLines] = useState(() => {
     if (Array.isArray(initialLineItems) && initialLineItems.length > 0) {
@@ -222,6 +235,13 @@ export default function ExpensesNewClaimForm({
         if (!cancelled && Array.isArray(d.items)) setEvents(d.items);
       })
       .catch(() => {});
+    api('suppliers?status=active')
+      .then((d) => {
+        if (!cancelled && Array.isArray(d.items)) {
+          setSuppliers(d.items.filter((s) => s.status === 'active'));
+        }
+      })
+      .catch(() => {});
     api('payees/me')
       .then((d) => {
         if (!cancelled) {
@@ -233,6 +253,82 @@ export default function ExpensesNewClaimForm({
       cancelled = true;
     };
   }, [api]);
+
+  const selectedSupplier = useMemo(
+    () => suppliers.find((s) => s.id === supplierId) || null,
+    [suppliers, supplierId]
+  );
+
+  const filteredSuppliers = useMemo(() => {
+    const q = supplierSearch.trim().toLowerCase();
+    if (!q) return suppliers;
+    return suppliers.filter((s) => {
+      const hay =
+        `${s.name} ${s.abn || ''} ${s.abnFormatted || ''} ${s.defaultCategory || ''}`.toLowerCase();
+      return hay.includes(q);
+    });
+  }, [suppliers, supplierSearch]);
+
+  const effectiveSupplierId =
+    settlementMode === 'direct_supplier_invoice' && !manualSupplierMode && supplierId
+      ? supplierId
+      : null;
+
+  useEffect(() => {
+    const trimmedInv = invoiceNumber.trim();
+    if (!effectiveSupplierId || !trimmedInv) {
+      setDuplicateMatches([]);
+      setDuplicateChecking(false);
+      return undefined;
+    }
+    let cancelled = false;
+    setDuplicateChecking(true);
+    const timer = setTimeout(() => {
+      const params = new URLSearchParams({
+        supplierId: effectiveSupplierId,
+        invoiceNumber: trimmedInv
+      });
+      if (workingClaim?.id) params.set('excludeClaimId', workingClaim.id);
+      api('claims/duplicate-check?' + params.toString())
+        .then((res) => {
+          if (cancelled) return;
+          const matches = Array.isArray(res.matches) ? res.matches : [];
+          setDuplicateMatches(matches);
+          if (matches.length === 0) setDuplicateAcknowledged(false);
+        })
+        .catch(() => {
+          if (!cancelled) setDuplicateMatches([]);
+        })
+        .finally(() => {
+          if (!cancelled) setDuplicateChecking(false);
+        });
+    }, 300);
+    return () => {
+      cancelled = true;
+      clearTimeout(timer);
+    };
+  }, [api, effectiveSupplierId, invoiceNumber, workingClaim?.id]);
+
+  function handleSelectDirectorySupplier(nextId) {
+    setSupplierId(nextId);
+    setDuplicateAcknowledged(false);
+    const found = suppliers.find((s) => s.id === nextId) || null;
+    if (found) {
+      setSupplierName(found.name);
+      if (
+        found.defaultCategory &&
+        lines.length === 1 &&
+        !lines[0].description.trim() &&
+        !lines[0].amount.trim()
+      ) {
+        setLines((prev) =>
+          prev.map((l, idx) => (idx === 0 ? { ...l, category: found.defaultCategory } : l))
+        );
+      }
+    } else {
+      setSupplierName('');
+    }
+  }
 
   const sortedEvents = useMemo(() => {
     if (!portfolioId) return events;
@@ -548,7 +644,9 @@ export default function ExpensesNewClaimForm({
             description: description.trim(),
             incurredDate,
             invoiceNumber: invoiceNumber.trim() || null,
+            supplierId: effectiveSupplierId,
             supplierName: (supplierName || declPayload.vendorName).trim(),
+            duplicateInvoiceAcknowledged: duplicateMatches.length > 0 && duplicateAcknowledged,
             paymentMethodNote: (paymentMethodNote || declPayload.paymentMethodNote).trim(),
             lineItems: payloadLines,
             displayName,
@@ -581,6 +679,13 @@ export default function ExpensesNewClaimForm({
 
     const payloadLines = validateBaseClaimFields();
     if (!payloadLines) return;
+
+    if (mode === 'submit' && duplicateMatches.length > 0 && !duplicateAcknowledged) {
+      setError(
+        'Possible duplicate supplier invoice detected. Tick the duplicate-invoice confirmation checkbox before submitting.'
+      );
+      return;
+    }
 
     const needsCertificateGeneration =
       mode === 'submit' &&
@@ -625,7 +730,9 @@ export default function ExpensesNewClaimForm({
             description: description.trim(),
             incurredDate,
             invoiceNumber: invoiceNumber.trim() || null,
+            supplierId: effectiveSupplierId,
             supplierName: (supplierName || declPayload?.vendorName || '').trim(),
+            duplicateInvoiceAcknowledged: duplicateMatches.length > 0 && duplicateAcknowledged,
             paymentMethodNote: (paymentMethodNote || declPayload?.paymentMethodNote || '').trim(),
             lineItems: payloadLines,
             displayName,
@@ -709,7 +816,9 @@ export default function ExpensesNewClaimForm({
             description: description.trim(),
             incurredDate,
             invoiceNumber: invoiceNumber.trim() || null,
+            supplierId: effectiveSupplierId,
             supplierName: (supplierName || declPayload?.vendorName || '').trim(),
+            duplicateInvoiceAcknowledged: duplicateMatches.length > 0 && duplicateAcknowledged,
             paymentMethodNote: (paymentMethodNote || declPayload?.paymentMethodNote || '').trim(),
             lineItems: payloadLines,
             displayName,
@@ -729,8 +838,13 @@ export default function ExpensesNewClaimForm({
       if (!initialClaim) {
         setWorkingClaim(null);
         setDescription('');
+        setSupplierId('');
+        setManualSupplierMode(false);
+        setSupplierSearch('');
         setSupplierName('');
         setInvoiceNumber('');
+        setDuplicateMatches([]);
+        setDuplicateAcknowledged(false);
         setPaymentMethodNote('');
         setEventId('');
         setLines([makeEmptyLine(safeCategories)]);
@@ -905,35 +1019,190 @@ export default function ExpensesNewClaimForm({
         </div>
 
         {settlementMode === 'direct_supplier_invoice' && (
-          <div
-            style={{
-              display: 'grid',
-              gridTemplateColumns: 'repeat(auto-fit, minmax(220px, 1fr))',
-              gap: '12px'
-            }}
-          >
-            <div className="expenses-field">
-              <label htmlFor="claim-supplier-name">Supplier / Vendor Name</label>
-              <input
-                id="claim-supplier-name"
-                type="text"
-                maxLength={140}
-                placeholder="e.g. Sydney Catering Co Pty Ltd"
-                value={supplierName}
-                onChange={(e) => setSupplierName(e.target.value)}
-              />
+          <div style={{ display: 'grid', gap: '12px' }}>
+            <div
+              style={{
+                display: 'grid',
+                gridTemplateColumns: 'repeat(auto-fit, minmax(240px, 1fr))',
+                gap: '12px'
+              }}
+            >
+              <div className="expenses-field">
+                <div
+                  style={{
+                    display: 'flex',
+                    justifyContent: 'space-between',
+                    alignItems: 'center',
+                    gap: '8px'
+                  }}
+                >
+                  <label htmlFor={manualSupplierMode ? 'claim-supplier-name' : 'claim-supplier-id'}>
+                    {manualSupplierMode ? 'Unlisted Supplier Name' : 'MWA Supplier Directory'}
+                  </label>
+                  <button
+                    type="button"
+                    className="expenses-btn-sm"
+                    style={{ padding: '2px 8px', fontSize: '12px' }}
+                    onClick={() => {
+                      const nextManual = !manualSupplierMode;
+                      setManualSupplierMode(nextManual);
+                      if (nextManual) {
+                        setSupplierId('');
+                        setDuplicateMatches([]);
+                        setDuplicateAcknowledged(false);
+                      } else {
+                        setSupplierName('');
+                      }
+                    }}
+                  >
+                    {manualSupplierMode ? 'Pick from directory' : 'Supplier not listed?'}
+                  </button>
+                </div>
+
+                {manualSupplierMode ? (
+                  <input
+                    id="claim-supplier-name"
+                    type="text"
+                    maxLength={140}
+                    placeholder="e.g. Sydney Catering Co Pty Ltd"
+                    value={supplierName}
+                    onChange={(e) => setSupplierName(e.target.value)}
+                  />
+                ) : (
+                  <>
+                    {suppliers.length > 6 && (
+                      <input
+                        type="search"
+                        aria-label="Filter MWA suppliers"
+                        placeholder="Filter suppliers by name or ABN…"
+                        value={supplierSearch}
+                        onChange={(e) => setSupplierSearch(e.target.value)}
+                        style={{ marginBottom: '6px' }}
+                      />
+                    )}
+                    <select
+                      id="claim-supplier-id"
+                      value={supplierId}
+                      onChange={(e) => handleSelectDirectorySupplier(e.target.value)}
+                    >
+                      <option value="">Select an active MWA supplier…</option>
+                      {filteredSuppliers.map((sup) => {
+                        const pv = sup.payeeSummary?.verificationStatus || 'missing';
+                        const pvLabel = PAYEE_VERIFICATION_META[pv]?.label || pv;
+                        return (
+                          <option key={sup.id} value={sup.id}>
+                            {sup.name}
+                            {sup.abnFormatted ? ` · ABN ${sup.abnFormatted}` : ''} ({pvLabel})
+                          </option>
+                        );
+                      })}
+                    </select>
+                  </>
+                )}
+              </div>
+
+              <div className="expenses-field">
+                <label htmlFor="claim-invoice-number">Supplier Invoice Number</label>
+                <input
+                  id="claim-invoice-number"
+                  type="text"
+                  maxLength={120}
+                  placeholder="e.g. INV-2026-0412"
+                  value={invoiceNumber}
+                  onChange={(e) => {
+                    setInvoiceNumber(e.target.value);
+                    setDuplicateAcknowledged(false);
+                  }}
+                />
+                {duplicateChecking && (
+                  <small style={{ color: 'var(--muted)' }}>
+                    Checking for duplicate supplier invoices…
+                  </small>
+                )}
+              </div>
             </div>
-            <div className="expenses-field">
-              <label htmlFor="claim-invoice-number">Supplier Invoice Number</label>
-              <input
-                id="claim-invoice-number"
-                type="text"
-                maxLength={120}
-                placeholder="e.g. INV-2026-0412"
-                value={invoiceNumber}
-                onChange={(e) => setInvoiceNumber(e.target.value)}
-              />
-            </div>
+
+            {selectedSupplier && !manualSupplierMode && (
+              <div className="expenses-notice" role="status" style={{ margin: 0 }}>
+                <span>
+                  <strong>{selectedSupplier.name}</strong>
+                  {selectedSupplier.abnFormatted ? ` · ABN ${selectedSupplier.abnFormatted}` : ''} ·
+                  Bank status:{' '}
+                  <strong>
+                    {PAYEE_VERIFICATION_META[
+                      selectedSupplier.payeeSummary?.verificationStatus || 'missing'
+                    ]?.label || 'Not linked'}
+                  </strong>
+                  {selectedSupplier.payeeSummary?.maskedBsb
+                    ? ` (BSB ${selectedSupplier.payeeSummary.maskedBsb} · Acct ${selectedSupplier.payeeSummary.maskedAccountNumber})`
+                    : ' — Treasurer will need to add & verify supplier bank details before payout.'}
+                </span>
+              </div>
+            )}
+
+            {duplicateMatches.length > 0 && (
+              <div
+                className="expenses-alert"
+                role="alert"
+                style={{
+                  margin: 0,
+                  background: '#fffbeb',
+                  borderColor: '#f59e0b',
+                  color: '#92400e',
+                  display: 'grid',
+                  gap: '8px'
+                }}
+              >
+                <div style={{ display: 'flex', alignItems: 'center', gap: '8px', fontWeight: 700 }}>
+                  <AlertTriangle size={16} aria-hidden="true" />
+                  <span>
+                    Possible duplicate supplier invoice detected ({duplicateMatches.length} matching{' '}
+                    {duplicateMatches.length === 1 ? 'claim' : 'claims'})
+                  </span>
+                </div>
+                <div style={{ fontSize: '13px' }}>
+                  Invoice <strong>{invoiceNumber.trim()}</strong> for{' '}
+                  <strong>{selectedSupplier?.name || supplierName}</strong> already appears on:
+                  <ul style={{ margin: '6px 0 0 18px', padding: 0 }}>
+                    {duplicateMatches.map((m) => (
+                      <li key={m.claimId}>
+                        <strong>{m.claimNumber}</strong> · {m.incurredDate} ·{' '}
+                        {formatAudCents(m.totalAmountCents)} · status: {m.status}
+                      </li>
+                    ))}
+                  </ul>
+                </div>
+                <label className="expenses-check-row" style={{ margin: 0 }}>
+                  <input
+                    type="checkbox"
+                    checked={duplicateAcknowledged}
+                    onChange={(e) => setDuplicateAcknowledged(e.target.checked)}
+                  />
+                  <span>
+                    <strong>I confirm this is not a duplicate payment</strong> (e.g. separate
+                    instalment or credit adjustment) and should be flagged for reviewer
+                    verification.
+                  </span>
+                </label>
+              </div>
+            )}
+          </div>
+        )}
+
+        {settlementMode === 'personal_reimbursement' && (
+          <div className="expenses-field">
+            <label htmlFor="claim-reimbursement-vendor">
+              Merchant / Supplier Name (optional — quick-pick or type any vendor)
+            </label>
+            <input
+              id="claim-reimbursement-vendor"
+              type="text"
+              list="mwa-active-suppliers-datalist"
+              maxLength={140}
+              placeholder="e.g. Woolworths, Bunnings, or pick a known MWA supplier"
+              value={supplierName}
+              onChange={(e) => setSupplierName(e.target.value)}
+            />
           </div>
         )}
 
@@ -957,6 +1226,18 @@ export default function ExpensesNewClaimForm({
               />
             </div>
             <div className="expenses-field">
+              <label htmlFor="claim-acquittal-vendor">Merchant / Supplier (optional)</label>
+              <input
+                id="claim-acquittal-vendor"
+                type="text"
+                list="mwa-active-suppliers-datalist"
+                maxLength={140}
+                placeholder="e.g. Bunnings or pick a known MWA supplier"
+                value={supplierName}
+                onChange={(e) => setSupplierName(e.target.value)}
+              />
+            </div>
+            <div className="expenses-field">
               <label htmlFor="claim-acquittal-ref">Receipt / Reference Number (optional)</label>
               <input
                 id="claim-acquittal-ref"
@@ -968,6 +1249,14 @@ export default function ExpensesNewClaimForm({
               />
             </div>
           </div>
+        )}
+
+        {suppliers.length > 0 && (
+          <datalist id="mwa-active-suppliers-datalist">
+            {suppliers.map((sup) => (
+              <option key={sup.id} value={sup.name} />
+            ))}
+          </datalist>
         )}
 
         <fieldset className="expenses-fieldset">

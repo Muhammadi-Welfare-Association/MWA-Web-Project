@@ -136,7 +136,7 @@ export const WORKSPACE_TABS = Object.freeze([
     id: 'suppliers',
     label: 'Suppliers',
     liveInSlice: 'VS-15',
-    live: false,
+    live: true,
     summary:
       'MWA supplier directory with ABN checksum validation, duplicate invoice detection, and dual-control payee bank verification.',
     requiredAnyCapabilities: ['suppliers.manage', 'claims.read_all']
@@ -182,6 +182,67 @@ export const WORKSPACE_TABS = Object.freeze([
     requiredAnyCapabilities: ['roles.manage', 'settings.manage', 'audit.read', 'backups.export']
   }
 ]);
+
+export const SUPPLIER_STATUS_META = Object.freeze({
+  active: { label: 'Active', tone: 'active' },
+  inactive: { label: 'Inactive', tone: 'inactive' },
+  archived: { label: 'Archived', tone: 'suspended' }
+});
+
+export const PAYEE_VERIFICATION_META = Object.freeze({
+  verified: { label: 'Verified', tone: 'active' },
+  pending_verification: { label: 'Pending verification', tone: 'uat' },
+  suspended: { label: 'Suspended / Rejected', tone: 'suspended' },
+  missing: { label: 'Not linked', tone: 'inactive' }
+});
+
+export const ABN_WEIGHTS = Object.freeze([10, 1, 3, 5, 7, 9, 11, 13, 15, 17, 19]);
+
+export function formatAustralianAbn(raw) {
+  if (raw == null) return '';
+  const digits = String(raw).replace(/\D/g, '').slice(0, 11);
+  if (digits.length <= 2) return digits;
+  if (digits.length <= 5) return `${digits.slice(0, 2)} ${digits.slice(2)}`;
+  if (digits.length <= 8) return `${digits.slice(0, 2)} ${digits.slice(2, 5)} ${digits.slice(5)}`;
+  return `${digits.slice(0, 2)} ${digits.slice(2, 5)} ${digits.slice(5, 8)} ${digits.slice(8, 11)}`;
+}
+
+export function validateAustralianAbnClient(raw) {
+  if (raw == null || String(raw).trim() === '') {
+    return { valid: true, empty: true, digits: null, formatted: '', error: '' };
+  }
+  const digits = String(raw).replace(/[\s-]+/g, '');
+  if (!/^\d{11}$/.test(digits)) {
+    return {
+      valid: false,
+      empty: false,
+      digits: null,
+      formatted: formatAustralianAbn(raw),
+      error: 'ABN must be exactly 11 digits (e.g. 51 824 753 556).'
+    };
+  }
+  const first = Number(digits[0]) - 1;
+  let sum = first * ABN_WEIGHTS[0];
+  for (let i = 1; i < 11; i += 1) {
+    sum += Number(digits[i]) * ABN_WEIGHTS[i];
+  }
+  if (sum % 89 !== 0) {
+    return {
+      valid: false,
+      empty: false,
+      digits,
+      formatted: formatAustralianAbn(digits),
+      error: 'ABN failed the official ATO 11-digit modulus-89 checksum.'
+    };
+  }
+  return {
+    valid: true,
+    empty: false,
+    digits,
+    formatted: formatAustralianAbn(digits),
+    error: ''
+  };
+}
 
 export const CLAIM_READ_CAPABILITIES = Object.freeze([
   'claims.read_own',

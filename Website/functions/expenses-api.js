@@ -67,6 +67,13 @@ const {
   evaluateSydneyScheduleContext,
   runExpensesMonthlyReminder
 } = require('./expensesReminders');
+const {
+  listSuppliers,
+  getSupplierDetail,
+  saveSupplier,
+  updateSupplierStatus,
+  findDuplicateSupplierInvoices
+} = require('./expensesSuppliers');
 
 const ALLOWED_AUDIT_ENTITY_TYPES = new Set([
   'all',
@@ -293,7 +300,9 @@ async function handle(req, res, { db, getAuth, origins, payeeKey = null, env = p
           description: body.description,
           incurredDate: body.incurredDate,
           invoiceNumber: body.invoiceNumber || null,
+          supplierId: body.supplierId || null,
           supplierName: body.supplierName || '',
+          duplicateInvoiceAcknowledged: body.duplicateInvoiceAcknowledged === true,
           paymentMethodNote: body.paymentMethodNote || '',
           lineItems: body.lineItems || [],
           displayName: body.displayName || '',
@@ -358,7 +367,9 @@ async function handle(req, res, { db, getAuth, origins, payeeKey = null, env = p
         description: body.description,
         incurredDate: body.incurredDate,
         invoiceNumber: body.invoiceNumber || null,
+        supplierId: body.supplierId || null,
         supplierName: body.supplierName || '',
+        duplicateInvoiceAcknowledged: body.duplicateInvoiceAcknowledged === true,
         paymentMethodNote: body.paymentMethodNote || '',
         lineItems: body.lineItems || [],
         displayName: body.displayName || '',
@@ -369,6 +380,41 @@ async function handle(req, res, { db, getAuth, origins, payeeKey = null, env = p
       return res.json({
         ok: true,
         ...result,
+        environment
+      });
+    }
+
+    if (subPath === '/claims/duplicate-check') {
+      if (req.method !== 'GET') return res.status(405).json({ error: 'Method not allowed.' });
+      const canCheck =
+        canPerform(principal, CAPABILITIES.CLAIMS_SUBMIT).allowed ||
+        canPerform(principal, CAPABILITIES.CLAIMS_REVIEW_PORTFOLIO).allowed ||
+        canPerform(principal, CAPABILITIES.CLAIMS_READ_ALL).allowed;
+      if (!canCheck) {
+        return res.status(403).json({
+          error: 'Your account does not have permission to check duplicate invoices.',
+          code: 'missing-capability'
+        });
+      }
+      const supplierId =
+        typeof req.query?.supplierId === 'string' ? req.query.supplierId.trim() : '';
+      const invoiceNumber =
+        typeof req.query?.invoiceNumber === 'string' ? req.query.invoiceNumber.trim() : '';
+      const excludeClaimId =
+        typeof req.query?.excludeClaimId === 'string' ? req.query.excludeClaimId.trim() : null;
+      const includeReviewerDetails =
+        canPerform(principal, CAPABILITIES.CLAIMS_READ_ALL).allowed ||
+        canPerform(principal, CAPABILITIES.CLAIMS_REVIEW_PORTFOLIO).allowed;
+      const matches = await findDuplicateSupplierInvoices(db, {
+        supplierId,
+        invoiceNumber,
+        excludeClaimId: excludeClaimId || null,
+        includeReviewerDetails,
+        env
+      });
+      return res.json({
+        matches,
+        hasDuplicates: matches.length > 0,
         environment
       });
     }
@@ -1439,6 +1485,155 @@ async function handle(req, res, { db, getAuth, origins, payeeKey = null, env = p
         item,
         environment
       });
+    }
+
+    if (subPath === '/suppliers') {
+      if (req.method === 'GET') {
+        const status = typeof req.query?.status === 'string' ? req.query.status.trim() : null;
+        const result = await listSuppliers(db, principal, {
+          status: status || null,
+          env
+        });
+        return res.json({
+          ...result,
+          environment
+        });
+      }
+
+      if (req.method === 'POST') {
+        if (!origin || !origins.has(origin)) {
+          return res.status(403).json({ error: 'Request origin is not allowed.' });
+        }
+        if (!req.is('application/json')) {
+          return res.status(415).json({ error: 'Use a JSON request body.' });
+        }
+        const body = req.body && typeof req.body === 'object' ? req.body : {};
+        const expectedVersion =
+          body.expectedVersion === null || body.expectedVersion === undefined
+            ? null
+            : Number(body.expectedVersion);
+        if (
+          expectedVersion !== null &&
+          (!Number.isInteger(expectedVersion) || expectedVersion < 0)
+        ) {
+          return res
+            .status(400)
+            .json({ error: 'expectedVersion must be a non-negative integer or null.' });
+        }
+
+        const result = await saveSupplier(db, {
+          actor: principal,
+          supplierId: body.supplierId || null,
+          name: body.name,
+          abn: body.abn ?? null,
+          defaultCategory: body.defaultCategory ?? null,
+          contactEmail: body.contactEmail ?? null,
+          contactPhone: body.contactPhone ?? null,
+          notes: body.notes ?? null,
+          status: body.status ?? null,
+          bankDetails: body.bankDetails ?? null,
+          expectedVersion,
+          idempotencyKey: body.idempotencyKey || null,
+          rawSecret: resolvePayeeSecret(payeeKey, env),
+          env
+        });
+        return res.json({
+          ok: true,
+          ...result,
+          environment
+        });
+      }
+
+      return res.status(405).json({ error: 'Method not allowed.' });
+    }
+
+    const supplierStatusMatch = /^\/suppliers\/([a-zA-Z0-9._:-]+)\/status$/.exec(subPath);
+    if (supplierStatusMatch) {
+      if (req.method !== 'POST') return res.status(405).json({ error: 'Method not allowed.' });
+      if (!origin || !origins.has(origin)) {
+        return res.status(403).json({ error: 'Request origin is not allowed.' });
+      }
+      if (!req.is('application/json')) {
+        return res.status(415).json({ error: 'Use a JSON request body.' });
+      }
+      const body = req.body && typeof req.body === 'object' ? req.body : {};
+      const expectedVersion =
+        body.expectedVersion === null || body.expectedVersion === undefined
+          ? null
+          : Number(body.expectedVersion);
+      if (expectedVersion !== null && (!Number.isInteger(expectedVersion) || expectedVersion < 1)) {
+        return res
+          .status(400)
+          .json({ error: 'expectedVersion must be a positive integer or null.' });
+      }
+      const result = await updateSupplierStatus(db, {
+        actor: principal,
+        supplierId: supplierStatusMatch[1],
+        status: body.status,
+        reason: body.reason || '',
+        expectedVersion,
+        idempotencyKey: body.idempotencyKey || null,
+        env
+      });
+      return res.json({
+        ok: true,
+        ...result,
+        environment
+      });
+    }
+
+    const supplierDetailMatch = /^\/suppliers\/([a-zA-Z0-9._:-]+)$/.exec(subPath);
+    if (supplierDetailMatch) {
+      if (req.method === 'GET') {
+        const result = await getSupplierDetail(db, principal, supplierDetailMatch[1], { env });
+        return res.json({
+          ...result,
+          environment
+        });
+      }
+      if (req.method === 'POST') {
+        if (!origin || !origins.has(origin)) {
+          return res.status(403).json({ error: 'Request origin is not allowed.' });
+        }
+        if (!req.is('application/json')) {
+          return res.status(415).json({ error: 'Use a JSON request body.' });
+        }
+        const body = req.body && typeof req.body === 'object' ? req.body : {};
+        const expectedVersion =
+          body.expectedVersion === null || body.expectedVersion === undefined
+            ? null
+            : Number(body.expectedVersion);
+        if (
+          expectedVersion !== null &&
+          (!Number.isInteger(expectedVersion) || expectedVersion < 1)
+        ) {
+          return res
+            .status(400)
+            .json({ error: 'expectedVersion must be a positive integer or null.' });
+        }
+        const result = await saveSupplier(db, {
+          actor: principal,
+          supplierId: supplierDetailMatch[1],
+          name: body.name,
+          abn: body.abn ?? null,
+          defaultCategory: body.defaultCategory ?? null,
+          contactEmail: body.contactEmail ?? null,
+          contactPhone: body.contactPhone ?? null,
+          notes: body.notes ?? null,
+          status: body.status ?? null,
+          bankDetails: body.bankDetails ?? null,
+          expectedVersion,
+          idempotencyKey: body.idempotencyKey || null,
+          rawSecret: resolvePayeeSecret(payeeKey, env),
+          env
+        });
+        return res.json({
+          ok: true,
+          ...result,
+          environment
+        });
+      }
+      return res.status(405).json({ error: 'Method not allowed.' });
     }
 
     return res.status(404).json({ error: 'Expenses route not found.' });

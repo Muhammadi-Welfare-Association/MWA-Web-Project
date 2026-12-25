@@ -23,13 +23,15 @@ import {
   filterVisibleTabs,
   formatActivityActionLabel,
   formatAudCents,
+  formatAustralianAbn,
   formatFileBytes,
   inferClientMimeType,
   isCertificateStale,
   parseAudDollarsToCents,
   resolveDefaultTab,
   summarizeAuditChange,
-  todaySydneyIsoDate
+  todaySydneyIsoDate,
+  validateAustralianAbnClient
 } from './expenses-model.mjs';
 import { adminReturnTarget } from './admin-entry-route.mjs';
 
@@ -51,6 +53,7 @@ const output = await build({
       export { default as ExpensesBankReconciliation } from './website/ExpensesBankReconciliation.jsx';
       export { default as ExpensesHealthBanner } from './website/ExpensesHealthBanner.jsx';
       export { default as ExpensesReminderSettings } from './website/ExpensesReminderSettings.jsx';
+      export { default as ExpensesSuppliers } from './website/ExpensesSuppliers.jsx';
       export { default as ExpensesTransferStatementModal } from './website/ExpensesTransferStatementModal.jsx';
       export { default as ExpensesNewClaimForm } from './website/ExpensesNewClaimForm.jsx';
       export { default as ExpensesClaimsList } from './website/ExpensesClaimsList.jsx';
@@ -120,6 +123,7 @@ const {
   ExpensesBankReconciliation,
   ExpensesHealthBanner,
   ExpensesReminderSettings,
+  ExpensesSuppliers,
   ExpensesTransferStatementModal,
   ExpensesNewClaimForm,
   ExpensesClaimsList,
@@ -202,7 +206,7 @@ test('ExpensesAdmin renders UAT banner when authorised and access alert when not
   };
   const okHtml = renderToStaticMarkup(React.createElement(ExpensesAdmin));
   assert.match(okHtml, /MWA · UAT TEST ENVIRONMENT/);
-  assert.match(okHtml, /UAT Preview · v0\.2/);
+  assert.match(okHtml, /UAT Preview · v1\.0/);
   assert.match(okHtml, /Expenses Administration/);
 });
 
@@ -1137,4 +1141,61 @@ test('VS-14 Reconciliation Health Banner & Monthly Reminder Settings SSR render 
   assert.match(audSettingsHtml, /Read-only/);
   assert.doesNotMatch(audSettingsHtml, /Save Reminder Thresholds/);
   assert.match(audSettingsHtml, /Preview Next Digest \(Dry-Run\)/);
+});
+
+test('VS-15 Suppliers workspace SSR render (Treasurer, President, Auditor), live tab metadata & client ATO ABN checksum', () => {
+  const noopApi = async () => ({ items: [], canManage: false, canVerifyPayees: false });
+
+  // Client ATO ABN modulus-89 validation & formatting
+  assert.equal(formatAustralianAbn('51824753556'), '51 824 753 556');
+  assert.equal(validateAustralianAbnClient('51 824 753 556').valid, true);
+  assert.equal(validateAustralianAbnClient('51 824 753 557').valid, false);
+  assert.equal(validateAustralianAbnClient('').valid, true);
+
+  // Suppliers tab is live in VS-15
+  const supTab = WORKSPACE_TABS.find((t) => t.id === 'suppliers');
+  assert.ok(supTab);
+  assert.equal(supTab.live, true);
+
+  // Treasurer sees Add Supplier action and no read-only banner
+  const trHtml = renderToStaticMarkup(
+    React.createElement(ExpensesSuppliers, {
+      api: noopApi,
+      principal: {
+        roles: ['treasurer'],
+        capabilities: ['suppliers.manage', 'payees.manage', 'payees.verify', 'claims.read_all']
+      }
+    })
+  );
+  assert.match(trHtml, /Suppliers Directory/);
+  assert.match(trHtml, /Add Supplier/);
+  assert.doesNotMatch(trHtml, /Read-only directory/);
+
+  // President sees read-only directory banner + Office Bearer bank verification guidance
+  const prHtml = renderToStaticMarkup(
+    React.createElement(ExpensesSuppliers, {
+      api: noopApi,
+      principal: {
+        roles: ['president'],
+        capabilities: ['payees.verify', 'claims.read_all']
+      }
+    })
+  );
+  assert.match(prHtml, /Read-only directory/);
+  assert.match(prHtml, /verify or reject pending supplier bank details/);
+  assert.doesNotMatch(prHtml, /Add Supplier/);
+
+  // Auditor sees read-only directory without Add Supplier or verification guidance
+  const audHtml = renderToStaticMarkup(
+    React.createElement(ExpensesSuppliers, {
+      api: noopApi,
+      principal: {
+        roles: ['auditor'],
+        capabilities: ['claims.read_all', 'audit.read']
+      }
+    })
+  );
+  assert.match(audHtml, /Read-only directory/);
+  assert.doesNotMatch(audHtml, /Add Supplier/);
+  assert.doesNotMatch(audHtml, /verify or reject pending supplier bank details/);
 });

@@ -41,6 +41,11 @@ const {
 } = require('./expensesApprovals');
 const { getBankRegisterSummaryForOverview } = require('./expensesBankImports');
 const { evaluateReconciliationHealth } = require('./expensesReminders');
+const {
+  NON_DUPLICATE_CLAIM_STATUSES,
+  findDuplicateSupplierInvoices,
+  normalizeInvoiceNumber
+} = require('./expensesSuppliers');
 
 const EXPENSE_CATEGORIES = Object.freeze([
   'Catering & Hospitality',
@@ -95,6 +100,8 @@ function serializeClaim(docData = {}) {
     supplierId: docData.supplierId || null,
     supplierName: docData.supplierName || '',
     invoiceNumber: docData.invoiceNumber || null,
+    duplicateInvoiceAcknowledged: Boolean(docData.duplicateInvoiceAcknowledged),
+    duplicateInvoiceWarningCount: Number(docData.duplicateInvoiceWarningCount ?? 0),
     paymentMethodNote: docData.paymentMethodNote || '',
     payeeVaultId: docData.payeeVaultId || null,
     purchaseRequestId: docData.purchaseRequestId || null,
@@ -227,7 +234,9 @@ async function saveClaim(
     description,
     incurredDate,
     invoiceNumber = null,
+    supplierId = null,
     supplierName = '',
+    duplicateInvoiceAcknowledged = false,
     paymentMethodNote = '',
     lineItems = [],
     displayName = '',
@@ -242,6 +251,8 @@ async function saveClaim(
   const isDraft = cleanMode === 'draft';
   const email = normalizeEmail(actor.email);
 
+  const cleanSupplierId =
+    typeof supplierId === 'string' && supplierId.trim() ? supplierId.trim() : null;
   const cleanSupplierName =
     typeof supplierName === 'string' ? supplierName.trim().slice(0, 140) : '';
   const cleanPaymentMethod =
@@ -253,6 +264,7 @@ async function saveClaim(
   const attachmentsCol = expensesCollection('attachments', env);
   const settingsCol = expensesCollection('settings', env);
   const payeeCol = expensesCollection('payeeVault', env);
+  const suppliersCol = expensesCollection('suppliers', env);
   const idemCol = expensesCollection('idempotency', env);
 
   let cleanIdemKey = null;
@@ -270,7 +282,9 @@ async function saveClaim(
       description,
       incurredDate,
       invoiceNumber,
+      supplierId: cleanSupplierId,
       supplierName: cleanSupplierName,
+      duplicateInvoiceAcknowledged: Boolean(duplicateInvoiceAcknowledged),
       paymentMethodNote: cleanPaymentMethod,
       lineItems,
       expectedVersion
@@ -376,6 +390,33 @@ async function saveClaim(
       claimNumber = formatClaimNumber(fy.label, nextSeq);
     }
 
+    let resolvedSupplierId = cleanSupplierId;
+    let resolvedSupplierName = cleanSupplierName;
+    let linkedSupplierDoc = null;
+    if (resolvedSupplierId) {
+      if (resolvedSupplierId.includes('/')) {
+        throw httpError(400, 'Invalid supplierId.', 'invalid-supplier-id');
+      }
+      const supSnap = await tx.get(db.doc(`${suppliersCol}/${resolvedSupplierId}`));
+      if (!supSnap.exists) {
+        throw httpError(404, 'Selected supplier was not found.', 'supplier-not-found');
+      }
+      linkedSupplierDoc = { id: supSnap.id, ...(supSnap.data() || {}) };
+      const supplierChanged = !before || before.supplierId !== resolvedSupplierId;
+      if (supplierChanged && linkedSupplierDoc.status !== 'active') {
+        throw httpError(
+          400,
+          'Selected supplier is inactive or archived. Choose an active supplier.',
+          'supplier-inactive'
+        );
+      }
+      if (!resolvedSupplierName) {
+        resolvedSupplierName = linkedSupplierDoc.name || '';
+      } else {
+        resolvedSupplierName = linkedSupplierDoc.name || resolvedSupplierName;
+      }
+    }
+
     let payeeVaultId = before?.payeeVaultId || null;
     let payeeVerified = Boolean(before?.constitutionalGate?.payeeVerified);
     if (settlementMode === 'personal_reimbursement') {
@@ -388,9 +429,45 @@ async function saveClaim(
         payeeVaultId = null;
         payeeVerified = false;
       }
+    } else if (settlementMode === 'direct_supplier_invoice' && linkedSupplierDoc?.payeeVaultId) {
+      const supPayeeSnap = await tx.get(db.doc(`${payeeCol}/${linkedSupplierDoc.payeeVaultId}`));
+      if (supPayeeSnap.exists) {
+        payeeVaultId = linkedSupplierDoc.payeeVaultId;
+        payeeVerified = supPayeeSnap.data()?.verificationStatus === 'verified';
+      } else {
+        payeeVaultId = linkedSupplierDoc.payeeVaultId;
+        payeeVerified = false;
+      }
     } else {
       payeeVaultId = null;
       payeeVerified = false;
+    }
+
+    // Indexed duplicate supplier-invoice check on submit (non-blocking warning with mandatory acknowledgement).
+    let duplicateMatchCount = 0;
+    const normalizedInv = normalizeInvoiceNumber(invoiceNumber);
+    if (!isDraft && resolvedSupplierId && normalizedInv) {
+      const dupQuery = db
+        .collection(expensesCol)
+        .where('supplierId', '==', resolvedSupplierId)
+        .where('invoiceNumberNormalized', '==', normalizedInv);
+      const dupSnap = await tx.get(dupQuery);
+      if (dupSnap && typeof dupSnap.forEach === 'function') {
+        dupSnap.forEach((docSnap) => {
+          if (docSnap.id === expenseId) return;
+          const d = docSnap.data() || {};
+          if (!NON_DUPLICATE_CLAIM_STATUSES.has(d.status)) {
+            duplicateMatchCount += 1;
+          }
+        });
+      }
+      if (duplicateMatchCount > 0 && duplicateInvoiceAcknowledged !== true) {
+        throw httpError(
+          409,
+          'Possible duplicate supplier invoice detected. Confirm this is not a duplicate payment before submitting.',
+          'duplicate-invoice-acknowledgement-required'
+        );
+      }
     }
 
     const nextStatus = isDraft ? 'draft' : 'submitted';
@@ -483,7 +560,7 @@ async function saveClaim(
         claimantEmail: before?.claimantEmail || email,
         portfolioId,
         eventId: eventId || null,
-        supplierId: before?.supplierId || null,
+        supplierId: resolvedSupplierId,
         invoiceNumber: invoiceNumber || null,
         payeeVaultId,
         purchaseRequestId: before?.purchaseRequestId || null,
@@ -521,7 +598,10 @@ async function saveClaim(
     const record = {
       ...validatedExpense,
       claimantDisplayName: cleanDisplayName || before?.claimantDisplayName || '',
-      supplierName: cleanSupplierName,
+      supplierName: resolvedSupplierName,
+      duplicateInvoiceAcknowledged:
+        duplicateMatchCount > 0 && duplicateInvoiceAcknowledged === true,
+      duplicateInvoiceWarningCount: duplicateMatchCount,
       paymentMethodNote: cleanPaymentMethod,
       returnReason: nextStatus === 'submitted' ? '' : before?.returnReason || '',
       rejectionReason: before?.rejectionReason || '',
@@ -922,6 +1002,24 @@ async function getClaimDetail(db, principal, claimId, { env = process.env } = {}
     );
   }
 
+  let duplicateInvoices = [];
+  if (serializedClaim.supplierId && serializedClaim.invoiceNumber) {
+    try {
+      const includeReviewerDetails =
+        canPerform(principal, CAPABILITIES.CLAIMS_READ_ALL).allowed ||
+        canPerform(principal, CAPABILITIES.CLAIMS_REVIEW_PORTFOLIO).allowed;
+      duplicateInvoices = await findDuplicateSupplierInvoices(db, {
+        supplierId: serializedClaim.supplierId,
+        invoiceNumber: serializedClaim.invoiceNumber,
+        excludeClaimId: serializedClaim.id,
+        includeReviewerDetails,
+        env
+      });
+    } catch {
+      duplicateInvoices = [];
+    }
+  }
+
   return {
     claim: serializedClaim,
     lineItems,
@@ -930,6 +1028,7 @@ async function getClaimDetail(db, principal, claimId, { env = process.env } = {}
     notifications,
     approvalActions,
     paymentAllocations,
+    duplicateInvoices,
     policyGate,
     actorPermissions: computeActorClaimPermissions(principal, serializedClaim, policyGate)
   };

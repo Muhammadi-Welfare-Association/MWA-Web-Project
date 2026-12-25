@@ -596,17 +596,43 @@ function validatePurchaseRequestRecord(input) {
   };
 }
 
+const ABN_WEIGHTS = Object.freeze([10, 1, 3, 5, 7, 9, 11, 13, 15, 17, 19]);
+
+function normalizeAustralianAbn(raw) {
+  if (raw == null || String(raw).trim() === '') return null;
+  const digits = String(raw).replace(/[\s-]+/g, '');
+  if (!/^\d{11}$/.test(digits)) {
+    throw schemaError(
+      'supplier.abn must be an 11-digit Australian Business Number.',
+      'invalid-abn'
+    );
+  }
+  const first = Number(digits[0]) - 1;
+  let sum = first * ABN_WEIGHTS[0];
+  for (let i = 1; i < 11; i += 1) {
+    sum += Number(digits[i]) * ABN_WEIGHTS[i];
+  }
+  if (sum % 89 !== 0) {
+    throw schemaError(
+      'supplier.abn failed the official ATO 11-digit ABN modulus-89 checksum.',
+      'invalid-abn-checksum'
+    );
+  }
+  return digits;
+}
+
+function isValidAustralianAbn(raw) {
+  try {
+    return normalizeAustralianAbn(raw) !== null;
+  } catch {
+    return false;
+  }
+}
+
 function validateSupplierRecord(input) {
   assertNoPlaintextBankSecrets(input, 'expenseSupplier');
   const name = assertNonEmptyString(input?.name, 'supplier.name', 160);
-  let abn = null;
-  if (input?.abn != null && String(input.abn).trim() !== '') {
-    const digits = String(input.abn).replace(/\s+/g, '');
-    if (!/^\d{11}$/.test(digits)) {
-      throw schemaError('supplier.abn must be an 11-digit Australian Business Number.');
-    }
-    abn = digits;
-  }
+  const abn = normalizeAustralianAbn(input?.abn);
 
   return {
     schemaVersion: SCHEMA_VERSION,
@@ -620,6 +646,8 @@ function validateSupplierRecord(input) {
     contactEmail: input?.contactEmail
       ? assertValidEmailField(input.contactEmail, 'supplier.contactEmail')
       : null,
+    contactPhone: assertOptionalString(input?.contactPhone, 'supplier.contactPhone', 40),
+    notes: assertOptionalString(input?.notes, 'supplier.notes', 1000),
     version: assertVersion(input?.version ?? 1, 'supplier.version')
   };
 }
@@ -1058,6 +1086,7 @@ module.exports = {
   APPROVAL_DECISIONS,
   PURCHASE_REQUEST_STATUSES,
   SUPPLIER_STATUSES,
+  ABN_WEIGHTS,
   PAYEE_OWNER_TYPES,
   PAYEE_VERIFICATION_STATUSES,
   PAYMENT_STATUSES,
@@ -1082,6 +1111,8 @@ module.exports = {
   validateApprovalPolicyRecord,
   validateApprovalActionRecord,
   validatePurchaseRequestRecord,
+  normalizeAustralianAbn,
+  isValidAustralianAbn,
   validateSupplierRecord,
   validatePayeeVaultEnvelope,
   validatePaymentRecord,
