@@ -138,6 +138,14 @@ function volunteerPayeeId(email) {
   return `vol_${hash}`;
 }
 
+function supplierPayeeId(supplierId) {
+  const clean = typeof supplierId === 'string' ? supplierId.trim() : '';
+  if (!clean || !/^[a-zA-Z0-9._:-]+$/.test(clean) || clean.length > 100) {
+    throw httpError(400, 'Valid supplierId is required.', 'invalid-supplier-id');
+  }
+  return `sup_${clean}`;
+}
+
 function encryptPayeeBankDetails(
   { accountHolder, bsb, accountNumber },
   { payeeId, ownerType, ownerId, rawSecret, env = process.env }
@@ -566,6 +574,7 @@ module.exports = {
   maskAccountNumber,
   maskAccountHolder,
   volunteerPayeeId,
+  supplierPayeeId,
   encryptPayeeBankDetails,
   decryptPayeeBankDetails,
   serializePayeeSummary,

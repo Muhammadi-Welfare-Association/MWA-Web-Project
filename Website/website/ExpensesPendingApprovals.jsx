@@ -769,184 +769,195 @@ export default function ExpensesPendingApprovals({
               </tr>
             </thead>
             <tbody>
-              {filteredItems.map(({ claim, policyGate, actorPermissions }) => {
-                const st = CLAIM_STATUS_META[claim.status] || {
-                  label: claim.status,
-                  tone: 'inactive'
-                };
-                const mode =
-                  SETTLEMENT_MODE_META[claim.settlementMode]?.short || claim.settlementMode;
-                const pg = policyGate?.payabilityGate;
-                const expAuth = pg?.expenditureAuthorisation;
-                const payAuth = pg?.paymentAuthorisation;
-                const payeeCheck = pg?.payeeVerified;
-                const isSelectable = Boolean(
-                  actorPermissions?.canEndorse ||
-                  actorPermissions?.canApprove ||
-                  actorPermissions?.canReturn ||
-                  actorPermissions?.canReject
-                );
+              {filteredItems.map(
+                ({ claim, policyGate, actorPermissions, duplicateInvoices = [] }) => {
+                  const st = CLAIM_STATUS_META[claim.status] || {
+                    label: claim.status,
+                    tone: 'inactive'
+                  };
+                  const mode =
+                    SETTLEMENT_MODE_META[claim.settlementMode]?.short || claim.settlementMode;
+                  const pg = policyGate?.payabilityGate;
+                  const expAuth = pg?.expenditureAuthorisation;
+                  const payAuth = pg?.paymentAuthorisation;
+                  const payeeCheck = pg?.payeeVerified;
+                  const isSelectable = Boolean(
+                    actorPermissions?.canEndorse ||
+                    actorPermissions?.canApprove ||
+                    actorPermissions?.canReturn ||
+                    actorPermissions?.canReject
+                  );
 
-                return (
-                  <tr key={claim.id}>
-                    {!isReadOnlyAuditor && (
-                      <td>
-                        <input
-                          type="checkbox"
-                          aria-label={`Select ${claim.claimNumber}`}
-                          disabled={!isSelectable || busyAction}
-                          checked={selectedIds.has(claim.id)}
-                          onChange={() => toggleRowSelection(claim.id)}
-                        />
-                      </td>
-                    )}
-                    <td style={{ whiteSpace: 'nowrap' }}>
-                      <strong>{claim.claimNumber}</strong>
-                      <div className="expenses-person-email">{claim.incurredDate}</div>
-                      <div className="expenses-person-email" style={{ marginTop: '3px' }}>
-                        {claim.claimantDisplayName || claim.claimantEmail}
-                      </div>
-                      {actorPermissions?.isSelfClaim && (
-                        <span
-                          className="expenses-badge is-sod"
-                          style={{ marginTop: '4px' }}
-                          title="Anti-self-approval: you cannot endorse, approve, or co-authorise your own claim."
-                        >
-                          <ShieldAlert size={11} aria-hidden="true" /> Own claim
-                        </span>
+                  return (
+                    <tr key={claim.id}>
+                      {!isReadOnlyAuditor && (
+                        <td>
+                          <input
+                            type="checkbox"
+                            aria-label={`Select ${claim.claimNumber}`}
+                            disabled={!isSelectable || busyAction}
+                            checked={selectedIds.has(claim.id)}
+                            onChange={() => toggleRowSelection(claim.id)}
+                          />
+                        </td>
                       )}
-                    </td>
-                    <td>
-                      <span className="expenses-person-name">{claim.description}</span>
-                      <div className="expenses-pill-row" style={{ marginTop: '6px' }}>
-                        <span className="expenses-badge">
-                          {portfolioMap.get(claim.portfolioId) || claim.portfolioId}
-                        </span>
-                        <span className="expenses-badge">{mode}</span>
-                        {policyGate?.matchedBand?.label && (
-                          <span className="expenses-badge is-inactive">
-                            {policyGate.matchedBand.label}
-                          </span>
-                        )}
-                        {Number(claim.attachmentCount || 0) > 0 && (
-                          <span className="expenses-badge is-active">
-                            <Paperclip size={11} aria-hidden="true" /> {claim.attachmentCount}{' '}
-                            {claim.attachmentCount === 1 ? 'file' : 'files'}
-                          </span>
-                        )}
-                        {claim.approvalSummary?.endorsedByEmail && (
-                          <span className="expenses-badge is-active">
-                            <ThumbsUp size={11} aria-hidden="true" /> Endorsed (
-                            {claim.approvalSummary.endorsedByEmail})
-                          </span>
-                        )}
-                      </div>
-                    </td>
-                    <td style={{ whiteSpace: 'nowrap', fontVariantNumeric: 'tabular-nums' }}>
-                      <strong>{formatAudCents(claim.totalAmountCents)}</strong>
-                      <div className="expenses-person-email">
-                        GST {formatAudCents(claim.totalGstCents)}
-                      </div>
-                    </td>
-                    <td>
-                      <div className="expenses-pill-row">
-                        <span className={`expenses-badge is-${st.tone}`}>{st.label}</span>
-                        {pg?.payableReady && (
-                          <span className="expenses-badge is-active">
-                            <ShieldCheck size={11} aria-hidden="true" /> Gate Ready
-                          </span>
-                        )}
-                      </div>
-                      <div className="expenses-pill-row" style={{ marginTop: '6px' }}>
-                        <span
-                          className={`expenses-badge is-${payeeCheck?.satisfied ? 'active' : 'uat'}`}
-                        >
-                          {!payeeCheck?.required
-                            ? 'Bank: N/A'
-                            : payeeCheck?.satisfied
-                              ? 'Bank Verified'
-                              : 'Bank Pending'}
-                        </span>
-                        <span
-                          className={`expenses-badge is-${expAuth?.satisfied ? 'active' : 'uat'}`}
-                        >
-                          {expAuth?.type === 'ec_resolution'
-                            ? expAuth?.satisfied
-                              ? `EC Minutes: ${expAuth.ecMinutesRef || 'Recorded'}`
-                              : 'EC Minutes: Required'
-                            : expAuth?.satisfied
-                              ? '2nd Officer: Recorded'
-                              : '2nd Officer: Required'}
-                        </span>
-                        {payAuth?.required && (
+                      <td style={{ whiteSpace: 'nowrap' }}>
+                        <strong>{claim.claimNumber}</strong>
+                        <div className="expenses-person-email">{claim.incurredDate}</div>
+                        <div className="expenses-person-email" style={{ marginTop: '3px' }}>
+                          {claim.claimantDisplayName || claim.claimantEmail}
+                        </div>
+                        {actorPermissions?.isSelfClaim && (
                           <span
-                            className={`expenses-badge is-${payAuth?.satisfied ? 'active' : 'uat'}`}
+                            className="expenses-badge is-sod"
+                            style={{ marginTop: '4px' }}
+                            title="Anti-self-approval: you cannot endorse, approve, or co-authorise your own claim."
                           >
-                            Dual Pay: {payAuth.satisfied ? 'Recorded' : 'Required'}
+                            <ShieldAlert size={11} aria-hidden="true" /> Own claim
                           </span>
                         )}
-                      </div>
-                    </td>
-                    <td>
-                      <div className="expenses-row-actions">
-                        <button
-                          type="button"
-                          className="expenses-btn-sm"
-                          onClick={() => openDetail(claim.id)}
-                        >
-                          <Eye size={14} aria-hidden="true" /> Inspect
-                        </button>
-                        {actorPermissions?.canEndorse && (
+                      </td>
+                      <td>
+                        <span className="expenses-person-name">{claim.description}</span>
+                        <div className="expenses-pill-row" style={{ marginTop: '6px' }}>
+                          <span className="expenses-badge">
+                            {portfolioMap.get(claim.portfolioId) || claim.portfolioId}
+                          </span>
+                          <span className="expenses-badge">{mode}</span>
+                          {policyGate?.matchedBand?.label && (
+                            <span className="expenses-badge is-inactive">
+                              {policyGate.matchedBand.label}
+                            </span>
+                          )}
+                          {Number(claim.attachmentCount || 0) > 0 && (
+                            <span className="expenses-badge is-active">
+                              <Paperclip size={11} aria-hidden="true" /> {claim.attachmentCount}{' '}
+                              {claim.attachmentCount === 1 ? 'file' : 'files'}
+                            </span>
+                          )}
+                          {claim.approvalSummary?.endorsedByEmail && (
+                            <span className="expenses-badge is-active">
+                              <ThumbsUp size={11} aria-hidden="true" /> Endorsed (
+                              {claim.approvalSummary.endorsedByEmail})
+                            </span>
+                          )}
+                          {duplicateInvoices.length > 0 && (
+                            <span
+                              className="expenses-badge is-uat"
+                              title={`Matching supplier invoice on: ${duplicateInvoices.map((d) => d.claimNumber).join(', ')}`}
+                            >
+                              <AlertTriangle size={11} aria-hidden="true" /> Possible duplicate
+                              invoice ({duplicateInvoices.length})
+                            </span>
+                          )}
+                        </div>
+                      </td>
+                      <td style={{ whiteSpace: 'nowrap', fontVariantNumeric: 'tabular-nums' }}>
+                        <strong>{formatAudCents(claim.totalAmountCents)}</strong>
+                        <div className="expenses-person-email">
+                          GST {formatAudCents(claim.totalGstCents)}
+                        </div>
+                      </td>
+                      <td>
+                        <div className="expenses-pill-row">
+                          <span className={`expenses-badge is-${st.tone}`}>{st.label}</span>
+                          {pg?.payableReady && (
+                            <span className="expenses-badge is-active">
+                              <ShieldCheck size={11} aria-hidden="true" /> Gate Ready
+                            </span>
+                          )}
+                        </div>
+                        <div className="expenses-pill-row" style={{ marginTop: '6px' }}>
+                          <span
+                            className={`expenses-badge is-${payeeCheck?.satisfied ? 'active' : 'uat'}`}
+                          >
+                            {!payeeCheck?.required
+                              ? 'Bank: N/A'
+                              : payeeCheck?.satisfied
+                                ? 'Bank Verified'
+                                : 'Bank Pending'}
+                          </span>
+                          <span
+                            className={`expenses-badge is-${expAuth?.satisfied ? 'active' : 'uat'}`}
+                          >
+                            {expAuth?.type === 'ec_resolution'
+                              ? expAuth?.satisfied
+                                ? `EC Minutes: ${expAuth.ecMinutesRef || 'Recorded'}`
+                                : 'EC Minutes: Required'
+                              : expAuth?.satisfied
+                                ? '2nd Officer: Recorded'
+                                : '2nd Officer: Required'}
+                          </span>
+                          {payAuth?.required && (
+                            <span
+                              className={`expenses-badge is-${payAuth?.satisfied ? 'active' : 'uat'}`}
+                            >
+                              Dual Pay: {payAuth.satisfied ? 'Recorded' : 'Required'}
+                            </span>
+                          )}
+                        </div>
+                      </td>
+                      <td>
+                        <div className="expenses-row-actions">
                           <button
                             type="button"
                             className="expenses-btn-sm"
-                            disabled={busyAction}
-                            onClick={() =>
-                              executeSingleReview({ claim, decision: 'portfolio_endorsed' })
-                            }
+                            onClick={() => openDetail(claim.id)}
                           >
-                            <ThumbsUp size={14} aria-hidden="true" /> Endorse
+                            <Eye size={14} aria-hidden="true" /> Inspect
                           </button>
-                        )}
-                        {actorPermissions?.canApprove && (
-                          <button
-                            type="button"
-                            className="expenses-btn-sm"
-                            disabled={busyAction}
-                            onClick={() => executeSingleReview({ claim, decision: 'approved' })}
-                          >
-                            <CheckCircle2 size={14} aria-hidden="true" /> Approve
-                          </button>
-                        )}
-                        {actorPermissions?.canReturn && (
-                          <button
-                            type="button"
-                            className="expenses-btn-sm"
-                            disabled={busyAction}
-                            onClick={() =>
-                              openReasonModal({ mode: 'single', decision: 'returned', claim })
-                            }
-                          >
-                            <Undo2 size={14} aria-hidden="true" /> Return
-                          </button>
-                        )}
-                        {actorPermissions?.canReject && (
-                          <button
-                            type="button"
-                            className="expenses-btn-sm"
-                            disabled={busyAction}
-                            onClick={() =>
-                              openReasonModal({ mode: 'single', decision: 'rejected', claim })
-                            }
-                          >
-                            <XCircle size={14} aria-hidden="true" /> Reject
-                          </button>
-                        )}
-                      </div>
-                    </td>
-                  </tr>
-                );
-              })}
+                          {actorPermissions?.canEndorse && (
+                            <button
+                              type="button"
+                              className="expenses-btn-sm"
+                              disabled={busyAction}
+                              onClick={() =>
+                                executeSingleReview({ claim, decision: 'portfolio_endorsed' })
+                              }
+                            >
+                              <ThumbsUp size={14} aria-hidden="true" /> Endorse
+                            </button>
+                          )}
+                          {actorPermissions?.canApprove && (
+                            <button
+                              type="button"
+                              className="expenses-btn-sm"
+                              disabled={busyAction}
+                              onClick={() => executeSingleReview({ claim, decision: 'approved' })}
+                            >
+                              <CheckCircle2 size={14} aria-hidden="true" /> Approve
+                            </button>
+                          )}
+                          {actorPermissions?.canReturn && (
+                            <button
+                              type="button"
+                              className="expenses-btn-sm"
+                              disabled={busyAction}
+                              onClick={() =>
+                                openReasonModal({ mode: 'single', decision: 'returned', claim })
+                              }
+                            >
+                              <Undo2 size={14} aria-hidden="true" /> Return
+                            </button>
+                          )}
+                          {actorPermissions?.canReject && (
+                            <button
+                              type="button"
+                              className="expenses-btn-sm"
+                              disabled={busyAction}
+                              onClick={() =>
+                                openReasonModal({ mode: 'single', decision: 'rejected', claim })
+                              }
+                            >
+                              <XCircle size={14} aria-hidden="true" /> Reject
+                            </button>
+                          )}
+                        </div>
+                      </td>
+                    </tr>
+                  );
+                }
+              )}
             </tbody>
           </table>
         </div>
@@ -1130,6 +1141,55 @@ export default function ExpensesPendingApprovals({
                     <span>
                       <strong>Rejection reason:</strong> {detail.claim.rejectionReason}
                     </span>
+                  </div>
+                )}
+
+                {Array.isArray(detail.duplicateInvoices) && detail.duplicateInvoices.length > 0 && (
+                  <div
+                    className="expenses-alert"
+                    role="alert"
+                    style={{
+                      margin: 0,
+                      background: '#fffbeb',
+                      borderColor: '#f59e0b',
+                      color: '#92400e',
+                      display: 'grid',
+                      gap: '6px'
+                    }}
+                  >
+                    <div
+                      style={{
+                        display: 'flex',
+                        alignItems: 'center',
+                        gap: '8px',
+                        fontWeight: 700
+                      }}
+                    >
+                      <AlertTriangle size={16} aria-hidden="true" />
+                      <span>
+                        Possible Duplicate Supplier Invoice ({detail.duplicateInvoices.length}{' '}
+                        matching {detail.duplicateInvoices.length === 1 ? 'claim' : 'claims'})
+                      </span>
+                    </div>
+                    <div style={{ fontSize: '13px' }}>
+                      Supplier{' '}
+                      <strong>{detail.claim.supplierName || detail.claim.supplierId}</strong> with
+                      invoice <strong>{detail.claim.invoiceNumber}</strong> also appears on:
+                      <ul style={{ margin: '6px 0 0 18px', padding: 0 }}>
+                        {detail.duplicateInvoices.map((dup) => (
+                          <li key={dup.claimId}>
+                            <strong>{dup.claimNumber}</strong> · {dup.incurredDate} ·{' '}
+                            {formatAudCents(dup.totalAmountCents)} · {dup.status}
+                            {dup.claimantEmail ? ` (${dup.claimantEmail})` : ''}
+                          </li>
+                        ))}
+                      </ul>
+                      {detail.claim.duplicateInvoiceAcknowledged && (
+                        <div style={{ marginTop: '6px', fontWeight: 600 }}>
+                          Claimant acknowledged this duplicate warning upon submission.
+                        </div>
+                      )}
+                    </div>
                   </div>
                 )}
 

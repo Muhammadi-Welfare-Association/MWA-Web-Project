@@ -24,6 +24,7 @@ const {
   writeFinanceAuditInTx
 } = require('./expensesAudit');
 const { volunteerPayeeId } = require('./expensesPayeeVault');
+const { findDuplicateSupplierInvoices, normalizeInvoiceNumber } = require('./expensesSuppliers');
 const {
   assertCanApproveClaim,
   evaluateClaimPolicyGate,
@@ -381,15 +382,58 @@ async function listApprovalQueue(
     enriched.push({
       claim,
       policyGate,
+      duplicateInvoices: [],
       actorPermissions: computeActorClaimPermissions(principal, claim, policyGate)
     });
+  }
+
+  const sliced = enriched.slice(0, safeLimit);
+
+  // Batch-resolve indexed duplicate supplier invoices for visible queue rows.
+  const dupKeys = new Map();
+  for (const entry of sliced) {
+    const sid = entry.claim.supplierId;
+    const invNorm = normalizeInvoiceNumber(entry.claim.invoiceNumber);
+    if (sid && invNorm) {
+      const key = `${sid}|${invNorm}`;
+      if (!dupKeys.has(key)) {
+        dupKeys.set(key, { supplierId: sid, invoiceNumber: entry.claim.invoiceNumber });
+      }
+    }
+  }
+  if (dupKeys.size > 0) {
+    const dupResults = new Map();
+    await Promise.all(
+      [...dupKeys.entries()].map(async ([key, pair]) => {
+        try {
+          const matches = await findDuplicateSupplierInvoices(db, {
+            supplierId: pair.supplierId,
+            invoiceNumber: pair.invoiceNumber,
+            excludeClaimId: null,
+            includeReviewerDetails: true,
+            env
+          });
+          dupResults.set(key, matches);
+        } catch {
+          dupResults.set(key, []);
+        }
+      })
+    );
+    for (const entry of sliced) {
+      const sid = entry.claim.supplierId;
+      const invNorm = normalizeInvoiceNumber(entry.claim.invoiceNumber);
+      if (sid && invNorm) {
+        const allMatches = dupResults.get(`${sid}|${invNorm}`) || [];
+        entry.duplicateInvoices = allMatches.filter((m) => m.claimId !== entry.claim.id);
+      }
+    }
   }
 
   return {
     view: cleanView,
     counts,
     activePolicy,
-    items: enriched.slice(0, safeLimit)
+    items: sliced
   };
 }
 

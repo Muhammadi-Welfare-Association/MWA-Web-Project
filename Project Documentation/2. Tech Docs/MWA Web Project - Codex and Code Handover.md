@@ -3,6 +3,33 @@
 
 > **Competition Management handoff for Code:** [Continue the Logo Competition release](#code-takeover-for-the-logo-competition--21-december-2026-sydney).
 
+## Expenses VS-15 — Suppliers Workspace UI, ATO ABN Checksum Validation, Encrypted Payee Links & Duplicate Supplier-Invoice Detection (Issue #188) — 25 December 2026 (Antigravity)
+
+**State: implemented, locally verified (format, lint, syntax, 21/21 Expenses Functions unit/RBAC tests, 278/278 Website unit/SSR tests, 6/6 Firestore Emulator suites & production build all green), and approved by owner for squash merge into `main` once CI & CodeQL pass. Not deployed.** First vertical slice of Milestone 5 Epic `#171` (`VS-15`..`VS-18`) and Release `v1.0` (`3 · Expenses v1.0`).
+
+- **GitHub Issue:** `#188` (*[P0][Expenses VS-15] Suppliers workspace UI, ABN checksum validation, duplicate invoice checks & payee verification links*, assigned to `abulhasanlakhani`, Milestone `3 · Expenses v1.0 — Suppliers, Budgets, Reports, ZIP Backups & Go-Live`, labels `task`, `area:website`, `area:functions`, `area:design-system`, `priority:p0-active-release`, `area:finance`).
+- **`/grill-me` Decisions Confirmed & Implemented:**
+  1. **Duplicate supplier-invoice handling (non-blocking warning + explicit acknowledgement):** Added indexed `GET /api/expenses/claims/duplicate-check` (`(supplierId, invoiceNumberNormalized)` composite index, ignoring `withdrawn`/`rejected`/`voided` claims) wired live into `New Expense` with an amber warning callout and mandatory *"I confirm this is not a duplicate payment"* checkbox (`409 duplicate-invoice-acknowledgement-required` enforced server-side on submit if unticked), plus live duplicate-invoice warning badges/callouts in `Pending Approvals` (`listApprovalQueue`) and claim detail (`getClaimDetail`).
+  2. **Supplier selection in `New Expense` (Directory picker + manual fallback):** `Direct Supplier Invoice` offers a searchable active MWA Supplier directory picker (auto-filling `supplierName`, linking `supplierId` + `payeeVaultId`, showing masked payee verification status, and pre-filling an empty first line item's category from `defaultCategory`), plus a *"Supplier not listed?"* manual fallback. `Personal Reimbursement` and `Already Paid / Acquittal` offer optional vendor quick-pick (`<datalist>`) without linking supplier bank payouts.
+  3. **Encrypted Supplier Payee Vault & Dual-Control Verification (Settings + inline `Suppliers` tab):** Added `supplierPayeeId` (`sup_<supplierId>`) and atomic encrypted bank-details saving inside `saveSupplier` (`_expensePayeeVault`, `ownerType: 'supplier'`, resetting verification to `pending_verification` and syncing linked `approved`/`payable` claims). Independent Office Bearers (`payees.verify`) can verify/reject pending supplier bank records both in `Settings -> Payee Bank Verification Queue` AND inline on the `Suppliers` tab via `POST /api/expenses/payees/verify`.
+  4. **Optional ATO 11-digit ABN modulus-89 checksum + unique active ABN guard + contact metadata:** Enforced official ATO weighting checksum (`normalizeAustralianAbn` / `isValidAustralianAbn` in `expensesSchema.js`, plus live client formatter/validator in `expenses-model.mjs`), rejected duplicate ABNs across non-archived suppliers (`409 duplicate-abn`), added `contactPhone` and non-bank `notes`, added `'suppliers'` to `NEVER_DELETABLE_COLLECTIONS`, and implemented non-destructive `active`/`inactive`/`archived` transitions (`POST /api/expenses/suppliers/:id/status`). Lit up the `Suppliers` tab (`live: true`) in `ExpensesAdmin.jsx` and updated the UAT badge to `UAT Preview · v1.0`.
+- **Affected Files:**
+  - `Website/functions/expensesSuppliers.js` (new)
+  - `Website/functions/expensesSchema.js`, `Website/functions/expensesAudit.js`, `Website/functions/expensesPayeeVault.js`, `Website/functions/expensesClaims.js`, `Website/functions/expensesApprovals.js`, `Website/functions/expenses-api.js`, `Website/functions/package.json`
+  - `Website/functions/expensesSuppliers.test.js` (new), `Website/functions/expensesSuppliers.emulator.test.js` (new)
+  - `Website/website/ExpensesSuppliers.jsx` (new)
+  - `Website/website/ExpensesAdmin.jsx`, `Website/website/ExpensesNewClaimForm.jsx`, `Website/website/ExpensesPendingApprovals.jsx`, `Website/website/expenses-model.mjs`, `Website/website/expenses-entry.test.mjs`
+- **Verification:**
+  - `node --test Website/functions/expensesSuppliers.test.js Website/functions/expensesSchema.test.js Website/functions/expensesClaims.test.js Website/functions/expensesApprovals.test.js Website/functions/expensesPayeeVault.test.js`: 21/21 passed (ATO mod-89 ABN, supplier CRUD, duplicate ABN `409`, encrypted payee dual-control, archive/reactivate, duplicate invoice acknowledgement `409` & queue flagging, HTTP RBAC).
+  - `npm --prefix Website test`: 278 passed, 0 failed (including `VS-15` Suppliers SSR render checks for Treasurer, President, Auditor + client ATO ABN checksum tests).
+  - `npm run lint`: 0 errors (0 warnings in touched/new files).
+  - `npm run lint:syntax`: passed across all packages.
+  - `npm run format:check`: passed.
+  - Firestore Emulator suite (`expensesSchema`, `expensesPayments`, `expensesBankImports`, `expensesReconciliation`, `expensesReminders`, `expensesSuppliers`): 6/6 passed.
+  - `VITE_MWA_AI_ENABLED=false npm --prefix Website run build`: both Website and embedded Calendar bundles built cleanly.
+- **Git / Deployment status:** Branch `feature/188-expenses-vs15-suppliers` pushed for PR (closes `#188`), owner approved squash merge once CI & CodeQL pass. Zero live Firebase/production deployments executed.
+- **Next action:** Complete squash merge of `#188` PR once CI & CodeQL pass, tick off `#188` in Epic `#171`, and proceed to `/grill-me` for `#189` (`VS-16` Optional Purchase Requests & 3-level Budgets).
+
 ## Expenses VS-14 — Scheduled Monthly Reconciliation & Overdue-Approval Reminder Worker + Health Banner UI (Issue #187 / PR #409) — 24 December 2026 (Antigravity)
 
 **State: implemented, locally verified (format, lint, syntax, Website unit/SSR, Functions unit/HTTP RBAC, 5/5 Firestore Emulator suites & production build all green), rebased onto `origin/main` (`68844af`), and approved by owner for squash merge into `main` once CI & CodeQL pass. Not deployed.** Final vertical slice of Milestone 4 Epic `#170` (`VS-11`..`VS-14`) and Release `v0.2`.

@@ -31,6 +31,7 @@ const SCRUBBED_AUDIT_KEYS = new Set([
 const NEVER_DELETABLE_COLLECTIONS = new Set([
   'financeAudit',
   'access',
+  'suppliers',
   'payeeVault',
   'payments',
   'paymentAllocations',
