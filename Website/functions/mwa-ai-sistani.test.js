@@ -185,13 +185,13 @@ test('a problem with Sistani.org is said plainly', async () => {
   );
 });
 test('no reference means no answer, and figures must be in the passage named', async () => {
-  const run = async (replies, over = {}) => {
+  const run = async (replies, over = {}, question = 'May I pray in a car?') => {
     const queue = [
       JSON.stringify({ personal: false, pages: [1], terms: [], ...over }),
       ...replies.map((r) => JSON.stringify(r))
     ];
     return S.answer(
-      { question: 'May I pray in a car?' },
+      { question },
       { generateAnswer: async () => queue.shift(), fetcher: async () => page(QA) }
     );
   };
@@ -211,7 +211,77 @@ test('no reference means no answer, and figures must be in the passage named', a
   const wrong = { refs: ['Q10'], covers: 'fully', answer: 'Stop within 50 minutes.' };
   assert.deepEqual(await run([wrong, wrong]), { say: 'missing' });
   assert.deepEqual(await run([], { personal: true }), { say: 'personal' });
-  assert.deepEqual(await run([], { pages: [] }), { say: 'missing' });
+  assert.deepEqual(await run([], { pages: [] }, 'Xyzzy?'), { say: 'missing' });
+});
+test('an Urdu heading and its introduction stay with the ruling they lead into (#437)', () => {
+  const page =
+    '<div class="baz book-text">مسئلہ (۱۰)پہلا حکم۔<br />\n<br />\nشکیات نماز<br />\n<br />\nان کی قسمیں ہیں ۔<br />\n<br />\nمسئلہ (۱۱)دوسرا حکم۔<br />\n<br />\nمسئلہ (۱۲)تیسرا حکم۔</div>';
+  const [first, second, third] = S.passages('/urdu/book/61/3638/', page);
+  assert(!first.text.includes('شکیات'));
+  assert.match(second.text, /^شکیات نماز\nان کی قسمیں ہیں/);
+  assert.deepEqual([first.part, second.part, third.part], [undefined, 'شکیات نماز', 'شکیات نماز']);
+});
+test('a long chapter is read best match first, always in the same order, with a second look (#437)', async () => {
+  const filler = 'لفظ '.repeat(2000),
+    list = Array.from({ length: 12 }, (_, i) => ({ id: 'B1R' + i, part: '', text: filler }));
+  list[11] = { id: 'B1R11', part: 'مسافرکے روزوں کے احکام', text: 'سفرمیں روزہ ' + filler };
+  const wanted = S.subjectWords('آپ سفر میں روزے کے احکامات بتا سکتے');
+  assert.deepEqual(wanted, ['سفر', 'روز']);
+  const looks = S.inLooks(list, wanted);
+  assert.equal(looks.length, 2);
+  assert(looks[0].some((p) => p.id === 'B1R11'));
+  assert.deepEqual(S.inLooks(list, wanted), looks);
+  // Nothing on the first look: the rest is read before saying it was not found.
+  const long = Array.from(
+    { length: 9 },
+    (_, i) => `Ruling ${i + 1}. ${i ? '' : 'car '}${'word '.repeat(1500)}`
+  );
+  let asked = 0;
+  const reply = await S.answer(
+    { question: 'Is a car clean?' },
+    {
+      fetcher: async (url) =>
+        page(
+          url.includes('/book/') ? `<div class="baz book-text">${long.join('<br />')}</div>` : ''
+        ),
+      generateAnswer: async ({ input }) => {
+        if (!asked++)
+          return JSON.stringify({
+            personal: false,
+            pages: [S.pages('en').findIndex((p) => p.path.includes('/book/')) + 1],
+            terms: []
+          });
+        const ids = [...input.message.matchAll(/"id":"(\w+)"/g)].map((m) => m[1]);
+        return JSON.stringify(
+          asked === 2
+            ? { refs: [], covers: 'no', answer: '' }
+            : { refs: ids.slice(-1), covers: 'fully', answer: 'It is.' }
+        );
+      }
+    }
+  );
+  assert.equal(asked, 3);
+  assert.equal(reply.sources.length, 1);
+});
+test('a broad question gets an overview with up to five links (#437)', async () => {
+  const many = Array.from({ length: 7 }, (_, i) => QA.replaceAll('10', String(20 + i))).join('');
+  const reply = await S.answer(
+    { question: 'What are the rules of praying in a car?' },
+    {
+      fetcher: async () => page(many),
+      generateAnswer: async ({ schema }) =>
+        JSON.stringify(
+          schema.properties.covers
+            ? {
+                refs: [20, 21, 22, 23, 24, 25].map((n) => 'Q' + n),
+                covers: 'overview',
+                answer: 'Stop if you can.'
+              }
+            : { personal: false, pages: [1], terms: [] }
+        )
+    }
+  );
+  assert.equal(reply.sources.length, 5);
 });
 test('spoken yes works too, and the taqleed question is spoken', async () => {
   const wav = Buffer.alloc(44 + 32000);

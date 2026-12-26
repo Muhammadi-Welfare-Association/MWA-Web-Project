@@ -17,7 +17,7 @@ import KhadimPublicWorkflow from './KhadimPublicWorkflow.jsx';
 import KhadimExtraWorkflows from './KhadimExtraWorkflows.jsx';
 import { publicAction } from './mwa-assistant-actions.mjs';
 import { loadCues } from './khadim-cues.mjs';
-import { CHAT_IDLE_MS, taqleedFrom } from './mwa-assistant-session.mjs';
+import { CHAT_IDLE_MS, taqleedFrom, whenSaid } from './mwa-assistant-session.mjs';
 function AssistantName() {
   return (
     <span className="mwa-khadim-name">
@@ -66,6 +66,20 @@ export function SourceLinks({ sources }) {
         <span dir="auto">{title}</span> on Sistani.org
       </a>
     ));
+}
+export function ChatDay({ messages, index }) {
+  const { day } = whenSaid(messages, index);
+  return day ? <p className="mwa-ai-day">{day}</p> : null;
+}
+export function ChatName({ messages, index }) {
+  const { role, at } = messages[index],
+    { time } = whenSaid(messages, index);
+  return (
+    <small className="mwa-ai-said">
+      {role === 'user' ? 'You' : 'MWA Khadim'}
+      {time && <time dateTime={new Date(at).toISOString()}>{time}</time>}
+    </small>
+  );
 }
 // Yes and No under Khadim's own question; saying or typing the answer works too.
 export function TaqleedChoices({ taqleed, onAnswer }) {
@@ -321,7 +335,7 @@ export default function MwaAssistant({
       text = words;
       tongue.current = /[\u0600-\u06ff]/.test(words) ? 'ur' : 'en';
       cue();
-      setMessages((prev) => [...prev, { role: 'user', text }]);
+      setMessages((prev) => [...prev, { role: 'user', text, at: Date.now() }]);
     };
     if (!audio) write(text);
     const show = (reply) => {
@@ -336,6 +350,7 @@ export default function MwaAssistant({
         {
           role: 'model',
           text: reply.answer,
+          at: Date.now(),
           links: reply.links || [],
           cards: reply.cards || [],
           ...(reply.sources && { sources: reply.sources }),
@@ -474,25 +489,32 @@ export default function MwaAssistant({
             <>
               {!messages.length && !busy && <h3 className="mwa-ai-welcome">How can I help you?</h3>}
               {messages.map((message, index) => (
-                <div key={index} className={'mwa-ai-message ' + message.role}>
-                  <small>{message.role === 'user' ? 'You' : 'MWA Khadim'}</small>
-                  <p dir="auto">{message.text}</p>
-                  {message.cards?.map((card, i) => (
-                    <section key={i} className="mwa-ai-card" aria-label={'From MWA: ' + card.title}>
-                      <small>From MWA</small>
-                      <strong>{card.title}</strong>
-                      <p dir="auto">{card.text}</p>
-                    </section>
-                  ))}
-                  {message.role === 'model' && <SourceLinks sources={message.sources} />}
-                  {index === messages.length - 1 && !busy && (
-                    <TaqleedChoices taqleed={message.taqleed} onAnswer={(word) => send(word)} />
-                  )}
-                  {message.role === 'model' && <GuideLink links={message.links} />}
-                  {message.role === 'model' && (
-                    <MainButton links={message.links} onStart={startWorkflow} onLeave={close} />
-                  )}
-                </div>
+                <React.Fragment key={index}>
+                  <ChatDay messages={messages} index={index} />
+                  <div className={'mwa-ai-message ' + message.role}>
+                    <ChatName messages={messages} index={index} />
+                    <p dir="auto">{message.text}</p>
+                    {message.cards?.map((card, i) => (
+                      <section
+                        key={i}
+                        className="mwa-ai-card"
+                        aria-label={'From MWA: ' + card.title}
+                      >
+                        <small>From MWA</small>
+                        <strong>{card.title}</strong>
+                        <p dir="auto">{card.text}</p>
+                      </section>
+                    ))}
+                    {message.role === 'model' && <SourceLinks sources={message.sources} />}
+                    {index === messages.length - 1 && !busy && (
+                      <TaqleedChoices taqleed={message.taqleed} onAnswer={(word) => send(word)} />
+                    )}
+                    {message.role === 'model' && <GuideLink links={message.links} />}
+                    {message.role === 'model' && (
+                      <MainButton links={message.links} onStart={startWorkflow} onLeave={close} />
+                    )}
+                  </div>
+                </React.Fragment>
               ))}
               {busy && (
                 <p className="mwa-ai-thinking" role="status">
