@@ -22,15 +22,31 @@ export const taqleedFrom = (messages) => {
     null
   );
 };
+const DAY = { weekday: 'long', day: 'numeric', month: 'long', year: 'numeric' };
+/** The time beside a name, and the date above the first message and whenever the day changes (#437). */
+export function whenSaid(messages, index, locale = 'en-AU') {
+  const at = messages[index]?.at;
+  if (!at) return { time: '', day: '' };
+  const day = (value) => new Date(value).toLocaleDateString(locale, DAY),
+    before = messages.slice(0, index).findLast((m) => m.at);
+  return {
+    time: new Date(at).toLocaleTimeString(locale, { hour: 'numeric', minute: '2-digit' }),
+    day: before && day(before.at) === day(at) ? '' : day(at)
+  };
+}
 function cleanMessage(message) {
   if (!['user', 'model'].includes(message?.role) || !isText(message.text, 4000)) return null;
-  const clean = { role: message.role, text: message.text };
+  const clean = {
+    role: message.role,
+    text: message.text,
+    ...(Number.isSafeInteger(message.at) && message.at > 0 && { at: message.at })
+  };
   if (message.role === 'user') return clean;
   const list = (value) => (Array.isArray(value) ? value : []);
   const taqleed = taqleedOf(message.taqleed),
     sources = list(message.sources)
       .filter((s) => isText(s?.title, 200) && safeSourceHref(s.href))
-      .slice(0, 3)
+      .slice(0, 5)
       .map(({ title, href }) => ({ title, href }));
   return {
     ...clean,

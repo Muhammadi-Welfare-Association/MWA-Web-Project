@@ -1,6 +1,12 @@
 import test from 'node:test';
 import assert from 'node:assert/strict';
-import { createChatStore, CHAT_IDLE_MS, CHAT_KEY, taqleedFrom } from './mwa-assistant-session.mjs';
+import {
+  createChatStore,
+  CHAT_IDLE_MS,
+  CHAT_KEY,
+  taqleedFrom,
+  whenSaid
+} from './mwa-assistant-session.mjs';
 function setup() {
   const data = new Map();
   let time = 1000;
@@ -98,4 +104,18 @@ test('the taqleed answer stays with the chat, so it is asked once and cleared wi
   );
   store.clear();
   assert.deepEqual(store.load(null), []);
+});
+test('each message has its time, and the date appears first and when the day changes (#437)', () => {
+  const at = (day, hour) => new Date(2026, 11, day, hour, 24).getTime(),
+    chat = [
+      { role: 'user', text: 'a', at: at(26, 11) },
+      { role: 'model', text: 'b', at: at(26, 11) },
+      { role: 'user', text: 'c' },
+      { role: 'user', text: 'd', at: at(27, 0) }
+    ];
+  assert.match(whenSaid(chat, 0).time, /^11:24\s?am$/i);
+  assert.match(whenSaid(chat, 0).day, /Saturday.*26 December 2026/);
+  assert.equal(whenSaid(chat, 1).day, '');
+  assert.deepEqual(whenSaid(chat, 2), { time: '', day: '' });
+  assert.match(whenSaid(chat, 3).day, /27 December/);
 });

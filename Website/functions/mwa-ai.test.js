@@ -481,3 +481,24 @@ test('the reply step says when a programme is not on the asked date before givin
   const { calls } = await converse('Maghrib is at 8:23 pm.', two);
   assert.match(calls[1].system, /not on that date, then give the date found; never begin with yes/);
 });
+test('a rule from the Constitution is not mixed with officers’ notes about people (#437)', async () => {
+  const shown = async (message) => {
+    let sent;
+    await A.wordReply({
+      input: { message },
+      parsed: { answer: '', language: 'en' },
+      results: [
+        { kind: 'document', document: true, title: 'MWA Constitution', text: '[21.3]\nA vacancy.' }
+      ],
+      content: {},
+      mwaNotes: '- Sample Person has resigned as Secretary.',
+      generateAnswer: async ({ input }) => {
+        sent = input.message;
+        return JSON.stringify({ answer: 'The Board appoints a member.' });
+      }
+    });
+    return sent;
+  };
+  assert.doesNotMatch(await shown('What happens when the Secretary resigns?'), /Sample Person/);
+  assert.match(await shown('Who is the Secretary?'), /Sample Person/);
+});
