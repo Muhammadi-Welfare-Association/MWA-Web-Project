@@ -5,7 +5,7 @@
 
 ## Delete test data, Stage 1, and draft policies (Issues #458, #459), 27 December 2026 (Code)
 
-**State: built and tested on `feature/test-data-stage-1`; not merged, not deployed. No live record has been touched.** The owner confirmed the plan: one Super Admin page, pick records one by one, a bin for 30 days, three stages, and past test bookings allowed with a reason.
+**State: merged (PR #460, `a740f88`) and live since 27 December 2026. No live record was touched by the release.** The owner confirmed the plan: one Super Admin page, pick records one by one, a bin for 30 days, three stages, and past test bookings allowed with a reason.
 
 - **What it does:** `/admin-login?module=test-data` lists form responses, enquiries, bookings, Niaz sponsors, offers and assignments, and sandbox donations. The Super Admin ticks up to 20, sees everything that goes with each one, gives a reason and types DELETE. Records move to `_testDataBin` and leave every list. Restore puts them back and never re-sends an email (`restoredAt` on responses; waiting mail comes back as `suppressed`).
 - **Safeguards:** the server allows only the Super Admin (`resolveAdmin` plus the owner email). A record that changed after the check is refused. Live payments, running regular gifts, linked people, competition entries, and bookings with money, Niaz or forms are refused. **We are live** stores `_testDataState/goLive` once; nothing received later can be deleted here. The audit log keeps the reference, reason and person, no names.
@@ -16,7 +16,8 @@
 - **Known limits:** deleting an upcoming confirmed booking here sends no cancellation email. People records made from test submissions stay until Stage 2.
 - **Policies (#459):** Privacy Policy, Terms of Use, Data Deletion Policy and Legal Obligations Check, all Draft 1 in Word, are in the owner's OneDrive under `Project Documentation/6. Policies` and are not in this repository. They need the Executive Committee's decisions and a solicitor's check. Nothing is published on the website.
 - **Approved by the owner, 27 December 2026:** the guide wording (a new page in Tools and Automation, one line in Form Builder), and merging and publishing once the GitHub checks pass.
-- **Next:** merge. To release: `websiteCmsApi`, `registrationResponseEmail`, `insightsMultiSnapshotCleanup`, `mwaAiChat`, then hosting, from the release branch. After that, ask the owner about special rules before Stage 2 (members, accounts) and Stage 3 (Expenses).
+- **Released** from the local branch `release/20261223` (`30eb82f`), which still leaves out Reciters and Expenses bank reconciliation, reminders, suppliers, purchase requests and budgets: `websitecmsapi-00063-fof`, `registrationresponseemail-00006-sos`, `insightsmultisnapshotcleanup-00020-nah`, `mwaaichat-00057-laj`, and hosting `index-DV7F5Ajm.js` on both addresses. Checked live: signed-out requests get 401, the Tools guide matches the approved file, no server errors. Not checked: the page signed in as the Super Admin with live records.
+- **Next:** the owner tries one test record and Restore. After that, ask the owner about special rules before Stage 2 (members, accounts) and Stage 3 (Expenses).
 ## Reciters stage 1: invitations, EOI form, approval and final lists (Issue #453, branch `feature/453-reciters-core`) — 27 December 2026 (Claude Code)
 
 **State: built and tested locally; pull request open for review. Not merged or deployed.** The brief (#451, PR #452) is merged into `main`. Epic #457.
