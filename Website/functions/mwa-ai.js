@@ -6,6 +6,7 @@ const Voice = require('./mwa-ai-voice');
 const Guides = require('./mwa-ai-guides');
 const Documents = require('./mwa-ai-documents');
 const Sistani = require('./mwa-ai-sistani');
+const Questions = require('./mwa-ai-questions');
 const { reserve, release, reserveVoice } = require('./mwa-ai-usage');
 // Public-only for every caller, regardless of sign-in or module grants.
 function available() {
@@ -657,7 +658,20 @@ async function handle(
   if (!settings.voiceEnabled || !(voices.openai || voices.google)) input.spoken = false;
   const known = settings.sistaniEnabled ? Sistani.remembered(request.data) : {};
   let line = null;
-  const finish = async ({ speech, language, ...rest }) => {
+  // Only from a chat that told the visitor so (mwa-ai-questions.js).
+  const keepQuestion = async (question, result) => {
+    if (settings.questionsEnabled && request.data?.noticed === true)
+      await Questions.keep(db, { question, result, spoken: asking }, now().getTime());
+  };
+  const finish = async ({ asked = input.message, result, ...more }) => {
+    const kept = more.taqleed?.step
+      ? null
+      : keepQuestion(asked, result || Questions.resultOf(more.answer));
+    const reply = await deliver(more);
+    await kept;
+    return reply;
+  };
+  const deliver = async ({ speech, language, ...rest }) => {
     const reply = asking ? { heard: input.message, ...rest } : rest;
     // Sound needs a streamed response; without one the visitor still gets the written reply.
     if (!input.spoken || !send) return reply;
@@ -699,6 +713,8 @@ async function handle(
           links: ['taqleed', 'offer'].includes(key) ? [] : [Sistani.AALIM],
           cards: [],
           language,
+          asked: question,
+          result: key === 'missing' ? 'not_found' : 'aalim',
           ...extra
         });
     if (!state) return say('taqleed', { taqleed: { step: 'taqleed', question } });
@@ -729,6 +745,8 @@ async function handle(
       answer: Sistani.SAY.summary[script] + '\n\n' + text,
       speech: spokenText(found.spoken, text, found.source),
       sources: found.sources,
+      asked: question,
+      result: 'answered',
       links: [],
       cards: [],
       language,
@@ -866,6 +884,7 @@ async function handle(
   } catch (error) {
     // A failed reply does not use up the visitor's allowance.
     await release(db, identity, day).catch(() => {});
+    if (input.message) await keepQuestion(input.message, 'problem');
     throw error;
   } finally {
     line?.close();

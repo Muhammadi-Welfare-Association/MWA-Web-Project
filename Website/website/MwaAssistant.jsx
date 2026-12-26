@@ -119,6 +119,8 @@ export default function MwaAssistant({
   subscribe = () => () => {},
   store = noStore,
   voice = null,
+  // True while MWA keeps questions; the notice below then says so.
+  questionsKept = false,
   onOpen = () => {}
 }) {
   const [preference, setPreference] = useState(readLauncherPreference);
@@ -375,6 +377,7 @@ export default function MwaAssistant({
           ...(audio ? { mode: 'ask', audio } : { message: text }),
           history,
           ...(taqleed ? { taqleed } : {}),
+          ...(questionsKept ? { noticed: true } : {}),
           ...(aloud ? { spoken: true } : {})
         },
         onPart
@@ -623,13 +626,17 @@ export default function MwaAssistant({
             </div>
             <details className="mwa-ai-privacy">
               <summary>
-                Questions go to OpenAI or Google. Don’t type personal details. <span>Privacy</span>
+                Questions go to OpenAI or Google
+                {questionsKept ? ', and MWA keeps them for 30 days to improve Khadim' : ''}. Don’t
+                type personal details. <span>Privacy</span>
               </summary>
               <p>
                 Public information only. AI guidance may be imperfect. Questions are sent to OpenAI
                 or Google Cloud Gemini to prepare the answer; enter personal details only in a
                 guided form panel. Your chat stays in this browser tab until you close it, clear it
                 or leave it unused for 30 minutes.
+                {questionsKept &&
+                  ' MWA keeps the words of your question for 30 days, for its officers only, without your name, your account or the reply. Email addresses and phone numbers are removed.'}
                 {voice &&
                   ' If you use the microphone, your recording is sent to Google to be written down and MWA does not keep it. The words of a spoken reply are sent to OpenAI or Google to make a computer-generated voice.'}
               </p>

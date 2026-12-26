@@ -8,6 +8,7 @@ import AuditLog from '../components/AuditLog.jsx';
 import NotificationSettings from '../components/NotificationSettings.jsx';
 import KhadimSettings from '../components/KhadimSettings.jsx';
 import KhadimNotes from '../components/KhadimNotes.jsx';
+import KhadimQuestions from '../components/KhadimQuestions.jsx';
 import SharedDateCalendar from '../components/SharedDateCalendar.jsx';
 
 export function ModuleGate({ name, moduleId, children }) {
@@ -135,6 +136,7 @@ export function ToolsAutomation() {
           <>
             <KhadimSettings key={user?.uid} />
             <KhadimNotes key={'notes-' + user?.uid} />
+            <KhadimQuestions key={'questions-' + user?.uid} />
           </>
         ) : tab === 'notifications' ? (
           <NotificationSettings

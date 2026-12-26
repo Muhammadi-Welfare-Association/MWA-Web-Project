@@ -65,6 +65,7 @@ test('the OpenAI voice is on and Google off until changed; each switch is saved,
   const first = await S.view(db, actor);
   assert.deepEqual([first.ashEnabled, first.googleVoiceEnabled], [true, false]);
   assert.equal(first.sistaniEnabled, false);
+  assert.equal(first.questionsEnabled, false);
   const base = { enabled: true, voiceEnabled: true };
   const both = await S.save(db, actor, {
     ...base,
@@ -105,12 +106,20 @@ test('people without Tools & Automation access can neither view nor change the s
   });
   assert.equal(db.data.has(S.PATH), false);
 });
-test('public status returns two booleans and no voice while Khadim is off; the admin route needs sign-in and the MWA origin', async () => {
+test('public status returns only on and off, and no voice while Khadim is off; the admin route needs sign-in and the MWA origin', async () => {
   const db = database();
   db.data.set(S.PATH, { enabled: false, voiceEnabled: true, revision: 3, updatedBy: 'owner' });
-  assert.deepEqual((await S.status(db, response())).body, { enabled: false, voice: false });
+  assert.deepEqual((await S.status(db, response())).body, {
+    enabled: false,
+    voice: false,
+    questions: false
+  });
   db.data.set(S.PATH, { enabled: true, voiceEnabled: true, revision: 4 });
-  assert.deepEqual((await S.status(db, response())).body, { enabled: true, voice: true });
+  assert.deepEqual((await S.status(db, response())).body, {
+    enabled: true,
+    voice: true,
+    questions: false
+  });
   const request = (method, headers = {}) => ({
     method,
     get: (name) => headers[name],

@@ -36,7 +36,10 @@ const activityLabel = (action) =>
     'khadim.google_voice_enabled': 'MWA Khadim Google voice turned on',
     'khadim.google_voice_disabled': 'MWA Khadim Google voice turned off',
     'khadim.sistani_enabled': 'MWA Khadim answers from Sistani.org turned on',
-    'khadim.sistani_disabled': 'MWA Khadim answers from Sistani.org turned off'
+    'khadim.sistani_disabled': 'MWA Khadim answers from Sistani.org turned off',
+    'khadim.questions_enabled': 'MWA Khadim started keeping questions',
+    'khadim.questions_disabled': 'MWA Khadim stopped keeping questions',
+    'khadim.question_deleted': 'MWA Khadim question deleted'
   })[action] || action;
 const activityNote = (row) =>
   row.note ||

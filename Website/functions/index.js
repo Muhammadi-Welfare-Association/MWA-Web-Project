@@ -323,6 +323,8 @@ exports.websiteCmsApi = onRequest(
         return require('./mwa-ai-settings').handle(req, res, { db, getAuth, origins });
       if (req.path.replace(/\/$/, '') === '/api/khadim-notes')
         return require('./mwa-ai-notes').handle(req, res, { db, getAuth, origins });
+      if (req.path.replace(/\/$/, '') === '/api/khadim-questions')
+        return require('./mwa-ai-questions').handle(req, res, { db, getAuth, origins });
       if (/^\/api\/my-mwa(?:\/|$)/.test(req.path))
         return require('./my-mwa-api').handle(req, res, { db, getAuth, origins });
       if (req.path.replace(/\/$/, '') === '/api/membership-info')
@@ -605,10 +607,17 @@ exports.insightsMultiSnapshotCleanup = require('firebase-functions/v2/scheduler'
     concurrency: 1,
     retryCount: 3
   },
-  () =>
-    require('./insights-multi-cleanup').run(db, {
-      enabled: process.env.MWA_INSIGHTS_MULTI_CLEANUP_ENABLED === 'true'
-    })
+  // Also deletes questions asked to Khadim once they are 30 days old (#439).
+  async () => {
+    const done = await Promise.allSettled([
+      require('./insights-multi-cleanup').run(db, {
+        enabled: process.env.MWA_INSIGHTS_MULTI_CLEANUP_ENABLED === 'true'
+      }),
+      require('./mwa-ai-questions').cleanup(db)
+    ]);
+    const failed = done.find((r) => r.status === 'rejected');
+    if (failed) throw failed.reason;
+  }
 );
 
 exports.stripeSandboxWebhook = require('./stripe-sandbox').stripeSandboxWebhook;

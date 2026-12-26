@@ -138,6 +138,42 @@ test('religious answers link the exact ruling, and the taqleed question has Yes 
   assert.match(ask({ step: 'offer', question: 'کیا مچھلی حلال ہے؟' }), /جی ہاں[^]*جی نہیں/);
   assert.equal(ask({ state: 'follows' }), '');
 });
+test('the chat says when questions are kept, and only then (#439)', async () => {
+  const { default: MwaAssistant } = await load('MwaAssistant.jsx');
+  const render = (questionsKept) =>
+    renderToStaticMarkup(React.createElement(MwaAssistant, { ask() {}, questionsKept }));
+  assert.match(render(true), /<summary>[^]*MWA keeps them for 30 days[^]*<\/summary>/);
+  assert.doesNotMatch(render(false), /30 days/);
+});
+test('the question list shows each question with its result, and can be filtered (#439)', async () => {
+  const { KhadimQuestionList } = await load(
+    '../../Centralised Calendar/src/components/KhadimQuestions.jsx'
+  );
+  const questions = [
+    {
+      id: 'a',
+      question: 'Where do I park?',
+      result: 'answered',
+      spoken: true,
+      at: '2026-12-26T01:00:00Z'
+    },
+    { id: 'b', question: '<b>Prawns?</b>', result: 'not_found', at: '2026-12-26T02:00:00Z' }
+  ];
+  const render = (list, show = '') =>
+    renderToStaticMarkup(
+      React.createElement(KhadimQuestionList, {
+        questions: list,
+        limits: { days: 30, shown: 200 },
+        show,
+        onShow() {},
+        onDelete() {}
+      })
+    );
+  assert.match(render(questions), /Where do I park\?[^]*Answered[^]*Spoken/);
+  assert.match(render(questions), /&lt;b&gt;Prawns/);
+  assert.doesNotMatch(render(questions, 'not_found'), /Where do I park/);
+  assert.match(render([]), /No questions yet/);
+});
 test('a how-to answer links its approved guide as well as the main button', async () => {
   const { MainButton, GuideLink } = await load('MwaAssistant.jsx');
   const show = (part, links) => renderToStaticMarkup(React.createElement(part, { links }));

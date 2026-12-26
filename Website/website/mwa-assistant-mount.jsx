@@ -73,22 +73,23 @@ if (
     document.body.append(root);
     const view = createRoot(root),
       voice = voiceSupported() ? createVoice() : null;
-    const render = (voiceOn) =>
+    const render = (voiceOn, questionsKept) =>
       view.render(
         React.createElement(MwaAssistant, {
           ask,
           subscribe,
           store,
           voice: voiceOn ? voice : null,
+          questionsKept,
           // The Voice switch may have changed since the page loaded; a failed check changes nothing.
           async onOpen() {
             getReady();
             const latest = await readStatus();
-            if (latest) render(latest.voice);
+            if (latest) render(latest.voice, latest.questions);
           }
         })
       );
-    render(Boolean(status?.voice));
+    render(Boolean(status?.voice), Boolean(status?.questions));
   };
   if ('requestIdleCallback' in window)
     window.requestIdleCallback(mountAssistant, { timeout: 2000 });
