@@ -29,6 +29,8 @@ import ExpensesPayments from './ExpensesPayments.jsx';
 import ExpensesBankReconciliation from './ExpensesBankReconciliation.jsx';
 import ExpensesReminderSettings from './ExpensesReminderSettings.jsx';
 import ExpensesSuppliers from './ExpensesSuppliers.jsx';
+import ExpensesPurchaseRequests from './ExpensesPurchaseRequests.jsx';
+import ExpensesBudgets from './ExpensesBudgets.jsx';
 import './expenses.css';
 
 const TAB_ICONS = {
@@ -333,6 +335,27 @@ export default function ExpensesAdmin() {
               principal={principal}
               categories={categories}
               onSuppliersChanged={() => setClaimsRefresh((n) => n + 1)}
+            />
+          ) : currentTab?.id === 'purchase-requests' ? (
+            <ExpensesPurchaseRequests
+              api={api}
+              principal={principal}
+              portfolios={portfolios}
+              categories={categories}
+              scope="scoped"
+              onConvertedToClaim={(draft) => {
+                setEditingClaim(draft);
+                setClaimsRefresh((n) => n + 1);
+                selectTab('new-expense');
+              }}
+              onChanged={() => setClaimsRefresh((n) => n + 1)}
+            />
+          ) : currentTab?.id === 'budgets' ? (
+            <ExpensesBudgets
+              api={api}
+              principal={principal}
+              portfolios={portfolios}
+              onChanged={() => setClaimsRefresh((n) => n + 1)}
             />
           ) : currentTab?.id === 'settings' ? (
             <>

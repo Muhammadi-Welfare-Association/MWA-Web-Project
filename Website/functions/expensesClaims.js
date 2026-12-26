@@ -105,6 +105,11 @@ function serializeClaim(docData = {}) {
     paymentMethodNote: docData.paymentMethodNote || '',
     payeeVaultId: docData.payeeVaultId || null,
     purchaseRequestId: docData.purchaseRequestId || null,
+    purchaseRequestEstimatedCents:
+      docData.purchaseRequestEstimatedCents != null
+        ? Number(docData.purchaseRequestEstimatedCents)
+        : null,
+    purchaseRequestDescription: docData.purchaseRequestDescription || null,
     settlementMode: docData.settlementMode || 'personal_reimbursement',
     status: docData.status || 'draft',
     currency: docData.currency || CURRENCY,
@@ -599,6 +604,11 @@ async function saveClaim(
       ...validatedExpense,
       claimantDisplayName: cleanDisplayName || before?.claimantDisplayName || '',
       supplierName: resolvedSupplierName,
+      purchaseRequestEstimatedCents:
+        before?.purchaseRequestEstimatedCents != null
+          ? Number(before.purchaseRequestEstimatedCents)
+          : null,
+      purchaseRequestDescription: before?.purchaseRequestDescription || null,
       duplicateInvoiceAcknowledged:
         duplicateMatchCount > 0 && duplicateInvoiceAcknowledged === true,
       duplicateInvoiceWarningCount: duplicateMatchCount,
@@ -1300,6 +1310,23 @@ async function getOverviewSummary(db, principal, { env = process.env } = {}) {
     summary.reconciliationHealth = await evaluateReconciliationHealth(db, { principal, env });
   } catch {
     summary.reconciliationHealth = null;
+  }
+  try {
+    const { computeOverviewBudgetSummary } = require('./expensesBudgets');
+    summary.budgetSummary = await computeOverviewBudgetSummary(db, principal, { env });
+  } catch {
+    summary.budgetSummary = null;
+  }
+  try {
+    const { listPurchaseRequests, REVIEWABLE_PR_STATUSES } = require('./expensesPurchaseRequests');
+    const prs = await listPurchaseRequests(db, principal, { scope: 'scoped', limit: 200, env });
+    summary.pendingPurchaseRequestsCount = prs.filter((p) =>
+      REVIEWABLE_PR_STATUSES.has(p.status)
+    ).length;
+    summary.approvedPurchaseRequestsCount = prs.filter((p) => p.status === 'approved').length;
+  } catch {
+    summary.pendingPurchaseRequestsCount = 0;
+    summary.approvedPurchaseRequestsCount = 0;
   }
 
   return summary;

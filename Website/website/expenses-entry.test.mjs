@@ -54,6 +54,8 @@ const output = await build({
       export { default as ExpensesHealthBanner } from './website/ExpensesHealthBanner.jsx';
       export { default as ExpensesReminderSettings } from './website/ExpensesReminderSettings.jsx';
       export { default as ExpensesSuppliers } from './website/ExpensesSuppliers.jsx';
+      export { default as ExpensesPurchaseRequests } from './website/ExpensesPurchaseRequests.jsx';
+      export { default as ExpensesBudgets } from './website/ExpensesBudgets.jsx';
       export { default as ExpensesTransferStatementModal } from './website/ExpensesTransferStatementModal.jsx';
       export { default as ExpensesNewClaimForm } from './website/ExpensesNewClaimForm.jsx';
       export { default as ExpensesClaimsList } from './website/ExpensesClaimsList.jsx';
@@ -124,6 +126,8 @@ const {
   ExpensesHealthBanner,
   ExpensesReminderSettings,
   ExpensesSuppliers,
+  ExpensesPurchaseRequests,
+  ExpensesBudgets,
   ExpensesTransferStatementModal,
   ExpensesNewClaimForm,
   ExpensesClaimsList,
@@ -1198,4 +1202,112 @@ test('VS-15 Suppliers workspace SSR render (Treasurer, President, Auditor), live
   assert.match(audHtml, /Read-only directory/);
   assert.doesNotMatch(audHtml, /Add Supplier/);
   assert.doesNotMatch(audHtml, /verify or reject pending supplier bank details/);
+});
+
+test('VS-16 Purchase Requests & 3-level Operational Budgets SSR render (Treasurer, Portfolio Manager, Volunteer, Auditor) & live tab metadata', () => {
+  const noopApi = async () => ({ items: [] });
+
+  const prTab = WORKSPACE_TABS.find((t) => t.id === 'purchase-requests');
+  const budgetTab = WORKSPACE_TABS.find((t) => t.id === 'budgets');
+  assert.equal(prTab?.live, true);
+  assert.equal(budgetTab?.live, true);
+
+  const samplePrs = [
+    {
+      id: 'pr_demo1',
+      requesterEmail: 'vol@muhammadiwelfare.org.au',
+      portfolioId: 'mwayg',
+      status: 'approved',
+      estimatedAmountCents: 45000,
+      description: 'Youth dinner catering',
+      requestedDate: '2026-12-26',
+      financialYear: 'FY2026-27',
+      version: 3,
+      actorPermissions: { canConvert: true, canApprove: false, canEndorse: false }
+    }
+  ];
+
+  // Volunteer portal PR render shows New Purchase Request + Convert to Claim
+  const volPrHtml = renderToStaticMarkup(
+    React.createElement(ExpensesPurchaseRequests, {
+      api: noopApi,
+      scope: 'mine',
+      portfolios: [{ id: 'mwayg', name: 'MWAYG' }],
+      initialItems: samplePrs
+    })
+  );
+  assert.match(volPrHtml, /Optional Purchase Requests/);
+  assert.match(volPrHtml, /New Purchase Request/);
+  assert.match(volPrHtml, /Convert to Claim/);
+  assert.match(volPrHtml, /Youth dinner catering/);
+
+  // Auditor PR render hides New Purchase Request
+  const audPrHtml = renderToStaticMarkup(
+    React.createElement(ExpensesPurchaseRequests, {
+      api: noopApi,
+      principal: { roles: ['auditor'], capabilities: ['claims.read_all', 'audit.read'] },
+      portfolios: [{ id: 'mwayg', name: 'MWAYG' }],
+      initialItems: [{ ...samplePrs[0], actorPermissions: {} }]
+    })
+  );
+  assert.doesNotMatch(audPrHtml, /New Purchase Request/);
+  assert.doesNotMatch(audPrHtml, /Convert to Claim/);
+
+  const sampleBudgets = {
+    summary: {
+      activeCount: 2,
+      annualCount: 1,
+      portfolioCount: 1,
+      eventCount: 0,
+      warningCount: 1,
+      overBudgetCount: 0,
+      availableFinancialYears: ['FY2026-27']
+    },
+    items: [
+      {
+        id: 'bdg_1',
+        scope: 'annual',
+        financialYear: 'FY2026-27',
+        status: 'active',
+        allocatedAmountCents: 1000000,
+        version: 1,
+        rollup: {
+          allocatedAmountCents: 1000000,
+          committedCents: 200000,
+          approvedCents: 300000,
+          paidCents: 350000,
+          totalUtilisedCents: 850000,
+          remainingCents: 150000,
+          utilisationPct: 85,
+          alertLevel: 'warning'
+        }
+      }
+    ]
+  };
+
+  // Treasurer sees Add Budget & Edit controls
+  const trBudgetHtml = renderToStaticMarkup(
+    React.createElement(ExpensesBudgets, {
+      api: noopApi,
+      principal: { roles: ['treasurer'], capabilities: ['settings.manage', 'claims.read_all'] },
+      portfolios: [{ id: 'mwayg', name: 'MWAYG' }],
+      initialData: sampleBudgets
+    })
+  );
+  assert.match(trBudgetHtml, /Three-Level Operational Budgets/);
+  assert.match(trBudgetHtml, /Add Budget/);
+  assert.match(trBudgetHtml, /Near limit/);
+  assert.doesNotMatch(trBudgetHtml, /Read-only budget view/);
+
+  // Auditor sees read-only notice without Add Budget
+  const audBudgetHtml = renderToStaticMarkup(
+    React.createElement(ExpensesBudgets, {
+      api: noopApi,
+      principal: { roles: ['auditor'], capabilities: ['claims.read_all', 'audit.read'] },
+      portfolios: [{ id: 'mwayg', name: 'MWAYG' }],
+      initialData: sampleBudgets
+    })
+  );
+  assert.match(audBudgetHtml, /Read-only budget view/);
+  assert.doesNotMatch(audBudgetHtml, /Add Budget/);
 });

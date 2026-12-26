@@ -3,8 +3,10 @@ import {
   Activity,
   Bell,
   CheckSquare,
+  ClipboardList,
   CreditCard,
   Landmark,
+  PieChart,
   PlusCircle,
   Receipt,
   RefreshCw,
@@ -13,6 +15,8 @@ import {
   ShieldCheck
 } from 'lucide-react';
 import {
+  BUDGET_ALERT_META,
+  BUDGET_SCOPE_META,
   CLAIM_STATUS_META,
   SETTLEMENT_MODE_META,
   canReadOverviewClaims,
@@ -72,6 +76,16 @@ export default function ExpensesOverview({
   );
   const canSeeBankReconciliation = Boolean(
     principal?.capabilities?.some((c) => ['bank.import_reconcile', 'claims.read_all'].includes(c))
+  );
+  const canSeePurchaseRequests = Boolean(
+    principal?.capabilities?.some((c) =>
+      ['purchase_requests.review_portfolio', 'claims.read_all', 'claims.submit'].includes(c)
+    )
+  );
+  const canSeeBudgets = Boolean(
+    principal?.capabilities?.some((c) =>
+      ['claims.read_portfolio', 'claims.read_all', 'settings.manage'].includes(c)
+    )
   );
   const canSeeSettings = Boolean(
     principal?.capabilities?.some((c) =>
@@ -245,7 +259,66 @@ export default function ExpensesOverview({
                       </span>
                     </div>
                   )}
+                {(summary.pendingPurchaseRequestsCount ?? 0) > 0 && (
+                  <div className="expenses-stat">
+                    <span>Pending purchase requests</span>
+                    <strong>{summary.pendingPurchaseRequestsCount}</strong>
+                  </div>
+                )}
               </div>
+
+              {summary.budgetSummary && summary.budgetSummary.activeCount > 0 && (
+                <div className="expenses-subpanel" style={{ marginBottom: '18px' }}>
+                  <div className="expenses-panel-head" style={{ marginBottom: '10px' }}>
+                    <div>
+                      <h3 style={{ margin: 0, fontSize: '1rem' }}>
+                        <PieChart size={15} aria-hidden="true" /> Operational Budgets (
+                        {summary.budgetSummary.financialYear})
+                      </h3>
+                      <p style={{ margin: '2px 0 0', fontSize: '12.5px', color: 'var(--muted)' }}>
+                        {summary.budgetSummary.activeCount} active ·{' '}
+                        {summary.budgetSummary.warningCount ?? 0} near limit ·{' '}
+                        {summary.budgetSummary.overBudgetCount ?? 0} over budget (advisory only)
+                      </p>
+                    </div>
+                    {canSeeBudgets && onNavigateTab && (
+                      <button
+                        type="button"
+                        className="expenses-btn-sm"
+                        onClick={() => onNavigateTab('budgets')}
+                      >
+                        Open Budgets
+                      </button>
+                    )}
+                  </div>
+                  <div className="expenses-pill-row" style={{ margin: 0 }}>
+                    {[
+                      ...(summary.budgetSummary.annualBudget
+                        ? [summary.budgetSummary.annualBudget]
+                        : []),
+                      ...(summary.budgetSummary.highlighted || [])
+                    ].map((b) => {
+                      const alertMeta =
+                        BUDGET_ALERT_META[b.rollup?.alertLevel] || BUDGET_ALERT_META.healthy;
+                      const scopeLabel = BUDGET_SCOPE_META[b.scope]?.label || b.scope;
+                      const title =
+                        b.label ||
+                        (b.scope === 'annual'
+                          ? `Annual ${b.financialYear}`
+                          : b.scope === 'portfolio'
+                            ? portfolioMap.get(b.portfolioId) || b.portfolioId
+                            : b.eventTitle || b.eventId);
+                      return (
+                        <span key={b.id} className={`expenses-badge is-${alertMeta.tone}`}>
+                          {scopeLabel}: {title} · {b.rollup?.utilisationPct ?? 0}% (
+                          {formatAudCents(b.rollup?.totalUtilisedCents ?? 0)} /{' '}
+                          {formatAudCents(b.allocatedAmountCents)})
+                        </span>
+                      );
+                    })}
+                  </div>
+                </div>
+              )}
 
               <div
                 className="expenses-pill-row"
@@ -290,6 +363,27 @@ export default function ExpensesOverview({
                     {(summary.bankRegisterSummary?.unmatchedDebitCount ?? 0) > 0
                       ? ` (${summary.bankRegisterSummary.unmatchedDebitCount} unmatched)`
                       : ''}
+                  </button>
+                )}
+                {canSeePurchaseRequests && onNavigateTab && (
+                  <button
+                    type="button"
+                    className="expenses-btn-sm"
+                    onClick={() => onNavigateTab('purchase-requests')}
+                  >
+                    <ClipboardList size={15} aria-hidden="true" /> Purchase Requests
+                    {(summary.pendingPurchaseRequestsCount ?? 0) > 0
+                      ? ` (${summary.pendingPurchaseRequestsCount})`
+                      : ''}
+                  </button>
+                )}
+                {canSeeBudgets && onNavigateTab && (
+                  <button
+                    type="button"
+                    className="expenses-btn-sm"
+                    onClick={() => onNavigateTab('budgets')}
+                  >
+                    <PieChart size={15} aria-hidden="true" /> Operational Budgets
                   </button>
                 )}
                 {canSubmit && onNavigateTab && (

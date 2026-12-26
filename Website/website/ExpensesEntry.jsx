@@ -1,10 +1,11 @@
 import React, { useCallback, useEffect, useState } from 'react';
 import { useAuth } from '@calendar/contexts/AuthContext.jsx';
 import { auth } from '@calendar/firebase/firebase.js';
-import { Landmark, PlusCircle, Receipt } from 'lucide-react';
+import { ClipboardList, Landmark, PlusCircle, Receipt } from 'lucide-react';
 import ExpensesPayeeBankForm from './ExpensesPayeeBankForm.jsx';
 import ExpensesNewClaimForm from './ExpensesNewClaimForm.jsx';
 import ExpensesClaimsList from './ExpensesClaimsList.jsx';
+import ExpensesPurchaseRequests from './ExpensesPurchaseRequests.jsx';
 import './expenses.css';
 
 const CLAIMANT_TABS = [
@@ -19,6 +20,13 @@ const CLAIMANT_TABS = [
     id: 'new-expense',
     label: 'New Expense',
     icon: PlusCircle,
+    slice: 'Live',
+    live: true
+  },
+  {
+    id: 'purchase-requests',
+    label: 'Purchase Requests',
+    icon: ClipboardList,
     slice: 'Live',
     live: true
   },
@@ -148,7 +156,7 @@ export default function ExpensesEntry() {
               formal go-live.
             </div>
           </div>
-          <span className="expenses-badge is-uat">UAT Preview · VS-9</span>
+          <span className="expenses-badge is-uat">UAT Preview · v1.0</span>
         </div>
 
         <div className="expenses-header">
@@ -210,6 +218,19 @@ export default function ExpensesEntry() {
         <div role="tabpanel">
           {currentTab.id === 'payee-bank' ? (
             <ExpensesPayeeBankForm api={api} displayName={session.user?.displayName || ''} />
+          ) : currentTab.id === 'purchase-requests' ? (
+            <ExpensesPurchaseRequests
+              api={api}
+              portfolios={portfolios}
+              categories={categories}
+              scope="mine"
+              onConvertedToClaim={(draft) => {
+                setEditingClaim(draft);
+                setClaimsRefresh((n) => n + 1);
+                setActiveTab('new-expense');
+              }}
+              onChanged={() => setClaimsRefresh((n) => n + 1)}
+            />
           ) : currentTab.id === 'new-expense' ? (
             <ExpensesNewClaimForm
               key={editingClaim?.claim?.id || 'new'}

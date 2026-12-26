@@ -1394,3 +1394,144 @@
   word-break: break-word;
   overflow-x: auto;
 }
+
+.expenses-subpanel {
+  border: 1px solid var(--line);
+  border-radius: 12px;
+  padding: 14px 16px;
+  background: var(--paper);
+}
+
+.expenses-filter-bar {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 10px;
+  align-items: center;
+}
+
+.expenses-filter-bar select,
+.expenses-filter-bar input {
+  min-width: 170px;
+  padding: 8px 10px;
+  border: 1px solid var(--line);
+  border-radius: 8px;
+  background: var(--surface);
+  color: var(--ink);
+  font-size: 13.5px;
+}
+
+.expenses-budget-list {
+  display: grid;
+  gap: 14px;
+}
+
+.expenses-budget-card {
+  border: 1px solid var(--line);
+  border-radius: 12px;
+  padding: 14px 16px;
+  background: var(--surface);
+}
+
+.expenses-budget-card.is-warning {
+  border-color: #d97706;
+}
+
+.expenses-budget-card.is-over {
+  border-color: #dc2626;
+}
+
+.expenses-budget-card-head {
+  display: flex;
+  flex-wrap: wrap;
+  justify-content: space-between;
+  align-items: flex-start;
+  gap: 12px;
+  margin-bottom: 12px;
+}
+
+.expenses-budget-totals {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 16px;
+  font-variant-numeric: tabular-nums;
+}
+
+.expenses-budget-totals > div {
+  display: grid;
+  gap: 2px;
+  text-align: right;
+}
+
+.expenses-budget-totals span {
+  font-size: 11.5px;
+  color: var(--muted);
+}
+
+.expenses-text-danger {
+  color: #dc2626;
+}
+
+.expenses-budget-bar {
+  display: flex;
+  width: 100%;
+  height: 12px;
+  border-radius: 999px;
+  overflow: hidden;
+  background: var(--paper);
+  border: 1px solid var(--line);
+  margin-bottom: 10px;
+}
+
+.expenses-budget-bar.is-over {
+  border-color: #dc2626;
+}
+
+.expenses-budget-seg {
+  display: block;
+  height: 100%;
+}
+
+.expenses-budget-seg.is-paid {
+  background: #0f766e;
+}
+
+.expenses-budget-seg.is-approved {
+  background: #2563eb;
+}
+
+.expenses-budget-seg.is-committed {
+  background: #d97706;
+}
+
+.expenses-budget-bar.is-over .expenses-budget-seg.is-committed {
+  background: #dc2626;
+}
+
+.expenses-budget-legend {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 14px;
+  font-size: 12.5px;
+  color: var(--muted);
+}
+
+.expenses-dot {
+  display: inline-block;
+  width: 9px;
+  height: 9px;
+  border-radius: 50%;
+  margin-right: 4px;
+  vertical-align: middle;
+}
+
+.expenses-dot.is-paid {
+  background: #0f766e;
+}
+
+.expenses-dot.is-approved {
+  background: #2563eb;
+}
+
+.expenses-dot.is-committed {
+  background: #d97706;
+}
