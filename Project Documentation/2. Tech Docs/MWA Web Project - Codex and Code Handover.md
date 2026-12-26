@@ -12,9 +12,9 @@
 - **Reciter tag:** the new server-only collection `reciterPeople/{personId}` records who offered or was added. The tag needs `speakers-reciters` access as well as Community Database access. **Firestore rules gain one deny line, so the rules must be deployed with the release.**
 - **Coordinator screen:** same-time warning, times recited in the last 12 months (`/admin/history`; counts Going at past confirmed events), and standby suggestions after a drop-out. Finalising again now starts from the saved order.
 - **Exports (`reciters-exports.mjs`):** the PDF lists selected reciters only, without mobiles, so it can be shared. Excel holds everyone shown, with mobiles and statuses, for the coordinator only.
-- **Guides:** `reciting.guide.mjs` (public) and `speakers-reciters.guide.mjs` (officers) are **drafts awaiting owner approval**. Khadim and the Help Centre do not use them until `node guides/build.mjs approve …` is run after approval. #455 stays open until then.
+- **Guides:** `reciting.guide.mjs` (public) and `speakers-reciters.guide.mjs` (officers) were approved by the Project Owner on 27 December 2026 and are published in this branch for the Help Centre and Khadim. **They describe a module that is not live: any release that leaves Reciters out must leave out these two guides, their PDFs, help data and Khadim entries as well.** The build flags the My MWA guide for review; it does not yet mention the Reciting button.
 - **Checks:** new emulator tests 5/5; four stage 1 reciters emulator tests rerun and passed; My MWA activity 1/1; database rules 9/9; Website Functions 781 passed (158 emulator tests skipped there); Website 304 passed, 2 skipped (includes Admin Team owner/read-only); format, ESLint (no errors) and production build passed; screens viewed at phone size and the PDF viewed, with sample data. Not tested: a real My MWA sign-in, a real email, or opening the Excel file.
-- **Next action:** owner review of the pull request and both guides. Before release: review who holds `speakers-reciters`.
+- **Next action:** merge PR #464 once its checks pass (approved by the owner); this deploys nothing. Before release: review who holds `speakers-reciters`.
 
 ## Reciters stage 3: closing times, reminders and event changes (Issue #456, branch `feature/456-reciters-timeline`) — 27 December 2026 (Claude Code)
 

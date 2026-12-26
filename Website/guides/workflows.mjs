@@ -381,7 +381,6 @@ export const WORKFLOWS = {
   reciting: {
     name: 'Offering to Recite',
     audience: 'public',
-    ready: false,
     flows: {
       offer: 'Offer to recite at MWA programmes from an invitation link',
       mobile: 'Find or verify a mobile number, or offer while signed in to My MWA',
@@ -395,7 +394,6 @@ export const WORKFLOWS = {
   'speakers-reciters': {
     name: 'Speakers and Reciters',
     audience: 'officers',
-    ready: false,
     flows: {
       invite: 'Create, share, close and reopen a reciter invitation link',
       needed: 'Set how many reciters an event needs and when offers close',
