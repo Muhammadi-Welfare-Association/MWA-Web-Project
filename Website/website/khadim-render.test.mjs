@@ -101,6 +101,8 @@ test('Khadim opens with only a greeting, the question box, the microphone and a 
     assert.doesNotMatch(render(null), part);
   }
   assert.match(render({}), /How can I help you\?/);
+  // The AI warning is always in view, not behind Privacy.
+  assert.match(render(null), /Khadim uses AI and can make mistakes[^]*<details/);
   assert.match(
     render({}),
     /<summary>[^]*Questions go to OpenAI or Google[^]*Privacy[^]*<\/summary>/

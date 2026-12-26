@@ -624,6 +624,9 @@ export default function MwaAssistant({
                 <Send size={19} />
               </button>
             </div>
+            <p className="mwa-ai-caution">
+              Khadim uses AI and can make mistakes. Please check important information.
+            </p>
             <details className="mwa-ai-privacy">
               <summary>
                 Questions go to OpenAI or Google
@@ -631,10 +634,10 @@ export default function MwaAssistant({
                 type personal details. <span>Privacy</span>
               </summary>
               <p>
-                Public information only. AI guidance may be imperfect. Questions are sent to OpenAI
-                or Google Cloud Gemini to prepare the answer; enter personal details only in a
-                guided form panel. Your chat stays in this browser tab until you close it, clear it
-                or leave it unused for 30 minutes.
+                Public information only. Questions are sent to OpenAI or Google Cloud Gemini to
+                prepare the answer; enter personal details only in a guided form panel. Your chat
+                stays in this browser tab until you close it, clear it or leave it unused for 30
+                minutes.
                 {questionsKept &&
                   ' MWA keeps the words of your question for 30 days, for its officers only, without your name, your account or the reply. Email addresses and phone numbers are removed.'}
                 {voice &&
