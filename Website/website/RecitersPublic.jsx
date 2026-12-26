@@ -3,6 +3,7 @@ import { CalendarDays, CheckCircle2, MicVocal, Phone } from 'lucide-react';
 import { startBookingVerification, verifyBookingMobile } from '@calendar/services/eventsService.js';
 import { contactError, verificationPhone } from '@calendar/utils/contactVerification.mjs';
 import { recitersApi } from './reciters-client.js';
+import { ReplyList } from './ReciterReplies.jsx';
 import {
   AFTER_NOTE,
   RECITATIONS,
@@ -130,6 +131,59 @@ function Message({ error, children }) {
     <p className={'niaz-message' + (error ? ' niaz-error' : '')} role={error ? 'alert' : 'status'}>
       {error || children}
     </p>
+  );
+}
+/** The My MWA account signed in on this device, if it is ready to use and has a mobile number. */
+function useMember() {
+  const [member, setMember] = useState(null);
+  useEffect(() => {
+    let live = true,
+      off;
+    (async () => {
+      try {
+        const [{ communityAuth, communityReady }, { onAuthStateChanged }] = await Promise.all([
+          import('./community-auth.js'),
+          import('firebase/auth')
+        ]);
+        await communityReady;
+        if (!live || !communityAuth) return;
+        off = onAuthStateChanged(communityAuth, async (user) => {
+          setMember(null);
+          if (!user) return;
+          try {
+            const found = await recitersApi('/me', {}, await user.getIdToken());
+            if (live && communityAuth.currentUser?.uid === user.uid && found.mobile)
+              setMember({ ...found, token: () => user.getIdToken() });
+          } catch {
+            // Not a ready My MWA account: the form asks for a mobile number as usual.
+          }
+        });
+      } catch {
+        // My MWA sign-in is unavailable: the form still works with a mobile number.
+      }
+    })();
+    return () => {
+      live = false;
+      off?.();
+    };
+  }, []);
+  return member;
+}
+/** Signed in to My MWA: no search or code is needed. */
+export function MemberStep({ member, onOther }) {
+  return (
+    <section className="niaz-panel" aria-labelledby="reciter-member-title">
+      <h2 id="reciter-member-title">
+        <CheckCircle2 size={22} aria-hidden="true" />
+        1. Your details
+      </h2>
+      <p>
+        You are signed in to My MWA as <strong>{member.name}</strong>, {mobileText(member.mobile)}.
+      </p>
+      <button type="button" className="btn alt" onClick={onOther}>
+        Use another mobile number
+      </button>
+    </section>
   );
 }
 /** Mobile search: a complete number is looked up and offered for selection. No name is shown. */
@@ -318,6 +372,9 @@ function EoiForm({ inviteId }) {
     [person, setPerson] = useState(null),
     [chosen, setChosen] = useState({}),
     [done, setDone] = useState(0),
+    [other, setOther] = useState(false),
+    member = useMember(),
+    account = other ? null : member,
     { busy, error, run } = useTask();
   useEffect(() => {
     run(async () => setInvite(await recitersApi('/invite?id=' + encodeURIComponent(inviteId))));
@@ -336,7 +393,7 @@ function EoiForm({ inviteId }) {
       </section>
     );
   if (!invite) return error ? <Message error={error} /> : <Message>Loading events…</Message>;
-  const problem = problemWith(person, chosen);
+  const problem = problemWith(account || person, chosen);
   return (
     <>
       <h2>{invite.title}</h2>
@@ -352,20 +409,34 @@ function EoiForm({ inviteId }) {
             e.preventDefault();
             if (problem) return;
             run(async () => {
-              const saved = await recitersApi('/submit', {
-                inviteId: invite.id,
-                mobile: person.mobile,
-                name: person.name,
-                firstName: person.firstName,
-                lastName: person.lastName,
-                verification: person.verification,
-                choices: Object.entries(chosen).map(([eventId, value]) => ({ eventId, ...value }))
-              });
+              const choices = Object.entries(chosen).map(([eventId, value]) => ({
+                  eventId,
+                  ...value
+                })),
+                saved = account
+                  ? await recitersApi(
+                      '/submit',
+                      { inviteId: invite.id, choices },
+                      await account.token()
+                    )
+                  : await recitersApi('/submit', {
+                      inviteId: invite.id,
+                      mobile: person.mobile,
+                      name: person.name,
+                      firstName: person.firstName,
+                      lastName: person.lastName,
+                      verification: person.verification,
+                      choices
+                    });
               setDone(saved.received);
             });
           }}
         >
-          <MobileStep person={person} setPerson={setPerson} />
+          {account ? (
+            <MemberStep member={account} onOther={() => setOther(true)} />
+          ) : (
+            <MobileStep person={person} setPerson={setPerson} />
+          )}
           <section className="niaz-panel" aria-labelledby="reciter-events-title">
             <h2 id="reciter-events-title">
               <CalendarDays size={22} aria-hidden="true" />
@@ -382,44 +453,6 @@ function EoiForm({ inviteId }) {
       )}
     </>
   );
-}
-export function ReplyList({ events, busy, onAnswer }) {
-  if (!events.length)
-    return <Message>None of your approved events is still coming up. Thank you.</Message>;
-  return events.map((event) => (
-    <section key={event.id} className="niaz-panel">
-      <h2>{event.title}</h2>
-      <p>
-        {eventWhen(event.startAt)}
-        {event.venueName ? ' · ' + event.venueName : ''}
-      </p>
-      <p>
-        <strong>Reciting:</strong> {event.recitations}
-      </p>
-      <div className="reciter-answers" role="group" aria-label={'Your answer for ' + event.title}>
-        {[
-          ['going', 'Going'],
-          ['not_going', 'Not going']
-        ].map(([value, text]) => (
-          <button
-            key={value}
-            type="button"
-            className={'btn' + (event.answer === value ? '' : ' alt')}
-            aria-pressed={event.answer === value}
-            disabled={busy}
-            onClick={() => onAnswer(event.id, value)}
-          >
-            {text}
-          </button>
-        ))}
-      </div>
-      <p className="niaz-hint" role="status">
-        {event.answer
-          ? 'Your answer is saved. You can change it until the event starts.'
-          : 'Please choose one.'}
-      </p>
-    </section>
-  ));
 }
 function Reply({ token }) {
   const [events, setEvents] = useState(null),

@@ -383,6 +383,7 @@ test(
       for (const path of [
         'decide',
         'add',
+        'history',
         'finalise',
         'needed',
         'invite',

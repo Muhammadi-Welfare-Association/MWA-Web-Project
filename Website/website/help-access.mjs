@@ -20,6 +20,7 @@ export const GUIDE_ACCESS = {
     'membership-export'
   ],
   'niaz-admin': ['niaz', 'niaz-read', 'niaz-finance'],
+  'speakers-reciters': ['speakers-reciters'],
   'social-media': ['social-media'],
   tools: ['tools-automation'],
   'website-cms': ['website-cms']

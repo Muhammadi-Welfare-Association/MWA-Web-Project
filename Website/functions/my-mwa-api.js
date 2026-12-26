@@ -191,6 +191,10 @@ async function handle(
       return res.json(await require('./membership-card').issue(db, who, req.body || {}));
     if (path === '/activity' && req.method === 'GET')
       return res.json(await require('./my-mwa-activity').list(db, who, req.query || {}));
+    if (path === '/reciting' && req.method === 'GET')
+      return res.json(await require('./reciters-own').list(db, who, req.query || {}));
+    if (path === '/reciting' && req.method === 'POST')
+      return res.json(await require('./reciters-own').answer(db, who, req.body || {}));
     if (path === '/history' && req.method === 'GET')
       return res.json(await require('./my-mwa-history').list(db, who, req.query || {}));
     if (path === '/receipts' && req.method === 'GET')

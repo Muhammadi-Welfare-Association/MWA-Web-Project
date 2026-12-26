@@ -33,6 +33,9 @@
 .reciter-status{flex-shrink:0}
 .reciter-status.is-going{border-color:var(--accent);font-weight:600}
 .reciter-short{border-left:3px solid var(--accent);padding-left:12px}
+.reciter-short+.reciter-short{margin-top:12px}
+.reciter-short p{margin:4px 0}.reciter-short ul{margin:4px 0;padding-left:20px}
+.reciter-row small.reciter-clash{color:var(--ink);font-weight:600}
 .reciter-needed{display:grid;grid-template-columns:repeat(auto-fill,minmax(130px,1fr));gap:0 14px}
 .reciter-final{border-top:1px solid var(--line);margin-top:16px;padding-top:12px}
 .reciter-final h4{margin:0 0 8px;font-size:16px}

@@ -378,10 +378,36 @@ export const WORKFLOWS = {
   },
   maintenance: { name: 'Maintenance', audience: 'officers', ready: false, flows: {} },
   volunteers: { name: 'Volunteers', audience: 'officers', ready: false, flows: {} },
+  reciting: {
+    name: 'Offering to Recite',
+    audience: 'public',
+    ready: false,
+    flows: {
+      offer: 'Offer to recite at MWA programmes from an invitation link',
+      mobile: 'Find or verify a mobile number, or offer while signed in to My MWA',
+      closing: 'When offers close, and urgent invitations',
+      selected: 'How a reciter hears that they are selected, and what no message means',
+      reply: 'Answer Going or Not going, and change the answer',
+      changes: 'What happens when a programme is moved or cancelled',
+      'my-mwa': 'See approved programmes and past recitations in My MWA'
+    }
+  },
   'speakers-reciters': {
     name: 'Speakers and Reciters',
     audience: 'officers',
     ready: false,
-    flows: {}
+    flows: {
+      invite: 'Create, share, close and reopen a reciter invitation link',
+      needed: 'Set how many reciters an event needs and when offers close',
+      decide: 'Approve, approve some, reject or mark an offer withdrawn',
+      fair: 'Share opportunities fairly, and avoid approving someone twice for the same time',
+      messages: 'Which messages reciters get, and who to call',
+      replies: 'Record a phone reply, or add a reciter by hand',
+      standby: 'Find someone else when a reciter drops out',
+      finalise: 'Put the final list in order and finalise it on the event',
+      reminders: 'Reminders to the coordinator, and late invitations',
+      changes: 'An event is moved, cancelled or merged',
+      export: 'Export a PDF list or an Excel sheet'
+    }
   }
 };

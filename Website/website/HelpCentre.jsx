@@ -16,6 +16,7 @@ import {
   Search,
   Trophy,
   Users,
+  MicVocal,
   UtensilsCrossed,
   Workflow
 } from 'lucide-react';
@@ -36,6 +37,8 @@ const ICONS = {
   enquiries: Megaphone,
   'calendar-management': CalendarRange,
   'niaz-admin': UtensilsCrossed,
+  reciting: MicVocal,
+  'speakers-reciters': MicVocal,
   membership: Users,
   'donations-admin': HeartHandshake,
   expenses: Receipt,

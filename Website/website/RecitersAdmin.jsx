@@ -14,7 +14,9 @@ import {
   mailNote,
   mobileText,
   recitationText,
-  shortage
+  recitedText,
+  shortage,
+  standby
 } from './reciters-model.mjs';
 import './registrations.css';
 import './niaz.css';
@@ -24,13 +26,21 @@ const MODULE = 'speakers-reciters';
 const DAY = 86400000;
 const dateInput = (time) =>
   new Date(time).toLocaleDateString('en-CA', { timeZone: 'Australia/Sydney' });
+/** Keeps the order already saved on the event; anyone new goes last. */
+const inListOrder = (going, listed = []) => {
+  const at = (eoi) => {
+    const index = listed.findIndex((item) => item.id === 'eoi_' + eoi.id.slice(0, 32));
+    return index < 0 ? listed.length : index;
+  };
+  return [...going].sort((a, b) => at(a) - at(b));
+};
 const TABS = [
   ['events', 'By event', CalendarDays],
   ['reciters', 'By reciter', Users],
   ['invitations', 'Invitations', Send]
 ];
 /** One EOI with the actions its status allows. */
-export function EoiRow({ eoi, heading, busy, selected, onSelect, act }) {
+export function EoiRow({ eoi, heading, busy, selected, onSelect, act, recited }) {
   const offer = eoi.newOffer || eoi,
     [edit, setEdit] = useState(null),
     open = eoi.status === 'pending',
@@ -61,6 +71,12 @@ export function EoiRow({ eoi, heading, busy, selected, onSelect, act }) {
             </a>
           )}
           <p>{recitationText(answered ? eoi.approved : offer.offered, offer.other)}</p>
+          {open && recitedText(recited) && <small>{recitedText(recited)}</small>}
+          {eoi.clash?.length > 0 && (
+            <small className="reciter-clash">
+              Same time as {eoi.clash.join(', ')}, where they are already approved
+            </small>
+          )}
           {eoi.needsIdentity && <small>Shared or new number: check who this is.</small>}
           {eoi.newOffer && (
             <small>
@@ -270,6 +286,38 @@ function Needed({ event, busy, act }) {
     </details>
   );
 }
+/** After someone drops out: who else offered the same recitation. */
+export function Standby({ event, eois, history }) {
+  const lost = event.active ? standby(event, eois, history) : [];
+  return lost.map((row) => (
+    <div key={row.id} className="reciter-short">
+      <strong>
+        {row.name} is not going: {row.type}
+      </strong>
+      {row.others.length ? (
+        <>
+          <p>Others who offered {row.type}:</p>
+          <ul>
+            {row.others.map((eoi) => (
+              <li key={eoi.id}>
+                {eoi.name}
+                {eoi.mobile && (
+                  <a className="reciter-mobile" href={'tel:' + eoi.mobile}>
+                    {mobileText(eoi.mobile)}
+                  </a>
+                )}{' '}
+                ({STATUS_LABELS[eoi.status]}
+                {eoi.clash?.length ? ', approved elsewhere at this time' : ''})
+              </li>
+            ))}
+          </ul>
+        </>
+      ) : (
+        <p>Nobody else offered {row.type} for this event.</p>
+      )}
+    </div>
+  ));
+}
 function FinalList({ event, going, busy, act }) {
   const [order, setOrder] = useState([]),
     ids = going.map((eoi) => eoi.id).join();
@@ -338,7 +386,7 @@ function FinalList({ event, going, busy, act }) {
     </div>
   );
 }
-export function EventCard({ event, eois, all, busy, act }) {
+export function EventCard({ event, eois, all, busy, act, history = {} }) {
   const [selected, setSelected] = useState([]),
     [adding, setAdding] = useState(false),
     short = shortage(event.needed, all),
@@ -375,11 +423,13 @@ export function EventCard({ event, eois, all, busy, act }) {
           <strong>Still needed:</strong> {short.join(', ')}
         </p>
       )}
+      <Standby event={event} eois={all} history={history} />
       <ul className="reciter-rows">
         {eois.map((eoi) => (
           <EoiRow
             key={eoi.id}
             eoi={eoi}
+            recited={history[eoi.key]}
             busy={busy}
             act={act}
             selected={selected.includes(eoi.id)}
@@ -421,7 +471,10 @@ export function EventCard({ event, eois, all, busy, act }) {
           />
           <FinalList
             event={event}
-            going={all.filter((eoi) => eoi.status === 'going')}
+            going={inListOrder(
+              all.filter((eoi) => eoi.status === 'going'),
+              event.listed
+            )}
             busy={busy}
             act={act}
           />
@@ -585,9 +638,21 @@ function Invitations({ events, invites, busy, act }) {
     </>
   );
 }
-export function Board({ board, tab, filters, busy, act }) {
-  const shown = filterEois(board.eois, filters),
-    filtered = !!(filters.status || filters.recitation || filters.query.trim()),
+/** The events and EOIs the filters leave on screen; exports use the same ones. */
+export function visible(board, filters) {
+  const eois = filterEois(board.eois, filters),
+    filtered = !!(filters.status || filters.recitation || filters.query.trim());
+  return {
+    eois,
+    events: board.events.filter(
+      (event) =>
+        (!filters.eventId || event.id === filters.eventId) &&
+        (!filtered || eois.some((eoi) => eoi.eventId === event.id))
+    )
+  };
+}
+export function Board({ board, tab, filters, busy, act, history = {} }) {
+  const { eois: shown, events } = visible(board, filters),
     titles = new Map(board.events.map((event) => [event.id, event]));
   if (tab === 'reciters') {
     const people = byReciter(shown, board.events);
@@ -600,6 +665,7 @@ export function Board({ board, tab, filters, busy, act }) {
             {mobileText(person.mobile)}
           </a>
         )}
+        {history[person.key] && <p className="niaz-hint">{recitedText(history[person.key])}.</p>}
         <ul className="reciter-rows">
           {person.eois.map((eoi) => {
             const event = titles.get(eoi.eventId);
@@ -619,11 +685,6 @@ export function Board({ board, tab, filters, busy, act }) {
       </section>
     ));
   }
-  const events = board.events.filter(
-    (event) =>
-      (!filters.eventId || event.id === filters.eventId) &&
-      (!filtered || shown.some((eoi) => eoi.eventId === event.id))
-  );
   if (!events.length) return <p className="niaz-empty">No events match.</p>;
   return events.map((event) => (
     <EventCard
@@ -631,6 +692,7 @@ export function Board({ board, tab, filters, busy, act }) {
       event={event}
       eois={shown.filter((eoi) => eoi.eventId === event.id)}
       all={board.eois.filter((eoi) => eoi.eventId === event.id)}
+      history={history}
       busy={busy}
       act={act}
     />
@@ -642,6 +704,7 @@ export default function RecitersAdmin() {
     [tab, setTab] = useState('events'),
     [board, setBoard] = useState(null),
     [invites, setInvites] = useState([]),
+    [history, setHistory] = useState({}),
     [dates, setDates] = useState(() => ({
       from: dateInput(Date.now()),
       to: dateInput(Date.now() + 60 * DAY)
@@ -696,6 +759,36 @@ export default function RecitersAdmin() {
       ticket.current++;
     };
   }, [allowed, session.user?.uid, dates.from, dates.to]);
+  // Past recitations are only a help: the board works without them.
+  const keys = [...new Set((board?.eois || []).map((eoi) => eoi.key))].sort().slice(0, 500),
+    people = keys.join();
+  useEffect(() => {
+    if (!allowed || !people) return undefined;
+    let live = true;
+    recitersApi('/admin/history', { keys })
+      .then((found) => live && setHistory(found.items))
+      .catch(() => {});
+    return () => {
+      live = false;
+    };
+  }, [allowed, session.user?.uid, people]);
+  const save = (kind) =>
+    run(async () => {
+      const shown = visible(board, filters),
+        [files, { download, workbook }] = await Promise.all([
+          import('./reciters-exports.mjs'),
+          import('./niaz-client.js')
+        ]),
+        name = `MWA-Reciters-${dates.from}-to-${dates.to}.${kind}`;
+      if (kind === 'xlsx') {
+        const rows = files.excelRows(shown.events, shown.eois);
+        if (!rows.length) throw Error('There are no reciters to export.');
+        return download(await workbook({ Reciters: rows }), name);
+      }
+      if (!files.pdfEvents(shown.events, board.eois).length)
+        throw Error('No approved reciters to list yet.');
+      return download(await files.pdfList(shown.events, board.eois), name);
+    });
   const set = (key) => (e) => setFilters({ ...filters, [key]: e.target.value }),
     events = useMemo(() => board?.events || [], [board]);
   if (!allowed)
@@ -793,7 +886,36 @@ export default function RecitersAdmin() {
       ) : tab === 'invitations' ? (
         <Invitations events={events} invites={invites} busy={busy} act={act} />
       ) : (
-        <Board board={board} tab={tab} filters={filters} busy={busy} act={act} />
+        <>
+          <div className="registration-actions">
+            <button
+              className="btn alt"
+              type="button"
+              disabled={busy}
+              title="Approved reciters only, without mobile numbers"
+              onClick={() => save('pdf')}
+            >
+              PDF list
+            </button>
+            <button
+              className="btn alt"
+              type="button"
+              disabled={busy}
+              title="Everyone shown here, with mobile numbers"
+              onClick={() => save('xlsx')}
+            >
+              Excel
+            </button>
+          </div>
+          <Board
+            board={board}
+            tab={tab}
+            filters={filters}
+            busy={busy}
+            act={act}
+            history={history}
+          />
+        </>
       )}
     </section>
   );

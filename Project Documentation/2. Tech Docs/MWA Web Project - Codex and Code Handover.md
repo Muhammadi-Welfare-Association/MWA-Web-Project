@@ -3,9 +3,22 @@
 
 > **Competition Management handoff for Code:** [Continue the Logo Competition release](#code-takeover-for-the-logo-competition--21-december-2026-sydney).
 
+## Reciters stage 4: My MWA, Reciter tag, fair sharing, standby, exports and draft guides (Issue #455, branch `feature/455-reciters-integration`) — 27 December 2026 (Claude Code)
+
+**State: built and tested locally; pull request open for review. Not merged or deployed.** Stages 1 (#453, PR #461) and 3 (#456, PR #462) are merged, also not deployed. Stage 2, SMS (#454), waits for the DataFlows details. Epic #457.
+
+- **My MWA (`Website/functions/reciters-own.js`, `MyMwaReciting.jsx`):** `/api/my-mwa/reciting` lists approved upcoming programmes, saves Going / Not going, and lists past recitations. The **Reciting** button shows only when there is something to list. Pending, rejected, withdrawn and cancelled EOIs are never returned, nor is an approval whose email has not gone yet, because the coordinator can still undo it. Records merged into the person are included.
+- **Signed-in form:** `/api/reciters/me` and `/submit` accept a My MWA sign-in. The server uses that person's own record and ignores any name or mobile in the request. Without a linked account or a mobile, the normal mobile step appears.
+- **Reciter tag:** the new server-only collection `reciterPeople/{personId}` records who offered or was added. The tag needs `speakers-reciters` access as well as Community Database access. **Firestore rules gain one deny line, so the rules must be deployed with the release.**
+- **Coordinator screen:** same-time warning, times recited in the last 12 months (`/admin/history`; counts Going at past confirmed events), and standby suggestions after a drop-out. Finalising again now starts from the saved order.
+- **Exports (`reciters-exports.mjs`):** the PDF lists selected reciters only, without mobiles, so it can be shared. Excel holds everyone shown, with mobiles and statuses, for the coordinator only.
+- **Guides:** `reciting.guide.mjs` (public) and `speakers-reciters.guide.mjs` (officers) are **drafts awaiting owner approval**. Khadim and the Help Centre do not use them until `node guides/build.mjs approve …` is run after approval. #455 stays open until then.
+- **Checks:** new emulator tests 5/5; four stage 1 reciters emulator tests rerun and passed; My MWA activity 1/1; database rules 9/9; Website Functions 781 passed (158 emulator tests skipped there); Website 304 passed, 2 skipped (includes Admin Team owner/read-only); format, ESLint (no errors) and production build passed; screens viewed at phone size and the PDF viewed, with sample data. Not tested: a real My MWA sign-in, a real email, or opening the Excel file.
+- **Next action:** owner review of the pull request and both guides. Before release: review who holds `speakers-reciters`.
+
 ## Reciters stage 3: closing times, reminders and event changes (Issue #456, branch `feature/456-reciters-timeline`) — 27 December 2026 (Claude Code)
 
-**State: built and tested locally; pull request open for review. Not merged or deployed.** Stage 1 (#453) is merged in PR #461, also not deployed. Epic #457.
+**State: merged into `main` in PR #462 with all checks passing. Not deployed.** Stage 1 (#453) is merged in PR #461, also not deployed. Epic #457.
 
 - **How it works:** `reciterEvents/{eventId}` keeps `active`, `told` (the title, time and venue reciters last heard), `calledAt`, `closeDays` and `sent`. The existing `reciterNotificationWorker` compares `told` with the calendar every 5 minutes. No new function, trigger, index or rule. Logic is in the new `Website/functions/reciters-timeline.js`.
 - **Closing:** 12 noon Sydney two days before, or up to 30 days before if the coordinator chooses. An invitation created or reopened within 24 hours of closing, or after it, is a late call until 12 noon the day before; after that, reciters are added by hand.
