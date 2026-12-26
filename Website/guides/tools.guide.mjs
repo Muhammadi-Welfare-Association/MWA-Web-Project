@@ -123,7 +123,7 @@ ${table(
   ]
 )}
 <p>When a daily limit is reached, Khadim asks people to use the website or contact MWA. It starts again at midnight.</p>
-${card('Khadim and privacy', '<p>Khadim sees only what any visitor can see. It cannot open accounts, bookings or admin pages. MWA does not keep the conversations or the voice recordings.</p>', 'info')}
+${card('Khadim and privacy', '<p>Khadim sees only what any visitor can see. It cannot open accounts, bookings or admin pages. MWA does not keep Khadim’s replies or the voice recordings. When <b>Keep questions</b> is on, the words of each question are kept for 30 days for officers with Tools &amp; Automation access, without the person’s name or account. Delete a question if someone typed personal details in it.</p>', 'info')}
 <h2>When to turn Khadim off</h2>
 ${ask(
   [

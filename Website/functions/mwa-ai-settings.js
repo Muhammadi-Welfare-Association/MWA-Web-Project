@@ -1,5 +1,5 @@
 'use strict';
-// MWA Khadim and voice switches (#286, #287). The public status route returns two booleans; changing
+// MWA Khadim and voice switches (#286, #287). The public status route returns on and off only; changing
 // a switch needs Tools & Automation access and is audited. Usage is a count only, never chat text.
 const Store = require('./community-store'),
   M = require('./community-identity');
@@ -17,7 +17,9 @@ const SWITCHES = {
   ashEnabled: { action: 'khadim.openai_voice_', name: 'MWA Khadim OpenAI voice' },
   googleVoiceEnabled: { action: 'khadim.google_voice_', name: 'MWA Khadim Google voice' },
   // Answers to religious questions from Sistani.org (#432). Off until the Resident Aalim has tested them.
-  sistaniEnabled: { action: 'khadim.sistani_', name: 'MWA Khadim answers from Sistani.org' }
+  sistaniEnabled: { action: 'khadim.sistani_', name: 'MWA Khadim answers from Sistani.org' },
+  // Keeps the words of questions for 30 days, for officers (mwa-ai-questions.js).
+  questionsEnabled: { action: 'khadim.questions_', name: 'MWA Khadim keeping questions' }
 };
 function parse(snap) {
   if (!snap.exists)
@@ -27,6 +29,7 @@ function parse(snap) {
       ashEnabled: true,
       googleVoiceEnabled: false,
       sistaniEnabled: false,
+      questionsEnabled: false,
       revision: 0,
       updatedAt: null
     };
@@ -37,6 +40,7 @@ function parse(snap) {
     ashEnabled: (data.ashEnabled ?? true) === true,
     googleVoiceEnabled: data.googleVoiceEnabled === true,
     sistaniEnabled: data.sistaniEnabled === true,
+    questionsEnabled: data.questionsEnabled === true,
     revision: Number.isSafeInteger(data.revision) ? data.revision : 0,
     updatedAt: data.updatedAt || null
   };
@@ -45,8 +49,8 @@ const read = async (db) => parse(await db.doc(PATH).get());
 async function status(db, res) {
   res.set('Cache-Control', 'no-store');
   try {
-    const { enabled, voiceEnabled } = await read(db);
-    return res.json({ enabled, voice: enabled && voiceEnabled });
+    const { enabled, voiceEnabled, questionsEnabled } = await read(db);
+    return res.json({ enabled, voice: enabled && voiceEnabled, questions: questionsEnabled });
   } catch {
     return res.status(503).json({ error: 'MWA Khadim status is temporarily unavailable.' });
   }
@@ -71,7 +75,7 @@ async function save(db, actor, input, now = Date.now()) {
     typeof input?.enabled !== 'boolean' ||
     typeof input.voiceEnabled !== 'boolean' ||
     // A page opened before these switches existed does not send them; they then stay as saved.
-    ['ashEnabled', 'googleVoiceEnabled', 'sistaniEnabled'].some(
+    ['ashEnabled', 'googleVoiceEnabled', 'sistaniEnabled', 'questionsEnabled'].some(
       (key) => input[key] !== undefined && typeof input[key] !== 'boolean'
     ) ||
     !Number.isSafeInteger(input.revision) ||

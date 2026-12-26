@@ -7,7 +7,11 @@ export async function readStatus(fetcher = fetch) {
     });
     if (!response.ok) return null;
     const status = await response.json();
-    return { off: status.enabled === false, voice: status.voice === true };
+    return {
+      off: status.enabled === false,
+      voice: status.voice === true,
+      questions: status.questions === true
+    };
   } catch {
     return null;
   }

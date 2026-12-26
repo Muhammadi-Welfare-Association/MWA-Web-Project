@@ -39,19 +39,23 @@ export const whoSpeaks = ({ ashEnabled, googleVoiceEnabled }) =>
       ? 'Only the Google voice speaks.'
       : 'Nobody speaks. Visitors can still ask by microphone and read the reply.';
 export const savedMessage = (change, settings) =>
-  'sistaniEnabled' in change
-    ? settings.sistaniEnabled
-      ? 'Saved. Khadim now answers religious questions from Sistani.org.'
-      : 'Saved. Khadim now sends religious questions to the Resident Aalim.'
-    : 'ashEnabled' in change || 'googleVoiceEnabled' in change
-      ? 'Saved. ' + whoSpeaks(settings)
-      : 'voiceEnabled' in change
-        ? settings.voiceEnabled
-          ? settings.enabled
-            ? 'Saved. Voice is on. Open Khadim on the website to see the microphone.'
-            : 'Saved. Voice is on, but stays unavailable while MWA Khadim is off.'
-          : 'Saved. Voice is off.'
-        : 'Saved. MWA Khadim is ' + (settings.enabled ? 'on.' : 'off.');
+  'questionsEnabled' in change
+    ? settings.questionsEnabled
+      ? 'Saved. New questions are now kept for 30 days.'
+      : 'Saved. New questions are no longer kept. Those already kept are deleted after 30 days.'
+    : 'sistaniEnabled' in change
+      ? settings.sistaniEnabled
+        ? 'Saved. Khadim now answers religious questions from Sistani.org.'
+        : 'Saved. Khadim now sends religious questions to the Resident Aalim.'
+      : 'ashEnabled' in change || 'googleVoiceEnabled' in change
+        ? 'Saved. ' + whoSpeaks(settings)
+        : 'voiceEnabled' in change
+          ? settings.voiceEnabled
+            ? settings.enabled
+              ? 'Saved. Voice is on. Open Khadim on the website to see the microphone.'
+              : 'Saved. Voice is on, but stays unavailable while MWA Khadim is off.'
+            : 'Saved. Voice is off.'
+          : 'Saved. MWA Khadim is ' + (settings.enabled ? 'on.' : 'off.');
 export function KhadimSwitch({ settings, busy, onChange }) {
   return (
     <article className="notification-rule">
@@ -76,7 +80,10 @@ export function KhadimSwitch({ settings, busy, onChange }) {
       </p>
       <p>
         Questions answered today: {settings.usage.today} of {settings.usage.limit}. The count resets
-        at midnight Sydney time. Conversations are not stored.
+        at midnight Sydney time.{' '}
+        {settings.questionsEnabled
+          ? 'Questions are kept for 30 days; answers are not.'
+          : 'Conversations are not stored.'}
       </p>
       <div className="notification-row">
         <h3>Answers from Sistani.org</h3>
@@ -97,6 +104,25 @@ export function KhadimSwitch({ settings, busy, onChange }) {
         When on, Khadim asks once in a chat about taqleed, then gives a short summary with a link to
         the exact ruling. Turn it on only after the Resident Aalim has tested the answers. When off,
         religious questions go to the Resident Aalim.
+      </p>
+      <div className="notification-row">
+        <h3>Keep questions</h3>
+        <label className="notification-check">
+          <input
+            type="checkbox"
+            role="switch"
+            aria-label="Keep the questions visitors ask for 30 days"
+            aria-describedby="khadim-questions-help"
+            checked={settings.questionsEnabled}
+            disabled={busy}
+            onChange={(e) => onChange({ questionsEnabled: e.target.checked })}
+          />{' '}
+          {settings.questionsEnabled ? 'On' : 'Off'}
+        </label>
+      </div>
+      <p id="khadim-questions-help">
+        When on, the words of each question are kept for 30 days and listed below, so you can see
+        what Khadim could not answer. The chat tells visitors this first.
       </p>
       <div className="notification-row">
         <h3>Voice</h3>
@@ -214,6 +240,7 @@ export default function KhadimSettings({ request = api }) {
                 ashEnabled: settings.ashEnabled,
                 googleVoiceEnabled: settings.googleVoiceEnabled,
                 sistaniEnabled: settings.sistaniEnabled,
+                questionsEnabled: settings.questionsEnabled,
                 revision: settings.revision,
                 ...requested
               },
