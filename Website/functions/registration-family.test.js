@@ -196,7 +196,8 @@ test('saving a form keeps the settings for several children, and refuses them fo
       eventId: '',
       published: true,
       fields,
-      children: { max: '4', fee: '50', feeNote: 'Term 1' }
+      children: { max: '4', fee: '50', feeNote: 'Term 1' },
+      tableColumns: ['allergies', 'removed']
     };
   const db = database();
   db.collection = ((real) => (name) => ({
@@ -208,6 +209,7 @@ test('saving a form keeps the settings for several children, and refuses them fo
     throw error;
   });
   assert.deepEqual(record.children, { max: 4, fee: 50, feeNote: 'Term 1' });
+  assert.deepEqual(record.tableColumns, ['allergies']);
   await assert.rejects(
     A.save(db, randomUUID(), { ...form, competitionId: 'c1' }, actor),
     /Competition forms take one entrant/

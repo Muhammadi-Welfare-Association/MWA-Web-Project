@@ -786,11 +786,14 @@ export async function responseWorkbook(
     type: 'application/vnd.openxmlformats-officedocument.spreadsheetml.sheet'
   });
 }
-export function downloadResponses(blob, formId, asOf, format = 'xlsx') {
+export function downloadResponses(blob, formId, asOf, format = 'xlsx', reference = '') {
   const url = URL.createObjectURL(blob),
     link = document.createElement('a');
   link.href = url;
-  link.download = 'MWA-Responses-' + formId + '-' + date(asOf) + '.' + format;
+  // One response is named by its reference, never by the person's name.
+  link.download = reference
+    ? 'MWA-Response-' + reference.replace(/[^A-Za-z0-9-]/g, '') + '.' + format
+    : 'MWA-Responses-' + formId + '-' + date(asOf) + '.' + format;
   document.body.append(link);
   link.click();
   link.remove();
@@ -825,11 +828,12 @@ export function paginateInsightsPdf(header, blocks, wrapLine, limit = 47) {
   }
   return pages;
 }
+/** Form Insights totals. Each response has its own form in registration-form-pdf.mjs (#446). */
 export async function responsePdf(
   form,
   rows,
   asOf,
-  { cancelled = () => false, filter = null, insights = null } = {}
+  { cancelled = () => false, filter = null, insights }
 ) {
   const [{ jsPDF }, brand] = await Promise.all([
     import('jspdf'),
@@ -854,50 +858,25 @@ export async function responsePdf(
     logo = await pdfLogo({});
   const probe = makeCanvas();
   font(probe.ctx, 12);
-  let pages;
-  if (insights) {
-    const header = [
-      `Report: ${form.title}`,
-      `Indexed submissions: ${insights.submissions} · Generated Sydney · ${date(asOf)} ${time(asOf)}`,
-      filter ? `Filter: ${filter.label || 'All answers'}: ${filter.query}` : 'Filter: none',
-      'Confidential — authorised MWA use only.'
-    ];
-    pages = paginateInsightsPdf(header, insightsPdfBlocks(rows, insights.submissions), (line) =>
-      wrap(probe.ctx, line, W - 2 * MARGIN)
-    );
-  } else {
-    const lines = [
-      `Form: ${form.title}`,
-      `Responses: ${rows.length} · Sydney · ${date(asOf)} ${time(asOf)}`,
-      filter ? `Filter: ${filter.label || 'All answers'} contains ${filter.query}` : 'Filter: none',
-      'Confidential — authorised MWA use only.'
-    ];
-    for (const row of rows) {
-      lines.push('', `${row.reference} · ${date(row.createdAt)} ${time(row.createdAt)}`);
-      if (row.family)
-        lines.push(
-          `Family ${row.family.reference} · Child ${row.family.child} of ${row.family.children}` +
-            (row.family.fee ? ` · Fee for this child $${row.family.fee}` : '')
-        );
-      for (const field of row.fields)
-        lines.push(`${field.label}: ${answerValue(field, row.answers[field.id])}`);
-    }
-    const wrapped = lines.flatMap((line) => wrap(probe.ctx, String(line), W - 2 * MARGIN));
-    pages = [];
-    for (let i = 0; i < wrapped.length; i += 47) pages.push(wrapped.slice(i, i + 47));
-  }
+  const header = [
+    `Report: ${form.title}`,
+    `Indexed submissions: ${insights.submissions} · Generated Sydney · ${date(asOf)} ${time(asOf)}`,
+    filter ? `Filter: ${filter.label || 'All answers'}: ${filter.query}` : 'Filter: none',
+    'Confidential — authorised MWA use only.'
+  ];
+  const pages = paginateInsightsPdf(header, insightsPdfBlocks(rows, insights.submissions), (line) =>
+    wrap(probe.ctx, line, W - 2 * MARGIN)
+  );
   const pdf = new jsPDF({ unit: 'mm', format: 'a4' });
   for (let i = 0; i < pages.length; i++) {
     if (cancelled()) throw cancelledError();
     const { canvas, ctx } = makeCanvas();
     startPage(ctx, theme);
     drawHeader(ctx, logo, theme, {
-      kicker: insights ? 'Form Insights' : 'Form Builder',
-      title: insights ? 'Registration insights' : 'Registration responses',
+      kicker: 'Form Insights',
+      title: 'Registration insights',
       subtitle: form.title,
-      detail: insights
-        ? 'Filtered aggregate report · Confidential'
-        : 'Filtered response report · Confidential'
+      detail: 'Filtered aggregate report · Confidential'
     });
     font(ctx, 12);
     ctx.fillStyle = theme.ink;

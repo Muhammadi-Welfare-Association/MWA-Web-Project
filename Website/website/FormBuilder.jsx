@@ -1,7 +1,7 @@
 import EventViewers from './EventViewers.jsx';
 import AdminBackButton from '@calendar/components/AdminBackButton.jsx';
 import React, { useEffect, useMemo, useRef, useState } from 'react';
-import { ArrowUp, ArrowDown, Trash2 } from 'lucide-react';
+import { ArrowUp, ArrowDown, GripVertical, Trash2 } from 'lucide-react';
 import { useAuth } from '@calendar/contexts/AuthContext.jsx';
 import { auth } from '@calendar/firebase/firebase.js';
 import {
@@ -19,8 +19,11 @@ import {
   canRepeat,
   cleanChildren,
   MAX_CHILDREN,
-  money
+  MAX_TABLE_COLUMNS,
+  canBeColumn,
+  cleanTableColumns
 } from '../functions/registration-model.mjs';
+import QuestionOrder from './QuestionOrder.jsx';
 import RegistrationFamily from './RegistrationFamily.jsx';
 import RegistrationFields from './RegistrationFields.jsx';
 import {
@@ -35,12 +38,14 @@ import {
   filterResponses,
   responseQuestions,
   responseAnswer,
-  responseName
+  sortResponses
 } from './registration-response-model.mjs';
+import { ResponseCard, ResponsesTable } from './RegistrationResponses.jsx';
 import { importCompetitionQuestions } from './competition-form-import.mjs';
 import { toCompetitionLocal } from './competition-time.mjs';
 import './registrations.css';
 const DEFAULT_PURPOSE = 'Your answers will be used by MWA to organise this activity.';
+const NEWEST = { key: 'received', descending: true };
 const newDraft = () => ({
   revision: 0,
   title: '',
@@ -73,6 +78,7 @@ export default function FormBuilder() {
     [next, setNext] = useState(null),
     [draft, setDraft] = useState(null),
     [preview, setPreview] = useState(false),
+    [reordering, setReordering] = useState(false),
     [error, setError] = useState(''),
     [notice, setNotice] = useState(''),
     [busy, setBusy] = useState(false);
@@ -93,10 +99,23 @@ export default function FormBuilder() {
     [responseVisible, setResponseVisible] = useState(50);
   const [editingResponse, setEditingResponse] = useState(null),
     [answerErrors, setAnswerErrors] = useState({});
+  const [sort, setSort] = useState(NEWEST),
+    [openId, setOpenId] = useState('');
   const filteredResponses = useMemo(
     () => filterResponses(responseSource?.items || [], responseFilter || {}),
     [responseSource, responseFilter]
   );
+  // The server already sends newest first, so that order needs no sorting.
+  const loadedResponses = responseFilter ? filteredResponses : responses,
+    shownResponses = useMemo(
+      () =>
+        sort.key === 'received' && sort.descending
+          ? loadedResponses
+          : sortResponses(loadedResponses, sort),
+      [loadedResponses, sort]
+    ),
+    openAt = shownResponses.findIndex((row) => row.id === openId),
+    openResponse = shownResponses[openAt];
   const filterQuestions = useMemo(
     () => responseQuestions(responseForm, responseSource?.items || responses),
     [responseForm, responseSource, responses]
@@ -187,6 +206,7 @@ export default function FormBuilder() {
     setFilterDraft({ field: '', query: '' });
     setEditingResponse(null);
     setAnswerErrors({});
+    setOpenId('');
     setNotice('');
     setError('');
     if (allowed) load();
@@ -239,13 +259,14 @@ export default function FormBuilder() {
     try {
       const fields = cleanFields(draft.fields),
         children = cleanChildren(draft.children, fields),
+        tableColumns = cleanTableColumns(draft.tableColumns, fields),
         introduction = cleanIntroduction(draft.description, draft.descriptionRuns);
       setBusy(true);
       const userId = auth.currentUser?.uid,
         ticket = request.current;
       const data = await api(draft.id ? '/' + draft.id : '', {
         method: draft.id ? 'PUT' : 'POST',
-        body: JSON.stringify({ ...draft, ...introduction, fields, children })
+        body: JSON.stringify({ ...draft, ...introduction, fields, children, tableColumns })
       });
       if (!active.current || auth.currentUser?.uid !== userId || request.current !== ticket) return;
       // Saved: back to the Form Builder home list, with the message at the top (#375).
@@ -280,6 +301,7 @@ export default function FormBuilder() {
       setResponses([]);
       setResponseNext(null);
       clearFilter();
+      setSort(NEWEST);
       setEditingResponse(null);
       setNotice('');
     }
@@ -300,13 +322,76 @@ export default function FormBuilder() {
         return;
       setResponses((current) => (after ? [...current, ...data.items] : data.items));
       setResponseNext(data.next);
+      return data.items;
     } catch (problem) {
       if (ticket === responsesRequest.current) setError(problem.message);
     } finally {
       if (ticket === responsesRequest.current) setBusy(false);
     }
   }
+  // Sorting and family links need every response, not only the pages loaded so far.
+  async function loadEveryResponse() {
+    if (responseFilter || !responseNext) return true;
+    const ticket = responsesRequest.current,
+      userId = auth.currentUser?.uid,
+      cancelled = () =>
+        ticket !== responsesRequest.current || !active.current || auth.currentUser?.uid !== userId;
+    setBusy(true);
+    setError('');
+    try {
+      const { collectResponses } = await import('./registration-exports.mjs'),
+        rows = await collectResponses(api, responseForm.id, { cancelled });
+      if (cancelled()) return false;
+      setResponses(rows);
+      setResponseNext(null);
+      return true;
+    } catch (problem) {
+      if (!cancelled()) setError(problem.message);
+      return false;
+    } finally {
+      if (!cancelled()) setBusy(false);
+    }
+  }
+  async function sortBy(next) {
+    if (busy) return;
+    const newest = next.key === 'received' && next.descending;
+    if (newest || (await loadEveryResponse())) {
+      setSort(next);
+      setResponseVisible(50);
+    }
+  }
+  function closeResponse() {
+    if (editingResponse && !confirm('Discard unsaved response edits?')) return;
+    setEditingResponse(null);
+    setAnswerErrors({});
+    setError('');
+    setNotice('');
+    setOpenId('');
+  }
+  function openResponseCard(id) {
+    setError('');
+    setNotice('');
+    setOpenId(id);
+  }
+  // A brother or sister may be outside the filter, so the filter is cleared to reach them.
+  function openFamilyResponse(id) {
+    if (responseFilter && !filteredResponses.some((row) => row.id === id)) {
+      const { items } = responseSource;
+      clearFilter();
+      setResponses(items);
+      setResponseNext(null);
+      openResponseCard(id);
+      setNotice('The filter was cleared to show this response.');
+    } else openResponseCard(id);
+  }
+  async function nextResponse() {
+    const row =
+      shownResponses[openAt + 1] ||
+      (!responseFilter && responseNext && (await showResponses(responseForm, responseNext))?.[0]);
+    if (row) openResponseCard(row.id);
+  }
   function clearFilter() {
+    setOpenId('');
     setResponseSource(null);
     setResponseFilter(null);
     setFilterDraft({ field: '', query: '' });
@@ -400,12 +485,12 @@ export default function FormBuilder() {
       if (ticket === responsesRequest.current && active.current) setBusy(false);
     }
   }
-  async function exportResponses(format = 'xlsx') {
+  async function exportResponses(format = 'xlsx', single = null) {
     const userId = auth.currentUser?.uid,
       form = responseForm;
     if (!allowed || !userId || !form || busy) return;
     const ticket = responsesRequest.current,
-      asOf = responseFilter ? responseSource.asOf : new Date().toISOString(),
+      asOf = responseFilter && !single ? responseSource.asOf : new Date().toISOString(),
       cancelled = () =>
         exportStop.current ||
         ticket !== responsesRequest.current ||
@@ -418,35 +503,50 @@ export default function FormBuilder() {
     setNotice('Preparing ' + format.toUpperCase() + ' export...');
     try {
       const exporter = await import('./registration-exports.mjs');
-      const rows = responseFilter
-        ? filteredResponses
-        : await exporter.collectResponses(api, form.id, {
-            asOf,
-            cancelled,
-            progress: (count) => {
-              if (!cancelled()) setNotice('Preparing export: ' + count + ' responses...');
-            }
-          });
-      const blob =
-        format === 'pdf'
-          ? await exporter.responsePdf(form, rows, asOf, { cancelled, filter: responseFilter })
-          : await exporter.responseWorkbook(form, rows, asOf, {
+      const found = single
+        ? [single]
+        : responseFilter
+          ? filteredResponses
+          : await exporter.collectResponses(api, form.id, {
+              asOf,
               cancelled,
-              filter: responseFilter
+              progress: (count) => {
+                if (!cancelled()) setNotice('Preparing export: ' + count + ' responses...');
+              }
             });
+      // The PDF forms follow the order on the screen.
+      const rows = format === 'pdf' ? sortResponses(found, sort) : found;
+      const forms = format === 'pdf' && (await import('./registration-form-pdf.mjs'));
+      const blob = forms
+        ? await forms.responseFormsPdf(form, rows, {
+            cancelled,
+            logo: await forms.formLogo(),
+            progress: (count) => {
+              if (!cancelled())
+                setNotice('Preparing PDF: ' + count + ' of ' + rows.length + ' forms...');
+            }
+          })
+        : await exporter.responseWorkbook(form, rows, asOf, {
+            cancelled,
+            filter: responseFilter
+          });
       if (cancelled()) throw Error('Export cancelled.');
       await api('/' + form.id + '/export', {
         method: 'POST',
         body: JSON.stringify({
           asOf,
           count: rows.length,
-          filtered: Boolean(responseFilter),
+          filtered: Boolean(responseFilter || single),
           format
         })
       });
       if (cancelled()) throw Error('Export cancelled.');
-      exporter.downloadResponses(blob, form.id, asOf, format);
-      setNotice(format.toUpperCase() + ' download prepared: ' + rows.length + ' responses.');
+      exporter.downloadResponses(blob, form.id, asOf, format, single?.reference);
+      setNotice(
+        single
+          ? 'PDF form downloaded.'
+          : format.toUpperCase() + ' download prepared: ' + rows.length + ' responses.'
+      );
     } catch (problem) {
       if (
         ticket === responsesRequest.current &&
@@ -474,6 +574,7 @@ export default function FormBuilder() {
     posterRequest.current++;
     setDraft(structuredClone(form));
     setPreview(false);
+    setReordering(false);
     setResponseForm(null);
     setResponses([]);
     setEvents([]);
@@ -897,169 +998,224 @@ export default function FormBuilder() {
               daylight-saving changes.
             </p>
 
-            {draft.id && templateChoice}
-            {draft.fields.map((field, index) => (
-              <section className="registration-card" key={field.id}>
-                <h2>
-                  Question {index + 1} &middot;{' '}
-                  {FIELD_TYPES.find(([type]) => type === field.type)?.[1]}
-                </h2>
-                <label>
-                  Question
-                  <input
-                    required
-                    maxLength={200}
-                    value={field.label}
-                    onChange={(event) => change(field.id, { label: event.target.value })}
-                  />
-                </label>
-                <label>
-                  Help text
-                  <input
-                    maxLength={500}
-                    value={field.description}
-                    onChange={(event) => change(field.id, { description: event.target.value })}
-                  />
-                </label>
-                {['select', 'radio', 'checkboxes'].includes(field.type) && (
-                  <label>
-                    Options (one per line)
-                    <textarea
-                      value={field.options.join('\n')}
-                      onChange={(event) =>
-                        change(field.id, { options: event.target.value.split('\n') })
-                      }
-                    />
-                  </label>
-                )}
-                {field.type === 'consent' && (
-                  <label>
-                    Terms and conditions
-                    <textarea
-                      required
-                      maxLength={1000}
-                      value={field.terms}
-                      onChange={(event) => change(field.id, { terms: event.target.value })}
-                    />
-                  </label>
-                )}
-                <label className="registration-check">
-                  <input
-                    type="checkbox"
-                    checked={field.required}
-                    disabled={field.type === 'consent'}
-                    onChange={(event) => change(field.id, { required: event.target.checked })}
-                  />
-                  Required
-                </label>
-                {!draft.competitionId && canRepeat(field) && (
-                  <label className="registration-check">
-                    <input
-                      type="checkbox"
-                      checked={field.perChild === true}
-                      onChange={(event) => change(field.id, { perChild: event.target.checked })}
-                    />
-                    Ask for each child
-                  </label>
-                )}
-                {draft.fields
-                  .slice(0, index)
-                  .some((previous) =>
-                    ['select', 'radio', 'checkboxes'].includes(previous.type)
-                  ) && (
-                  <>
-                    <label>
-                      Show this question when
+            <section className="registration-card">
+              <h2>Responses table</h2>
+              <p>
+                Every table shows the name, reference and date received. Choose up to{' '}
+                {MAX_TABLE_COLUMNS} answers to show beside them, such as age or a mobile number.
+              </p>
+              <div className="response-columns">
+                {Array.from({ length: MAX_TABLE_COLUMNS }, (_, i) => {
+                  const chosen = cleanTableColumns(draft.tableColumns, draft.fields),
+                    choices = draft.fields.filter(
+                      (field) =>
+                        canBeColumn(field) && (field.id === chosen[i] || !chosen.includes(field.id))
+                    );
+                  return (
+                    <label key={i}>
+                      Extra column {i + 1}
                       <select
-                        value={field.showWhen?.fieldId || ''}
-                        onChange={(event) =>
-                          change(field.id, {
-                            showWhen: event.target.value
-                              ? { fieldId: event.target.value, equals: '' }
-                              : null
-                          })
-                        }
+                        value={chosen[i] || ''}
+                        disabled={i > chosen.length}
+                        onChange={(event) => {
+                          const next = [...chosen];
+                          next[i] = event.target.value;
+                          update('tableColumns', next.filter(Boolean));
+                        }}
                       >
-                        <option value="">Always show</option>
-                        {draft.fields
-                          .slice(0, index)
-                          .filter((previous) =>
-                            ['select', 'radio', 'checkboxes'].includes(previous.type)
-                          )
-                          .map((previous) => (
-                            <option key={previous.id} value={previous.id}>
-                              {previous.label}
-                            </option>
-                          ))}
+                        <option value="">Not used</option>
+                        {choices.map((field) => (
+                          <option key={field.id} value={field.id}>
+                            {field.label || 'Untitled question'}
+                          </option>
+                        ))}
                       </select>
                     </label>
-                    {field.showWhen && (
+                  );
+                })}
+              </div>
+            </section>
+
+            {draft.id && templateChoice}
+            {reordering ? (
+              <QuestionOrder
+                fields={draft.fields}
+                onChange={(fields) => update('fields', fields)}
+                onDone={() => setReordering(false)}
+              />
+            ) : (
+              <>
+                {draft.fields.length > 2 && (
+                  <div className="registration-actions">
+                    <button type="button" className="btn alt" onClick={() => setReordering(true)}>
+                      <GripVertical size={18} aria-hidden="true" /> Reorder questions
+                    </button>
+                  </div>
+                )}
+                {draft.fields.map((field, index) => (
+                  <section className="registration-card" key={field.id}>
+                    <h2>
+                      Question {index + 1} &middot;{' '}
+                      {FIELD_TYPES.find(([type]) => type === field.type)?.[1]}
+                    </h2>
+                    <label>
+                      Question
+                      <input
+                        required
+                        maxLength={200}
+                        value={field.label}
+                        onChange={(event) => change(field.id, { label: event.target.value })}
+                      />
+                    </label>
+                    <label>
+                      Help text
+                      <input
+                        maxLength={500}
+                        value={field.description}
+                        onChange={(event) => change(field.id, { description: event.target.value })}
+                      />
+                    </label>
+                    {['select', 'radio', 'checkboxes'].includes(field.type) && (
                       <label>
-                        Selected answer
-                        <select
-                          value={field.showWhen.equals}
+                        Options (one per line)
+                        <textarea
+                          value={field.options.join('\n')}
                           onChange={(event) =>
-                            change(field.id, {
-                              showWhen: { ...field.showWhen, equals: event.target.value }
-                            })
+                            change(field.id, { options: event.target.value.split('\n') })
                           }
-                        >
-                          <option value="">Choose answer</option>
-                          {draft.fields
-                            .find((previous) => previous.id === field.showWhen.fieldId)
-                            ?.options.map((option) => (
-                              <option key={option} value={option}>
-                                {option}
-                              </option>
-                            ))}
-                        </select>
+                        />
                       </label>
                     )}
-                  </>
-                )}
-                <div className="registration-actions">
-                  <button
-                    type="button"
-                    className="btn alt small"
-                    aria-label={'Move question ' + (index + 1) + ' up'}
-                    disabled={
-                      index === 0 ||
-                      field.type === 'consent' ||
-                      draft.fields[index - 1]?.type === 'consent'
-                    }
-                    onClick={() => update('fields', moveField(draft.fields, index, -1))}
-                  >
-                    <ArrowUp size={18} />
-                  </button>
-                  <button
-                    type="button"
-                    className="btn alt small"
-                    aria-label={'Move question ' + (index + 1) + ' down'}
-                    disabled={
-                      index === draft.fields.length - 1 ||
-                      field.type === 'consent' ||
-                      draft.fields[index + 1]?.type === 'consent'
-                    }
-                    onClick={() => update('fields', moveField(draft.fields, index, 1))}
-                  >
-                    <ArrowDown size={18} />
-                  </button>
-                  <button
-                    type="button"
-                    className="btn alt small"
-                    aria-label={'Remove question ' + (index + 1)}
-                    onClick={() =>
-                      update(
-                        'fields',
-                        draft.fields.filter((item) => item.id !== field.id)
-                      )
-                    }
-                  >
-                    <Trash2 size={18} />
-                  </button>
-                </div>
-              </section>
-            ))}
+                    {field.type === 'consent' && (
+                      <label>
+                        Terms and conditions
+                        <textarea
+                          required
+                          maxLength={1000}
+                          value={field.terms}
+                          onChange={(event) => change(field.id, { terms: event.target.value })}
+                        />
+                      </label>
+                    )}
+                    <label className="registration-check">
+                      <input
+                        type="checkbox"
+                        checked={field.required}
+                        disabled={field.type === 'consent'}
+                        onChange={(event) => change(field.id, { required: event.target.checked })}
+                      />
+                      Required
+                    </label>
+                    {!draft.competitionId && canRepeat(field) && (
+                      <label className="registration-check">
+                        <input
+                          type="checkbox"
+                          checked={field.perChild === true}
+                          onChange={(event) => change(field.id, { perChild: event.target.checked })}
+                        />
+                        Ask for each child
+                      </label>
+                    )}
+                    {draft.fields
+                      .slice(0, index)
+                      .some((previous) =>
+                        ['select', 'radio', 'checkboxes'].includes(previous.type)
+                      ) && (
+                      <>
+                        <label>
+                          Show this question when
+                          <select
+                            value={field.showWhen?.fieldId || ''}
+                            onChange={(event) =>
+                              change(field.id, {
+                                showWhen: event.target.value
+                                  ? { fieldId: event.target.value, equals: '' }
+                                  : null
+                              })
+                            }
+                          >
+                            <option value="">Always show</option>
+                            {draft.fields
+                              .slice(0, index)
+                              .filter((previous) =>
+                                ['select', 'radio', 'checkboxes'].includes(previous.type)
+                              )
+                              .map((previous) => (
+                                <option key={previous.id} value={previous.id}>
+                                  {previous.label}
+                                </option>
+                              ))}
+                          </select>
+                        </label>
+                        {field.showWhen && (
+                          <label>
+                            Selected answer
+                            <select
+                              value={field.showWhen.equals}
+                              onChange={(event) =>
+                                change(field.id, {
+                                  showWhen: { ...field.showWhen, equals: event.target.value }
+                                })
+                              }
+                            >
+                              <option value="">Choose answer</option>
+                              {draft.fields
+                                .find((previous) => previous.id === field.showWhen.fieldId)
+                                ?.options.map((option) => (
+                                  <option key={option} value={option}>
+                                    {option}
+                                  </option>
+                                ))}
+                            </select>
+                          </label>
+                        )}
+                      </>
+                    )}
+                    <div className="registration-actions">
+                      <button
+                        type="button"
+                        className="btn alt small"
+                        aria-label={'Move question ' + (index + 1) + ' up'}
+                        disabled={
+                          index === 0 ||
+                          field.type === 'consent' ||
+                          draft.fields[index - 1]?.type === 'consent'
+                        }
+                        onClick={() => update('fields', moveField(draft.fields, index, -1))}
+                      >
+                        <ArrowUp size={18} />
+                      </button>
+                      <button
+                        type="button"
+                        className="btn alt small"
+                        aria-label={'Move question ' + (index + 1) + ' down'}
+                        disabled={
+                          index === draft.fields.length - 1 ||
+                          field.type === 'consent' ||
+                          draft.fields[index + 1]?.type === 'consent'
+                        }
+                        onClick={() => update('fields', moveField(draft.fields, index, 1))}
+                      >
+                        <ArrowDown size={18} />
+                      </button>
+                      <button
+                        type="button"
+                        className="btn alt small"
+                        aria-label={'Remove question ' + (index + 1)}
+                        onClick={() =>
+                          update(
+                            'fields',
+                            draft.fields.filter((item) => item.id !== field.id)
+                          )
+                        }
+                      >
+                        <Trash2 size={18} />
+                      </button>
+                    </div>
+                  </section>
+                ))}
+              </>
+            )}
             <section className="registration-card">
               <h2>Add a question</h2>
               <div className="registration-actions">
@@ -1248,49 +1404,41 @@ export default function FormBuilder() {
       )}
       {responseForm && (
         <section className="registration-responses">
-          <h2>Responses: {responseForm.title}</h2>
-          <div className="registration-actions">
-            <button
-              type="button"
-              className="btn"
-              disabled={busy || Boolean(editingResponse)}
-              onClick={() => exportResponses('xlsx')}
-            >
-              {responseFilter ? 'Export filtered Excel' : 'Export Excel'}
-            </button>
-            <button
-              type="button"
-              className="btn alt"
-              disabled={busy || Boolean(editingResponse)}
-              onClick={() => exportResponses('pdf')}
-            >
-              Export PDF
-            </button>
-            {exporting && (
+          <div className="response-top">
+            <h2>Responses: {responseForm.title}</h2>
+            <div className="registration-actions">
+              <button
+                type="button"
+                className="btn"
+                disabled={busy}
+                onClick={() => exportResponses('xlsx')}
+              >
+                {responseFilter ? 'Export filtered Excel' : 'Export Excel'}
+              </button>
               <button
                 type="button"
                 className="btn alt"
-                onClick={() => {
-                  exportStop.current = true;
-                  setNotice('Cancelling export...');
-                }}
+                disabled={busy || !shownResponses.length}
+                onClick={() => exportResponses('pdf')}
               >
-                Cancel export
+                {responseFilter ? 'Export filtered PDF' : 'Export PDF'}
               </button>
-            )}
+              {exporting && (
+                <button
+                  type="button"
+                  className="btn alt"
+                  onClick={() => {
+                    exportStop.current = true;
+                    setNotice('Cancelling export...');
+                  }}
+                >
+                  Cancel export
+                </button>
+              )}
+            </div>
           </div>
-          <p>
-            Newest submissions are always shown first. Filters and Excel exports include every
-            response page, up to 20,000 responses. With no filter, Excel includes all responses.
-          </p>
-          <p>
-            Contains private community information; share only with authorised MWA staff. Responses
-            retain the original questions and consent terms. Contact details are visitor-provided,
-            not verified identities.
-          </p>
-          <form className="registration-response-filter" onSubmit={applyFilter}>
-            <fieldset disabled={busy || Boolean(editingResponse)}>
-              <legend>Filter responses</legend>
+          <form className="response-filter" aria-label="Filter responses" onSubmit={applyFilter}>
+            <fieldset disabled={busy}>
               <label>
                 Question
                 <select
@@ -1319,226 +1467,172 @@ export default function FormBuilder() {
                   placeholder="For example, a name"
                 />
               </label>
-              <div className="registration-actions">
-                <button type="submit" className="btn alt">
-                  Apply filter
-                </button>
+              <button type="submit" className="btn alt">
+                Apply filter
+              </button>
+              {(responseFilter || filterDraft.query || filterDraft.field) && (
                 <button
                   type="button"
                   className="btn alt"
                   onClick={() => {
                     clearFilter();
-                    setNotice('Filter cleared. Excel will include all responses.');
+                    setNotice(
+                      responseFilter ? 'Filter cleared. Exports will include all responses.' : ''
+                    );
                   }}
                 >
                   Clear filter
                 </button>
-              </div>
+              )}
             </fieldset>
-            <div className="registration-actions">
-              <button
-                type="button"
-                className="btn alt"
-                disabled={busy}
-                onClick={() => {
-                  setFilterDraft(responseFilter || { field: '', query: '' });
-                }}
-              >
-                Cancel
-              </button>
-            </div>
           </form>
           {responseFilter && (
             <p role="status">
               {filteredResponses.length} matching responses: {responseFilter.label} contains &quot;
-              {responseFilter.query}&quot;. Showing{' '}
-              {Math.min(responseVisible, filteredResponses.length)}. Export includes all matches,
-              not only those displayed. Apply the filter again to include new submissions.
+              {responseFilter.query}&quot;. Exports include every match, not only those displayed.
+              Apply the filter again to include new submissions.
             </p>
           )}
-          {editingResponse && (
-            <form
-              className="registration-response-editor registration-card"
-              onSubmit={saveResponse}
-            >
-              <h3>Edit {editingResponse.reference}</h3>
-              <p>
-                {editingResponse.family?.children > 1 &&
-                  'This changes one child only. Correct family details on each child’s response. '}
-                Correct answers using the original questions. Submitted consent and images cannot be
-                changed. Corrections are recorded against your admin account.
+          {shownResponses.length > 0 && (
+            <>
+              <p className="response-hint">
+                Click a response to open it. Showing{' '}
+                {Math.min(responseVisible, shownResponses.length)} of {shownResponses.length}
+                {!responseFilter && responseNext && '+'}.
               </p>
-              <fieldset disabled={busy}>
-                <RegistrationFields
-                  fields={editingResponse.fields.filter(
-                    (field) => !['consent', 'image'].includes(field.type)
-                  )}
-                  answers={editingResponse.answers}
-                  errors={answerErrors}
-                  onChange={(id, value) =>
-                    setEditingResponse((current) => ({
-                      ...current,
-                      answers: { ...current.answers, [id]: value }
-                    }))
-                  }
-                />
-                {editingResponse.fields
-                  .filter((field) => field.type === 'consent')
-                  .map((field) => (
-                    <section key={field.id}>
-                      <h4>{field.label} (read-only)</h4>
-                      <p className="registration-terms">{field.terms}</p>
-                      <p>{responseAnswer(field, editingResponse.answers[field.id])}</p>
-                    </section>
-                  ))}
-                <div className="registration-actions">
-                  <button type="submit" className="btn">
-                    Save response
-                  </button>
-                  <button
-                    type="button"
-                    className="btn alt"
-                    onClick={() => {
-                      setEditingResponse(null);
-                      setAnswerErrors({});
-                      setError('');
-                    }}
-                  >
-                    Cancel edit
-                  </button>
-                </div>
-              </fieldset>
-              <div className="registration-actions">
-                <button
-                  type="button"
-                  className="btn alt"
-                  disabled={busy}
-                  onClick={() => {
-                    setEditingResponse((current) => ({
-                      ...current,
-                      answers: Object.fromEntries(
-                        current.fields
-                          .filter((field) => ['consent', 'image'].includes(field.type))
-                          .map((field) => [field.id, current.answers[field.id]])
-                      )
-                    }));
-                    setAnswerErrors({});
-                  }}
-                >
-                  Clear
-                </button>
-              </div>
-            </form>
+              <ResponsesTable
+                form={responseForm}
+                rows={shownResponses.slice(0, responseVisible)}
+                sort={sort}
+                disabled={busy}
+                onSort={sortBy}
+                onOpen={openResponseCard}
+              />
+            </>
           )}
-          {(responseFilter ? filteredResponses.slice(0, responseVisible) : responses).map(
-            (response) => (
-              <details className="registration-card registration-response-card" key={response.id}>
-                <summary>
-                  <strong>{response.reference}</strong>
-                  <span>{responseName(response)}</span>
-                </summary>
-                <h3>{response.reference}</h3>
-                <p>
-                  {new Date(response.createdAt).toLocaleString('en-AU', {
-                    timeZone: 'Australia/Sydney'
-                  })}{' '}
-                  (Sydney) &middot; Form revision {response.revision}
-                </p>
-                <p>{response.formTitle}</p>
-                {response.family && (
-                  <p>
-                    Family reference <strong>{response.family.reference}</strong> &middot; Child{' '}
-                    {response.family.child} of {response.family.children}
-                    {response.family.fee > 0 &&
-                      ' · Fee for this child ' +
-                        money(response.family.fee) +
-                        ' (family total ' +
-                        money(response.family.total) +
-                        ')'}
-                  </p>
-                )}
-                {response.editedAt && (
-                  <p>
-                    Admin corrected{' '}
-                    {new Date(response.editedAt).toLocaleString('en-AU', {
-                      timeZone: 'Australia/Sydney'
-                    })}{' '}
-                    (Sydney) &middot; Edit {response.editRevision}
-                  </p>
-                )}
-                {!viewer && (
-                  <button
-                    type="button"
-                    className="btn alt small"
-                    disabled={busy || Boolean(editingResponse)}
-                    onClick={() => {
-                      setEditingResponse(structuredClone(response));
-                      setAnswerErrors({});
-                      setError('');
-                      setNotice('');
-                    }}
-                  >
-                    Edit response
-                  </button>
-                )}
-                <dl>
-                  {response.fields.map((field) => (
-                    <React.Fragment key={field.id}>
-                      <dt>{field.label}</dt>
-                      <dd>
-                        {responseAnswer(field, response.answers[field.id]) || 'No answer'}
-                        {field.type === 'consent' && (
-                          <p className="registration-terms">{field.terms}</p>
-                        )}
-                        {field.type === 'image' &&
-                          !viewer &&
-                          response.answers[field.id]?.fileId && (
-                            <button
-                              type="button"
-                              className="btn alt small"
-                              onClick={() =>
-                                downloadImage(
-                                  responseForm.id,
-                                  response.id,
-                                  field.id,
-                                  response.answers[field.id]?.name
-                                )
-                              }
-                            >
-                              Download private image
-                            </button>
-                          )}
-                      </dd>
-                    </React.Fragment>
-                  ))}
-                </dl>
-              </details>
-            )
-          )}
-          {!busy && !(responseFilter ? filteredResponses : responses).length && (
+          {!busy && !shownResponses.length && (
             <p>{responseFilter ? 'No responses match this filter.' : 'No responses yet.'}</p>
           )}
-          {responseFilter
-            ? responseVisible < filteredResponses.length && (
-                <button
-                  type="button"
-                  className="btn alt"
-                  disabled={busy || Boolean(editingResponse)}
-                  onClick={() => setResponseVisible((count) => count + 50)}
-                >
-                  Load more matching responses
-                </button>
-              )
-            : responseNext && (
-                <button
-                  type="button"
-                  className="btn alt"
-                  disabled={busy || Boolean(editingResponse)}
-                  onClick={() => showResponses(responseForm, responseNext)}
-                >
-                  Load more responses
-                </button>
+          {(responseVisible < shownResponses.length || (!responseFilter && responseNext)) && (
+            <button
+              type="button"
+              className="btn alt"
+              disabled={busy}
+              onClick={() => {
+                if (responseVisible >= shownResponses.length)
+                  showResponses(responseForm, responseNext);
+                setResponseVisible((count) => count + 50);
+              }}
+            >
+              Load more responses
+            </button>
+          )}
+          <p className="response-hint">
+            Excel and PDF include every response, up to 20,000, or every match when a filter is on.
+            They contain private community information; share only with authorised MWA staff.
+            Responses keep the original questions and consent terms. Contact details are given by
+            visitors and are not verified.
+          </p>
+          {openResponse && (
+            <ResponseCard
+              response={openResponse}
+              rows={responseSource?.items || responses}
+              position={openAt + 1}
+              total={shownResponses.length}
+              more={!responseFilter && Boolean(responseNext)}
+              busy={busy}
+              viewer={viewer}
+              error={error}
+              notice={notice}
+              onClose={closeResponse}
+              onOpen={openFamilyResponse}
+              onPrevious={() => openResponseCard(shownResponses[openAt - 1].id)}
+              onNext={nextResponse}
+              onLoadFamily={loadEveryResponse}
+              onEdit={() => {
+                setEditingResponse(structuredClone(openResponse));
+                setAnswerErrors({});
+                setError('');
+                setNotice('');
+              }}
+              onPdf={() => exportResponses('pdf', openResponse)}
+              onImage={(fieldId, name) =>
+                downloadImage(responseForm.id, openResponse.id, fieldId, name)
+              }
+            >
+              {editingResponse && (
+                <form className="registration-response-editor" onSubmit={saveResponse}>
+                  <h3>Edit {editingResponse.reference}</h3>
+                  <p>
+                    {editingResponse.family?.children > 1 &&
+                      'This changes one child only. Correct family details on each child’s response. '}
+                    Correct answers using the original questions. Submitted consent and images
+                    cannot be changed. Corrections are recorded against your admin account.
+                  </p>
+                  <fieldset disabled={busy}>
+                    <RegistrationFields
+                      fields={editingResponse.fields.filter(
+                        (field) => !['consent', 'image'].includes(field.type)
+                      )}
+                      answers={editingResponse.answers}
+                      errors={answerErrors}
+                      onChange={(id, value) =>
+                        setEditingResponse((current) => ({
+                          ...current,
+                          answers: { ...current.answers, [id]: value }
+                        }))
+                      }
+                    />
+                    {editingResponse.fields
+                      .filter((field) => field.type === 'consent')
+                      .map((field) => (
+                        <section key={field.id}>
+                          <h4>{field.label} (read-only)</h4>
+                          <p className="registration-terms">{field.terms}</p>
+                          <p>{responseAnswer(field, editingResponse.answers[field.id])}</p>
+                        </section>
+                      ))}
+                    <div className="registration-actions">
+                      <button type="submit" className="btn">
+                        Save response
+                      </button>
+                      <button
+                        type="button"
+                        className="btn alt"
+                        onClick={() => {
+                          setEditingResponse(null);
+                          setAnswerErrors({});
+                          setError('');
+                        }}
+                      >
+                        Cancel edit
+                      </button>
+                    </div>
+                  </fieldset>
+                  <div className="registration-actions">
+                    <button
+                      type="button"
+                      className="btn alt"
+                      disabled={busy}
+                      onClick={() => {
+                        setEditingResponse((current) => ({
+                          ...current,
+                          answers: Object.fromEntries(
+                            current.fields
+                              .filter((field) => ['consent', 'image'].includes(field.type))
+                              .map((field) => [field.id, current.answers[field.id]])
+                          )
+                        }));
+                        setAnswerErrors({});
+                      }}
+                    >
+                      Clear
+                    </button>
+                  </div>
+                </form>
               )}
+            </ResponseCard>
+          )}
         </section>
       )}
       {busy && <p role="status">Loading...</p>}

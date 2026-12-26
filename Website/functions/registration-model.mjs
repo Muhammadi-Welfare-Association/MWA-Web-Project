@@ -95,6 +95,7 @@ export const FORM_TEMPLATES = [
         'All data is confidential and is only used by MWA Saturday School to register and look after your child.'
     },
     children: { max: 5, fee: 50, feeNote: 'to be paid at the beginning of Term 1' },
+    tableColumns: ['child_age', 'child_school_year', 'father_mobile'],
     fields: [
       {
         id: 'father_title',
@@ -403,7 +404,8 @@ export function applyTemplate(draft, template, defaultPurpose = '') {
   const next = {
     ...draft,
     fields: templateFields(template),
-    children: template.children ? { ...template.children } : null
+    children: template.children ? { ...template.children } : null,
+    tableColumns: [...(template.tableColumns || [])]
   };
   const details = template.details;
   if (!details) return next;
@@ -447,6 +449,15 @@ export function moveField(fields, index, direction) {
     return fields;
   const next = [...fields];
   [next[index], next[target]] = [next[target], next[index]];
+  return next;
+}
+/** Moves one question to any place among the questions; agreements stay where they are. */
+export function moveFieldTo(fields, from, to) {
+  const last = fields.filter((field) => field.type !== 'consent').length - 1,
+    target = Math.max(0, Math.min(to, last));
+  if (!fields[from] || fields[from].type === 'consent' || target === from) return fields;
+  const next = [...fields];
+  next.splice(target, 0, ...next.splice(from, 1));
   return next;
 }
 export function validDate(value) {
@@ -614,6 +625,20 @@ export function cleanChildren(children, fields) {
   if (!Number.isFinite(fee) || fee < 0 || fee > 10000 || Math.round(fee * 100) / 100 !== fee)
     throw Error('Fee for each child must be an amount in dollars, such as 50 or 52.50.');
   return { max, fee, feeNote: fee ? text(children?.feeNote ?? '', 120) : '' };
+}
+// #446: questions an officer shows as extra columns in the responses table.
+export const MAX_TABLE_COLUMNS = 3;
+export const canBeColumn = (field) => !['consent', 'image', 'document'].includes(field.type);
+export function cleanTableColumns(columns, fields) {
+  if (columns == null) return [];
+  if (!Array.isArray(columns) || columns.some((id) => typeof id !== 'string'))
+    throw Error('Check the responses table columns.');
+  // A question removed from the form takes its column with it.
+  const allowed = new Set(fields.filter(canBeColumn).map((field) => field.id)),
+    clean = [...new Set(columns)].filter((id) => allowed.has(id));
+  if (clean.length > MAX_TABLE_COLUMNS)
+    throw Error('Choose no more than ' + MAX_TABLE_COLUMNS + ' extra columns.');
+  return clean;
 }
 export const totalFee = (fee, count) => (Math.round(fee * 100) * count) / 100;
 export const money = (amount) =>

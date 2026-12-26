@@ -130,6 +130,18 @@
 
 **State: live since 23 December 2026** (PR #406, merged as `e631a55`). The four PDFs and the Help Centre text were compared with the release on both addresses. Learning, Website, Enquiries and Tools & Automation guides use the new button names and list the four service topics with aalim@. Their approvals, PDFs and Khadim's guide text were rebuilt. Release: `hosting:website`, `hosting:calendar` and `mwaAiChat`, without the Expenses bank reconciliation.
 
+## Responses table, pop-up card, filled-in PDFs and dragging questions (Issues #446 and #447, branch `feature/responses-table`) — 26 December 2026
+
+- **Status:** built and tested; **not merged or published**. Table, card and PDF plan confirmed by the owner; dragging asked for by the owner the same day.
+- **Table:** `RegistrationResponses.jsx` replaces the expanding cards: sortable, heading stays in view, cards on phones. Sorting (other than newest first) and family links load every response first, through `collectResponses`.
+- **Extra columns:** `tableColumns` on the form holds up to three question IDs (`cleanTableColumns`; no agreements or uploads; a removed question drops its column). Event viewers get only columns they may already read. The Saturday School template sets child's age, school year and father's mobile.
+- **Pop-up card:** a `<dialog>` with every answer, Previous and Next, the family's other children, Edit, image download and Download PDF. Opening a brother or sister outside a filter clears the filter.
+- **PDF:** `registration-form-pdf.mjs` makes one filled-in A4 form for each response, with its own page numbers, as real text; Urdu and Arabic lines are drawn by the browser and placed as pictures. The old list PDF is gone; `responsePdf` in `registration-exports.mjs` now serves Form Insights only. Single downloads are named by reference, never by name, and are recorded in the audit log like other exports.
+- **Reorder questions:** `QuestionOrder.jsx` shows short rows dragged by mouse, or by the handle on a touch screen, and by arrow keys on the handle (`moveFieldTo`). Agreements stay last; a question moved above the answer it depends on is flagged.
+- **Unchanged:** saved responses, Excel, filters and access. Responses still cannot be deleted from the site.
+- **Checks:** functions 747 passed, Website 293 passed, format and lint; tried at 1280px and 375px with made-up children and pretend sending.
+- **Next:** PDFs attached to the response email (asked for by the owner; how many for each family is to be confirmed), then guide wording for approval. Release: `websiteCmsApi`, `mwaAiChat` for the guides, and hosting.
+
 ## Several children on one registration form (Issue #442, branch `feature/multi-child-registration`) — 26 December 2026
 
 - **Status: live since 26 December 2026** (PR #443, merged as `65f6e5e`). Raised by the Saturday School; plan confirmed by the owner. Released from local branch `release/20261223` at `07ea737`, without the unreleased Expenses work: `websiteCmsApi` (`websitecmsapi-00061-qur`), `registrationResponseEmail` (`registrationresponseemail-00004-qiq`), `mwaAiChat` (`mwaaichat-00055-taf`), `hosting:website` and `hosting:calendar`. Both addresses serve `index-Cw4cdyop.js`; no server errors just after release. **No real family registration has been sent yet.**

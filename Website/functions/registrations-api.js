@@ -185,11 +185,12 @@ async function save(db, id, input, actor, posterStorage, reauthorize) {
     throw fault(400, 'Choose either a replacement poster or remove the current poster.');
   if (input.published && expiresAt <= new Date().toISOString())
     throw fault(400, 'Choose an expiry date that has not passed.');
-  let fields, introduction, children;
+  let fields, introduction, children, tableColumns;
   try {
     const registrationModel = await model;
     fields = registrationModel.cleanFields(input.fields);
     children = registrationModel.cleanChildren(input.children, fields);
+    tableColumns = registrationModel.cleanTableColumns(input.tableColumns, fields);
     introduction = registrationModel.cleanIntroduction(input.description, input.descriptionRuns);
   } catch (error) {
     throw fault(400, error.message);
@@ -206,7 +207,8 @@ async function save(db, id, input, actor, posterStorage, reauthorize) {
     published: input.published,
     listed: input.listed !== false,
     fields,
-    ...(children ? { children } : {})
+    ...(children ? { children } : {}),
+    ...(tableColumns.length ? { tableColumns } : {})
   };
   if (children && form.competitionId)
     throw fault(
@@ -991,7 +993,11 @@ async function handle(
               title: d.data().title,
               eventId: d.data().eventId,
               grantRevision: actor.grant.revision,
-              fields: V.project(actor.grant, d.id, { fields: d.data().fields }).fields
+              fields: V.project(actor.grant, d.id, { fields: d.data().fields }).fields,
+              // Only the columns this viewer may already read.
+              tableColumns: (d.data().tableColumns || []).filter((id) =>
+                (actor.grant.fields?.[d.id] || []).includes(id)
+              )
             })),
           next: null
         });
