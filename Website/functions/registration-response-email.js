@@ -161,6 +161,8 @@ async function deliver(
     response = responseSnap.data();
   if (!form || !response) return { skipped: 'missing' };
   if (form.competitionId || response.competitionId) return { skipped: 'competition' };
+  // Brought back from the Super Admin's bin (#458): its email was already sent.
+  if (response.restoredAt) return { skipped: 'restored' };
   const recipients = Array.isArray(form.notifyEmails)
     ? form.notifyEmails.filter((address) => typeof address === 'string' && address.includes('@'))
     : [];

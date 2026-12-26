@@ -3,6 +3,19 @@
 
 > **Competition Management handoff for Code:** [Continue the Logo Competition release](#code-takeover-for-the-logo-competition--21-december-2026-sydney).
 
+## Delete test data, Stage 1, and draft policies (Issues #458, #459), 27 December 2026 (Code)
+
+**State: built and tested on `feature/test-data-stage-1`; not merged, not deployed. No live record has been touched.** The owner confirmed the plan: one Super Admin page, pick records one by one, a bin for 30 days, three stages, and past test bookings allowed with a reason.
+
+- **What it does:** `/admin-login?module=test-data` lists form responses, enquiries, bookings, Niaz sponsors, offers and assignments, and sandbox donations. The Super Admin ticks up to 20, sees everything that goes with each one, gives a reason and types DELETE. Records move to `_testDataBin` and leave every list. Restore puts them back and never re-sends an email (`restoredAt` on responses; waiting mail comes back as `suppressed`).
+- **Safeguards:** the server allows only the Super Admin (`resolveAdmin` plus the owner email). A record that changed after the check is refused. Live payments, running regular gifts, linked people, competition entries, and bookings with money, Niaz or forms are refused. **We are live** stores `_testDataState/goLive` once; nothing received later can be deleted here. The audit log keeps the reference, reason and person, no names.
+- **Clean-up:** `purge` runs in the existing `insightsMultiSnapshotCleanup` job, which now also needs the two R2 secrets. A file shared by a family stays until no response uses it. No new Google service.
+- **Files:** `Website/functions/test-data.js` (+ unit and emulator tests), `index.js`, `registration-response-email.js`, `package.json`; `Website/website/TestDataAdmin.jsx`, `test-data.css`, `test-data-render.test.mjs`, `AdminConsole.jsx`, `AdminEntry.jsx`, `admin-entry-route.mjs`.
+- **Checked:** functions 768 passed, 0 failed (before the last test-only edits); 13 unit tests and 1 test against a local Firestore emulator for this feature; page tests for owner and non-owner; production build; lint 0 errors; screens at 390, 1100 and 1280 px with made-up records.
+- **Known limits:** deleting an upcoming confirmed booking here sends no cancellation email. People records made from test submissions stay until Stage 2.
+- **Policies (#459):** Privacy Policy, Terms of Use, Data Deletion Policy and Legal Obligations Check, all Draft 1 in Word, are in the owner's OneDrive under `Project Documentation/6. Policies` and are not in this repository. They need the Executive Committee's decisions and a solicitor's check. Nothing is published on the website.
+- **Next:** the owner approves the guide wording (a new page in Tools and Automation, one line in Form Builder), then merge. To release: `websiteCmsApi`, `registrationResponseEmail`, `insightsMultiSnapshotCleanup`, `mwaAiChat`, then hosting, from the release branch. After that, ask the owner about special rules before Stage 2 (members, accounts) and Stage 3 (Expenses).
+
 ## Expenses VS-16 — Optional Purchase Requests & 3-Level Operational Budgets Workspace UI (Issue #189) — 26 December 2026 (Antigravity)
 
 **State: implemented, locally verified (format, ESLint 0 errors / 0 warnings on touched files, syntax, 22/22 Expenses Functions unit/RBAC tests, 19/19 `expenses-entry.test.mjs` SSR render checks, 7/7 Firestore Emulator suites & production build all green), PR opened for review/approval. Not merged or deployed.** Second vertical slice of Milestone 5 Epic `#171` (`VS-15`..`VS-18`) and Release `v1.0` (`3 · Expenses v1.0`).

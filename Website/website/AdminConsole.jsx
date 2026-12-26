@@ -19,7 +19,8 @@ import {
   Images,
   Trophy,
   LifeBuoy,
-  FolderOpen
+  FolderOpen,
+  Trash2
 } from 'lucide-react';
 
 export const adminModules = [
@@ -157,11 +158,19 @@ export const adminModules = [
     icon: LifeBuoy,
     description: 'Read the guides for the modules you can open.',
     href: '/admin-login?module=help-centre'
+  },
+  {
+    id: 'test-data',
+    ownerOnly: true,
+    name: 'Delete test data',
+    icon: Trash2,
+    description: 'Clear test records before the website goes live. Super Admin only.',
+    href: '/admin-login?module=test-data'
   }
 ];
 
 export default function AdminConsole({ email }) {
-  const { canAccess, accessExpired, accessExpiryDate } = useAuth();
+  const { canAccess, accessExpired, accessExpiryDate, isOwner } = useAuth();
   return (
     <section className="admin-console" aria-labelledby="admin-console-title">
       <AdminBackButton label="Back to Home" />
@@ -179,36 +188,41 @@ export default function AdminConsole({ email }) {
         accessExpiryDate && <p>Access expires at the end of {accessExpiryDate} (Sydney time).</p>
       )}
       <div className="admin-module-grid">
-        {adminModules.map(({ id, everyone, access, name, icon: Icon, description, href }) => {
-          const allowed =
-            everyone ||
-            (access || [id]).some(canAccess) ||
-            (id === 'niaz' && (canAccess('niaz-read') || canAccess('niaz-finance')));
-          const live = !!href;
-          if (!allowed) href = null;
-          const Tag = href ? 'a' : 'article';
-          return (
-            <Tag
-              key={name}
-              {...(href ? { href } : {})}
-              className={'admin-module' + (href ? ' is-live' : ' is-planned')}
-            >
-              <div className="admin-module-top">
-                <span className="admin-module-icon">
-                  <Icon aria-hidden="true" />
-                </span>
-                <span className="admin-module-status">
-                  {!allowed ? 'Access not assigned' : live ? 'Live' : 'Coming soon'}
-                </span>
-              </div>
-              <h2>
-                {name}
-                {href && <ArrowUpRight aria-hidden="true" />}
-              </h2>
-              <p>{description}</p>
-            </Tag>
-          );
-        })}
+        {adminModules.map(
+          ({ id, everyone, ownerOnly, access, name, icon: Icon, description, href }) => {
+            // Other admins do not see this one at all.
+            if (ownerOnly && !isOwner) return null;
+            const allowed =
+              ownerOnly ||
+              everyone ||
+              (access || [id]).some(canAccess) ||
+              (id === 'niaz' && (canAccess('niaz-read') || canAccess('niaz-finance')));
+            const live = !!href;
+            if (!allowed) href = null;
+            const Tag = href ? 'a' : 'article';
+            return (
+              <Tag
+                key={name}
+                {...(href ? { href } : {})}
+                className={'admin-module' + (href ? ' is-live' : ' is-planned')}
+              >
+                <div className="admin-module-top">
+                  <span className="admin-module-icon">
+                    <Icon aria-hidden="true" />
+                  </span>
+                  <span className="admin-module-status">
+                    {!allowed ? 'Access not assigned' : live ? 'Live' : 'Coming soon'}
+                  </span>
+                </div>
+                <h2>
+                  {name}
+                  {href && <ArrowUpRight aria-hidden="true" />}
+                </h2>
+                <p>{description}</p>
+              </Tag>
+            );
+          }
+        )}
       </div>
       {canAccess('form-insights-people') && (
         <p>
