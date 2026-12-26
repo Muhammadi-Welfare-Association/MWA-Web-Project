@@ -14,7 +14,8 @@
 - **Checked:** functions 768 passed, 0 failed (before the last test-only edits); 13 unit tests and 1 test against a local Firestore emulator for this feature; page tests for owner and non-owner; production build; lint 0 errors; screens at 390, 1100 and 1280 px with made-up records.
 - **Known limits:** deleting an upcoming confirmed booking here sends no cancellation email. People records made from test submissions stay until Stage 2.
 - **Policies (#459):** Privacy Policy, Terms of Use, Data Deletion Policy and Legal Obligations Check, all Draft 1 in Word, are in the owner's OneDrive under `Project Documentation/6. Policies` and are not in this repository. They need the Executive Committee's decisions and a solicitor's check. Nothing is published on the website.
-- **Next:** the owner approves the guide wording (a new page in Tools and Automation, one line in Form Builder), then merge. To release: `websiteCmsApi`, `registrationResponseEmail`, `insightsMultiSnapshotCleanup`, `mwaAiChat`, then hosting, from the release branch. After that, ask the owner about special rules before Stage 2 (members, accounts) and Stage 3 (Expenses).
+- **Approved by the owner, 27 December 2026:** the guide wording (a new page in Tools and Automation, one line in Form Builder), and merging and publishing once the GitHub checks pass.
+- **Next:** merge. To release: `websiteCmsApi`, `registrationResponseEmail`, `insightsMultiSnapshotCleanup`, `mwaAiChat`, then hosting, from the release branch. After that, ask the owner about special rules before Stage 2 (members, accounts) and Stage 3 (Expenses).
 
 ## Expenses VS-16 — Optional Purchase Requests & 3-Level Operational Budgets Workspace UI (Issue #189) — 26 December 2026 (Antigravity)
 

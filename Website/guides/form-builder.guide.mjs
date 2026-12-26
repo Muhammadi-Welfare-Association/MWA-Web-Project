@@ -170,7 +170,7 @@ ${table(
       'Add a response for someone',
       'Open the public form and fill it in with them, with their permission.'
     ],
-    ['Delete a response', 'There is no delete button. Ask the Super Admin.']
+    ['Delete a response', 'Only the Super Admin can, and only for tests.']
   ]
 )}
 ${card('These answers are private', '<p>Forms may hold health, food or family details. Open only the forms you work on.</p>', 'stop')}`
