@@ -74,6 +74,15 @@ const {
   updateSupplierStatus,
   findDuplicateSupplierInvoices
 } = require('./expensesSuppliers');
+const {
+  listPurchaseRequests,
+  getPurchaseRequestDetail,
+  savePurchaseRequest,
+  reviewPurchaseRequest,
+  convertPurchaseRequestToClaim,
+  voidOrDiscardPurchaseRequest
+} = require('./expensesPurchaseRequests');
+const { listBudgets, saveBudget, updateBudgetStatus } = require('./expensesBudgets');
 
 const ALLOWED_AUDIT_ENTITY_TYPES = new Set([
   'all',
@@ -1634,6 +1643,252 @@ async function handle(req, res, { db, getAuth, origins, payeeKey = null, env = p
         });
       }
       return res.status(405).json({ error: 'Method not allowed.' });
+    }
+
+    if (subPath === '/purchase-requests') {
+      if (req.method === 'GET') {
+        const scope = req.query?.scope === 'mine' ? 'mine' : 'scoped';
+        const status = typeof req.query?.status === 'string' ? req.query.status.trim() : null;
+        const portfolioId =
+          typeof req.query?.portfolioId === 'string' ? req.query.portfolioId.trim() : null;
+        const financialYear =
+          typeof req.query?.financialYear === 'string' ? req.query.financialYear.trim() : null;
+        const limit = Number.parseInt(String(req.query?.limit ?? '100'), 10);
+        const items = await listPurchaseRequests(db, principal, {
+          scope,
+          status: status || null,
+          portfolioId: portfolioId || null,
+          financialYear: financialYear || null,
+          limit: Number.isFinite(limit) ? limit : 100,
+          env
+        });
+        return res.json({ items, environment });
+      }
+      if (req.method === 'POST') {
+        if (!origin || !origins.has(origin)) {
+          return res.status(403).json({ error: 'Request origin is not allowed.' });
+        }
+        if (!req.is('application/json')) {
+          return res.status(415).json({ error: 'Use a JSON request body.' });
+        }
+        const body = req.body && typeof req.body === 'object' ? req.body : {};
+        const expectedVersion =
+          body.expectedVersion === null || body.expectedVersion === undefined
+            ? null
+            : Number(body.expectedVersion);
+        if (
+          expectedVersion !== null &&
+          (!Number.isInteger(expectedVersion) || expectedVersion < 1)
+        ) {
+          return res
+            .status(400)
+            .json({ error: 'expectedVersion must be a positive integer or null.' });
+        }
+        const result = await savePurchaseRequest(db, {
+          actor: principal,
+          purchaseRequestId: body.purchaseRequestId || null,
+          mode: body.mode === 'submit' ? 'submit' : 'draft',
+          portfolioId: body.portfolioId,
+          eventId: body.eventId || null,
+          supplierId: body.supplierId || null,
+          category: body.category || null,
+          estimatedAmountCents: body.estimatedAmountCents,
+          description: body.description,
+          justification: body.justification || null,
+          requestedDate: body.requestedDate || null,
+          expectedVersion,
+          idempotencyKey: body.idempotencyKey || null,
+          env
+        });
+        return res.json({ ok: true, ...result, environment });
+      }
+      return res.status(405).json({ error: 'Method not allowed.' });
+    }
+
+    const prReviewMatch = /^\/purchase-requests\/([a-zA-Z0-9._:-]+)\/review$/.exec(subPath);
+    if (prReviewMatch) {
+      if (req.method !== 'POST') return res.status(405).json({ error: 'Method not allowed.' });
+      if (!origin || !origins.has(origin)) {
+        return res.status(403).json({ error: 'Request origin is not allowed.' });
+      }
+      if (!req.is('application/json')) {
+        return res.status(415).json({ error: 'Use a JSON request body.' });
+      }
+      const body = req.body && typeof req.body === 'object' ? req.body : {};
+      const expectedVersion =
+        body.expectedVersion === null || body.expectedVersion === undefined
+          ? null
+          : Number(body.expectedVersion);
+      if (expectedVersion !== null && (!Number.isInteger(expectedVersion) || expectedVersion < 1)) {
+        return res
+          .status(400)
+          .json({ error: 'expectedVersion must be a positive integer or null.' });
+      }
+      const result = await reviewPurchaseRequest(db, {
+        actor: principal,
+        purchaseRequestId: prReviewMatch[1],
+        decision: body.decision,
+        note: body.note || '',
+        expectedVersion,
+        idempotencyKey: body.idempotencyKey || null,
+        env
+      });
+      return res.json({ ok: true, ...result, environment });
+    }
+
+    const prConvertMatch = /^\/purchase-requests\/([a-zA-Z0-9._:-]+)\/convert$/.exec(subPath);
+    if (prConvertMatch) {
+      if (req.method !== 'POST') return res.status(405).json({ error: 'Method not allowed.' });
+      if (!origin || !origins.has(origin)) {
+        return res.status(403).json({ error: 'Request origin is not allowed.' });
+      }
+      if (!req.is('application/json')) {
+        return res.status(415).json({ error: 'Use a JSON request body.' });
+      }
+      const body = req.body && typeof req.body === 'object' ? req.body : {};
+      const expectedVersion =
+        body.expectedVersion === null || body.expectedVersion === undefined
+          ? null
+          : Number(body.expectedVersion);
+      if (expectedVersion !== null && (!Number.isInteger(expectedVersion) || expectedVersion < 1)) {
+        return res
+          .status(400)
+          .json({ error: 'expectedVersion must be a positive integer or null.' });
+      }
+      const result = await convertPurchaseRequestToClaim(db, {
+        actor: principal,
+        purchaseRequestId: prConvertMatch[1],
+        expectedVersion,
+        idempotencyKey: body.idempotencyKey || null,
+        env
+      });
+      return res.json({ ok: true, ...result, environment });
+    }
+
+    const prVoidMatch = /^\/purchase-requests\/([a-zA-Z0-9._:-]+)\/void$/.exec(subPath);
+    if (prVoidMatch) {
+      if (req.method !== 'POST') return res.status(405).json({ error: 'Method not allowed.' });
+      if (!origin || !origins.has(origin)) {
+        return res.status(403).json({ error: 'Request origin is not allowed.' });
+      }
+      if (!req.is('application/json')) {
+        return res.status(415).json({ error: 'Use a JSON request body.' });
+      }
+      const body = req.body && typeof req.body === 'object' ? req.body : {};
+      const expectedVersion =
+        body.expectedVersion === null || body.expectedVersion === undefined
+          ? null
+          : Number(body.expectedVersion);
+      if (expectedVersion !== null && (!Number.isInteger(expectedVersion) || expectedVersion < 1)) {
+        return res
+          .status(400)
+          .json({ error: 'expectedVersion must be a positive integer or null.' });
+      }
+      const result = await voidOrDiscardPurchaseRequest(db, {
+        actor: principal,
+        purchaseRequestId: prVoidMatch[1],
+        action: body.action === 'discard' ? 'discard' : 'void',
+        voidReason: body.voidReason || '',
+        expectedVersion,
+        idempotencyKey: body.idempotencyKey || null,
+        env
+      });
+      return res.json({ ok: true, ...result, environment });
+    }
+
+    const prDetailMatch = /^\/purchase-requests\/([a-zA-Z0-9._:-]+)$/.exec(subPath);
+    if (prDetailMatch) {
+      if (req.method !== 'GET') return res.status(405).json({ error: 'Method not allowed.' });
+      const purchaseRequest = await getPurchaseRequestDetail(db, principal, prDetailMatch[1], {
+        env
+      });
+      return res.json({ purchaseRequest, environment });
+    }
+
+    if (subPath === '/budgets') {
+      if (req.method === 'GET') {
+        const financialYear =
+          typeof req.query?.financialYear === 'string' ? req.query.financialYear.trim() : null;
+        const scope = typeof req.query?.scope === 'string' ? req.query.scope.trim() : null;
+        const status = typeof req.query?.status === 'string' ? req.query.status.trim() : null;
+        const result = await listBudgets(db, principal, {
+          financialYear: financialYear || null,
+          scope: scope || null,
+          status: status || null,
+          env
+        });
+        return res.json({ ...result, environment });
+      }
+      if (req.method === 'POST') {
+        if (!origin || !origins.has(origin)) {
+          return res.status(403).json({ error: 'Request origin is not allowed.' });
+        }
+        if (!req.is('application/json')) {
+          return res.status(415).json({ error: 'Use a JSON request body.' });
+        }
+        const body = req.body && typeof req.body === 'object' ? req.body : {};
+        const expectedVersion =
+          body.expectedVersion === null || body.expectedVersion === undefined
+            ? null
+            : Number(body.expectedVersion);
+        if (
+          expectedVersion !== null &&
+          (!Number.isInteger(expectedVersion) || expectedVersion < 1)
+        ) {
+          return res
+            .status(400)
+            .json({ error: 'expectedVersion must be a positive integer or null.' });
+        }
+        const result = await saveBudget(db, {
+          actor: principal,
+          budgetId: body.budgetId || null,
+          scope: body.scope,
+          financialYear: body.financialYear,
+          portfolioId: body.portfolioId || null,
+          eventId: body.eventId || null,
+          eventTitle: body.eventTitle || null,
+          label: body.label || null,
+          status: body.status || 'active',
+          allocatedAmountCents: body.allocatedAmountCents,
+          notes: body.notes ?? null,
+          expectedVersion,
+          idempotencyKey: body.idempotencyKey || null,
+          env
+        });
+        return res.json({ ok: true, ...result, environment });
+      }
+      return res.status(405).json({ error: 'Method not allowed.' });
+    }
+
+    const budgetStatusMatch = /^\/budgets\/([a-zA-Z0-9._:-]+)\/status$/.exec(subPath);
+    if (budgetStatusMatch) {
+      if (req.method !== 'POST') return res.status(405).json({ error: 'Method not allowed.' });
+      if (!origin || !origins.has(origin)) {
+        return res.status(403).json({ error: 'Request origin is not allowed.' });
+      }
+      if (!req.is('application/json')) {
+        return res.status(415).json({ error: 'Use a JSON request body.' });
+      }
+      const body = req.body && typeof req.body === 'object' ? req.body : {};
+      const expectedVersion =
+        body.expectedVersion === null || body.expectedVersion === undefined
+          ? null
+          : Number(body.expectedVersion);
+      if (expectedVersion !== null && (!Number.isInteger(expectedVersion) || expectedVersion < 1)) {
+        return res
+          .status(400)
+          .json({ error: 'expectedVersion must be a positive integer or null.' });
+      }
+      const result = await updateBudgetStatus(db, {
+        actor: principal,
+        budgetId: budgetStatusMatch[1],
+        status: body.status,
+        voidReason: body.voidReason || '',
+        expectedVersion,
+        idempotencyKey: body.idempotencyKey || null,
+        env
+      });
+      return res.json({ ok: true, ...result, environment });
     }
 
     return res.status(404).json({ error: 'Expenses route not found.' });

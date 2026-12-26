@@ -25,6 +25,7 @@ const {
 } = require('./expensesAudit');
 const { volunteerPayeeId } = require('./expensesPayeeVault');
 const { findDuplicateSupplierInvoices, normalizeInvoiceNumber } = require('./expensesSuppliers');
+const { computeBudgetIndicatorsForClaims } = require('./expensesBudgets');
 const {
   assertCanApproveClaim,
   evaluateClaimPolicyGate,
@@ -383,6 +384,7 @@ async function listApprovalQueue(
       claim,
       policyGate,
       duplicateInvoices: [],
+      budgetIndicators: [],
       actorPermissions: computeActorClaimPermissions(principal, claim, policyGate)
     });
   }
@@ -427,6 +429,19 @@ async function listApprovalQueue(
         entry.duplicateInvoices = allMatches.filter((m) => m.claimId !== entry.claim.id);
       }
     }
+  }
+
+  try {
+    const budgetByClaimId = await computeBudgetIndicatorsForClaims(
+      db,
+      sliced.map((e) => e.claim),
+      { env }
+    );
+    for (const entry of sliced) {
+      entry.budgetIndicators = budgetByClaimId.get(entry.claim.id) || [];
+    }
+  } catch {
+    // Non-fatal: keep approval queue usable if budgets cannot be computed.
   }
 
   return {

@@ -770,7 +770,13 @@ export default function ExpensesPendingApprovals({
             </thead>
             <tbody>
               {filteredItems.map(
-                ({ claim, policyGate, actorPermissions, duplicateInvoices = [] }) => {
+                ({
+                  claim,
+                  policyGate,
+                  actorPermissions,
+                  duplicateInvoices = [],
+                  budgetIndicators = []
+                }) => {
                   const st = CLAIM_STATUS_META[claim.status] || {
                     label: claim.status,
                     tone: 'inactive'
@@ -850,6 +856,43 @@ export default function ExpensesPendingApprovals({
                               invoice ({duplicateInvoices.length})
                             </span>
                           )}
+                          {claim.purchaseRequestId &&
+                            claim.purchaseRequestEstimatedCents != null &&
+                            claim.totalAmountCents > claim.purchaseRequestEstimatedCents && (
+                              <span
+                                className="expenses-badge is-uat"
+                                title={`Converted from PR ${claim.purchaseRequestId} (estimate ${formatAudCents(claim.purchaseRequestEstimatedCents)})`}
+                              >
+                                <AlertTriangle size={11} aria-hidden="true" /> Exceeds PR estimate
+                                by{' '}
+                                {formatAudCents(
+                                  claim.totalAmountCents - claim.purchaseRequestEstimatedCents
+                                )}
+                              </span>
+                            )}
+                          {budgetIndicators.map((ind) => {
+                            const tone =
+                              ind.alertLevel === 'over'
+                                ? 'suspended'
+                                : ind.alertLevel === 'warning'
+                                  ? 'uat'
+                                  : 'active';
+                            const scopeLabel =
+                              ind.scope === 'annual'
+                                ? 'Annual'
+                                : ind.scope === 'portfolio'
+                                  ? 'Portfolio'
+                                  : 'Event';
+                            return (
+                              <span
+                                key={ind.budgetId}
+                                className={`expenses-badge is-${tone}`}
+                                title={`${scopeLabel} budget (${ind.financialYear}): ${formatAudCents(ind.totalUtilisedCents)} of ${formatAudCents(ind.allocatedAmountCents)} utilised (advisory)`}
+                              >
+                                {scopeLabel} budget: {ind.utilisationPct}%
+                              </span>
+                            );
+                          })}
                         </div>
                       </td>
                       <td style={{ whiteSpace: 'nowrap', fontVariantNumeric: 'tabular-nums' }}>

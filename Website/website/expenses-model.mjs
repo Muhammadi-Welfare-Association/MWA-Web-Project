@@ -145,7 +145,7 @@ export const WORKSPACE_TABS = Object.freeze([
     id: 'purchase-requests',
     label: 'Purchase Requests',
     liveInSlice: 'VS-16',
-    live: false,
+    live: true,
     summary:
       'Optional pre-spend purchase requests linked to portfolios, events, and downstream expense claims.',
     requiredAnyCapabilities: [
@@ -158,7 +158,7 @@ export const WORKSPACE_TABS = Object.freeze([
     id: 'budgets',
     label: 'Budgets',
     liveInSlice: 'VS-16',
-    live: false,
+    live: true,
     summary:
       'Three-level operational budget tracking across Annual, Portfolio, and Event allocations.',
     requiredAnyCapabilities: ['claims.read_portfolio', 'claims.read_all', 'settings.manage']
@@ -311,6 +311,8 @@ export function resolveDefaultTab(visibleTabs, requestedTab = '', principal = nu
   const clean = typeof requestedTab === 'string' ? requestedTab.trim().toLowerCase() : '';
   if (clean && visibleTabs.some((t) => t.id === clean)) return clean;
   if (principal && !canReadOverviewClaims(principal)) {
+    const settingsTab = visibleTabs.find((t) => t.live && t.id === 'settings');
+    if (settingsTab) return settingsTab.id;
     const altLiveTab = visibleTabs.find((t) => t.live && t.id !== 'overview');
     if (altLiveTab) return altLiveTab.id;
   }
@@ -940,3 +942,56 @@ export const APPROVAL_QUEUE_VIEWS = Object.freeze([
     emptyText: 'No submitted or processed claims are visible for your role scope.'
   }
 ]);
+
+export const PURCHASE_REQUEST_STATUS_META = Object.freeze({
+  draft: { label: 'Draft', tone: 'inactive' },
+  submitted: { label: 'Submitted', tone: 'uat' },
+  endorsed: { label: 'PM Endorsed', tone: 'uat' },
+  approved: { label: 'Approved', tone: 'active' },
+  rejected: { label: 'Rejected', tone: 'suspended' },
+  converted: { label: 'Converted to Claim', tone: 'active' },
+  voided: { label: 'Voided', tone: 'inactive' }
+});
+
+export const BUDGET_SCOPE_META = Object.freeze({
+  annual: { label: 'Annual', description: 'Whole-of-MWA financial year operational ceiling' },
+  portfolio: { label: 'Portfolio', description: 'Department / portfolio financial year budget' },
+  event: { label: 'Calendar Event', description: 'Specific MWA event operational budget' }
+});
+
+export const BUDGET_STATUS_META = Object.freeze({
+  draft: { label: 'Draft', tone: 'inactive' },
+  active: { label: 'Active', tone: 'active' },
+  closed: { label: 'Closed', tone: 'inactive' },
+  voided: { label: 'Voided', tone: 'suspended' }
+});
+
+export const BUDGET_ALERT_META = Object.freeze({
+  healthy: { label: 'On track', tone: 'active' },
+  warning: { label: 'Near limit (>=80%)', tone: 'uat' },
+  over: { label: 'Over budget (>100%)', tone: 'suspended' }
+});
+
+export function computeCurrentAuFinancialYearClient(now = new Date()) {
+  const iso = todaySydneyIsoDate(now);
+  const [y, m] = iso.split('-').map(Number);
+  const startYear = m >= 7 ? y : y - 1;
+  const shortEnd = String((startYear + 1) % 100).padStart(2, '0');
+  return `FY${startYear}-${shortEnd}`;
+}
+
+export function buildAuFinancialYearOptions(baseDate = new Date()) {
+  const iso = todaySydneyIsoDate(baseDate);
+  const [y, m] = iso.split('-').map(Number);
+  const startYear = m >= 7 ? y : y - 1;
+  const years = [];
+  for (let delta = -1; delta <= 1; delta += 1) {
+    const sy = startYear + delta;
+    years.push(`FY${sy}-${String((sy + 1) % 100).padStart(2, '0')}`);
+  }
+  return years;
+}
+
+export function canManageBudgets(principal) {
+  return Boolean(principal?.capabilities?.includes('settings.manage'));
+}

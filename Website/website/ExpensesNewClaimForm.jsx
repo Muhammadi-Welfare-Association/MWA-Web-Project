@@ -897,6 +897,28 @@ export default function ExpensesNewClaimForm({
         </div>
       )}
 
+      {workingClaim?.purchaseRequestId && (
+        <div
+          className={
+            workingClaim.purchaseRequestEstimatedCents != null &&
+            computedLines.totalAmountCents > workingClaim.purchaseRequestEstimatedCents
+              ? 'expenses-alert'
+              : 'expenses-notice'
+          }
+          role="status"
+        >
+          <span>
+            <strong>Linked Purchase Request ({workingClaim.purchaseRequestId}):</strong> Approved
+            estimate{' '}
+            <strong>{formatAudCents(workingClaim.purchaseRequestEstimatedCents ?? 0)}</strong>.
+            {workingClaim.purchaseRequestEstimatedCents != null &&
+            computedLines.totalAmountCents > workingClaim.purchaseRequestEstimatedCents
+              ? ` Actual claim total exceeds the approved PR estimate by ${formatAudCents(computedLines.totalAmountCents - workingClaim.purchaseRequestEstimatedCents)} (advisory notice — you can still submit with receipts).`
+              : ' Attach receipts or tax invoices and adjust actual amounts before submitting.'}
+          </span>
+        </div>
+      )}
+
       {settlementMode === 'personal_reimbursement' &&
         ownPayeeStatus &&
         ownPayeeStatus !== 'verified' && (
