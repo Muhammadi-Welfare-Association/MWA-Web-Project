@@ -275,7 +275,8 @@ function rawEmail({
   from,
   html,
   unsubscribeUrl,
-  replyTo
+  replyTo,
+  attachments = []
 }) {
   const safe = (s) => String(s || '').replace(/[\r\n]/g, '');
   const senderAddress = from ? email(from) : mailboxAddress();
@@ -322,12 +323,25 @@ function rawEmail({
       logo = require('node:fs').readFileSync(
         require('node:path').join(__dirname, 'assets/mwa-logo.png')
       );
-    lines.push(`Content-Type: multipart/related; boundary="rel_${id}"`);
+    const related = `Content-Type: multipart/related; boundary="rel_${id}"`;
     content =
       `--rel_${id}\r\nContent-Type: multipart/alternative; boundary="alt_${id}"\r\n\r\n` +
       `--alt_${id}\r\n${part('text/plain; charset=UTF-8', body)}` +
       `--alt_${id}\r\n${part('text/html; charset=UTF-8', html)}--alt_${id}--\r\n` +
       `--rel_${id}\r\n${part('image/png', logo, 'Content-ID: <mwa-logo>\r\nContent-Disposition: inline; filename="mwa-logo.png"\r\n')}--rel_${id}--`;
+    if (attachments.length) {
+      lines.push(`Content-Type: multipart/mixed; boundary="mix_${id}"`);
+      content =
+        `--mix_${id}\r\n${related}\r\n\r\n${content}\r\n` +
+        attachments
+          .map(({ name, type, data }) => {
+            if (!/^[A-Za-z0-9._-]{1,120}$/.test(name) || !/^[a-z]+\/[a-z0-9.+-]+$/.test(type))
+              throw fault(400, 'Unsupported email attachment.');
+            return `--mix_${id}\r\n${part(type, data, `Content-Disposition: attachment; filename="${name}"\r\n`)}`;
+          })
+          .join('') +
+        `--mix_${id}--`;
+    } else lines.push(related);
   } else {
     lines.push('Content-Type: text/plain; charset=UTF-8', 'Content-Transfer-Encoding: base64');
     content = encode(body);

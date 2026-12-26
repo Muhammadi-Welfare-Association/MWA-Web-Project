@@ -13,7 +13,10 @@ import {
   money,
   makeField,
   validateAnswers,
-  moveField
+  moveField,
+  moveFieldTo,
+  cleanTableColumns,
+  applyTemplate
 } from './registration-model.mjs';
 test('form introductions preserve plain-text forms and accept only bounded bold runs', () => {
   assert.deepEqual(cleanIntroduction('  Existing introduction  '), {
@@ -334,4 +337,30 @@ test('a child is named from the child name questions, first name first', () => {
     'Ali Raza'
   );
   assert.equal(childName(fields, { school: 'Public School' }), '');
+});
+test('a question can be dragged to any place, but never among the agreements (#447)', () => {
+  const list = ['a', 'b', 'c', 'd'].map((id) => ({ id, type: id === 'd' ? 'consent' : 'text' })),
+    order = (from, to) =>
+      moveFieldTo(list, from, to)
+        .map((field) => field.id)
+        .join('');
+  assert.equal(order(0, 2), 'bcad');
+  assert.equal(order(2, 0), 'cabd');
+  assert.equal(order(0, 9), 'bcad');
+  assert.equal(order(1, -4), 'bacd');
+  assert.equal(moveFieldTo(list, 3, 0), list);
+  assert.equal(moveFieldTo(list, 1, 1), list);
+});
+test('extra table columns are questions on the form, up to three (#446)', () => {
+  const list = ['a', 'b', 'c', 'd'].map((id) => makeField('text', id)),
+    fields = [...list, makeField('consent', 'agree'), makeField('image', 'photo')];
+  assert.deepEqual(cleanTableColumns(undefined, fields), []);
+  assert.deepEqual(cleanTableColumns(['b', 'gone', 'b', 'agree', 'photo'], fields), ['b']);
+  assert.throws(() => cleanTableColumns(['a', 'b', 'c', 'd'], fields), /no more than 3/);
+  assert.throws(() => cleanTableColumns('a', fields));
+  assert.throws(() => cleanTableColumns([{}], fields));
+  for (const template of FORM_TEMPLATES) {
+    const draft = applyTemplate({ tableColumns: ['old'] }, template);
+    assert.deepEqual(cleanTableColumns(draft.tableColumns, draft.fields), draft.tableColumns);
+  }
 });

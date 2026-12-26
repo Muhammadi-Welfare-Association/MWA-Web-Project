@@ -75,11 +75,22 @@ function familyRows(responses, names = []) {
       : [])
   ];
 }
-function compose(form, response, formId, family = null) {
+/** What the email says about its PDFs; `attached` is how many there are, or null for no attempt. */
+function attachmentNote(attached, family) {
+  if (attached == null) return '';
+  if (!attached)
+    return 'The PDF could not be attached this time. Download it from Form Builder: open the response and press Download PDF.';
+  if (!family) return 'Attached: the completed form as a PDF.';
+  return attached === 1
+    ? 'Attached: the completed form as a PDF.'
+    : `Attached: ${attached} PDF forms, one for each child.`;
+}
+function compose(form, response, formId, family = null, attached = null) {
   const title = String(response.formTitle || form.title || 'MWA form'),
     reference = String((family && response.family?.reference) || response.reference || ''),
     submitted = sydneyTime(response.createdAt),
     list = family || rows(response),
+    note = attachmentNote(attached, family),
     esc = C.escapeHtml;
   const subject = `New response: ${title}${reference ? ' (' + reference + ')' : ''}`;
   const text = [
@@ -87,6 +98,7 @@ function compose(form, response, formId, family = null) {
     '',
     `Reference: ${reference}`,
     `Submitted: ${submitted} (Sydney time)`,
+    ...(note ? [note] : []),
     '',
     ...list.flatMap((row) =>
       row.heading ? [row.heading.toUpperCase(), ''] : [row.label, row.answer || '(no answer)', '']
@@ -108,7 +120,7 @@ function compose(form, response, formId, family = null) {
 <div style="font-size:13px;margin-top:6px;opacity:.9">New response</div>
 </td></tr>
 <tr><td style="padding:16px 24px;background:#f7faf9;border-bottom:1px solid #e3ebe7;font-size:14px">
-<strong>Reference:</strong> ${esc(reference)}<br><strong>Submitted:</strong> ${esc(submitted)} (Sydney time)
+<strong>Reference:</strong> ${esc(reference)}<br><strong>Submitted:</strong> ${esc(submitted)} (Sydney time)${note ? `<br><strong>${esc(note)}</strong>` : ''}
 </td></tr>
 <tr><td style="padding:4px 8px 8px">
 <table role="presentation" width="100%" cellpadding="0" cellspacing="0" style="font-size:14px;line-height:1.5">
@@ -122,7 +134,7 @@ ${list
 </table></td></tr>
 <tr><td style="padding:18px 24px 22px;font-size:13px;color:#4a6b61">
 <a href="${FORM_BUILDER_URL}" style="display:inline-block;background:#16604a;color:#ffffff;text-decoration:none;padding:10px 16px;border-radius:999px;font-weight:bold">Open Form Builder</a>
-<p style="margin:14px 0 0">This email holds personal information. Keep it private and delete it when it is no longer needed. Uploaded files are not attached; download them from Form Builder.</p>
+<p style="margin:14px 0 0">This email holds personal information. Keep it private and delete it when it is no longer needed. Files uploaded with the form are not attached; download them from Form Builder.</p>
 </td></tr>
 </table></td></tr></table></body></html>`;
   return { subject, body: text, html, key: `registration-response:${formId}:` };
@@ -135,7 +147,11 @@ async function deliver(
   db,
   formId,
   responseId,
-  { send = require('./enquiries-gmail').sendServiceNotice } = {}
+  {
+    send = require('./enquiries-gmail').sendServiceNotice,
+    makePdfs = async (title, responses) =>
+      (await import('./registration-response-pdf.mjs')).responseAttachments(title, responses)
+  } = {}
 ) {
   const [formSnap, responseSnap] = await Promise.all([
     db.doc('registrationForms/' + formId).get(),
@@ -151,7 +167,8 @@ async function deliver(
   if (!recipients.length) return { skipped: 'no-recipients' };
   // A family sends one email, from its first child's response.
   if (response.family?.child > 1) return { skipped: 'family' };
-  let family = null;
+  let family = null,
+    all = [response];
   if (response.family) {
     const others = await Promise.all(
         Array.from({ length: response.family.children - 1 }, (_, index) =>
@@ -160,14 +177,21 @@ async function deliver(
             .get()
         )
       ),
-      all = [response, ...others.map((snap) => snap.data()).filter(Boolean)],
       { childName } = await import('./registration-model.mjs');
+    all = [response, ...others.map((snap) => snap.data()).filter(Boolean)];
     family = familyRows(
       all,
       all.map((item) => childName(item.fields, item.answers))
     );
   }
-  const message = compose(form, response, formId, family),
+  // The answers matter more than the PDF, so the email still goes if one cannot be made (#449).
+  let attachments = [];
+  try {
+    attachments = await makePdfs(String(response.formTitle || form.title || 'MWA form'), all);
+  } catch (error) {
+    console.error('Registration response PDF could not be made:', formId, responseId, error);
+  }
+  const message = compose(form, response, formId, family, attachments.length),
     results = [];
   let retry = null;
   for (const to of recipients) {
@@ -177,6 +201,7 @@ async function deliver(
         subject: message.subject,
         body: message.body,
         html: message.html,
+        attachments,
         key: message.key + responseId + ':' + C.email(to),
         service: 'registrations'
       });

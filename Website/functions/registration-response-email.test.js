@@ -126,3 +126,66 @@ test('an uncertain send is never repeated; a send that never started is retried'
     /mailbox offline/
   );
 });
+
+test('the email still goes when a PDF cannot be made, and says so (#449)', async (t) => {
+  t.mock.method(console, 'error', () => {});
+  const sent = [],
+    send = async (_db, message) => sent.push(message),
+    db = fakeDb({ title: 'T', notifyEmails: ['a@b.org'] });
+  await E.deliver(db, 'f', 'r', {
+    send,
+    makePdfs: async () => {
+      throw Error('no font');
+    }
+  });
+  assert.deepEqual(sent[0].attachments, []);
+  assert.match(sent[0].body, /PDF could not be attached this time/);
+  await E.deliver(db, 'f', 'r', { send });
+  assert.equal(sent[1].attachments.length, 1);
+  assert.match(sent[1].body, /Attached: the completed form as a PDF\./);
+});
+
+test('attachments travel beside the message, and nothing changes without them', () => {
+  const C = require('./enquiries-core'),
+    read = (attachments) =>
+      Buffer.from(
+        C.rawEmail({
+          to: 'a@b.org',
+          subject: 'S',
+          body: 'Hello',
+          html: '<p>Hello</p>',
+          messageId: C.rfcId('x'),
+          attachments
+        }),
+        'base64url'
+      ).toString(),
+    file = { name: 'MWA-Response-1.pdf', type: 'application/pdf', data: Buffer.from('%PDF-test') },
+    raw = read([file, { ...file, name: 'MWA-Response-2.pdf' }]);
+  assert.match(raw, /^Content-Type: multipart\/mixed; boundary="(mix_\w+)"\r\n\r\n--\1\r\n/m);
+  assert.equal(raw.match(/Content-Disposition: attachment; filename="MWA-Response-/g).length, 2);
+  assert(raw.includes(file.data.toString('base64')));
+  assert.match(raw, /--mix_\w+--$/);
+  assert.equal(read([]), read(undefined));
+  assert.doesNotMatch(read([]), /multipart\/mixed/);
+  assert.throws(
+    () => read([{ ...file, name: 'a"\r\nBcc: x@y.org' }]),
+    /Unsupported email attachment/
+  );
+});
+
+test('the server draws Urdu names as joined letters with its own font', async () => {
+  const { responseAttachments, wordPicture } = await import('./registration-response-pdf.mjs');
+  const width = async (word) => (await wordPicture(word)).width,
+    letters = await Promise.all([...'حسن'].map(width));
+  // Joined letters take less room than separate ones; missing-letter boxes would not.
+  assert((await width('حسن')) < letters.reduce((sum, value) => sum + value, 0) * 0.95);
+  const [file] = await responseAttachments('اسکول School', [
+    {
+      ...response,
+      reference: 'MWA-R-1/../x',
+      answers: { ...response.answers, [response.fields[0].id]: 'حسن علی Hasan' }
+    }
+  ]);
+  assert.equal(file.name, 'MWA-Response-MWA-R-1x.pdf');
+  assert(file.data.length > 5000 && file.data.length < 400000);
+});
