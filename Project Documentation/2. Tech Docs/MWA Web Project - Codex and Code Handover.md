@@ -132,14 +132,14 @@
 
 ## Several children on one registration form (Issue #442, branch `feature/multi-child-registration`) — 26 December 2026
 
-- **Status:** built and tested; **not merged or published**. Raised by the Saturday School; plan confirmed by the owner.
+- **Status: live since 26 December 2026** (PR #443, merged as `65f6e5e`). Raised by the Saturday School; plan confirmed by the owner. Released from local branch `release/20261223` at `07ea737`, without the unreleased Expenses work: `websiteCmsApi` (`websitecmsapi-00061-qur`), `registrationResponseEmail` (`registrationresponseemail-00004-qiq`), `mwaAiChat` (`mwaaichat-00055-taf`), `hosting:website` and `hosting:calendar`. Both addresses serve `index-Cw4cdyop.js`; no server errors just after release. **No real family registration has been sent yet.**
 - **Form Builder:** a question can be ticked **Ask for each child** (`perChild` on the field, left out when off; not for consent or uploads, and not on competition forms). The form then has `children: { max, fee, feeNote }` (up to 10 children).
 - **Public form:** `RegistrationFamily.jsx` asks the family questions once, then a section for each child with Add another child and Remove, and shows the fee total. A failed submit on any form now moves to the first question to put right.
 - **Saving:** the page sends `children: [...]` beside `answers`. `submit()` saves one response per child in one transaction, each with the family answers and `family: { reference (MWA-F-…), child, children, fee, total, feeNote }`. Row ids come from `registration-family.js`. The membership consent is kept on the first child only.
 - **Officers:** cards, Excel and PDF show the family reference and the fee for that child, so fees add up by row. One email per family (`registration-response-email.js`). Family details are corrected on each child's response.
 - **Template:** the 13 Saturday School child questions repeat, $50 for each child, up to 5; the fee list question is gone. Existing forms and responses are unchanged.
 - **Checks:** functions 745 passed, Website 285 passed, format and lint; previewed at 375px and 1100px with the school template and pretend sending.
-- **Guides:** Learning, Form Builder and Registrations wording approved by the owner on 26 December 2026 and included. **Next:** merge and publish, as approved (`websiteCmsApi`, `registrationResponseEmail` and `mwaAiChat` for the guides, then hosting). An officer then updates the live school form: choose the template again or tick the child questions, remove the fee list, and change the introduction.
+- **Guides:** Learning, Form Builder and Registrations wording approved by the owner on 26 December 2026 and included. **Next:** the owner updates the live school form by choosing the template again (the school has not changed its questions) and correcting the introduction, then sends one test registration with two made-up children to check the rows and the email.
 
 ## Pop-up enquiries and clear registration buttons (Issue #402, branch `feature/enquiry-popups`) — 23 December 2026
 
