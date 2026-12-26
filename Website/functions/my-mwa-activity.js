@@ -46,6 +46,8 @@ async function row(db, reader, doc, own) {
   const link = doc.data(),
     kind = link.sourceType;
   if (link.personId !== own.personId || link.status !== 'reviewed') return null;
+  // Reciters see only events they are approved for, never a bare offer (#453, #455).
+  if (kind === 'reciter') return null;
   let found;
   try {
     found = await original(db, reader, link);

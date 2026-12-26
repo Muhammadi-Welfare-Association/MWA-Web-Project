@@ -58,7 +58,7 @@
     {
       "id": "speakers-reciters",
       "name": "Speakers & Reciters",
-      "live": false
+      "live": true
     },
     {
       "id": "website-cms",
