@@ -11,6 +11,7 @@ import {
   eventWhen,
   filterEois,
   inviteLinks,
+  mailNote,
   mobileText,
   recitationText,
   shortage
@@ -23,10 +24,6 @@ const MODULE = 'speakers-reciters';
 const DAY = 86400000;
 const dateInput = (time) =>
   new Date(time).toLocaleDateString('en-CA', { timeZone: 'Australia/Sydney' });
-const MAIL = {
-  'no-email': 'No email on record: please call',
-  check: 'Email may not have arrived: please call'
-};
 const TABS = [
   ['events', 'By event', CalendarDays],
   ['reciters', 'By reciter', Users],
@@ -37,7 +34,7 @@ export function EoiRow({ eoi, heading, busy, selected, onSelect, act }) {
   const offer = eoi.newOffer || eoi,
     [edit, setEdit] = useState(null),
     open = eoi.status === 'pending',
-    decided = ['rejected', 'withdrawn'].includes(eoi.status),
+    decided = ['rejected', 'withdrawn', 'cancelled'].includes(eoi.status),
     answered = ['approved', 'going', 'not_going'].includes(eoi.status),
     decide = (decision, recitations) =>
       act('/admin/decide', {
@@ -72,7 +69,7 @@ export function EoiRow({ eoi, heading, busy, selected, onSelect, act }) {
             </small>
           )}
           {eoi.mailWaiting && <small>Approval email goes within about 20 minutes.</small>}
-          {eoi.status === 'approved' && MAIL[eoi.mailState] && <small>{MAIL[eoi.mailState]}</small>}
+          {mailNote(eoi) && <small>{mailNote(eoi)}</small>}
         </div>
         <span className={'niaz-badge reciter-status is-' + eoi.status}>
           {STATUS_LABELS[eoi.status]}
@@ -215,10 +212,11 @@ function AddReciter({ eventId, busy, act, onClose }) {
 }
 function Needed({ event, busy, act }) {
   const [value, setValue] = useState(event.needed),
+    [closeDays, setCloseDays] = useState(event.closeDays || 2),
     number = (text) => Math.max(0, Math.min(50, Number.parseInt(text, 10) || 0));
   return (
     <details>
-      <summary>Reciters needed</summary>
+      <summary>Reciters needed and closing time</summary>
       <div className="reciter-needed">
         <label>
           Total
@@ -245,13 +243,29 @@ function Needed({ event, busy, act }) {
           </label>
         ))}
       </div>
+      <label>
+        EOIs close at 12 noon, this many days before
+        <input
+          type="number"
+          min="2"
+          max="30"
+          value={closeDays}
+          onChange={(e) => setCloseDays(e.target.value)}
+        />
+      </label>
       <button
         className="btn alt"
         type="button"
         disabled={busy}
-        onClick={() => act('/admin/needed', { eventId: event.id, needed: value })}
+        onClick={() =>
+          act('/admin/needed', {
+            eventId: event.id,
+            needed: value,
+            closeDays: Number.parseInt(closeDays, 10) || 2
+          })
+        }
       >
-        Save numbers
+        Save
       </button>
     </details>
   );
@@ -349,6 +363,13 @@ export function EventCard({ event, eois, all, busy, act }) {
         {!event.active && <span className="niaz-badge">Not going ahead</span>}
       </div>
       <p>{counts.map(([text, count]) => `${count} ${text}`).join(' · ') || 'No EOIs yet.'}</p>
+      {event.active && event.closesAt && (
+        <p className="niaz-hint">
+          {Date.parse(event.closesAt) > Date.now() ? 'EOIs close ' : 'EOIs closed '}
+          {eventWhen(event.closesAt)}
+          {event.late ? ' (late call)' : ''}
+        </p>
+      )}
       {event.active && short.length > 0 && (
         <p className="reciter-short">
           <strong>Still needed:</strong> {short.join(', ')}
@@ -392,7 +413,12 @@ export function EventCard({ event, eois, all, busy, act }) {
               Add a reciter
             </button>
           )}
-          <Needed key={JSON.stringify(event.needed)} event={event} busy={busy} act={act} />
+          <Needed
+            key={JSON.stringify([event.needed, event.closeDays])}
+            event={event}
+            busy={busy}
+            act={act}
+          />
           <FinalList
             event={event}
             going={all.filter((eoi) => eoi.status === 'going')}
@@ -407,7 +433,7 @@ export function EventCard({ event, eois, all, busy, act }) {
 function Invitations({ events, invites, busy, act }) {
   const [form, setForm] = useState({ title: '', note: '', eventIds: [] }),
     [copied, setCopied] = useState(''),
-    upcoming = events.filter((event) => event.active && Date.parse(event.startAt) > Date.now()),
+    upcoming = events.filter((event) => event.canInvite),
     toggle = (ids, on) =>
       setForm({
         ...form,
@@ -446,7 +472,8 @@ function Invitations({ events, invites, busy, act }) {
         <fieldset className="event-choice-list">
           <legend>Events ({form.eventIds.length} chosen)</legend>
           <p className="niaz-hint">
-            Shows events in the dates above. Change the dates to see more.
+            Shows events in the dates above. Change the dates to see more. Events within a day are
+            left out: add their reciters by hand.
           </p>
           {upcoming.length > 1 && (
             <button

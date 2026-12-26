@@ -77,7 +77,14 @@ test('invitations cover only upcoming confirmed MWA programmes', options, () =>
       view.events.map((row) => row.id),
       ['e1', 'e2']
     );
-    assert.deepEqual(Object.keys(view.events[0]).sort(), ['id', 'startAt', 'title', 'venueName']);
+    assert.deepEqual(Object.keys(view.events[0]).sort(), [
+      'closesAt',
+      'id',
+      'late',
+      'startAt',
+      'title',
+      'venueName'
+    ]);
     await A.setInvitationOpen(db, { id: invite.id, revision: 1, open: false }, actor);
     await assert.rejects(A.invitation(db, invite.id), { status: 410 });
   })
@@ -393,9 +400,12 @@ test(
         (await call('POST', '/lookup', { body, from: 'https://elsewhere.example' })).code,
         403
       );
-      let last;
-      for (let i = 0; i < 31; i++) last = await call('POST', '/lookup', { body });
+      // The count restarts every 15 minutes, which may happen once during this loop.
+      let last,
+        calls = 0;
+      while (calls++ < 61 && last?.code !== 429) last = await call('POST', '/lookup', { body });
       assert.equal(last.code, 429);
+      assert.ok(calls > 30, 'the first 30 lookups are allowed');
       assert.equal((await call('POST', '/constructor', { body })).code, 404);
     })
 );

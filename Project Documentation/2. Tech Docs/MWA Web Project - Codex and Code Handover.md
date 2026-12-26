@@ -3,6 +3,20 @@
 
 > **Competition Management handoff for Code:** [Continue the Logo Competition release](#code-takeover-for-the-logo-competition--21-december-2026-sydney).
 
+## Reciters stage 3: closing times, reminders and event changes (Issue #456, branch `feature/456-reciters-timeline`) — 27 December 2026 (Claude Code)
+
+**State: built and tested locally; pull request open for review. Not merged or deployed.** Stage 1 (#453) is merged in PR #461, also not deployed. Epic #457.
+
+- **How it works:** `reciterEvents/{eventId}` keeps `active`, `told` (the title, time and venue reciters last heard), `calledAt`, `closeDays` and `sent`. The existing `reciterNotificationWorker` compares `told` with the calendar every 5 minutes. No new function, trigger, index or rule. Logic is in the new `Website/functions/reciters-timeline.js`.
+- **Closing:** 12 noon Sydney two days before, or up to 30 days before if the coordinator chooses. An invitation created or reopened within 24 hours of closing, or after it, is a late call until 12 noon the day before; after that, reciters are added by hand.
+- **Reminders:** finalise (at closing), reply (9 am the day before), check the list (12 noon the day before), going (5 pm the day before). A late call skips the finalise one. A coordinator reminder more than 6 hours late, or a reciter reminder more than 3 hours late, is dropped.
+- **Changes:** a change must stay the same for 15 minutes before anyone is told, or is acted on at the next run if the event is within 24 hours. New time: pending, approved and going are told, and approved and going confirm again. New venue: told only. Cancelled, rejected or deleted event: told, EOIs become `cancelled`. An event set back to pending pauses everything silently.
+- **Merges:** found through `_eventMerges`; the merge code is unchanged. EOIs move to the kept event and combine per person, emailed links keep working, invitations point to the kept event, and list entries keep our ids so finalising again does not duplicate them.
+- **Email only for now:** the brief's SMS reminders go by email until stage 2 (#454). The coordinator screen says who to call when an approval, change or reply reminder could not be emailed. The 8 am to 9 pm SMS window belongs to stage 2.
+- **Good to know:** replacing events with a new series in the calendar deletes the old ones, so their reciters are told they are cancelled.
+- **Checks:** timeline emulator tests 7/7; stage 1 reciters emulator tests 8/8 (one expected field list updated for closing times); database rules 9/9; Website Functions 767 passed (152 emulator tests skipped there); Website 297 passed, 2 skipped (includes Admin Team owner/read-only); format, ESLint (no errors) and production build passed; screens viewed at phone size with sample data. Not tested: real email or a real sign-in.
+- **Next action:** owner review of the pull request, then stage 2 once the DataFlows details arrive. Do not share a link with the community until stages 1 to 3 are live.
+
 ## Delete test data, Stage 1, and draft policies (Issues #458, #459), 27 December 2026 (Code)
 
 **State: built and tested on `feature/test-data-stage-1`; not merged, not deployed. No live record has been touched.** The owner confirmed the plan: one Super Admin page, pick records one by one, a bin for 30 days, three stages, and past test bookings allowed with a reason.
@@ -19,7 +33,7 @@
 - **Next:** merge. To release: `websiteCmsApi`, `registrationResponseEmail`, `insightsMultiSnapshotCleanup`, `mwaAiChat`, then hosting, from the release branch. After that, ask the owner about special rules before Stage 2 (members, accounts) and Stage 3 (Expenses).
 ## Reciters stage 1: invitations, EOI form, approval and final lists (Issue #453, branch `feature/453-reciters-core`) — 27 December 2026 (Claude Code)
 
-**State: built and tested locally; pull request open for review. Not merged or deployed.** The brief (#451, PR #452) is merged into `main`. Epic #457.
+**State: merged into `main` in PR #461 with all checks passing. Not deployed.** The brief (#451, PR #452) is also merged. Epic #457.
 
 - **Public page `/reciters/?invite=<id>`:** find a complete mobile, choose events, choose recitations for each event. A known number needs no code and shows no name. A shared number asks for the full name. A new number needs a one-time code and first and last name.
 - **Reply page `/reciters/#reply=<code>`:** Going / Not going for each approved event. Opening it saves nothing.

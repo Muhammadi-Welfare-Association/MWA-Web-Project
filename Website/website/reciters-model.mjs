@@ -20,7 +20,8 @@ export const STATUS_LABELS = {
   going: 'Going',
   not_going: 'Not going',
   rejected: 'Rejected',
-  withdrawn: 'Withdrawn'
+  withdrawn: 'Withdrawn',
+  cancelled: 'Event cancelled'
 };
 export const AFTER_NOTE =
   "We'll contact you if you're selected. If you don't hear from us before the event, you haven't been selected this time.";
@@ -36,6 +37,21 @@ export const eventWhen = (startAt) =>
     hour: 'numeric',
     minute: '2-digit'
   });
+const MAIL_ABOUT = {
+  approved: 'Approval',
+  moved: 'New time',
+  moved_pending: 'New time',
+  venue: 'New venue',
+  cancelled: 'Cancellation',
+  reply: 'Reminder'
+};
+/** Asks the coordinator to call someone who could not be emailed. */
+export function mailNote({ mailState, mailAbout }) {
+  const about = MAIL_ABOUT[mailAbout];
+  if (!about) return '';
+  if (mailState === 'no-email') return about + ' not sent, no email on record: please call';
+  return mailState === 'check' ? about + ' email may not have arrived: please call' : '';
+}
 /** 0412 345 678 for an Australian mobile; other numbers unchanged. */
 export const mobileText = (value) =>
   /^\+614\d{8}$/.test(value || '')

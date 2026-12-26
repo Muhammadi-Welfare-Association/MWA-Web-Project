@@ -94,7 +94,12 @@ test('the coordinator sees names, mobiles and only the actions each status allow
   assert.doesNotMatch(row(eoi('1', 'pending')), /Record Going/);
   assert.match(row(eoi('1', 'approved')), /Record Going.*Record Not going/s);
   assert.doesNotMatch(row(eoi('1', 'approved')), />Reject</);
-  assert.match(row(eoi('1', 'approved', { mailState: 'no-email' })), /please call/);
+  assert.match(
+    row(eoi('1', 'approved', { mailState: 'no-email', mailAbout: 'approved' })),
+    /please call/
+  );
+  assert.match(row(eoi('1', 'cancelled')), /Event cancelled/);
+  assert.doesNotMatch(row(eoi('1', 'cancelled')), /Record Going|>Reject</);
   const board = { events: [event], eois: [eoi('1', 'pending'), eoi('2', 'going')] },
     filters = { eventId: '', status: '', recitation: '', query: '' },
     byEvent = renderToStaticMarkup(h(Board, { ...props, board, filters, tab: 'events' }));
@@ -123,6 +128,14 @@ test('the form asks for what is missing and the reply page saves only on a tap',
       h(EventChoices, { events: [event, { ...event, id: 'e2' }], chosen, onChange() {} })
     );
   assert.equal(html.match(/Copy to all selected events/g).length, 1);
+  const late = renderToStaticMarkup(
+    h(EventChoices, {
+      events: [{ ...event, closesAt: '2027-01-31T01:00:00.000Z', late: true }],
+      chosen: {},
+      onChange() {}
+    })
+  );
+  assert.match(late, /Urgent: closes soon/);
   const reply = renderToStaticMarkup(
     h(ReplyList, {
       events: [{ ...event, recitations: 'Soz', answer: null }],

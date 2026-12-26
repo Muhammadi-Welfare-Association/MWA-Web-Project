@@ -9,6 +9,7 @@
 .niaz-page .reciter-option:has(input:checked){border-color:var(--accent);background:var(--soft)}
 .niaz-page .reciter-option input{margin:0}
 .reciter-event{border:1px solid var(--line);border-radius:12px;padding:4px 16px 12px;margin:12px 0;background:var(--paper)}
+.reciter-event small.reciter-urgent{color:var(--ink);font-weight:600}
 .reciter-event.is-chosen{border-color:var(--accent)}
 .reciter-event small{display:block;color:var(--muted);font-size:13px;margin-top:3px}
 .reciter-match{display:flex;align-items:center;gap:12px;width:100%;min-height:52px;padding:12px 16px;border:1px solid var(--accent);border-radius:10px;background:var(--soft);color:var(--ink);font:inherit;cursor:pointer;text-align:left}
