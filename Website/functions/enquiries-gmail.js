@@ -688,6 +688,7 @@ async function sendServiceNotice(
     applicantEmail,
     standingEmail,
     unsubscribeUrl,
+    attachments,
     service = 'niaz'
   }
 ) {
@@ -700,7 +701,15 @@ async function sendServiceNotice(
     'messages?' + new URLSearchParams({ q: 'rfc822msgid:' + messageId, maxResults: '1' })
   );
   if (found.messages?.length) return { gmailId: found.messages[0].id, reconciled: true };
-  const raw = C.rawEmail({ to, subject, body, html, messageId, unsubscribeUrl });
+  const raw = C.rawEmail({
+    to,
+    subject,
+    body,
+    html,
+    messageId,
+    unsubscribeUrl,
+    attachments
+  });
   const intent = db.doc(
     (service === 'membership'
       ? '_membershipServiceNotices/'

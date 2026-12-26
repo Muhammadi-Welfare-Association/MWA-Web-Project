@@ -660,6 +660,7 @@ exports.registrationResponseEmail = firestore.onDocumentCreated(
     region: 'australia-southeast1',
     retry: true,
     maxInstances: 3,
+    memory: '512MiB', // makes a PDF for each child (#449)
     secrets: require('./enquiries-gmail').mailSecrets
   },
   async (event) => {

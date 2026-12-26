@@ -39,7 +39,7 @@ import {
   responseQuestions,
   responseAnswer,
   sortResponses
-} from './registration-response-model.mjs';
+} from '../functions/registration-response-model.mjs';
 import { ResponseCard, ResponsesTable } from './RegistrationResponses.jsx';
 import { importCompetitionQuestions } from './competition-form-import.mjs';
 import { toCompetitionLocal } from './competition-time.mjs';
@@ -977,7 +977,8 @@ export default function FormBuilder() {
                 </label>
                 <p>
                   Each new response is emailed in full (every question and answer, with its
-                  reference number) to these addresses from the MWA mailbox. Up to 3 addresses,
+                  reference number) to these addresses from the MWA mailbox, with a filled-in PDF of
+                  the form attached: one for each child on a family form. Up to 3 addresses,
                   separated by commas. Uploaded files are listed by name; download them here. Leave
                   blank to send no emails. Use only MWA mailboxes, as the emails hold personal
                   details.

@@ -7,14 +7,15 @@ import { build } from 'esbuild';
 import React from 'react';
 import { renderToStaticMarkup } from 'react-dom/server';
 import { jsPDF } from 'jspdf';
-import { createFormWriter, isLatin, responseFormsPdf } from './registration-form-pdf.mjs';
+import { responseFormsPdf } from './registration-form-pdf.mjs';
+import { createFormWriter, isLatin, lineParts } from '../functions/registration-form-writer.mjs';
 import {
   displayAnswer,
   familyResponses,
   responseSections,
   sortResponses,
   tableColumns
-} from './registration-response-model.mjs';
+} from '../functions/registration-response-model.mjs';
 const field = (id, label, more = {}) => ({
   id,
   type: 'text',
@@ -130,6 +131,8 @@ test('the PDF has a form for each response, each with page numbers of its own', 
   assert.equal(words.join(' ').split(' ').length, 2401);
   // Urdu is drawn as a picture, as the built-in PDF fonts cannot show it.
   assert(pictures.includes('زہرا'));
+  assert.deepEqual(lineParts('حسن علی Hasan Ali'), ['Hasan Ali', ' ', 'علی', ' ', 'حسن']);
+  assert.deepEqual(lineParts('Name حسن علی here'), ['Name', ' ', 'علی', ' ', 'حسن', ' ', 'here']);
   assert.equal(isLatin('Zoë $5'), true);
   assert.equal(isLatin('زہرا'), false);
 });

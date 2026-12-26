@@ -17,7 +17,7 @@ import {
   filterResponses,
   responseQuestions,
   responseName
-} from './registration-response-model.mjs';
+} from '../functions/registration-response-model.mjs';
 import {
   INSIGHTS_PROVENANCE,
   insightsExportFilter,

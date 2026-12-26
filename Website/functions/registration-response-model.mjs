@@ -1,4 +1,4 @@
-import { childName, fieldVisible, canBeColumn } from '../functions/registration-model.mjs';
+import { childName, fieldVisible, canBeColumn } from './registration-model.mjs';
 export function responseAnswer(field, value) {
   if (value == null || value === '') return '';
   if (field.type === 'consent') return value === true ? 'Agreed' : 'Not agreed';

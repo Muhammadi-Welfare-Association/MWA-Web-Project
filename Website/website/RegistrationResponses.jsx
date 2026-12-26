@@ -8,7 +8,7 @@ import {
   responseName,
   responseSections,
   tableColumns
-} from './registration-response-model.mjs';
+} from '../functions/registration-response-model.mjs';
 const hasFee = (row) => row.family?.fee > 0;
 /** The columns for this form: name, the officer's own choices, family details, then the date. */
 export function responseTableColumns(form, rows) {

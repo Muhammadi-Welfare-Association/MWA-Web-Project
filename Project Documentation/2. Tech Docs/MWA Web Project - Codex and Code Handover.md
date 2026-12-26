@@ -130,17 +130,18 @@
 
 **State: live since 23 December 2026** (PR #406, merged as `e631a55`). The four PDFs and the Help Centre text were compared with the release on both addresses. Learning, Website, Enquiries and Tools & Automation guides use the new button names and list the four service topics with aalim@. Their approvals, PDFs and Khadim's guide text were rebuilt. Release: `hosting:website`, `hosting:calendar` and `mwaAiChat`, without the Expenses bank reconciliation.
 
-## Responses table, pop-up card, filled-in PDFs and dragging questions (Issues #446 and #447, branch `feature/responses-table`) — 26 December 2026
+## Responses table, pop-up card, filled-in PDFs, email attachments and dragging questions (Issues #446, #447 and #449, branch `feature/responses-table`) — 26 December 2026
 
-- **Status:** built and tested; **not merged or published**. Table, card and PDF plan confirmed by the owner; dragging asked for by the owner the same day.
+- **Status:** built and tested; **not merged or published**. Table, card and PDF plan confirmed by the owner; dragging and email attachments (one PDF for each child) asked for by the owner the same day.
 - **Table:** `RegistrationResponses.jsx` replaces the expanding cards: sortable, heading stays in view, cards on phones. Sorting (other than newest first) and family links load every response first, through `collectResponses`.
 - **Extra columns:** `tableColumns` on the form holds up to three question IDs (`cleanTableColumns`; no agreements or uploads; a removed question drops its column). Event viewers get only columns they may already read. The Saturday School template sets child's age, school year and father's mobile.
 - **Pop-up card:** a `<dialog>` with every answer, Previous and Next, the family's other children, Edit, image download and Download PDF. Opening a brother or sister outside a filter clears the filter.
-- **PDF:** `registration-form-pdf.mjs` makes one filled-in A4 form for each response, with its own page numbers, as real text; Urdu and Arabic lines are drawn by the browser and placed as pictures. The old list PDF is gone; `responsePdf` in `registration-exports.mjs` now serves Form Insights only. Single downloads are named by reference, never by name, and are recorded in the audit log like other exports.
+- **PDF:** `functions/registration-form-writer.mjs`, shared by the website (`registration-form-pdf.mjs`) and the server, makes one filled-in A4 form for each response, with its own page numbers, as real text; Urdu and Arabic words are placed as pictures. The old list PDF is gone; `responsePdf` in `registration-exports.mjs` now serves Form Insights only. Single downloads are named by reference, never by name, and are recorded in the audit log like other exports.
+- **Email attachments:** `registration-response-email.js` attaches one PDF for each child (one for an ordinary response), named by reference, through `rawEmail({ attachments })`. If a PDF cannot be made, the email still goes and says so, and the error is logged. The function now has 512 MiB. `registration-response-pdf.mjs` draws Urdu with Noto Naskh Arabic (SIL Open Font License) from `functions/assets/fonts`, as the server has no fonts. `jspdf` 4.2.1, the website's version, is now also a functions dependency.
 - **Reorder questions:** `QuestionOrder.jsx` shows short rows dragged by mouse, or by the handle on a touch screen, and by arrow keys on the handle (`moveFieldTo`). Agreements stay last; a question moved above the answer it depends on is flagged.
 - **Unchanged:** saved responses, Excel, filters and access. Responses still cannot be deleted from the site.
-- **Checks:** functions 747 passed, Website 293 passed, format and lint; tried at 1280px and 375px with made-up children and pretend sending.
-- **Next:** PDFs attached to the response email (asked for by the owner; how many for each family is to be confirmed), then guide wording for approval. Release: `websiteCmsApi`, `mwaAiChat` for the guides, and hosting.
+- **Checks:** functions 750 passed, Website and guide tests passed, format and lint; tried at 1280px and 375px with made-up children and pretend sending. No real email has been sent with attachments.
+- **Next:** the owner approves the sample email and guide wording, then merge and publish. Release: `websiteCmsApi`, `registrationResponseEmail`, `mwaAiChat` for the guides, and hosting.
 
 ## Several children on one registration form (Issue #442, branch `feature/multi-child-registration`) — 26 December 2026
 

@@ -184,6 +184,13 @@ test('the school gets one email for the family, with every child and the total',
   assert.equal(body.match(/Parent name/g).length, 1);
   assert.match(html, /Child 1: Ali &lt;b&gt;/);
   assert.equal(Family.rowId(saved(db)[0].id, 3), saved(db)[2].id);
+  // One PDF for each child, named by that child's reference.
+  assert.deepEqual(
+    sent[0].attachments.map((file) => file.name),
+    saved(db).map((row) => `MWA-Response-${row.reference}.pdf`)
+  );
+  assert(sent[0].attachments.every((file) => file.data.subarray(0, 5).toString() === '%PDF-'));
+  assert.match(body, /Attached: 3 PDF forms, one for each child\./);
 });
 test('saving a form keeps the settings for several children, and refuses them for a competition', async () => {
   const actor = { uid: 'a', email: 'forms@example.com' },
