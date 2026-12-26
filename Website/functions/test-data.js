@@ -165,6 +165,10 @@ const MODULES = {
             'It has Niaz offers. Delete those first.'
           ],
           [
+            db.collection('reciterEOIs').where('eventId', '==', ref.id),
+            'Reciters are connected to it, so it is kept for now.'
+          ],
+          [
             db.collection('_stripeSandboxDonations').where('niaz.eventId', '==', ref.id),
             'It has sandbox donations. Delete those first.'
           ],

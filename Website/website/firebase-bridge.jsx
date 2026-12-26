@@ -19,6 +19,7 @@ const ExpensesEntry = lazy(() => import('./ExpensesEntry.jsx'));
 const EnquiriesPage = lazy(() => import('./EnquiriesPage.jsx'));
 const Registrations = lazy(() => import('./Registrations.jsx'));
 const NiazEOI = lazy(() => import('./NiazEOI.jsx'));
+const RecitersPublic = lazy(() => import('./RecitersPublic.jsx'));
 const RegistrationList = lazy(() =>
   import('./Registrations.jsx').then((module) => ({ default: module.RegistrationList }))
 );
@@ -192,6 +193,14 @@ if (niazRoute) {
   document.querySelector('#main').after(main);
   document.querySelector('.skip')?.setAttribute('href', '#niaz-main');
 }
+const recitersRoute = location.pathname.replace(/\/$/, '') === '/reciters';
+if (recitersRoute) {
+  document.querySelector('#main').hidden = true;
+  const main = document.createElement('main');
+  main.id = 'reciters-main';
+  document.querySelector('#main').after(main);
+  document.querySelector('.skip')?.setAttribute('href', '#reciters-main');
+}
 const communityRoute = ['/my-mwa', '/member-login'].includes(location.pathname.replace(/\/$/, ''));
 if (communityRoute) {
   document.querySelector('#main').hidden = true;
@@ -333,6 +342,8 @@ createRoot(sessionRoot).render(
     <WorkspaceBoundary>
       <Suspense fallback={<p role="status">Opening your workspace…</p>}>
         <WebsiteSession />
+        {recitersRoute &&
+          createPortal(<RecitersPublic />, document.querySelector('#reciters-main'))}
         {niazRoute && createPortal(<NiazEOI />, document.querySelector('#niaz-main'))}
       </Suspense>
     </WorkspaceBoundary>

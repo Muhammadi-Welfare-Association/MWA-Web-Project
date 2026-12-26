@@ -12,10 +12,39 @@
 - **Clean-up:** `purge` runs in the existing `insightsMultiSnapshotCleanup` job, which now also needs the two R2 secrets. A file shared by a family stays until no response uses it. No new Google service.
 - **Files:** `Website/functions/test-data.js` (+ unit and emulator tests), `index.js`, `registration-response-email.js`, `package.json`; `Website/website/TestDataAdmin.jsx`, `test-data.css`, `test-data-render.test.mjs`, `AdminConsole.jsx`, `AdminEntry.jsx`, `admin-entry-route.mjs`.
 - **Checked:** functions 768 passed, 0 failed (before the last test-only edits); 13 unit tests and 1 test against a local Firestore emulator for this feature; page tests for owner and non-owner; production build; lint 0 errors; screens at 390, 1100 and 1280 px with made-up records.
+- **With Reciters (#453):** a booking that has reciter records is refused. Reciter records themselves cannot be cleared from this page yet; add them in a later stage.
 - **Known limits:** deleting an upcoming confirmed booking here sends no cancellation email. People records made from test submissions stay until Stage 2.
 - **Policies (#459):** Privacy Policy, Terms of Use, Data Deletion Policy and Legal Obligations Check, all Draft 1 in Word, are in the owner's OneDrive under `Project Documentation/6. Policies` and are not in this repository. They need the Executive Committee's decisions and a solicitor's check. Nothing is published on the website.
 - **Approved by the owner, 27 December 2026:** the guide wording (a new page in Tools and Automation, one line in Form Builder), and merging and publishing once the GitHub checks pass.
 - **Next:** merge. To release: `websiteCmsApi`, `registrationResponseEmail`, `insightsMultiSnapshotCleanup`, `mwaAiChat`, then hosting, from the release branch. After that, ask the owner about special rules before Stage 2 (members, accounts) and Stage 3 (Expenses).
+## Reciters stage 1: invitations, EOI form, approval and final lists (Issue #453, branch `feature/453-reciters-core`) — 27 December 2026 (Claude Code)
+
+**State: built and tested locally; pull request open for review. Not merged or deployed.** The brief (#451, PR #452) is merged into `main`. Epic #457.
+
+- **Public page `/reciters/?invite=<id>`:** find a complete mobile, choose events, choose recitations for each event. A known number needs no code and shows no name. A shared number asks for the full name. A new number needs a one-time code and first and last name.
+- **Reply page `/reciters/#reply=<code>`:** Going / Not going for each approved event. Opening it saves nothing.
+- **Coordinator workspace `/admin-login?module=speakers-reciters`:** by event, by reciter and invitations; approve all or some recitations, reject, withdraw, add by hand, record phone replies, set numbers needed, order and finalise the list.
+- **Server:** `reciters-model.js` (rules), `reciters-api.js` (`/api/reciters/*` in `websiteCmsApi`), `reciters-notifications.js` (new function `reciterNotificationWorker`, every 5 minutes, uses the existing mail secrets).
+- **Emails:** one receipt per new EOI, approvals combined for 15 minutes, and an alert to coordinators when an approved reciter replies Not going. Nothing is sent for a rejection. If an approval email may not have arrived, or no email is on record, the coordinator is asked to call.
+- **Data (server-only in `firestore.rules`):** `reciterInvitations`, `reciterEOIs` (one per person per event), `reciterEvents`, `reciterProfiles`, `_reciterLinks` (code kept only as a hash), `_reciterLimits`, `_reciterServiceNotices`. Final lists go to `events.reciters` with ids starting `eoi_`; entries typed by hand are kept and no mobile is written.
+- **Community Database:** a new `reciter` source creates the person or sends them to the review queue. This runs for reciters even when `MWA_COMMUNITY_RECORDING_ENABLED` is off. My MWA leaves reciter offers out until stage 4.
+- **Permissions:** `speakers-reciters` is now `live` in both `adminModules.json` copies. App Check area `RECITERS` starts in `monitor`.
+- **Not in stage 1:** EOIs stay open until the event starts. Closing times, late call, reminders and event-change messages are stage 3 (#456). SMS is stage 2 (#454).
+- **Checks:** Website Functions 761 passed (145 emulator tests skipped there); reciters emulator tests 8/8; database rules 9/9; community recording and merge emulator tests 4/4; Website 297 passed, 2 skipped (includes Admin Team owner/read-only); Calendar 109/109; Calendar Functions 214 passed, 34 emulator tests skipped; format, ESLint (no errors) and production build passed. Pages checked at phone and desktop size with sample data. Not tested: a real SMS code, a real email, or the coordinator screen with a real sign-in.
+- **Before release:** review with the owner which admins hold `speakers-reciters`, because admins with no explicit `modules` list already have it and it now shows mobile numbers. Then deploy the rules, `websiteCmsApi`, `reciterNotificationWorker`, other Website functions that use the changed shared files, the Calendar functions that use `adminModules.json`, and Hosting, each with owner approval.
+- **Seen in passing:** `expensesReconciliation.emulator.test.js` can fail at random when its generated label is mostly digits (`plaintext-bank-secret-forbidden`). Not changed here.
+- **Next action:** owner review of the pull request. Do not share a link with the community until stages 1 to 3 are live.
+
+## Reciters: project brief and workflows (Issue #451, branch `docs/451-reciters-brief`) — 27 December 2026 (Claude Code)
+
+**State: brief agreed with the owner and merged in PR #452. Documentation only.** Epic #457; stage issues #453 (core), #454 (SMS), #456 (timeline and event changes), #455 (integration).
+
+- **Brief:** `Project Documentation/3. Modules/Speakers and Reciters/Reciters - Project Brief and Workflows.md`. It will use the reserved `speakers-reciters` module.
+- **Owner decisions:** one invitation link for several events, shared in WhatsApp groups; identification by mobile number only, with no code for numbers already in the Community Database; one-time code and name for new people; no message for rejections; email and SMS through the owner's DataFlows account, as one shared service for later use by other modules; EOIs close two days before each event, with coordinator reminders then and the day before; late call open until 12 noon the day before; the ladies' coordinator has a separate account with the same access; no Postponed status.
+- **Found while checking `main`:** admins with no explicit `modules` list already receive `speakers-reciters` through `legacyModules`, so review access before the module shows mobile numbers. `updateProgramExtras` lets any admin edit an event's reciters. SMS is listed in `notification-catalog.json` but unavailable.
+- **Open:** the monthly SMS limit and DataFlows API details, sender name registration and price (brief, section 13).
+- **Checks:** facts read from the code on `main`; no tests run, as no code changed.
+- **Next action:** build stage 1 (#453) on its own branch. Stage 2 waits on DataFlows. Do not share the link with the community until stages 1 to 3 are live.
 
 ## Expenses VS-16 — Optional Purchase Requests & 3-Level Operational Budgets Workspace UI (Issue #189) — 26 December 2026 (Antigravity)
 

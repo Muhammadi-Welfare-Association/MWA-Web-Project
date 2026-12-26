@@ -132,6 +132,14 @@ service cloud.firestore {
     match /_niazLimits/{path=**} { allow read, write: if false; }
     match /_niazSandboxLedger/{path=**} { allow read, write: if false; }
     match /_niazSandboxAssociations/{path=**} { allow read, write: if false; }
+    // Reciters (#453): names and mobiles, so only trusted API handlers read or write them.
+    match /reciterInvitations/{path=**} { allow read, write: if false; }
+    match /reciterEOIs/{path=**} { allow read, write: if false; }
+    match /reciterEvents/{path=**} { allow read, write: if false; }
+    match /reciterProfiles/{path=**} { allow read, write: if false; }
+    match /_reciterLinks/{path=**} { allow read, write: if false; }
+    match /_reciterLimits/{path=**} { allow read, write: if false; }
+    match /_reciterServiceNotices/{path=**} { allow read, write: if false; }
     match /registrationListings/{path=**} { allow read, write: if false; }
     match /_registrationRateLimits/{path=**} { allow read, write: if false; }
     match /_registrationPosterCleanup/{path=**} { allow read, write: if false; }

@@ -422,6 +422,8 @@ exports.websiteCmsApi = onRequest(
         });
       if (/^\/api\/niaz(?:\/|$)/.test(req.path))
         return require('./niaz-api').handle(req, res, { db, getAuth, origins });
+      if (/^\/api\/reciters(?:\/|$)/.test(req.path))
+        return require('./reciters-api').handle(req, res, { db, getAuth, origins });
       if (/^\/api\/enquiries(?:\/|$)/.test(req.path))
         return require('./enquiries-api').handle(req, res, { db, getAuth, origins });
       const socialRoute = req.path.replace(/\/$/, '').endsWith('/social-moderation');
@@ -865,6 +867,18 @@ exports.niazNotificationWorker = require('firebase-functions/v2/scheduler').onSc
     secrets: mailSecrets
   },
   () => require('./niaz-notifications').run(db)
+);
+// Reciters (#453): receipts, approvals with a Going / Not going link, and drop-out alerts.
+exports.reciterNotificationWorker = require('firebase-functions/v2/scheduler').onSchedule(
+  {
+    schedule: 'every 5 minutes',
+    region: 'australia-southeast1',
+    timeoutSeconds: 240,
+    maxInstances: 1,
+    concurrency: 1,
+    secrets: mailSecrets
+  },
+  () => require('./reciters-notifications').run(db)
 );
 // Automatic community recording (B6): each new submission is matched once, and only while
 // MWA_COMMUNITY_RECORDING_ENABLED is 'true'. Retries are safe: a record is never processed twice.

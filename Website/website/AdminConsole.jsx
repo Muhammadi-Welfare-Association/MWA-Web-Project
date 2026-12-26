@@ -106,7 +106,8 @@ export const adminModules = [
     id: 'speakers-reciters',
     name: 'Speakers & Reciters',
     icon: MicVocal,
-    description: 'Coordinate speakers, reciters and programme participation.'
+    description: 'Invite reciters, approve them and prepare each event’s final list.',
+    href: '/admin-login?module=speakers-reciters'
   },
   {
     id: 'website-cms',
