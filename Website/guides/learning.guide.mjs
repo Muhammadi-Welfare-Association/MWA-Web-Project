@@ -37,7 +37,8 @@ ${table(
 ${steps([
   'On the website open <b>Learn together</b>, then <b>Explore Saturday School</b>.',
   'Press <b>Register for Saturday School</b>.',
-  'Complete <b>one form for each child</b> and press <b>Submit response</b>.',
+  'Use <b>one form for the whole family</b>. Fill in your details once, then press <b>Add another child</b> for each brother or sister. The form adds up the fee.',
+  'Press <b>Submit response</b>.',
   'The school team confirms your child’s class before the term begins.',
   'Pay the fee at the beginning of Term 1.'
 ])}
@@ -146,7 +147,7 @@ export default guide({
   chart: line(
     [
       { t: 'Choose Saturday School or Tutoring', k: 'start' },
-      'Complete one form for each child',
+      'Complete the form',
       'The team reviews it',
       { t: 'Your child’s class is confirmed', k: 'good' }
     ],
@@ -163,7 +164,7 @@ export default guide({
   right: [
     'Good to know',
     [
-      'Use one form for each child.',
+      'Saturday School uses one form for the family. Tutoring uses one form for each child.',
       'Both run only in school terms.',
       'Both are at the MWA centre in Kemps Creek.'
     ]

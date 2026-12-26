@@ -17,6 +17,7 @@ ${steps([
 ${steps([
   'Read the introduction. If the form is for a programme, it shows the <b>Linked event</b>.',
   'Answer the questions. Those marked <b>*</b> are required. Some questions appear only after a certain answer.',
+  'Some forms take several children. Press <b>Add another child</b>, and keep the <b>family reference</b> you get at the end.',
   'If a question asks for a picture or a PDF, choose a file up to 5 MB from your phone or computer.',
   'If there are terms and conditions, read them and tick <b>I agree</b>.',
   'Press <b>Submit response</b>.',

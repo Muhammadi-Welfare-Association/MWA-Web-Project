@@ -139,7 +139,7 @@
 - **Officers:** cards, Excel and PDF show the family reference and the fee for that child, so fees add up by row. One email per family (`registration-response-email.js`). Family details are corrected on each child's response.
 - **Template:** the 13 Saturday School child questions repeat, $50 for each child, up to 5; the fee list question is gone. Existing forms and responses are unchanged.
 - **Checks:** functions 745 passed, Website 285 passed, format and lint; previewed at 375px and 1100px with the school template and pretend sending.
-- **Next:** owner approval of the Learning, Form Builder and Registrations guide wording, then merge and publish (the function serving `/api/registrations`, `registrationResponseEmail`, then hosting). An officer then updates the live school form: choose the template again or tick the child questions, remove the fee list, and change the introduction.
+- **Guides:** Learning, Form Builder and Registrations wording approved by the owner on 26 December 2026 and included. **Next:** merge and publish, as approved (`websiteCmsApi`, `registrationResponseEmail` and `mwaAiChat` for the guides, then hosting). An officer then updates the live school form: choose the template again or tick the child questions, remove the fee list, and change the introduction.
 
 ## Pop-up enquiries and clear registration buttons (Issue #402, branch `feature/enquiry-popups`) — 23 December 2026
 
