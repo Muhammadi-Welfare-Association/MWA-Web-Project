@@ -1,7 +1,7 @@
 export function adminReturnTarget(value) {
   if (typeof value !== 'string') return null;
   if (
-    /^\/admin-login\?module=(membership|donations|expenses|treasurer|social-media|gallery|form-builder|form-insights|insights-people|insights-detail|niaz|competitions|resources)$/.test(
+    /^\/admin-login\?module=(membership|donations|expenses|treasurer|social-media|gallery|form-builder|form-insights|insights-people|insights-detail|niaz|speakers-reciters|competitions|resources)$/.test(
       value
     )
   )

@@ -38,6 +38,13 @@ const kinds = {
     role: 'registrant',
     grants: ['form-insights-people'],
     manual: false
+  },
+  reciter: {
+    collection: 'reciterProfiles',
+    module: 'speakers-reciters',
+    role: 'reciter',
+    grants: ['speakers-reciters'],
+    manual: false
   }
 };
 const version = (s) => (s.exists ? `${s.updateTime.seconds}:${s.updateTime.nanoseconds}` : ''),

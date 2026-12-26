@@ -32,8 +32,8 @@ CMS access waits for both Firebase sign-in restoration and the existing admin-te
 
 - **Env files:** the integrated build (website and both calendar bundles) reads one env folder, `Website/.env*`. `npm run setup-env` writes `Website/.env.local` and a copy at `Centralised Calendar/.env.local` for the standalone Calendar dev server. It preserves optional `VITE_` flags such as `VITE_MWA_AI_ENABLED` (MWA Khadim) when it regenerates the file, even with `--force`, which refreshes only the Firebase keys.
 - **Build guard:** a build for the real Firebase project stops unless `VITE_MWA_AI_ENABLED` is explicitly `true` or `false` (see `.env.example`). Synthetic `demo-mwa` CI builds only warn.
-- **App Check on public endpoints:** Website enquiry submit, registration submit, the public Niaz changes (`eoi`, `eoi-edit`, `consent`, `preferences`, `withdraw`) and donation checkout check App Check tokens. So do the Calendar `getPublicEvents`, `checkSlotConflicts` and `getVenueAvailability` callables.
-  - One functions setting per area: `MWA_APPCHECK_ENQUIRIES_MODE`, `MWA_APPCHECK_REGISTRATIONS_MODE`, `MWA_APPCHECK_NIAZ_MODE`, `MWA_APPCHECK_DONATIONS_MODE`, `MWA_APPCHECK_CALENDAR_PUBLIC_MODE`.
+- **App Check on public endpoints:** Website enquiry submit, registration submit, the public Niaz changes (`eoi`, `eoi-edit`, `consent`, `preferences`, `withdraw`), the public reciter form and reply page, and donation checkout check App Check tokens. So do the Calendar `getPublicEvents`, `checkSlotConflicts` and `getVenueAvailability` callables.
+  - One functions setting per area: `MWA_APPCHECK_ENQUIRIES_MODE`, `MWA_APPCHECK_REGISTRATIONS_MODE`, `MWA_APPCHECK_NIAZ_MODE`, `MWA_APPCHECK_DONATIONS_MODE`, `MWA_APPCHECK_RECITERS_MODE`, `MWA_APPCHECK_CALENDAR_PUBLIC_MODE`.
   - Each is `off`, `monitor` (the default: verify and log `pass` / `missing` / `invalid`, never block) or `enforce` (reject without a valid token).
   - Logs carry only the area, endpoint, mode and outcome.
   - Switch an area to `enforce` only after its monitor logs show no legitimate `missing` / `invalid` traffic.

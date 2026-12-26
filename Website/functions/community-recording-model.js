@@ -53,6 +53,15 @@ const SOURCES = {
     grants: ['events-bookings'],
     mode: 'queue',
     label: 'Venue or event booking'
+  },
+  // Recorded when a new reciter verifies their mobile (#453).
+  reciter: {
+    collection: 'reciterProfiles',
+    module: 'speakers-reciters',
+    role: 'reciter',
+    grants: ['speakers-reciters'],
+    mode: 'auto',
+    label: 'Reciter'
   }
 };
 // Real donations connect here once live payments exist. Test donations never count.
@@ -147,6 +156,7 @@ function contact(kind, source, extra = {}) {
       return { skip: 'repeat-date' };
     return person(source.contactName, source.contactEmail, source.contactPhone);
   }
+  if (kind === 'reciter') return person(source.name, '', source.mobile);
   if (kind === 'donation') {
     if (source.sandbox === true || source.livemode !== true) return { skip: 'test' };
     if (source.anonymous === true) return { skip: 'anonymous' };
