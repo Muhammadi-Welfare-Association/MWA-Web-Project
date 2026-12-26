@@ -700,6 +700,11 @@ export async function responseWorkbook(
         ]
       : [])
   ];
+  // Shown only when a response came from a form for several children (#442).
+  const families = rows.some((row) => row.family),
+    familyColumn = baseColumns.length;
+  if (families)
+    baseColumns.push(['Family reference', 24], ['Child', 12], ['Fee for this child (AUD)', 22]);
   const columns = [...questions.values()],
     indices = new Map([...questions.keys()].map((key, index) => [key, index + baseColumns.length]));
   sheet.columns = [
@@ -751,6 +756,14 @@ export async function responseWorkbook(
       values[8] = String(response.formId);
       values[9] = String(response.purpose || '');
     }
+    if (response.family)
+      values.splice(
+        familyColumn,
+        3,
+        String(response.family.reference),
+        response.family.child + ' of ' + response.family.children,
+        response.family.fee
+      );
     for (const field of response.fields)
       values[indices.get(signature(field))] = answerValue(field, response.answers[field.id]);
     const row = sheet.addRow(values);
@@ -861,6 +874,11 @@ export async function responsePdf(
     ];
     for (const row of rows) {
       lines.push('', `${row.reference} · ${date(row.createdAt)} ${time(row.createdAt)}`);
+      if (row.family)
+        lines.push(
+          `Family ${row.family.reference} · Child ${row.family.child} of ${row.family.children}` +
+            (row.family.fee ? ` · Fee for this child $${row.family.fee}` : '')
+        );
       for (const field of row.fields)
         lines.push(`${field.label}: ${answerValue(field, row.answers[field.id])}`);
     }

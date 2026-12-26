@@ -35,6 +35,7 @@ ${steps([
   'To ask a question only after a certain answer, use <b>Show this question when</b> and choose the earlier question and answer.',
   'Use the arrows to move a question, or the bin to remove it. A form can have up to 50 questions.'
 ])}
+${card('Several children on one form', '<p>To register brothers and sisters together, tick <b>Ask for each child</b> on the questions about the child. Then set the <b>most children on one form</b> and the <b>fee for each child</b>. Each child is saved as a separate response with the same family reference. If family details change, correct them on each child’s response.</p>', 'info')}
 ${table(
   ['Type', 'Use it for'],
   [

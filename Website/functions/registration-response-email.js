@@ -3,6 +3,7 @@
 // Sent through the MWA mailbox by the same service as membership notices: one message per
 // address per response, reconciled by its own key, so a retry never sends it twice.
 const C = require('./enquiries-core');
+const Family = require('./registration-family');
 
 const FORM_BUILDER_URL =
   'https://refreshed.muhammadiwelfare.org.au/admin-login?module=form-builder';
@@ -48,11 +49,37 @@ function rows(response) {
     answer: answerText(field, answers[field.id])
   }));
 }
-function compose(form, response, formId) {
+/** A family's email: the questions answered once, then each child under a heading of their own. */
+function familyRows(responses, names = []) {
+  const [first] = responses,
+    { children, fee, total, feeNote } = first.family,
+    only = (response, each) =>
+      rows({ ...response, fields: response.fields.filter((field) => !!field.perChild === each) }),
+    amount = (value) => '$' + (Number.isInteger(value) ? value : value.toFixed(2));
+  return [
+    { heading: 'Family details' },
+    ...only(first, false),
+    ...responses.flatMap((response, index) => [
+      { heading: `Child ${index + 1}${names[index] ? ': ' + names[index] : ''}` },
+      { label: 'Reference for this child', answer: String(response.reference || '') },
+      ...only(response, true)
+    ]),
+    ...(fee
+      ? [
+          { heading: 'Fee' },
+          {
+            label: 'Family total',
+            answer: `${children} × ${amount(fee)} = ${amount(total)}${feeNote ? ', ' + feeNote : ''}`
+          }
+        ]
+      : [])
+  ];
+}
+function compose(form, response, formId, family = null) {
   const title = String(response.formTitle || form.title || 'MWA form'),
-    reference = String(response.reference || ''),
+    reference = String((family && response.family?.reference) || response.reference || ''),
     submitted = sydneyTime(response.createdAt),
-    list = rows(response),
+    list = family || rows(response),
     esc = C.escapeHtml;
   const subject = `New response: ${title}${reference ? ' (' + reference + ')' : ''}`;
   const text = [
@@ -61,13 +88,16 @@ function compose(form, response, formId) {
     `Reference: ${reference}`,
     `Submitted: ${submitted} (Sydney time)`,
     '',
-    ...list.flatMap((row) => [row.label, row.answer || '(no answer)', '']),
+    ...list.flatMap((row) =>
+      row.heading ? [row.heading.toUpperCase(), ''] : [row.label, row.answer || '(no answer)', '']
+    ),
     `View all responses in Form Builder: ${FORM_BUILDER_URL}`,
     '',
     'This email holds personal information. Keep it private and delete it when no longer needed.',
     '',
     'Muhammadi Welfare Association'
   ].join('\n');
+  let number = 0;
   const cell = 'padding:12px 16px;border-bottom:1px solid #e3ebe7;vertical-align:top;';
   const html = `<!doctype html><html><body style="margin:0;background:#f3f7f5;font-family:Arial,Helvetica,sans-serif;color:#173a30">
 <table role="presentation" width="100%" cellpadding="0" cellspacing="0" style="background:#f3f7f5;padding:24px 12px"><tr><td align="center">
@@ -83,9 +113,10 @@ function compose(form, response, formId) {
 <tr><td style="padding:4px 8px 8px">
 <table role="presentation" width="100%" cellpadding="0" cellspacing="0" style="font-size:14px;line-height:1.5">
 ${list
-  .map(
-    (row, index) =>
-      `<tr><td style="${cell}width:38%;color:#4a6b61;font-weight:bold">${index + 1}. ${esc(row.label)}</td><td style="${cell}white-space:pre-wrap">${row.answer ? esc(row.answer) : '<span style="color:#8aa39b">No answer</span>'}</td></tr>`
+  .map((row) =>
+    row.heading
+      ? `<tr><td colspan="2" style="padding:20px 16px 8px;font-size:17px;font-weight:bold;color:#16604a">${esc(row.heading)}</td></tr>`
+      : `<tr><td style="${cell}width:38%;color:#4a6b61;font-weight:bold">${++number}. ${esc(row.label)}</td><td style="${cell}white-space:pre-wrap">${row.answer ? esc(row.answer) : '<span style="color:#8aa39b">No answer</span>'}</td></tr>`
   )
   .join('\n')}
 </table></td></tr>
@@ -118,7 +149,25 @@ async function deliver(
     ? form.notifyEmails.filter((address) => typeof address === 'string' && address.includes('@'))
     : [];
   if (!recipients.length) return { skipped: 'no-recipients' };
-  const message = compose(form, response, formId),
+  // A family sends one email, from its first child's response.
+  if (response.family?.child > 1) return { skipped: 'family' };
+  let family = null;
+  if (response.family) {
+    const others = await Promise.all(
+        Array.from({ length: response.family.children - 1 }, (_, index) =>
+          db
+            .doc(`registrationForms/${formId}/responses/${Family.rowId(responseId, index + 2)}`)
+            .get()
+        )
+      ),
+      all = [response, ...others.map((snap) => snap.data()).filter(Boolean)],
+      { childName } = await import('./registration-model.mjs');
+    family = familyRows(
+      all,
+      all.map((item) => childName(item.fields, item.answers))
+    );
+  }
+  const message = compose(form, response, formId, family),
     results = [];
   let retry = null;
   for (const to of recipients) {
@@ -146,4 +195,4 @@ async function deliver(
   if (retry) throw retry;
   return { results };
 }
-module.exports = { compose, rows, answerText, deliver, FORM_BUILDER_URL };
+module.exports = { compose, rows, familyRows, answerText, deliver, FORM_BUILDER_URL };

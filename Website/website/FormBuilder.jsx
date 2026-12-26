@@ -15,8 +15,13 @@ import {
   moveField,
   cleanFields,
   cleanIntroduction,
-  validateAnswers
+  validateAnswers,
+  canRepeat,
+  cleanChildren,
+  MAX_CHILDREN,
+  money
 } from '../functions/registration-model.mjs';
+import RegistrationFamily from './RegistrationFamily.jsx';
 import RegistrationFields from './RegistrationFields.jsx';
 import {
   RegistrationIntroduction,
@@ -233,13 +238,14 @@ export default function FormBuilder() {
     setNotice('');
     try {
       const fields = cleanFields(draft.fields),
+        children = cleanChildren(draft.children, fields),
         introduction = cleanIntroduction(draft.description, draft.descriptionRuns);
       setBusy(true);
       const userId = auth.currentUser?.uid,
         ticket = request.current;
       const data = await api(draft.id ? '/' + draft.id : '', {
         method: draft.id ? 'PUT' : 'POST',
-        body: JSON.stringify({ ...draft, ...introduction, fields })
+        body: JSON.stringify({ ...draft, ...introduction, fields, children })
       });
       if (!active.current || auth.currentUser?.uid !== userId || request.current !== ticket) return;
       // Saved: back to the Form Builder home list, with the message at the top (#375).
@@ -591,6 +597,7 @@ export default function FormBuilder() {
       return;
     }
   }
+  const repeats = !!draft?.fields.some((field) => field.perChild);
   // New forms start with the templates, so officers see them first (#375). An existing form keeps
   // them lower down, because a template replaces its questions.
   const templateChoice = draft && (
@@ -945,6 +952,16 @@ export default function FormBuilder() {
                   />
                   Required
                 </label>
+                {!draft.competitionId && canRepeat(field) && (
+                  <label className="registration-check">
+                    <input
+                      type="checkbox"
+                      checked={field.perChild === true}
+                      onChange={(event) => change(field.id, { perChild: event.target.checked })}
+                    />
+                    Ask for each child
+                  </label>
+                )}
                 {draft.fields
                   .slice(0, index)
                   .some((previous) =>
@@ -1064,6 +1081,57 @@ export default function FormBuilder() {
                 ))}
               </div>
             </section>
+            {repeats && (
+              <section className="registration-card">
+                <h2>Several children on one form</h2>
+                <p>
+                  {draft.fields.filter((field) => field.perChild).length} of {draft.fields.length}{' '}
+                  questions are asked for each child, together in one section. The others are asked
+                  once. Each child is saved as a separate response with the same family reference.
+                </p>
+                <label>
+                  Most children on one form
+                  <input
+                    type="number"
+                    min={1}
+                    max={MAX_CHILDREN}
+                    required
+                    value={draft.children?.max ?? 5}
+                    onChange={(event) =>
+                      update('children', { ...draft.children, max: event.target.value })
+                    }
+                  />
+                </label>
+                <label>
+                  Fee for each child in dollars (optional)
+                  <input
+                    type="number"
+                    min={0}
+                    max={10000}
+                    step="0.01"
+                    placeholder="e.g. 50"
+                    value={draft.children?.fee || ''}
+                    onChange={(event) =>
+                      update('children', { ...draft.children, fee: event.target.value })
+                    }
+                  />
+                </label>
+                <label>
+                  When or how to pay (optional)
+                  <input
+                    maxLength={120}
+                    placeholder="e.g. to be paid at the beginning of Term 1"
+                    value={draft.children?.feeNote || ''}
+                    onChange={(event) =>
+                      update('children', { ...draft.children, feeNote: event.target.value })
+                    }
+                  />
+                </label>
+                <p>
+                  The form adds up the fee and shows it to the family. It does not take a payment.
+                </p>
+              </section>
+            )}
             <label className="registration-check">
               <input
                 type="checkbox"
@@ -1122,7 +1190,24 @@ export default function FormBuilder() {
                 />
                 <p>{draft.purpose}</p>
                 <fieldset disabled>
-                  <RegistrationFields fields={draft.fields} answers={{}} onChange={() => {}} />
+                  {repeats ? (
+                    <RegistrationFamily
+                      form={{
+                        fields: draft.fields,
+                        children: {
+                          ...draft.children,
+                          max: Number(draft.children?.max ?? 5),
+                          fee: Number(draft.children?.fee || 0)
+                        }
+                      }}
+                      answers={{}}
+                      family={[{ key: 'preview', answers: {} }]}
+                      onChange={() => {}}
+                      onChildren={() => {}}
+                    />
+                  ) : (
+                    <RegistrationFields fields={draft.fields} answers={{}} onChange={() => {}} />
+                  )}
                 </fieldset>
               </section>
             )}
@@ -1278,6 +1363,8 @@ export default function FormBuilder() {
             >
               <h3>Edit {editingResponse.reference}</h3>
               <p>
+                {editingResponse.family?.children > 1 &&
+                  'This changes one child only. Correct family details on each child’s response. '}
                 Correct answers using the original questions. Submitted consent and images cannot be
                 changed. Corrections are recorded against your admin account.
               </p>
@@ -1358,6 +1445,18 @@ export default function FormBuilder() {
                   (Sydney) &middot; Form revision {response.revision}
                 </p>
                 <p>{response.formTitle}</p>
+                {response.family && (
+                  <p>
+                    Family reference <strong>{response.family.reference}</strong> &middot; Child{' '}
+                    {response.family.child} of {response.family.children}
+                    {response.family.fee > 0 &&
+                      ' · Fee for this child ' +
+                        money(response.family.fee) +
+                        ' (family total ' +
+                        money(response.family.total) +
+                        ')'}
+                  </p>
+                )}
                 {response.editedAt && (
                   <p>
                     Admin corrected{' '}

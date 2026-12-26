@@ -681,3 +681,45 @@ test('year-over-year compares matching partial Sydney dates, excludes leap day a
   );
   assert.deepEqual(yearOverYear(values, { from: '2025-01-01', to: '2025-12-31' }), []);
 });
+
+test('family columns appear only for forms with several children, and fees add up by row (#442)', async () => {
+  const ExcelJS = (await import('exceljs')).default,
+    read = async (rows) => {
+      const workbook = new ExcelJS.Workbook();
+      await workbook.xlsx.load(await (await responseWorkbook(form, rows, asOf)).arrayBuffer());
+      return workbook.getWorksheet('Responses');
+    };
+  const fields = [
+      { ...name, id: 'parent', label: 'Parent name' },
+      { ...name, id: 'first', label: "Child's first name", perChild: true }
+    ],
+    child = (n, first) => ({
+      ...row,
+      id: 'c' + n,
+      reference: 'MWA-R-C' + n,
+      fields,
+      answers: { parent: 'Sara', first },
+      family: { reference: 'MWA-F-ONE', child: n, children: 2, fee: 50, total: 100, feeNote: '' }
+    });
+  assert.equal((await read([row])).getCell('I1').value, 'Q1: Full name');
+  const rows = [child(1, 'Ali'), child(2, 'Zahra')],
+    sheet = await read([...rows, row]);
+  assert.deepEqual(
+    ['I1', 'J1', 'K1', 'I2', 'J2', 'K2', 'J3', 'K3', 'M3', 'I4'].map((c) => sheet.getCell(c).value),
+    [
+      'Family reference',
+      'Child',
+      'Fee for this child (AUD)',
+      'MWA-F-ONE',
+      '1 of 2',
+      50,
+      '2 of 2',
+      50,
+      'Zahra',
+      ''
+    ]
+  );
+  assert.equal(responseName(rows[1]), 'Zahra');
+  assert.equal(filterResponses(rows, { query: 'mwa-f-one' }).length, 2);
+  assert.equal(filterResponses(rows, { field: 'first', query: 'mwa-f-one' }).length, 0);
+});

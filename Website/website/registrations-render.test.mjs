@@ -9,7 +9,7 @@ import { renderToStaticMarkup } from 'react-dom/server';
 const root = path.resolve(path.dirname(fileURLToPath(import.meta.url)), '..');
 const output = await build({
   stdin: {
-    contents: `export {default as FormBuilder} from './website/FormBuilder.jsx';export {default as AdminConsole} from './website/AdminConsole.jsx';export {default as InsightsDetail} from './website/InsightsDetail.jsx';export {default as InsightsPeople} from './website/InsightsPeople.jsx';export {default as RegistrationFields} from './website/RegistrationFields.jsx';export {default as RegistrationShare} from './website/RegistrationShare.jsx';export {default as RegistrationPoster} from './website/RegistrationPoster.jsx';export {default as Registrations} from './website/Registrations.jsx';export {RegistrationIntroduction,RegistrationIntroductionEditor} from './website/RegistrationIntroduction.jsx';export {EventCoverageTable,InsightsDrilldown} from './website/FormInsights.jsx';export {default as FormInsights} from './website/FormInsights.jsx';export {MappingScanControls} from './website/InsightsMapping.jsx';export {ChoiceChart,FirstKnownChart,YearOverYearChart} from './website/InsightsCharts.jsx';`,
+    contents: `export {default as FormBuilder} from './website/FormBuilder.jsx';export {default as AdminConsole} from './website/AdminConsole.jsx';export {default as InsightsDetail} from './website/InsightsDetail.jsx';export {default as InsightsPeople} from './website/InsightsPeople.jsx';export {default as RegistrationFields} from './website/RegistrationFields.jsx';export {default as RegistrationFamily,familyProblems,pruneChildren} from './website/RegistrationFamily.jsx';export {default as RegistrationShare} from './website/RegistrationShare.jsx';export {default as RegistrationPoster} from './website/RegistrationPoster.jsx';export {default as Registrations} from './website/Registrations.jsx';export {RegistrationIntroduction,RegistrationIntroductionEditor} from './website/RegistrationIntroduction.jsx';export {EventCoverageTable,InsightsDrilldown} from './website/FormInsights.jsx';export {default as FormInsights} from './website/FormInsights.jsx';export {MappingScanControls} from './website/InsightsMapping.jsx';export {ChoiceChart,FirstKnownChart,YearOverYearChart} from './website/InsightsCharts.jsx';`,
     resolveDir: root,
     loader: 'jsx'
   },
@@ -61,6 +61,9 @@ const {
   InsightsDetail,
   InsightsPeople,
   RegistrationFields,
+  RegistrationFamily,
+  familyProblems,
+  pruneChildren,
   RegistrationShare,
   RegistrationPoster,
   Registrations,
@@ -598,4 +601,75 @@ test('a new form shows the templates first, and a successful save returns to the
   );
   assert.match(save, /setDraft\(null\)/);
   assert.doesNotMatch(save, /setDraft\(data\.form\)/);
+});
+
+const question = (id, label, more = {}) => ({
+  id,
+  type: 'text',
+  label,
+  description: '',
+  required: true,
+  options: [],
+  terms: '',
+  showWhen: null,
+  ...more
+});
+const familyForm = {
+  fields: [
+    question('parent', 'Parent name'),
+    question('first', "Child's first name", { perChild: true }),
+    question('member', 'Member?', { type: 'radio', options: ['Yes', 'No'] }),
+    question('sign', 'Signature')
+  ],
+  children: { max: 2, fee: 50, feeNote: 'to be paid at the beginning of Term 1' }
+};
+test('a family form asks the parent once and each child in a section of their own (#442)', () => {
+  const render = (family) =>
+    renderToStaticMarkup(
+      React.createElement(RegistrationFamily, {
+        form: familyForm,
+        answers: {},
+        family,
+        childErrors: [{}, { first: 'This answer is required.' }],
+        onChange() {},
+        onChildren() {}
+      })
+    );
+  const one = render([{ key: 'a', answers: {} }]);
+  assert.match(one, /Child 1/);
+  assert.doesNotMatch(one, /Remove/);
+  assert.match(one, /1 child × \$50 =[^]*\$50[^]*beginning of Term 1/);
+  const two = render([
+    { key: 'a', answers: { first: 'Ali' } },
+    { key: 'b', answers: {} }
+  ]);
+  assert.equal(two.match(/Parent name/g).length, 1);
+  assert.equal(two.match(/Child&#x27;s first name/g).length, 2);
+  assert(two.indexOf('Parent name') < two.indexOf('Child 1'));
+  assert(two.indexOf('Child 2') < two.indexOf('Signature'));
+  assert.match(two, /aria-label="Remove Child 1, Ali"/);
+  assert.match(two, /\$100/);
+  // The most children allowed: no more can be added, and the form says so.
+  assert.match(two, /disabled=""[^>]*>\+ Add another child/);
+  assert.match(two, /up to 2 children/);
+  assert.equal(two.match(/This answer is required/g).length, 1);
+});
+test('problems on a family form name the child to look at', () => {
+  const answers = { parent: 'Sara', member: 'No', sign: 'Sara' };
+  assert.equal(familyProblems(familyForm, answers, [{ answers: { first: 'Ali' } }]), null);
+  const problems = familyProblems(familyForm, { ...answers, sign: '' }, [
+    { answers: { first: 'Ali' } },
+    { answers: {} }
+  ]);
+  assert.match(problems.message, /the family details, Child 2 before/);
+  assert(problems.family.sign);
+  const fields = [
+    ...familyForm.fields.slice(0, 1),
+    familyForm.fields[2],
+    question('card', 'Card', { perChild: true, showWhen: { fieldId: 'member', equals: 'Yes' } })
+  ];
+  assert.deepEqual(
+    pruneChildren(fields, { member: 'No' }, [{ key: 'a', answers: { card: '7' } }]),
+    [{ key: 'a', answers: {} }]
+  );
 });

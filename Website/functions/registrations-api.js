@@ -15,6 +15,7 @@ const CompetitionQuiz = require('./competition-quiz');
 const QuizAttempts = require('./competition-quiz-attempts');
 const FormTargets = require('./form-targets');
 const model = import('./registration-model.mjs');
+const Family = require('./registration-family');
 const fault = (status, message) => Object.assign(Error(message), { status });
 const hash = (value) => createHash('sha256').update(value).digest('hex');
 function text(value, label, max, required = false) {
@@ -184,10 +185,11 @@ async function save(db, id, input, actor, posterStorage, reauthorize) {
     throw fault(400, 'Choose either a replacement poster or remove the current poster.');
   if (input.published && expiresAt <= new Date().toISOString())
     throw fault(400, 'Choose an expiry date that has not passed.');
-  let fields, introduction;
+  let fields, introduction, children;
   try {
     const registrationModel = await model;
     fields = registrationModel.cleanFields(input.fields);
+    children = registrationModel.cleanChildren(input.children, fields);
     introduction = registrationModel.cleanIntroduction(input.description, input.descriptionRuns);
   } catch (error) {
     throw fault(400, error.message);
@@ -203,8 +205,14 @@ async function save(db, id, input, actor, posterStorage, reauthorize) {
     competitionPhase: text(input.competitionPhase ?? '', 'the competition phase', 20),
     published: input.published,
     listed: input.listed !== false,
-    fields
+    fields,
+    ...(children ? { children } : {})
   };
+  if (children && form.competitionId)
+    throw fault(
+      400,
+      'Competition forms take one entrant, so no question can be asked for each child.'
+    );
   if (form.eventId && form.competitionId)
     throw fault(400, 'Choose either an event or a competition.');
   if (form.eventId && !/^[A-Za-z0-9_-]{1,128}$/.test(form.eventId))
@@ -332,6 +340,7 @@ async function save(db, id, input, actor, posterStorage, reauthorize) {
         descriptionRuns: record.descriptionRuns,
         purpose: record.purpose,
         fields: record.fields,
+        ...(record.children ? { children: record.children } : {}),
         eventId: record.eventId,
         competitionId: record.competitionId,
         competitionPhase: record.competitionPhase,
@@ -378,6 +387,12 @@ async function save(db, id, input, actor, posterStorage, reauthorize) {
   }
   return { form: saved.form };
 }
+const familyReceipt = ({ reference, children, total, feeNote }) => ({
+  reference,
+  children,
+  total,
+  feeNote
+});
 async function submit(db, id, input, ip, attachmentStorage, competitionSecurity = {}) {
   if (
     !input ||
@@ -394,11 +409,17 @@ async function submit(db, id, input, ip, attachmentStorage, competitionSecurity 
     Buffer.byteLength(JSON.stringify(input.answers)) > 14000000
   )
     throw fault(400, 'Check the size and format of your answers.');
+  if (
+    input.children !== undefined &&
+    (!Array.isArray(input.children) || Buffer.byteLength(JSON.stringify(input.children)) > 200000)
+  )
+    throw fault(400, 'Check the size and format of your answers.');
   const responseId = hash(id + ':' + input.requestId),
     digest = hash(
       JSON.stringify({
         revision: input.revision,
         answers: input.answers,
+        children: input.children,
         eligibility: input.eligibility,
         guardianVerification: input.guardianVerification
       })
@@ -420,7 +441,9 @@ async function submit(db, id, input, ip, attachmentStorage, competitionSecurity 
         409,
         'This submission reference was already used. Reload before sending different answers.'
       );
-    return { reference };
+    return existingBefore.data().family
+      ? familyReceipt(existingBefore.data().family)
+      : { reference };
   }
   const form = formBefore.data();
   if (!formBefore.exists || !open(form))
@@ -447,8 +470,24 @@ async function submit(db, id, input, ip, attachmentStorage, competitionSecurity 
   if (judgeExclusionRef) CompetitionAccess.rejectAssignedJudge(await judgeExclusionRef.get());
   if ((rateBefore.data()?.count || 0) >= 10)
     throw fault(429, 'Too many forms were submitted recently. Please try again later.');
-  const errors = (await model).validateAnswers(form.fields, input.answers);
-  if (Object.keys(errors).length) throw fault(400, Object.values(errors)[0]);
+  const registrationModel = await model;
+  if (form.children) {
+    const errors = registrationModel.validateFamily(
+        form.fields,
+        input.answers,
+        input.children,
+        form.children.max
+      ),
+      child = errors.children.findIndex((list) => Object.keys(list).length);
+    if (Object.keys(errors.family).length) throw fault(400, Object.values(errors.family)[0]);
+    if (child >= 0)
+      throw fault(400, `Child ${child + 1}: ${Object.values(errors.children[child])[0]}`);
+  } else {
+    if (input.children !== undefined)
+      throw fault(400, 'The form changed. Reload it and review your answers.');
+    const errors = registrationModel.validateAnswers(form.fields, input.answers);
+    if (Object.keys(errors).length) throw fault(400, Object.values(errors)[0]);
+  }
   if (identity) CompetitionAccess.validateContactAnswers(form.fields, input.answers, identity);
   const eligibility = competition
     ? CompetitionEligibility.validate(competition.config, input.eligibility)
@@ -509,6 +548,9 @@ async function submit(db, id, input, ip, attachmentStorage, competitionSecurity 
     fileFields.some((field) => typeof input.answers[field.id]?.data !== 'string')
   )
     throw fault(400, 'Choose up to two images and two PDFs for this form.');
+  const familyRows = form.children
+    ? await Family.rows(responseId, form.children, input.children, Date.now())
+    : null;
   const safeAnswers = { ...input.answers },
     attachments = {},
     uploaded = [];
@@ -642,14 +684,16 @@ async function submit(db, id, input, ip, attachmentStorage, competitionSecurity 
         : null;
       if ((limit.data()?.count || 0) >= 10)
         throw fault(429, 'Too many forms were submitted recently. Please try again later.');
-      const answers = Object.fromEntries(
-        current.fields
-          .filter((field) => Object.hasOwn(safeAnswers, field.id))
-          .map((field) => [field.id, safeAnswers[field.id]])
-      );
+      const inOrder = (values) =>
+        Object.fromEntries(
+          current.fields
+            .filter((field) => Object.hasOwn(values, field.id))
+            .map((field) => [field.id, values[field.id]])
+        );
+      const answers = inOrder(safeAnswers);
       await bumpSourceVersionTx(tx, db, id);
       const membershipConsent = require('./membership-consent').capture(input);
-      tx.create(ref, {
+      const record = {
         ...(membershipConsent ? { membershipConsent } : {}),
         reference,
         digest,
@@ -676,7 +720,16 @@ async function submit(db, id, input, ip, attachmentStorage, competitionSecurity 
             ? CompetitionQuiz.score(competitionSnap.data().config, current, answers)
             : null,
         createdAt: new Date().toISOString()
-      });
+      };
+      if (familyRows) {
+        // One transaction: the whole family is saved, or none of it.
+        for (const { id: childId, answers: own, ...row } of familyRows) {
+          const saved = { ...record, ...row, answers: inOrder({ ...safeAnswers, ...own }) };
+          // The parent agreed once, so the consent is recorded once.
+          if (row.family.child > 1) delete saved.membershipConsent;
+          tx.create(formRef.collection('responses').doc(childId), saved);
+        }
+      } else tx.create(ref, record);
       if (participantRef) {
         const previous = participantSnap.data() || {},
           categoryCounts = { ...(previous.categoryCounts || {}) };
@@ -726,7 +779,7 @@ async function submit(db, id, input, ip, attachmentStorage, competitionSecurity 
         } catch (cleanupError) {
           console.error('Registration duplicate attachment cleanup pending:', cleanupError.name);
         }
-    return { reference };
+    return familyRows ? familyReceipt(familyRows[0].family) : { reference };
   } catch (error) {
     if (store)
       for (const objectKey of uploaded)
@@ -831,6 +884,7 @@ async function handle(
               : {}),
             purpose: form.purpose,
             fields: form.fields,
+            ...(form.children ? { children: form.children } : {}),
             revision: form.revision,
             event
           },

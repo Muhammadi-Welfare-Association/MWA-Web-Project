@@ -1,3 +1,4 @@
+import { childName } from '../functions/registration-model.mjs';
 export function responseAnswer(field, value) {
   if (value == null || value === '') return '';
   if (field.type === 'consent') return value === true ? 'Agreed' : 'Not agreed';
@@ -6,6 +7,9 @@ export function responseAnswer(field, value) {
   return Array.isArray(value) ? value.join(', ') : String(value);
 }
 export function responseName(response) {
+  // A child's own name, rather than the parent's, for a family form (#442).
+  const child = response.family && childName(response.fields, response.answers);
+  if (child) return child;
   const field =
     response.fields.find((field) => field.type === 'text' && field.id === 'name') ||
     response.fields.find(
@@ -19,14 +23,16 @@ export function responseName(response) {
 export function filterResponses(rows, { field = '', query = '' } = {}) {
   const needle = query.trim().toLocaleLowerCase('en-AU');
   if (!needle) return rows;
-  return rows.filter((row) =>
-    row.fields.some(
-      (question) =>
-        (!field || question.id === field) &&
-        responseAnswer(question, row.answers[question.id])
-          .toLocaleLowerCase('en-AU')
-          .includes(needle)
-    )
+  return rows.filter(
+    (row) =>
+      (!field && row.family?.reference.toLocaleLowerCase('en-AU').includes(needle)) ||
+      row.fields.some(
+        (question) =>
+          (!field || question.id === field) &&
+          responseAnswer(question, row.answers[question.id])
+            .toLocaleLowerCase('en-AU')
+            .includes(needle)
+      )
   );
 }
 export function responseQuestions(form, rows) {
