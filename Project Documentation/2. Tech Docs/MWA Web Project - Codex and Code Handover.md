@@ -5,14 +5,14 @@
 
 ## Reciters: project brief and workflows (Issue #451, branch `docs/451-reciters-brief`) — 27 December 2026 (Claude Code)
 
-**State: draft brief written for the owner's approval. Documentation only; nothing built, merged or deployed.**
+**State: brief agreed with the owner; PR #452 open. Documentation only; nothing built, merged or deployed.** Epic #457; stage issues #453 (core), #454 (SMS), #456 (timeline and event changes), #455 (integration).
 
 - **Brief:** `Project Documentation/3. Modules/Speakers and Reciters/Reciters - Project Brief and Workflows.md`. It will use the reserved `speakers-reciters` module.
-- **Owner decisions:** one invitation link for several events, shared in WhatsApp groups; identification by mobile number only, with no code for numbers already in the Community Database; one-time code and name for new people; no message for rejections; email and SMS through the owner's DataFlows account, as one shared service for later use by other modules; EOIs close two days before each event, with coordinator reminders then and the day before; late call open until 12 noon the day before.
-- **Found while checking `main`:** admins with no explicit `modules` list already receive `speakers-reciters` through `legacyModules`, so review access before the module shows mobile numbers. `updateProgramExtras` lets any admin edit an event's reciters. SMS is listed in `notification-catalog.json` but unavailable. Events have no Postponed status.
-- **Open:** coordinators and ladies' programmes, a Postponed marker, the monthly SMS limit, and DataFlows API details, sender name registration and price (brief, section 13).
+- **Owner decisions:** one invitation link for several events, shared in WhatsApp groups; identification by mobile number only, with no code for numbers already in the Community Database; one-time code and name for new people; no message for rejections; email and SMS through the owner's DataFlows account, as one shared service for later use by other modules; EOIs close two days before each event, with coordinator reminders then and the day before; late call open until 12 noon the day before; the ladies' coordinator has a separate account with the same access; no Postponed status.
+- **Found while checking `main`:** admins with no explicit `modules` list already receive `speakers-reciters` through `legacyModules`, so review access before the module shows mobile numbers. `updateProgramExtras` lets any admin edit an event's reciters. SMS is listed in `notification-catalog.json` but unavailable.
+- **Open:** the monthly SMS limit and DataFlows API details, sender name registration and price (brief, section 13).
 - **Checks:** facts read from the code on `main`; no tests run, as no code changed.
-- **Next action:** owner reviews the brief. Once approved, create an Epic and one issue per build stage.
+- **Next action:** build stage 1 (#453) on its own branch. Stage 2 waits on DataFlows. Do not share the link with the community until stages 1 to 3 are live.
 
 ## Expenses VS-16 — Optional Purchase Requests & 3-Level Operational Budgets Workspace UI (Issue #189) — 26 December 2026 (Antigravity)
 

@@ -1,6 +1,6 @@
 # Reciters: Project Brief and Workflows
 
-**Issue:** #451 · **Date:** 27 December 2026 · **Status:** draft for the owner's approval. Nothing here is built.
+**Issue:** #451 · **Date:** 27 December 2026 · **Status:** decisions agreed with the owner. Nothing here is built.
 
 ## 1. Purpose
 
@@ -25,6 +25,8 @@ An expression of interest is called an **EOI** below. All times are Sydney time.
 | Channels | Email and SMS, using the owner's DataFlows account. Other modules will use the same SMS service once pricing is settled. |
 | Closing time | EOIs for each event close two days before it. The coordinator is reminded then to finalise, and again the day before to check the list. |
 | Late call | An EOI sent late stays open until 12 noon the day before the event. |
+| Ladies' coordinator | Has a separate account with the same access as the reciter coordinator. Both see all events and EOIs. |
+| Postponed events | No Postponed status is added to the calendar. |
 
 ## 3. People and access
 
@@ -32,8 +34,11 @@ An expression of interest is called an **EOI** below. All times are Sydney time.
 |---|---|
 | Reciter | Submit EOIs, answer Going or Not going, and see approved events in My MWA |
 | Reciter coordinator (`speakers-reciters` access) | Send invitations, see all EOIs with names and mobiles, approve, reject, add people manually, finalise and export |
+| Ladies' reciter coordinator (own account, `speakers-reciters` access) | Exactly the same as the reciter coordinator |
 | Events officer (`events-bookings` access) | See the final reciter list on an event |
 | Super Admin | Everything, plus SMS switches and the spending limit |
+
+Each coordinator signs in with their own account, so the audit log shows who made each decision. Coordinator reminders and alerts go to both accounts unless the recipients are changed in Notification Settings.
 
 **Before release:** admins whose record has no explicit module list already receive `speakers-reciters` automatically. Review who holds it, because this module shows mobile numbers.
 
@@ -130,8 +135,9 @@ Example: a programme on Friday evening.
 | Cancelled | Everyone pending, awaiting reply or going is told. EOIs become *Event cancelled*. |
 | Date or time changed | The same people are told. Approved and going reciters are asked to confirm again. Closing time and reminders move. |
 | Venue changed | The same people are told. No new confirmation is needed. |
-| Postponed, no new date | The same people are told, and reminders stop until a date is set. **The calendar has no Postponed status today**, so this needs a small addition (see section 13). |
 | Two events merged | EOIs move to the event that is kept. Duplicates for one person are combined. |
+
+**Postponed events:** if the new date is known, change the event's date and the date-change rule applies. If it isn't, cancel the event; the coordinator sends a new invitation once a new date is in the calendar.
 
 People who were rejected, withdrew or said Not going are not told. A "time changed" message could make a rejected reciter think they had been selected.
 
@@ -143,7 +149,7 @@ People who were rejected, withdrew or said Not going are not told. A "time chang
 | Approved, with Going / Not going link | Yes | Yes |
 | Reminder to reply | Yes | – |
 | Reminder to reciters who are going | Yes | – |
-| Event cancelled, postponed or changed | Yes | Yes |
+| Event cancelled or changed | Yes | Yes |
 | Rejected | – | – |
 | Coordinator: finalise, and check final list | Only if short of reciters | Yes |
 | Coordinator: a reciter drops out | Only within 48 hours of the event | Yes |
@@ -191,10 +197,10 @@ Someone who knows another person's mobile could submit an EOI for them. Coordina
 
 | Stage | Delivers | Depends on |
 |---|---|---|
-| 1. Core | Invitations, form, coordinator table, approval, Going link by email, final list on the event | This brief approved |
-| 2. SMS | Shared SMS service, used first by this module | DataFlows account details and sender name |
-| 3. Timeline and changes | Closing times, late call, reminders, event changes and merges | Stage 1; SMS for full effect |
-| 4. Integration | My MWA, Reciter tag, fairness, standby, clash warnings, exports and guides | Stage 1 |
+| 1. Core (#453) | Invitations, form, coordinator table, approval, Going link by email, final list on the event | This brief approved |
+| 2. SMS (#454) | Shared SMS service, used first by this module | DataFlows account details and sender name |
+| 3. Timeline and changes (#456) | Closing times, late call, reminders, event changes and merges | Stage 1; SMS for full effect |
+| 4. Integration (#455) | My MWA, Reciter tag, fairness, standby, clash warnings, exports and guides | Stage 1 |
 
 **Recommendation:** share the link with the community only after stages 1 to 3 are live. Until SMS works, approved reciters with no email would hear nothing and think they were not selected.
 
@@ -221,11 +227,9 @@ Someone who knows another person's mobile could submit an EOI for them. Coordina
 3. Event-change SMS are sent between 8 am and 9 pm, unless the event is within 24 hours.
 4. An EOI can still be approved after closing.
 
-**Questions for the owner**
+**Question for the owner** (needed for stage 2)
 
-1. Who are the coordinators? Should ladies' programmes have their own coordinator, who sees only those events?
-2. Should the calendar gain a *Postponed, date to be confirmed* marker? Recommended: yes.
-3. What monthly SMS limit should apply?
+1. What monthly SMS limit should apply?
 
 **Needed from DataFlows**
 
@@ -235,4 +239,4 @@ Someone who knows another person's mobile could submit an EOI for them. Coordina
 
 ## 14. Next step
 
-Once this brief is approved, create an Epic with one issue per build stage. No code is written before then.
+Build the stages in order from Epic #457, each on its own branch and pull request.
