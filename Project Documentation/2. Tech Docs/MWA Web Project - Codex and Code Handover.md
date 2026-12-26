@@ -157,7 +157,7 @@
 
 ## Responses table, pop-up card, filled-in PDFs, email attachments and dragging questions (Issues #446, #447 and #449, branch `feature/responses-table`) — 26 December 2026
 
-- **Status:** built and tested; **not merged or published**. Table, card and PDF plan confirmed by the owner; dragging and email attachments (one PDF for each child) asked for by the owner the same day.
+- **Status:** **LIVE** since 26 December 2026. PR #448 merged as `ed2577d`; released from local branch `release/20261223` at `780f305`, without the unreleased Expenses work. Revisions: `websitecmsapi-00062-fow`, `registrationresponseemail-00005-hiq`, `mwaaichat-00056-xub`; hosting `index-CBwpLMRh.js` on both addresses. No server errors after release. Table, card and PDF plan confirmed by the owner; dragging and email attachments (one PDF for each child) asked for by the owner the same day.
 - **Table:** `RegistrationResponses.jsx` replaces the expanding cards: sortable, heading stays in view, cards on phones. Sorting (other than newest first) and family links load every response first, through `collectResponses`.
 - **Extra columns:** `tableColumns` on the form holds up to three question IDs (`cleanTableColumns`; no agreements or uploads; a removed question drops its column). Event viewers get only columns they may already read. The Saturday School template sets child's age, school year and father's mobile.
 - **Pop-up card:** a `<dialog>` with every answer, Previous and Next, the family's other children, Edit, image download and Download PDF. Opening a brother or sister outside a filter clears the filter.
@@ -167,7 +167,7 @@
 - **Unchanged:** saved responses, Excel, filters and access. Responses still cannot be deleted from the site.
 - **Checks:** functions 750 passed, Website and guide tests passed, format and lint; tried at 1280px and 375px with made-up children and pretend sending. No real email has been sent with attachments.
 - **Guide:** Form Builder wording approved by the owner on 26 December 2026 and included.
-- **Next:** merge and publish, as approved. Release: `websiteCmsApi`, `registrationResponseEmail`, `mwaAiChat` for the guides, and hosting.
+- **Next:** the owner sends a test registration with two children, to confirm a real email arrives with two PDFs.
 
 ## Several children on one registration form (Issue #442, branch `feature/multi-child-registration`) — 26 December 2026
 
