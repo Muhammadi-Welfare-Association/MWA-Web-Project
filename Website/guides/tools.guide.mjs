@@ -208,6 +208,40 @@ ${table(
 ${card('What he will not do', '<p>Khadim does not give legal advice or religious rulings. He tells people to speak to a solicitor or the Resident Aalim.</p>', 'info')}`
   },
   {
+    title: 'Delete test data',
+    flows: ['test-data'],
+    body: `
+<p>Clear the test records before the website goes live, so that only real records show. <b>Only the Super Admin sees this page.</b> The website cannot tell a test from a real record, so check each one.</p>
+${steps([
+  'Open <b>Delete test data</b> in the Admin Console.',
+  'Choose the <b>Module</b>. Add a name, reference or dates if you like, and press <b>Show records</b>.',
+  'Tick the test records, up to 20 at a time. If a button offers the rest of a family or series, press it to tick them too.',
+  'Press <b>Check and delete</b>. Read what goes with each record.',
+  'Type a short reason, type <b>DELETE</b>, and press <b>Delete</b>.'
+])}
+${table(
+  ['Question', 'Answer'],
+  [
+    [
+      'What can I delete?',
+      'Form responses, enquiries, bookings, Niaz records and sandbox donations.'
+    ],
+    [
+      'I deleted the wrong one',
+      'Open <b>Bin</b> and press <b>Restore</b>. No emails are sent again.'
+    ],
+    ['How long is it in the bin?', '30 days. Then it and its uploaded files are removed for good.'],
+    [
+      'It says a record is kept',
+      'It has real money or other records linked to it. The screen says what to do.'
+    ],
+    ['Does anyone get an email?', 'No. If a real person booked, tell them yourself.']
+  ]
+)}
+${card('On launch day', '<p>Open <b>When the website goes live</b>, type <b>WE ARE LIVE</b> and press <b>We are live</b>. Nothing received after that can be deleted on this page. This cannot be undone.</p>', 'stop')}
+<p>The audit log keeps the reference, the date, the reason and who deleted it, but no names.</p>`
+  },
+  {
     title: 'Audit log and Admin team',
     flows: ['audit', 'team'],
     body: `
@@ -258,6 +292,7 @@ export default guide({
     'Centralised Calendar/src/components/NotificationRecipients.jsx',
     'Centralised Calendar/src/components/KhadimSettings.jsx',
     'Website/website/ResourcesAdmin.jsx',
+    'Website/website/TestDataAdmin.jsx',
     'Centralised Calendar/src/components/AdminTeam.jsx'
   ],
   lead: 'Use this module to choose who gets each alert, turn Khadim on or off, and see who did what.',

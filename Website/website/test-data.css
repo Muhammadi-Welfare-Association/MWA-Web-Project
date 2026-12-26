@@ -1,0 +1,143 @@
+/* Delete test data (#458). Shares the Resources Library's forms and buttons. */
+.test-data-list,
+.test-data-check {
+  list-style: none;
+  margin: 12px 0;
+  padding: 0;
+  display: grid;
+  gap: 10px;
+}
+.test-data-list > li {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  justify-content: space-between;
+  gap: 10px 16px;
+  padding: 12px 16px;
+  border: 1px solid #cbd9d1;
+  border-radius: 14px;
+  background: #fff;
+}
+.test-data-list > li.is-chosen {
+  border-color: #176446;
+  background: #eef6f1;
+}
+.test-data-list label {
+  display: flex;
+  flex: 1 1 260px;
+  min-width: 0;
+  gap: 14px;
+  align-items: flex-start;
+  cursor: pointer;
+}
+.test-data-list input {
+  flex: none;
+  width: 22px;
+  height: 22px;
+  margin: 2px 0 0;
+  accent-color: #176446;
+}
+.test-data-list label > span,
+.test-data-bin-item,
+.test-data-check li {
+  display: grid;
+  gap: 2px;
+  min-width: 0;
+  overflow-wrap: anywhere;
+}
+.test-data-bin-item {
+  flex: 1 1 260px;
+}
+.test-data small {
+  color: #52645c;
+  font-size: 0.875rem;
+}
+.test-data .btn svg {
+  width: 18px;
+  height: 18px;
+}
+.test-data-bar {
+  position: sticky;
+  bottom: 12px;
+  z-index: 2;
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: 10px;
+  padding: 12px 16px;
+  border: 1px solid #176446;
+  border-radius: 14px;
+  background: #fff;
+  box-shadow: 0 6px 24px rgb(15 50 35 / 18%);
+}
+.test-data-bar > span {
+  margin-right: auto;
+  font-weight: 700;
+}
+.test-data .btn.test-data-danger {
+  /* The palettes colour every main button, so red has to insist. */
+  border-color: #9b1c1c !important;
+  background: #9b1c1c !important;
+  color: #fff !important;
+}
+.test-data .btn:disabled {
+  opacity: 0.45;
+  cursor: not-allowed;
+}
+.test-data-pages {
+  align-items: center;
+}
+.test-data-live {
+  display: flex;
+  gap: 12px;
+  align-items: flex-start;
+  padding: 14px 16px;
+  border-radius: 14px;
+  background: #eef6f1;
+}
+.test-data-live svg {
+  flex: none;
+  color: #176446;
+}
+.test-data-dialog {
+  width: min(640px, calc(100vw - 24px));
+  max-height: calc(100dvh - 24px);
+  padding: 0;
+  overflow: auto;
+  border: 0;
+  border-radius: 18px;
+  color: inherit;
+}
+.test-data-dialog::backdrop {
+  background: rgb(10 30 22 / 55%);
+}
+.test-data-dialog .resource-form {
+  margin: 0;
+  border: 0;
+}
+.test-data-dialog-top {
+  display: flex;
+  align-items: flex-start;
+  justify-content: space-between;
+  gap: 12px;
+}
+.test-data-dialog-top button {
+  flex: none;
+  display: grid;
+  place-items: center;
+  width: 44px;
+  height: 44px;
+  border: 0;
+  border-radius: 50%;
+  background: #eef6f1;
+  color: #176446;
+  cursor: pointer;
+}
+.test-data-check li {
+  padding: 10px 14px;
+  border-radius: 12px;
+  background: #f3f7f5;
+}
+.test-data-check.is-kept li {
+  background: #fdf3e3;
+}

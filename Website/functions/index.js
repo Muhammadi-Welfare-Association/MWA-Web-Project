@@ -348,6 +348,9 @@ exports.websiteCmsApi = onRequest(
       }
       if (req.path === '/api/youtube-feed' && req.method === 'GET')
         return require('./youtube-feed').serve(db, res);
+      // The Super Admin clears test records before go-live (#458).
+      if (/^\/api\/test-data(?:\/|$)/.test(req.path))
+        return require('./test-data').handle(req, res, { db, getAuth, origins });
       if (/^\/api\/registrations(?:\/|$)/.test(req.path))
         return require('./registrations-api').handle(req, res, {
           db,
@@ -607,15 +610,18 @@ exports.insightsMultiSnapshotCleanup = require('firebase-functions/v2/scheduler'
     timeoutSeconds: 240,
     maxInstances: 1,
     concurrency: 1,
-    retryCount: 3
+    retryCount: 3,
+    secrets: [posterAccessKey, posterSecretKey]
   },
-  // Also deletes questions asked to Khadim once they are 30 days old (#439).
+  // Also deletes questions asked to Khadim once they are 30 days old (#439), and test records
+  // that have been in the Super Admin's bin for 30 days, with their uploaded files (#458).
   async () => {
     const done = await Promise.allSettled([
       require('./insights-multi-cleanup').run(db, {
         enabled: process.env.MWA_INSIGHTS_MULTI_CLEANUP_ENABLED === 'true'
       }),
-      require('./mwa-ai-questions').cleanup(db)
+      require('./mwa-ai-questions').cleanup(db),
+      require('./test-data').purge(db)
     ]);
     const failed = done.find((r) => r.status === 'rejected');
     if (failed) throw failed.reason;

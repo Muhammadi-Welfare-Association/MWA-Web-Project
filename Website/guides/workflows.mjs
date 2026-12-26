@@ -317,6 +317,7 @@ export const WORKFLOWS = {
       notices: 'Turn automatic emails and reminders on or off',
       khadim: 'Turn Khadim or its voice on or off',
       documents: 'Check and approve the text Khadim answers from in a document',
+      'test-data': 'Delete test records before the website goes live: Super Admin only',
       audit: 'Search the audit log: who approved, changed or deleted something',
       team: 'See who has admin access, and who to ask for a new admin'
     },
