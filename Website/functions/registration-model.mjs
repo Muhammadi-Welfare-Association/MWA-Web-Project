@@ -84,16 +84,17 @@ export const FORM_TEMPLATES = [
     ]
   },
   {
-    // Mirrors the official "MWA Saturday School - Student Registration Form" Google Form, one form
-    // per child (Issue #252). Long policy wording sits in the question help text.
+    // Mirrors the official "MWA Saturday School - Student Registration Form" Google Form (Issue #252),
+    // with every child of a family on one form (Issue #442). Long policy wording sits in the question help text.
     name: 'MWA Saturday School registration',
     details: {
       title: 'MWA Saturday School - Student Registration Form',
       description:
-        'Fill in all the sections, using one form for each child.\nAll data is confidential and is only for school use.',
+        'Fill in all the sections. Use one form for the whole family: press Add another child for each brother or sister.\nAll data is confidential and is only for school use.',
       purpose:
         'All data is confidential and is only used by MWA Saturday School to register and look after your child.'
     },
+    children: { max: 5, fee: 50, feeNote: 'to be paid at the beginning of Term 1' },
     fields: [
       {
         id: 'father_title',
@@ -182,18 +183,38 @@ export const FORM_TEMPLATES = [
       },
       {
         id: 'child_admission',
+        perChild: true,
         type: 'radio',
         label: 'Admission',
-        description: 'Student enrolled (one form for each child)',
+        description: 'Student enrolled',
         required: true,
         options: ['New admission', 'Returning student']
       },
-      { id: 'child_family_name', type: 'text', label: "Child's family name", required: true },
-      { id: 'child_first_name', type: 'text', label: "Child's first name", required: true },
-      { id: 'child_dob', type: 'date', label: "Child's date of birth", required: true },
-      { id: 'child_age', type: 'number', label: "Child's age", required: true },
+      {
+        id: 'child_family_name',
+        perChild: true,
+        type: 'text',
+        label: "Child's family name",
+        required: true
+      },
+      {
+        id: 'child_first_name',
+        perChild: true,
+        type: 'text',
+        label: "Child's first name",
+        required: true
+      },
+      {
+        id: 'child_dob',
+        perChild: true,
+        type: 'date',
+        label: "Child's date of birth",
+        required: true
+      },
+      { id: 'child_age', perChild: true, type: 'number', label: "Child's age", required: true },
       {
         id: 'child_gender',
+        perChild: true,
         type: 'radio',
         label: "Child's gender",
         required: true,
@@ -201,41 +222,53 @@ export const FORM_TEMPLATES = [
       },
       {
         id: 'child_learning_needs',
+        perChild: true,
         type: 'text',
         label: 'Any learning difficulties / known disabilities',
         required: false
       },
-      { id: 'child_allergies', type: 'text', label: 'Known allergies', required: false },
-      { id: 'child_medications', type: 'text', label: 'Medications', required: false },
+      {
+        id: 'child_allergies',
+        perChild: true,
+        type: 'text',
+        label: 'Known allergies',
+        required: false
+      },
+      {
+        id: 'child_medications',
+        perChild: true,
+        type: 'text',
+        label: 'Medications',
+        required: false
+      },
       {
         id: 'child_medication_allergies',
+        perChild: true,
         type: 'radio',
         label: 'Allergies to any medications',
         required: true,
         options: ['Yes', 'No']
       },
-      { id: 'child_school', type: 'text', label: 'Name of mainstream school', required: true },
-      { id: 'child_school_suburb', type: 'text', label: 'Suburb of the school', required: true },
       {
-        id: 'child_school_year',
+        id: 'child_school',
+        perChild: true,
         type: 'text',
-        label: 'Class / year in mainstream school',
+        label: 'Name of mainstream school',
         required: true
       },
       {
-        id: 'family_fees',
-        type: 'radio',
-        label: 'Please tick the amount of fees you are required to pay at the beginning of Term 1',
-        description:
-          'Count all of your children registering this year. Complete a separate form for each child.',
-        required: true,
-        options: [
-          '1 Kid, Total Fees = $50',
-          '2 Kids, Total Fees = $100',
-          '3 Kids, Total Fees = $150',
-          '4 Kids, Total Fees = $200',
-          '5 Kids, Total Fees = $250'
-        ]
+        id: 'child_school_suburb',
+        perChild: true,
+        type: 'text',
+        label: 'Suburb of the school',
+        required: true
+      },
+      {
+        id: 'child_school_year',
+        perChild: true,
+        type: 'text',
+        label: 'Class / year in mainstream school',
+        required: true
       },
       {
         id: 'policy_excursions',
@@ -367,7 +400,11 @@ export function templateFields(template) {
 // Applies a template's questions, and fills its title, introduction and purpose only where the
 // draft has none of its own yet.
 export function applyTemplate(draft, template, defaultPurpose = '') {
-  const next = { ...draft, fields: templateFields(template) };
+  const next = {
+    ...draft,
+    fields: templateFields(template),
+    children: template.children ? { ...template.children } : null
+  };
   const details = template.details;
   if (!details) return next;
   if (!String(draft.title || '').trim()) next.title = details.title;
@@ -500,6 +537,12 @@ export function cleanFields(fields) {
       terms: '',
       showWhen: null
     };
+    // Left out when not used, so forms saved before #442 keep the same question definitions.
+    if (field.perChild === true) {
+      if (!canRepeat(field))
+        throw Error('Consent and upload questions cannot be asked for each child.');
+      clean.perChild = true;
+    }
     if (field.showWhen != null) {
       if (
         !field.showWhen ||
@@ -545,7 +588,70 @@ export function cleanFields(fields) {
         )
     )
       throw Error('Conditions must match a choice from an earlier question.');
+  if (
+    ordered.some(
+      (field) =>
+        field.showWhen &&
+        !field.perChild &&
+        ordered.find((previous) => previous.id === field.showWhen.fieldId)?.perChild
+    )
+  )
+    throw Error('A question asked once cannot depend on a question asked for each child.');
   return ordered;
+}
+// Several children on one form (#442). Questions marked perChild are asked again for each child;
+// the others are answered once. Each child is saved as a response of its own.
+export const MAX_CHILDREN = 10;
+export const canRepeat = (field) => !['consent', 'image', 'document'].includes(field.type);
+export function cleanChildren(children, fields) {
+  if (!fields.some((field) => field.perChild)) return null;
+  if (children != null && (typeof children !== 'object' || Array.isArray(children)))
+    throw Error('Check the settings for several children.');
+  const max = Number(children?.max ?? 5),
+    fee = Number(children?.fee || 0);
+  if (!Number.isInteger(max) || max < 1 || max > MAX_CHILDREN)
+    throw Error('Most children on one form must be between 1 and ' + MAX_CHILDREN + '.');
+  if (!Number.isFinite(fee) || fee < 0 || fee > 10000 || Math.round(fee * 100) / 100 !== fee)
+    throw Error('Fee for each child must be an amount in dollars, such as 50 or 52.50.');
+  return { max, fee, feeNote: fee ? text(children?.feeNote ?? '', 120) : '' };
+}
+export const totalFee = (fee, count) => (Math.round(fee * 100) * count) / 100;
+export const money = (amount) =>
+  '$' + (Number.isInteger(amount) ? String(amount) : Number(amount).toFixed(2));
+export function childName(fields, answers) {
+  const names = fields.filter(
+    (field) =>
+      field.perChild &&
+      field.type === 'text' &&
+      /\bname\b/i.test(field.label) &&
+      !/school|teacher|doctor|parent|guardian|contact/i.test(field.label)
+  );
+  const first = (field) => (/first|given|full/i.test(field.label) ? 0 : 1);
+  return names
+    .sort((a, b) => first(a) - first(b))
+    .map((field) => String(answers?.[field.id] ?? '').trim())
+    .filter(Boolean)
+    .join(' ');
+}
+/** The family's answers are checked once, then each child's own answers beside them. */
+export function validateFamily(fields, answers, children, max) {
+  const once = fields.filter((field) => !field.perChild),
+    each = new Set(fields.filter((field) => field.perChild).map((field) => field.id)),
+    family = validateAnswers(once, answers);
+  if (!Array.isArray(children) || !children.length || children.length > max)
+    return { family: { ...family, form: 'Add between 1 and ' + max + ' children.' }, children: [] };
+  const list = children.map((child) => {
+    if (!child || typeof child !== 'object' || Array.isArray(child))
+      return { form: 'Check the answers for this child.' };
+    if (Object.keys(child).some((id) => !each.has(id)))
+      return { form: 'The questions changed. Reload this form.' };
+    return Object.fromEntries(
+      Object.entries(validateAnswers(fields, { ...answers, ...child })).filter(([id]) =>
+        each.has(id)
+      )
+    );
+  });
+  return { family, children: list };
 }
 export function fieldVisible(field, answers) {
   const condition = field.showWhen;

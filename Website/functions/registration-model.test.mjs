@@ -6,6 +6,11 @@ import {
   cleanIntroductionRuns,
   templateFields,
   FORM_TEMPLATES,
+  cleanChildren,
+  validateFamily,
+  childName,
+  totalFee,
+  money,
   makeField,
   validateAnswers,
   moveField
@@ -171,12 +176,22 @@ test('Form Builder accepts up to 50 questions and the Saturday School template v
   const template = FORM_TEMPLATES.find((item) => item.name === 'MWA Saturday School registration');
   assert(template);
   const fields = cleanFields(templateFields(template));
-  assert.equal(fields.length, 43);
+  assert.equal(fields.length, 42);
   const byId = Object.fromEntries(fields.map((field) => [field.id, field]));
   assert.deepEqual(byId.father_title.options, ['Mr', 'Dr']);
   assert.deepEqual(byId.mother_title.options, ['Mrs', 'Miss', 'Ms', 'Dr']);
   assert.deepEqual(byId.child_admission.options, ['New admission', 'Returning student']);
-  assert.equal(byId.family_fees.options.length, 5);
+  // #442: the child questions repeat for each child, and the fee is worked out.
+  assert.equal(byId.family_fees, undefined);
+  assert.deepEqual(
+    fields.filter((field) => field.perChild).map((field) => field.id),
+    fields.filter((field) => field.id.startsWith('child_')).map((field) => field.id)
+  );
+  assert.deepEqual(cleanChildren(template.children, fields), {
+    max: 5,
+    fee: 50,
+    feeNote: 'to be paid at the beginning of Term 1'
+  });
   assert.equal(byId.volunteer_areas.type, 'checkboxes');
   assert.equal(byId.volunteer_areas.options.length, 8);
   assert.deepEqual(byId.declaration.options, ['Agree', 'Disagree']);
@@ -237,4 +252,86 @@ test('conditional questions require an earlier choice and reject hidden submitte
       ]),
     /match a choice/
   );
+});
+
+const familyFields = () =>
+  cleanFields([
+    { ...makeField('radio', 'member'), label: 'Member?', required: true, options: ['Yes', 'No'] },
+    { ...makeField('text', 'last'), label: "Child's family name", perChild: true, required: true },
+    { ...makeField('text', 'first'), label: "Child's first name", perChild: true, required: true },
+    { ...makeField('text', 'school'), label: 'Name of school', perChild: true },
+    {
+      ...makeField('text', 'card'),
+      label: 'Card',
+      perChild: true,
+      required: true,
+      showWhen: { fieldId: 'member', equals: 'Yes' }
+    }
+  ]);
+test('questions can be asked for each child, but not consent, uploads or in the wrong order (#442)', () => {
+  // A form that does not use it keeps exactly the question definition it had.
+  assert(!('perChild' in cleanFields([makeField('text', 'a')])[0]));
+  assert(!('perChild' in cleanFields([{ ...makeField('text', 'a'), perChild: false }])[0]));
+  for (const type of ['image', 'document'])
+    assert.throws(() => cleanFields([{ ...makeField(type, 'a'), perChild: true }]), /each child/);
+  assert.throws(
+    () =>
+      cleanFields([
+        { ...makeField('radio', 'a'), perChild: true },
+        { ...makeField('text', 'b'), showWhen: { fieldId: 'a', equals: 'Option 1' } }
+      ]),
+    /asked once cannot depend/
+  );
+});
+test('settings for several children are bounded, and dropped when no question repeats', () => {
+  const fields = familyFields();
+  assert.equal(cleanChildren({ max: 5, fee: 50 }, cleanFields([makeField('text', 'a')])), null);
+  assert.deepEqual(cleanChildren(undefined, fields), { max: 5, fee: 0, feeNote: '' });
+  assert.deepEqual(cleanChildren({ max: '3', fee: '52.50', feeNote: ' Term 1 ' }, fields), {
+    max: 3,
+    fee: 52.5,
+    feeNote: 'Term 1'
+  });
+  for (const bad of [
+    { max: 0 },
+    { max: 11 },
+    { max: 1.5 },
+    { max: '' },
+    { fee: -1 },
+    { fee: 'x' },
+    { fee: 1.001 }
+  ])
+    assert.throws(() => cleanChildren(bad, fields), /must be/, JSON.stringify(bad));
+  assert.equal(totalFee(0.1, 3), 0.3);
+  assert.deepEqual([money(150), money(52.5)], ['$150', '$52.50']);
+});
+test('each child is checked with the family answers, and cannot change them', () => {
+  const fields = familyFields(),
+    child = { first: 'Ali', last: 'Raza', card: '7' };
+  assert.deepEqual(validateFamily(fields, { member: 'Yes' }, [child, child], 5), {
+    family: {},
+    children: [{}, {}]
+  });
+  const errors = validateFamily(fields, { member: 'Yes' }, [child, { first: 'Zahra' }], 5);
+  assert.deepEqual(errors.children, [
+    {},
+    { last: 'This answer is required.', card: 'This answer is required.' }
+  ]);
+  assert.match(validateFamily(fields, { member: 'No' }, [child], 5).children[0].card, /hidden/);
+  assert(
+    validateFamily(fields, { member: 'No' }, [{ ...child, member: 'Yes' }], 5).children[0].form
+  );
+  assert(validateFamily(fields, { member: 'Yes', first: 'x' }, [child], 5).family.form);
+  assert(validateFamily(fields, {}, [child], 5).family.member);
+  for (const list of [undefined, [], [child, child]])
+    assert.match(validateFamily(fields, { member: 'Yes' }, list, 1).family.form, /1 and 1/);
+  assert(validateFamily(fields, { member: 'Yes' }, [null], 5).children[0].form);
+});
+test('a child is named from the child name questions, first name first', () => {
+  const fields = familyFields();
+  assert.equal(
+    childName(fields, { first: ' Ali ', last: 'Raza', school: 'Public School' }),
+    'Ali Raza'
+  );
+  assert.equal(childName(fields, { school: 'Public School' }), '');
 });

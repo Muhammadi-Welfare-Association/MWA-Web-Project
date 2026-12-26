@@ -3,7 +3,17 @@ import MembershipConsentBox from './MembershipConsentBox.jsx';
 import { consentFields } from './membership-consent-prompt.js';
 import React, { useEffect, useRef, useState } from 'react';
 import { registrationApi, expiryLabel, isFormOpen } from './registration-client.js';
-import { validateAnswers, fieldVisible } from '../functions/registration-model.mjs';
+import {
+  validateAnswers,
+  fieldVisible,
+  childName,
+  money
+} from '../functions/registration-model.mjs';
+import RegistrationFamily, {
+  familyProblems,
+  newChild,
+  pruneChildren
+} from './RegistrationFamily.jsx';
 import RegistrationFields from './RegistrationFields.jsx';
 import { RegistrationIntroduction } from './RegistrationIntroduction.jsx';
 import RegistrationPoster from './RegistrationPoster.jsx';
@@ -119,9 +129,13 @@ export default function Registrations() {
     [busy, setBusy] = useState(false),
     [reference, setReference] = useState(''),
     [time, setTime] = useState(Date.now()),
-    [membershipConsent, setMembershipConsent] = useState(false);
+    [membershipConsent, setMembershipConsent] = useState(false),
+    [children, setChildren] = useState(() => [newChild()]),
+    [childErrors, setChildErrors] = useState([]),
+    [receipt, setReceipt] = useState(null);
   const requestId = useRef(crypto.randomUUID()),
-    honeypot = useRef(null);
+    honeypot = useRef(null),
+    page = useRef(null);
   useEffect(() => {
     window.mwaPageReady?.();
     if (!id) return;
@@ -147,15 +161,35 @@ export default function Registrations() {
       clearInterval(timer);
     };
   }, [id]);
+  // The message sits above a long form, so the first question to put right is brought into view.
+  const showFirstProblem = () =>
+    setTimeout(() => {
+      const field = page.current?.querySelector('[aria-invalid="true"]'),
+        control = field?.matches('fieldset') ? field.querySelector('input') : field;
+      field?.scrollIntoView({ block: 'center' });
+      control?.focus({ preventScroll: true });
+    });
   async function submit(event) {
     event.preventDefault();
     if (busy || reference) return;
-    const problems = validateAnswers(form.fields, answers);
-    setErrors(problems);
     setError('');
-    if (Object.keys(problems).length) {
-      setError('Check the highlighted answers before submitting.');
-      return;
+    if (form.children) {
+      const problems = familyProblems(form, answers, children);
+      setErrors(problems?.family || {});
+      setChildErrors(problems?.children || []);
+      if (problems) {
+        setError(problems.message);
+        showFirstProblem();
+        return;
+      }
+    } else {
+      const problems = validateAnswers(form.fields, answers);
+      setErrors(problems);
+      if (Object.keys(problems).length) {
+        setError('Check the highlighted answers before submitting.');
+        showFirstProblem();
+        return;
+      }
     }
     setBusy(true);
     try {
@@ -165,11 +199,20 @@ export default function Registrations() {
           revision: form.revision,
           requestId: requestId.current,
           answers,
+          ...(form.children ? { children: children.map((child) => child.answers) } : {}),
           ...consentFields(membershipConsent),
           website: honeypot.current.value
         })
       });
+      if (form.children)
+        setReceipt({
+          ...data,
+          names: children.map(
+            (child, index) => childName(form.fields, child.answers) || 'Child ' + (index + 1)
+          )
+        });
       setReference(data.reference);
+      setChildren([newChild()]);
       setAnswers({});
       setMembershipConsent(false);
     } catch (problem) {
@@ -178,6 +221,12 @@ export default function Registrations() {
       setBusy(false);
     }
   }
+  function changeAnswer(key, value) {
+    const next = { ...answers, [key]: value };
+    for (const field of form.fields) if (!fieldVisible(field, next)) delete next[field.id];
+    setAnswers(next);
+    if (form.children) setChildren((current) => pruneChildren(form.fields, next, current));
+  }
   const ConfirmationHeading = shared ? 'h1' : 'h2';
   const logo =
     typeof document !== 'undefined'
@@ -185,6 +234,7 @@ export default function Registrations() {
       : '';
   return (
     <section
+      ref={page}
       className={
         'registrations-page wrap' + (id && form?.poster && !reference ? ' has-poster' : '')
       }
@@ -226,9 +276,26 @@ export default function Registrations() {
             <div role="status" className="registration-card">
               <ConfirmationHeading>Thank you.</ConfirmationHeading>
               <p>
-                We have received your response. Your reference number is{' '}
-                <strong>{reference}</strong>.
+                We have received your response. Your{' '}
+                {receipt ? 'family reference' : 'reference number'} is <strong>{reference}</strong>.
               </p>
+              {receipt && (
+                <>
+                  <p>Registered on this form:</p>
+                  <ul className="registration-receipt">
+                    {receipt.names.map((name, index) => (
+                      <li key={index}>{name}</li>
+                    ))}
+                  </ul>
+                  {receipt.total > 0 && (
+                    <p>
+                      Amount to pay: <strong>{money(receipt.total)}</strong>
+                      {receipt.feeNote && ', ' + receipt.feeNote}. No payment was taken on this
+                      form.
+                    </p>
+                  )}
+                </>
+              )}
             </div>
           ) : (
             form && (
@@ -276,19 +343,30 @@ export default function Registrations() {
                     <fieldset disabled={busy}>
                       <legend className="registration-sr-only">Your answers</legend>
                       <p>Fields marked * are required.</p>
-                      <RegistrationFields
-                        fields={form.fields}
-                        answers={answers}
-                        errors={errors}
-                        onChange={(key, value) =>
-                          setAnswers((current) => {
-                            const next = { ...current, [key]: value };
-                            for (const field of form.fields)
-                              if (!fieldVisible(field, next)) delete next[field.id];
-                            return next;
-                          })
-                        }
-                      />
+                      {form.children ? (
+                        <RegistrationFamily
+                          form={form}
+                          answers={answers}
+                          family={children}
+                          errors={errors}
+                          childErrors={childErrors}
+                          onChange={changeAnswer}
+                          onChildren={(next, removed) => {
+                            setChildren(next);
+                            if (removed !== undefined)
+                              setChildErrors((current) =>
+                                current.filter((_, index) => index !== removed)
+                              );
+                          }}
+                        />
+                      ) : (
+                        <RegistrationFields
+                          fields={form.fields}
+                          answers={answers}
+                          errors={errors}
+                          onChange={changeAnswer}
+                        />
+                      )}
                       <MembershipConsentBox
                         checked={membershipConsent}
                         onChange={setMembershipConsent}
@@ -303,6 +381,8 @@ export default function Registrations() {
                         disabled={busy}
                         onClick={() => {
                           setAnswers({});
+                          setChildren([newChild()]);
+                          setChildErrors([]);
                           setErrors({});
                           setError('');
                         }}
