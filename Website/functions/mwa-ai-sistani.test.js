@@ -196,19 +196,22 @@ test('no reference means no answer, and figures must be in the passage named', a
     );
   };
   const good = await run([
-    { refs: ['Q10'], covers: 'fully', answer: 'Stop within 45 minutes if you can.' }
+    { covers: 'fully', points: [{ ref: 'Q10', text: 'Stop within 45 minutes if you can.' }] }
   ]);
   assert.equal(good.sources[0].title, 'Question 10');
-  assert.deepEqual(await run([{ refs: [], covers: 'fully', answer: 'It is allowed.' }]), {
+  assert.deepEqual(await run([{ covers: 'fully', points: [] }]), {
     say: 'missing'
   });
-  assert.deepEqual(await run([{ refs: ['Q999'], covers: 'fully', answer: 'It is allowed.' }]), {
-    say: 'missing'
-  });
+  assert.deepEqual(
+    await run([{ covers: 'fully', points: [{ ref: 'Q999', text: 'It is allowed.' }] }]),
+    {
+      say: 'missing'
+    }
+  );
   // A ruling on something nearby is not an answer either.
-  const near = { refs: ['Q10'], covers: 'partly', answer: 'It is allowed.' };
+  const near = { covers: 'partly', points: [{ ref: 'Q10', text: 'It is allowed.' }] };
   assert.deepEqual(await run([near]), { say: 'missing' });
-  const wrong = { refs: ['Q10'], covers: 'fully', answer: 'Stop within 50 minutes.' };
+  const wrong = { covers: 'fully', points: [{ ref: 'Q10', text: 'Stop within 50 minutes.' }] };
   assert.deepEqual(await run([wrong, wrong]), { say: 'missing' });
   assert.deepEqual(await run([], { personal: true }), { say: 'personal' });
   assert.deepEqual(await run([], { pages: [] }, 'Xyzzy?'), { say: 'missing' });
@@ -254,8 +257,8 @@ test('a long chapter is read best match first, always in the same order, with a 
         const ids = [...input.message.matchAll(/"id":"(\w+)"/g)].map((m) => m[1]);
         return JSON.stringify(
           asked === 2
-            ? { refs: [], covers: 'no', answer: '' }
-            : { refs: ids.slice(-1), covers: 'fully', answer: 'It is.' }
+            ? { covers: 'no', points: [] }
+            : { covers: 'fully', points: [{ ref: ids.at(-1), text: 'It is.' }] }
         );
       }
     }
@@ -273,15 +276,62 @@ test('a broad question gets an overview with up to five links (#437)', async () 
         JSON.stringify(
           schema.properties.covers
             ? {
-                refs: [20, 21, 22, 23, 24, 25].map((n) => 'Q' + n),
                 covers: 'overview',
-                answer: 'Stop if you can.'
+                points: [20, 21, 22, 23, 24, 25].map((n) => ({
+                  ref: 'Q' + n,
+                  text: 'Stop if you can.'
+                }))
               }
             : { personal: false, pages: [1], terms: [] }
         )
     }
   );
   assert.equal(reply.sources.length, 5);
+});
+test('a rule based on precaution never loses those words (#437)', async () => {
+  const careful = QA.replace('you must;', 'you must, based on obligatory precaution;'),
+    run = async (...replies) => {
+      const queue = [{ personal: false, pages: [1], terms: [] }, ...replies].map((r) =>
+        JSON.stringify(r)
+      );
+      const reply = await S.answer(
+        { question: 'May I pray in a car?' },
+        {
+          generateAnswer: async () => queue.shift(),
+          fetcher: async () => page(careful + QA.replaceAll('10', '11'))
+        }
+      );
+      return { ...reply, left: queue.length };
+    };
+  const lost = { ref: 'Q10', text: 'You must stop.' },
+    kept = { ref: 'Q10', text: 'Based on obligatory precaution, you must stop.' },
+    other = { ref: 'Q11', text: 'Stop if you can.' };
+  const again = await run({ covers: 'fully', points: [lost] }, { covers: 'fully', points: [kept] });
+  assert.equal(again.text, kept.text);
+  // The prayer named after precaution is not a rule based on it, so nothing is asked again.
+  const named = QA.replace('you must;', 'offer نمازِ احتیاط;').replaceAll('10', '12');
+  let asked = 0;
+  await S.answer(
+    { question: 'May I pray in a car?' },
+    {
+      fetcher: async () => page(named),
+      generateAnswer: async () =>
+        JSON.stringify(
+          asked++
+            ? { covers: 'fully', points: [{ ref: 'Q12', text: 'Stop if you can.' }] }
+            : { personal: false, pages: [1], terms: [] }
+        )
+    }
+  );
+  assert.equal(asked, 2);
+  // An overview leaves the point out if it is still wrong the second time.
+  const wide = { covers: 'overview', points: [lost, other] };
+  const overview = await run(wide, wide);
+  assert.equal(overview.text, '• ' + other.text);
+  assert.deepEqual(
+    overview.sources.map((x) => x.title),
+    ['Question 11']
+  );
 });
 test('spoken yes works too, and the taqleed question is spoken', async () => {
   const wav = Buffer.alloc(44 + 32000);
