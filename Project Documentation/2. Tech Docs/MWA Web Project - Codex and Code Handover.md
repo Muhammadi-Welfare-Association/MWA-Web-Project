@@ -141,7 +141,8 @@
 - **Reorder questions:** `QuestionOrder.jsx` shows short rows dragged by mouse, or by the handle on a touch screen, and by arrow keys on the handle (`moveFieldTo`). Agreements stay last; a question moved above the answer it depends on is flagged.
 - **Unchanged:** saved responses, Excel, filters and access. Responses still cannot be deleted from the site.
 - **Checks:** functions 750 passed, Website and guide tests passed, format and lint; tried at 1280px and 375px with made-up children and pretend sending. No real email has been sent with attachments.
-- **Next:** the owner approves the sample email and guide wording, then merge and publish. Release: `websiteCmsApi`, `registrationResponseEmail`, `mwaAiChat` for the guides, and hosting.
+- **Guide:** Form Builder wording approved by the owner on 26 December 2026 and included.
+- **Next:** merge and publish, as approved. Release: `websiteCmsApi`, `registrationResponseEmail`, `mwaAiChat` for the guides, and hosting.
 
 ## Several children on one registration form (Issue #442, branch `feature/multi-child-registration`) — 26 December 2026
 

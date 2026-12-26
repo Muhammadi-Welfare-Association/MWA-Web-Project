@@ -33,7 +33,8 @@ ${steps([
   'For a choice question, write the <b>Options</b>, one on each line.',
   'Tick <b>Required</b> only if you really need the answer.',
   'To ask a question only after a certain answer, use <b>Show this question when</b> and choose the earlier question and answer.',
-  'Use the arrows to move a question, or the bin to remove it. A form can have up to 50 questions.'
+  'Press <b>Reorder questions</b>, then drag a question to its new place. The arrows on each question still work. Press <b>Done</b>, then <b>Save form</b>.',
+  'Use the bin to remove a question. A form can have up to 50 questions.'
 ])}
 ${card('Several children on one form', '<p>To register brothers and sisters together, tick <b>Ask for each child</b> on the questions about the child. Then set the <b>most children on one form</b> and the <b>fee for each child</b>. Each child is saved as a separate response with the same family reference. If family details change, correct them on each child’s response.</p>', 'info')}
 ${table(
@@ -77,7 +78,11 @@ ${table(
     ],
     [
       '<b>Email each response to</b>',
-      'Up to 3 MWA mailboxes, separated by commas. Each new response is emailed in full. Leave it blank to send no emails.'
+      'Up to 3 MWA mailboxes, separated by commas. Each new response is emailed in full, with a filled-in PDF attached. A family form has one PDF for each child. Leave it blank to send no emails.'
+    ],
+    [
+      '<b>Responses table</b>',
+      'Choose up to 3 answers to show beside each name, such as age or a mobile number.'
     ]
   ]
 )}
@@ -137,12 +142,13 @@ ${table(
 ${card('Changing a form that is open', '<p>Someone who is filling it in must reload the page before they can send it. Make small changes only, at a quiet time.</p>', 'warn')}
 <h2>Read responses</h2>
 ${steps([
-  'Find the form and press <b>Responses</b>. The newest answers come first.',
+  'Find the form and press <b>Responses</b> to see the table, newest first. Click a heading to sort.',
+  'Click a name to open the full response. Use <b>Previous</b> and <b>Next</b> to move between responses, or press a brother’s or sister’s name.',
   'Press <b>Load more responses</b> to see older ones.'
 ])}
 <h2>Find some of them</h2>
 ${steps([
-  'Under <b>Filter responses</b>, choose a question, or <b>All answers</b>.',
+  'Above the table, choose a question, or <b>All answers</b>.',
   'In <b>Answer contains</b>, type a word, for example a name.',
   'Press <b>Apply filter</b>. It searches every response, and shows how many match.',
   'If new responses arrive, apply the filter again.',
@@ -154,7 +160,7 @@ ${steps([
   'Check that the person asking is the one who sent it. Ask for their reference number.',
   'Find the response and press <b>Edit response</b>.',
   'Correct the answer and press <b>Save response</b>.',
-  'It is now marked <b>Admin corrected</b>, with your account recorded.'
+  'It is now marked <b>Corrected by MWA</b>, with your account recorded.'
 ])}
 ${table(
   ['You cannot', 'Why, and what to do'],
@@ -176,6 +182,7 @@ ${card('These answers are private', '<p>Forms may hold health, food or family de
 ${steps([
   'Open <b>Responses</b>. Set a filter if you need only some of them.',
   'Press <b>Export Excel</b> or <b>Export PDF</b>. With a filter, the button says <b>Export filtered Excel</b>.',
+  '<b>Export PDF</b> makes a separate filled-in form for each response, in one file. For one person, open their response and press <b>Download PDF</b>.',
   'Wait while every page is prepared. Press <b>Cancel export</b> to stop.',
   'Keep the file private, and delete it after the event.'
 ])}
