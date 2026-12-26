@@ -167,7 +167,7 @@ The table flags anyone with no email or a failed SMS, so the coordinator can cal
 - **By event:** each event with its reciters, statuses, numbers needed and shortage.
 - **By reciter:** each person with all their events and statuses.
 - **Filters:** event, date, reciter, recitation and status.
-- **Actions:** approve, reject, add manually, record a phone reply, finalise, and export to PDF or Excel.
+- **Actions:** approve, reject, add manually, record a phone reply, finalise, and export. The PDF lists selected reciters without mobiles, so it can be shared; the Excel sheet has everyone, with mobiles, for the coordinator only.
 - **Helpful warnings:** the same person approved for overlapping events, and how often and how recently each person has recited, so opportunities are shared fairly.
 - **Standby:** when someone drops out, show others who offered the same recitation for that event.
 

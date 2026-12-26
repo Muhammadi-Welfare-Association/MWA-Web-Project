@@ -603,6 +603,27 @@
     ]
   },
   {
+    "id": "reciting",
+    "name": "Offering to Recite",
+    "audience": "public",
+    "approvedBy": "Project Owner",
+    "approvedOn": "2026-12-27",
+    "topics": [
+      {
+        "page": 2,
+        "title": "Send your offer",
+        "about": "Offer to recite at MWA programmes from an invitation link; Find or verify a mobile number, or offer while signed in to My MWA; When offers close, and urgent invitations",
+        "text": "MWA shares an invitation link when reciters are needed. Open that link to begin.\n1. Find your mobile number\n- If you are signed in to My MWA and your mobile is on your record, your details are already filled in.\n- Otherwise type your whole mobile number and press Select when it appears.\n- If your number is new to MWA, press Send code by SMS, type the code, and enter your name. You do this only once.\n- If your family shares one number, type your full name too.\n2. Choose events and recitations\n1. Tick each event you can attend.\n2. For each one, choose what you will recite. You can choose more than one.\n3. To use the same choices everywhere, press Copy to all selected events.\n4. Press Submit.\nWhen offers close\nThe closing time is shown under each event. It is usually 12 noon, two days before. Urgent: closes soon means MWA needs a reciter quickly.\nChanged your mind?\nOpen the same link and submit that event again with your new choices. To withdraw, contact the reciter coordinator."
+      },
+      {
+        "page": 3,
+        "title": "After you send it",
+        "about": "How a reciter hears that they are selected, and what no message means; Answer Going or Not going, and change the answer; What happens when a programme is moved or cancelled; See approved programmes and past recitations in My MWA",
+        "text": "What happens: What it means for you\nYou get a message saying your offer was received: You are not selected yet.\nYou get an approval message: You are selected. Open the link in it and choose Going or Not going.\nYou hear nothing more before the event: You have not been selected this time.\nThe date or time changes: If you were selected, please answer Going or Not going again.\nThe event is cancelled: We tell you. You do not need to do anything.\nGoing or Not going\n- Please answer as soon as you can, so that someone else can be asked if you cannot come.\n- You can change your answer until the event starts.\n- If you are going, we remind you at 5 pm the day before.\nIn My MWA\nSign in to My MWA and press Reciting. You can answer for your approved programmes and see where you have recited before. Reciting appears once you have an approved programme.\nNo email on your record?\nMessages go by email for now. If MWA has no email for you, the coordinator will call you. To add one, write to info@muhammadiwelfare.org.au."
+      }
+    ]
+  },
+  {
     "id": "registrations",
     "name": "Registrations and Forms",
     "audience": "public",
@@ -635,6 +656,33 @@
         "title": "Show or hide posts, and connect an account",
         "about": "Show or hide posts on the website; Connect an account",
         "text": "Show or hide a post\nThe From our community part of the website shows selected social media posts.\n1. Open Social Media Administration, and find Social post visibility.\n2. Press Refresh to see the latest posts.\n3. Press View original post if you want to check it.\n4. Press Hide from website, or Show on website.\n5. Open the public page to check.\nWhat you do: What happens\nHide a post: It leaves the MWA website only. It is still on Facebook or Instagram.\nShow it again: It comes back to the website.\nChange its words: You cannot do it here. Change it on the social media account.\nEach change is kept in the audit log with your name.\nHide a post if\nIt shows someone who objects, it is out of date, or it could hurt or mislead people. Then tell the person who runs the account.\nConnect an account\n1. Find the channel. Connected means it is working.\n2. If it is not, press Connect and read what is needed.\n3. The person who manages MWA’s account on that channel must give permission.\n4. Press View public page after it is connected.\nSome channels are not ready\nIf it says that account authorization is not configured, nobody can connect it from this page yet. Visitors see Coming soon. Tell the Super Admin. Never put a social media password in a message or a note.\nProblems and answers\nProblem: What to do\nNo posts are available yet: The channel is not connected, or has no posts.\nA new post is missing: Press Refresh. If it is still missing, tell the Super Admin.\nYouTube recordings: They are in the Media Hub, not here."
+      }
+    ]
+  },
+  {
+    "id": "speakers-reciters",
+    "name": "Speakers and Reciters",
+    "audience": "officers",
+    "approvedBy": "Project Owner",
+    "approvedOn": "2026-12-27",
+    "topics": [
+      {
+        "page": 2,
+        "title": "Invite reciters",
+        "about": "Create, share, close and reopen a reciter invitation link; Set how many reciters an event needs and when offers close; Reminders to the coordinator, and late invitations",
+        "text": "Open Speakers & Reciters in the Admin Console. An offer to recite is called an EOI (Expression of Interest).\nCreate a link\n1. Set the From and To dates to cover the events you need.\n2. Open Invitations and type a title. A message is optional.\n3. Tick the events. Choose all in this series ticks a whole series.\n4. Press Create link, then Copy link or WhatsApp.\nPress Close to stop a link early, and Reopen to use it again.\nSay what you need\nIn By event, open Reciters needed and closing time. Enter a total, or a number for each recitation. The screen then shows what is Still needed.\nDates to remember\nWhen: What happens\n12 noon, 2 days before: EOIs close. You are asked to finalise the reciters.\n9 am, the day before: Approved reciters who have not answered are reminded.\n12 noon, the day before: You are asked to check the final list.\n5 pm, the day before: Reciters who are going are reminded.\nLate invitation\nIf you invite after the normal closing time, the form stays open until 12 noon the day before and is marked urgent. After that, add reciters by hand."
+      },
+      {
+        "page": 3,
+        "title": "Choose reciters",
+        "about": "Approve, approve some, reject or mark an offer withdrawn; Share opportunities fairly, and avoid approving someone twice for the same time; Which messages reciters get, and who to call",
+        "text": "Button: Use it when\nApprove: You accept everything they offered for this event.\nApprove some: You accept only some of the recitations.\nReject: They are not selected. No message is sent.\nWithdrawn: They told you they no longer wish to recite.\nTo decide several at once, tick them and use the buttons under the list. An approval email goes within about 20 minutes. Until then you can still press Reject.\nBe fair\n- Each pending EOI shows how often that person recited in the last 12 months, and when last.\n- Same time as means they are already approved for another event at that time.\n- Use By reciter to see everything one person has offered.\nWhat reciters are told\nStatus: Message\nEOI pending: Their offer was received\nApproved: They are selected, with a link to answer\nRejected or Withdrawn: Nothing\nNot going: Nothing more\nPlease call\nIf a message could not be emailed, the reciter’s row says please call. Without your call, they may think they were not selected."
+      },
+      {
+        "page": 4,
+        "title": "Replies and the final list",
+        "about": "Record a phone reply, or add a reciter by hand; Find someone else when a reciter drops out; Put the final list in order and finalise it on the event; Export a PDF list or an Excel sheet; An event is moved, cancelled or merged",
+        "text": "Replies\n- Reciters answer with their link or in My MWA. If they tell you by phone, press Record Going or Record Not going.\n- To add someone yourself, press Add a reciter. Leave the box ticked if they already said yes, and no email is sent.\n- If someone drops out, the event shows who else offered the same recitation, with their numbers.\nFinalise\n1. Under Final list, use the arrows to set the order.\n2. Press Finalise list. The names appear on the event, without mobiles.\n3. If a reply changes later, check the list and press Finalise again.\nExport\nPDF list\nApproved reciters only, without mobile numbers. This one can be shared.\nExcel\nEveryone shown on the screen, with mobiles and statuses. Keep it private.\nWhen an event changes in the calendar\nChange: What happens\nNew date or time: Approved and going reciters are asked to confirm again.\nNew venue: They are told. Their answer stays.\nCancelled: Everyone waiting, approved or going is told.\nMerged: EOIs move to the event that is kept.\nA change is announced only after it has stayed the same for 15 minutes, so a quick correction sends nothing. If the event is within 24 hours, it is announced in about 5 minutes."
       }
     ]
   },

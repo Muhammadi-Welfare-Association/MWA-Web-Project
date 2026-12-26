@@ -12,6 +12,7 @@ const ENGAGEMENT = {
   'form-respondent': { label: 'Form Respondent', grant: 'form-insights-people' },
   'education-enquirer': { label: 'Education Enquirer', grant: 'enquiries' },
   enquirer: { label: 'Enquirer', grant: 'enquiries' },
+  reciter: { label: 'Reciter', grant: 'speakers-reciters' },
   donor: { label: 'Donor', grant: 'donations' },
   'website-user': { label: 'Registered Website User', grant: null }
 };
@@ -32,7 +33,8 @@ const SOURCE_TAG = {
   'registration-response': 'form-respondent',
   'education-enquiry': 'education-enquirer',
   enquiry: 'enquirer',
-  donation: 'donor'
+  donation: 'donor',
+  reciter: 'reciter'
 };
 const ACTIVITY = ['12-months', '2-years', 'none-2-years', 'none'];
 const CLOSED = ['approved', 'rejected', 'withdrawn'];

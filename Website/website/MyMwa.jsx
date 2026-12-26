@@ -25,6 +25,7 @@ import {
 } from './community-auth.js';
 import {
   Activity,
+  MicVocal,
   ArrowLeft,
   IdCard,
   LogOut,
@@ -59,6 +60,7 @@ import {
 import CommunityEmailContact from './CommunityEmailContact.jsx';
 import MembershipOwnHistory from './MembershipOwnHistory.jsx';
 import MembershipOwnActivity from './MembershipOwnActivity.jsx';
+import MyMwaReciting from './MyMwaReciting.jsx';
 import { MembershipCard, MembershipCardVerification } from './MembershipCard.jsx';
 import PasswordInput from './PasswordInput.jsx';
 const empty = () => ({ firstName: '', lastName: '', preferredName: '', suburb: '' });
@@ -236,6 +238,7 @@ function MyMwaAccount() {
     [notice, setNotice] = useState(''),
     [refresh, setRefresh] = useState(0),
     [view, setView] = useState('membership'),
+    [reciting, setReciting] = useState(null),
     [notMine, setNotMine] = useState(false);
   const epoch = useRef(0),
     controller = useRef(null),
@@ -451,6 +454,20 @@ function MyMwaAccount() {
       setRefresh((n) => n + 1);
     });
   }
+  // Reciting appears only for someone with an approved or past programme.
+  const recitingUid = data?.accountStatus === 'active' ? user?.uid : null;
+  useEffect(() => {
+    setReciting(null);
+    if (!recitingUid) return undefined;
+    const abort = new AbortController();
+    portalApi('/reciting?accountUid=' + encodeURIComponent(recitingUid), null, abort.signal)
+      .then((value) => {
+        if (abort.signal.aborted || value?.accountUid !== recitingUid) return;
+        if (value.events.length || value.past.length) setReciting(value);
+      })
+      .catch(() => {});
+    return () => abort.abort();
+  }, [recitingUid]);
   const active = data?.accountStatus === 'active',
     reclaim = membershipClaimAvailable && !notMine ? data?.reclaim : null,
     historyEnabled = import.meta.env?.VITE_MWA_OWN_HISTORY_ENABLED === 'true',
@@ -496,6 +513,7 @@ function MyMwaAccount() {
               [true, 'membership', 'My membership', IdCard],
               [active && historyEnabled, 'history', 'Payments', Receipt],
               [active && activityEnabled, 'activity', 'Activity', Activity],
+              [active && reciting, 'reciting', 'Reciting', MicVocal],
               [
                 contactChangeAvailable ? active && data.contacts?.email : emailEnabled && !google,
                 'email',
@@ -822,6 +840,9 @@ function MyMwaAccount() {
               )}
               {active && view === 'activity' && (
                 <MembershipOwnActivity key={user.uid} uid={user.uid} embedded />
+              )}
+              {active && view === 'reciting' && reciting && (
+                <MyMwaReciting data={reciting} onChange={setReciting} />
               )}
               {active && view === 'mobile' && data.security?.canLinkMobile !== false && (
                 <section className="membership-embedded">

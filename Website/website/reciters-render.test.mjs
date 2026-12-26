@@ -13,14 +13,19 @@ const here = fileURLToPath(new URL('.', import.meta.url));
 const stubs = {
   name: 'stubs',
   setup(b) {
-    b.onResolve({ filter: /^@calendar\/|reciters-client\.js$/ }, (a) => ({
-      path: a.path,
-      namespace: 'stub'
-    }));
+    b.onResolve(
+      { filter: /^@calendar\/|(reciters-client|community-auth)\.js$|^firebase\/auth$/ },
+      (a) => ({
+        path: a.path,
+        namespace: 'stub'
+      })
+    );
     b.onLoad({ filter: /.*/, namespace: 'stub' }, () => ({
       loader: 'js',
-      contents: `export const useAuth = () => globalThis.__session;
+      contents: `export const useAuth = () => globalThis.__session, auth = {};
         export default () => null;
+        export const communityAuth = null, communityReady = Promise.resolve(),
+          portalApi = async () => ({}), onAuthStateChanged = () => {};
         export const recitersApi = async () => ({}),
           startBookingVerification = () => {}, verifyBookingMobile = () => {},
           contactError = () => '', verificationPhone = (v) => v;`
@@ -38,7 +43,7 @@ async function load(name) {
       format: 'esm',
       platform: 'node',
       jsx: 'automatic',
-      external: ['react', 'react/jsx-runtime', 'react-dom', 'lucide-react'],
+      external: ['react', 'react/jsx-runtime', 'react-dom', 'lucide-react', 'jspdf', 'exceljs'],
       plugins: [stubs]
     });
     const file = join(dir, 'page.mjs');
@@ -115,7 +120,8 @@ test('the coordinator sees names, mobiles and only the actions each status allow
   assert.match(renderToStaticMarkup(h(Admin)), /By event.*By reciter.*Invitations/s);
 });
 test('the form asks for what is missing and the reply page saves only on a tap', async () => {
-  const { EventChoices, ReplyList, problemWith } = await load('RecitersPublic.jsx'),
+  const { EventChoices, problemWith } = await load('RecitersPublic.jsx'),
+    { ReplyList } = await load('ReciterReplies.jsx'),
     ok = { e1: { recitations: ['Soz'], other: '' } };
   assert.equal(problemWith({ mobile: 'x' }, ok), '');
   assert.match(problemWith(null, ok), /mobile/);
@@ -143,4 +149,83 @@ test('the form asks for what is missing and the reply page saves only on a tap',
     })
   );
   assert.match(reply, /Going.*Not going.*Please choose one/s);
+});
+test('standby, fairness and clashes help the coordinator choose', async () => {
+  const list = [
+      eoi('1', 'not_going', { approved: ['Noha'] }),
+      eoi('2', 'rejected'),
+      eoi('3', 'pending', { clash: ['Other programme'] }),
+      eoi('4', 'pending'),
+      eoi('5', 'going', { approved: ['Soz'] }),
+      eoi('6', 'withdrawn'),
+      eoi('7', 'pending', { offered: ['Naat'] })
+    ],
+    history = { k3: { count: 2, last: '2027-01-04T08:00:00.000Z' }, k4: { count: 0, last: null } },
+    [lost] = M.standby(event, list, history);
+  assert.equal(lost.type, 'Noha');
+  assert.deepEqual(
+    lost.others.map((row) => row.id),
+    ['4', '3', '2', '5']
+  );
+  const covered = [...list, eoi('8', 'approved', { approved: ['Noha'] })];
+  assert.deepEqual(M.standby(event, covered), [], 'the place has been filled');
+  assert.match(M.recitedText(history.k3), /2 times .* 4 Jan 2027/);
+  assert.match(M.recitedText(history.k4), /Has not recited/);
+  assert.equal(M.recitedText(undefined), '');
+  const { Board } = await load('RecitersAdmin.jsx'),
+    filters = { eventId: '', status: '', recitation: '', query: '' },
+    html = renderToStaticMarkup(
+      h(Board, {
+        ...props,
+        board: { events: [event], eois: list },
+        filters,
+        tab: 'events',
+        history
+      })
+    );
+  assert.match(html, /Reciter 1 is not going: Noha/);
+  assert.match(html, /Same time as Other programme/);
+  assert.match(html, /Recited 2 times/);
+});
+test('the PDF names selected reciters only, and Excel is the coordinator’s full list', async () => {
+  const { excelRows, pdfEvents, paginate } = await import('./reciters-exports.mjs'),
+    list = ['pending', 'approved', 'going', 'not_going', 'rejected', 'withdrawn', 'cancelled'].map(
+      (status, i) => eoi(String(i), status)
+    ),
+    typed = { id: 'typed', name: 'Typed Name', role: 'Naat' },
+    [open] = pdfEvents([{ ...event, listed: [typed] }], list);
+  assert.deepEqual(open.names, [
+    'Reciter 2: Soz',
+    'Reciter 1: Soz (to be confirmed)',
+    'Typed Name: Naat'
+  ]);
+  assert.doesNotMatch(JSON.stringify(open.names), /0400|\+614|ejected|ending/);
+  const final = { ...event, finalisedAt: '2027-01-30T01:00:00.000Z', listed: [typed] };
+  assert.deepEqual(pdfEvents([final], list)[0].names, ['Typed Name: Naat']);
+  assert.equal(pdfEvents([{ ...final, stale: true }], list)[0].note, 'Not final yet');
+  assert.deepEqual(pdfEvents([{ ...event, active: false }], list), []);
+  const rows = excelRows([event], list);
+  assert.equal(rows.length, 7);
+  assert.equal(rows[0].Mobile, '0400 000 001');
+  const pages = paginate([{ height: 60 }, { height: 20, keep: 50 }, { height: 20 }], 0, 100);
+  assert.deepEqual(
+    pages.map((page) => page.length),
+    [1, 2],
+    'a heading moves with its first name'
+  );
+});
+test('My MWA lists approved programmes and past recitations', async () => {
+  const { default: Reciting } = await load('MyMwaReciting.jsx'),
+    { MemberStep } = await load('RecitersPublic.jsx'),
+    row = { ...event, recitations: 'Soz', answer: null },
+    html = renderToStaticMarkup(
+      h(Reciting, { data: { events: [row], past: [{ ...row, id: 'p' }], more: false } })
+    );
+  assert.match(html, /Going.*Not going.*Past recitations.*Soz/s);
+  assert.match(
+    renderToStaticMarkup(
+      h(MemberStep, { member: { name: 'Ali Test', mobile: '+61400000001' }, onOther() {} })
+    ),
+    /Ali Test.*0400 000 001.*Use another mobile/s
+  );
 });

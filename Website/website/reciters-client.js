@@ -1,11 +1,15 @@
 import { auth } from '@calendar/firebase/firebase.js';
 import { appCheckHeaders } from './app-check-headers.js';
-/** Public pages send no sign-in; coordinator requests carry the admin's own sign-in. */
-export async function recitersApi(path, body) {
+/**
+ * Coordinator requests carry the admin's own sign-in. Public pages send none, except the form for
+ * someone already signed in to My MWA, which passes that account's token.
+ */
+export async function recitersApi(path, body, memberToken) {
   const admin = path.startsWith('/admin/'),
     user = admin ? auth.currentUser : null,
     headers = { 'Content-Type': 'application/json' };
   if (user) headers.Authorization = 'Bearer ' + (await user.getIdToken());
+  else if (memberToken && !admin) headers.Authorization = 'Bearer ' + memberToken;
   if (body && !admin) Object.assign(headers, await appCheckHeaders());
   let response;
   try {

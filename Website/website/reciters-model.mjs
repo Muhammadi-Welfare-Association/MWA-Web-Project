@@ -98,6 +98,53 @@ export function shortage(needed, eois) {
   if (total > 0) short.push(`${total} reciter${total === 1 ? '' : 's'} in total`);
   return short;
 }
+/** Standby after a drop-out: who else offered a recitation this event has now lost. */
+export function standby(event, eois, history = {}) {
+  const active = eois.filter((eoi) => ['approved', 'going'].includes(eoi.status)),
+    count = (key) => history[key]?.count || 0;
+  return eois
+    .filter((eoi) => eoi.status === 'not_going')
+    .flatMap((gone) =>
+      gone.approved.map((type) => ({ gone, type, text: recitationText([type], gone.other) }))
+    )
+    .filter(({ type }) => {
+      const wanted = event.needed?.byType?.[type] || 0;
+      return !wanted || active.filter((eoi) => eoi.approved.includes(type)).length < wanted;
+    })
+    .map(({ gone, type, text }) => ({
+      id: gone.id + type,
+      name: gone.name,
+      type: text,
+      others: eois
+        .filter(
+          (eoi) =>
+            eoi.key !== gone.key &&
+            eoi.offered.includes(type) &&
+            (type !== 'Other' || eoi.other === gone.other) &&
+            ['pending', 'rejected', 'approved', 'going'].includes(eoi.status) &&
+            !eoi.approved.includes(type)
+        )
+        // Someone still waiting for an answer comes first, then whoever has recited least.
+        .sort(
+          (a, b) =>
+            (b.status === 'pending') - (a.status === 'pending') ||
+            count(a.key) - count(b.key) ||
+            a.name.localeCompare(b.name)
+        )
+    }));
+}
+/** How often and how recently someone recited, so opportunities are shared fairly. */
+export function recitedText(item) {
+  if (!item) return '';
+  if (!item.count) return 'Has not recited in the last 12 months';
+  const day = new Date(item.last).toLocaleDateString('en-AU', {
+    timeZone: 'Australia/Sydney',
+    day: 'numeric',
+    month: 'short',
+    year: 'numeric'
+  });
+  return `Recited ${item.count === 1 ? 'once' : item.count + ' times'} in the last 12 months, last on ${day}`;
+}
 export function inviteLinks(origin, invite) {
   const url = new URL('/reciters/', origin);
   url.searchParams.set('invite', invite.id);

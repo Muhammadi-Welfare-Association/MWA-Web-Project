@@ -159,6 +159,7 @@ test(
             'reciterEOIs/synthetic',
             'reciterEvents/synthetic',
             'reciterProfiles/synthetic',
+            'reciterPeople/synthetic',
             '_reciterLinks/synthetic',
             'competitionPrizeClearances/synthetic/entries/entry/prizes/prize',
             'competitionNotificationSettings/synthetic',

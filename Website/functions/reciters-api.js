@@ -96,7 +96,18 @@ async function recordPerson(db, profileId) {
     console.error('A new reciter could not be added to the Community Database.', error);
   }
 }
-async function identify(db, input) {
+async function identify(db, input, account) {
+  // Signed in to My MWA: their own record, whatever else the form sent.
+  if (account) {
+    const shared = (await peopleWith(db, account.mobile)).length > 1;
+    return {
+      mobile: account.mobile,
+      key: R.personKey(account.mobile, shared ? account.fullName : ''),
+      name: account.name,
+      personId: account.personId,
+      needsIdentity: false
+    };
+  }
   const phone = R.mobile(input.mobile),
     people = await peopleWith(db, phone);
   if (people.length === 1)
@@ -183,7 +194,10 @@ async function invitation(db, inviteId) {
       .sort((a, b) => a.startAt.localeCompare(b.startAt))
   };
 }
-async function submit(db, input) {
+/** Remembers who has offered to recite or been added, for the Community Database tag (#455). */
+const remember = (db, tx, personId) =>
+  tx.set(db.doc('reciterPeople/' + personId), { personId, lastAt: iso() }, { merge: true });
+async function submit(db, input, account) {
   const invite = await openInvitation(db, input.inviteId),
     wanted = R.choices(input.choices);
   if (wanted.some((row) => !invite.eventIds.includes(row.eventId)))
@@ -203,7 +217,7 @@ async function submit(db, input) {
     if (!event || !T.isOpen(event, states.get(row.eventId)))
       throw R.fault(409, 'One of these events has closed. Refresh the page and try again.');
   }
-  const person = await identify(db, input);
+  const person = await identify(db, input, account);
   await limit(db, 'submit:' + person.key, 20, 60);
   await db.runTransaction(async (tx) => {
     const refs = wanted.map((row) => db.doc('reciterEOIs/' + R.eoiId(person.key, row.eventId))),
@@ -252,6 +266,7 @@ async function submit(db, input) {
           updatedAt: stamp
         });
     });
+    if (person.personId) remember(db, tx, person.personId);
     audit(db, tx, null, 'reciters.eoi_submitted', invite.id, { events: wanted.length });
   });
   // The same reply every time, so the form never reveals an earlier decision.
@@ -352,7 +367,7 @@ async function reply(db, input) {
 }
 
 // ── Coordinator ─────────────────────────────────────────────────────────────
-const eoiView = (eoi) => ({
+const eoiView = (eoi, clash = []) => ({
   id: eoi.id,
   eventId: eoi.eventId,
   key: eoi.key,
@@ -368,6 +383,7 @@ const eoiView = (eoi) => ({
   mailWaiting: eoi.mail === 'approved',
   mailState: eoi.mailState || '',
   mailAbout: eoi.mailAbout || '',
+  clash,
   revision: eoi.revision,
   createdAt: eoi.createdAt
 });
@@ -394,7 +410,8 @@ async function board(db, query) {
     eois.push(
       ...(await db.collection('reciterEOIs').where('eventId', 'in', ids).get()).docs.map(data)
     );
-  const used = new Set(eois.map((eoi) => eoi.eventId)),
+  const clash = R.clashes(eois, events),
+    used = new Set(eois.map((eoi) => eoi.eventId)),
     shown = events.filter((event) => used.has(event.id) || R.confirmed(event)),
     states = await readAll(
       db,
@@ -411,13 +428,57 @@ async function board(db, query) {
         canInvite: T.canInvite(event),
         seriesId: event.seriesId || '',
         active: R.confirmed(event),
+        // The list on the event itself, including names typed in by hand.
+        listed: (event.reciters || []).map(({ id, name, role }) => ({
+          id,
+          name,
+          role: role || ''
+        })),
         needed: state?.needed || { total: 0, byType: {} },
         finalisedAt: state?.finalisedAt || null,
         stale: state?.stale === true
       };
     }),
-    eois: eois.map(eoiView)
+    eois: eois.map((eoi) => eoiView(eoi, clash.get(eoi.id)))
   };
+}
+/** How often and how recently people recited in the last 12 months, by EOI key. */
+async function history(db, input) {
+  const keys = input.keys,
+    now = Date.now(),
+    since = now - 365 * 86400000;
+  if (
+    !Array.isArray(keys) ||
+    keys.length > LIMIT ||
+    keys.some((key) => !/^[a-f0-9]{64}$/.test(key))
+  )
+    throw R.fault(400, 'Choose up to 500 reciters.');
+  const going = [];
+  for (const some of chunk([...new Set(keys)], 30))
+    going.push(
+      ...(
+        await db
+          .collection('reciterEOIs')
+          .where('key', 'in', some)
+          .where('status', '==', 'going')
+          .get()
+      ).docs.map(data)
+    );
+  const events = await readAll(
+      db,
+      db,
+      going.map((eoi) => 'events/' + eoi.eventId)
+    ),
+    items = Object.fromEntries(keys.map((key) => [key, { count: 0, last: null }]));
+  for (const eoi of going) {
+    const event = events.get('events/' + eoi.eventId),
+      time = Date.parse(event?.startAt),
+      item = items[eoi.key];
+    if (!event || !R.confirmed(event) || !(time >= since && time < now)) continue;
+    item.count++;
+    if (!item.last || event.startAt > item.last) item.last = event.startAt;
+  }
+  return { items };
 }
 async function decide(db, input, actor) {
   const action = input.decision;
@@ -557,6 +618,7 @@ async function addReciter(db, input, actor) {
       createdAt: stamp,
       updatedAt: stamp
     });
+    if (people.length === 1) remember(db, tx, people[0].id);
     audit(db, tx, actor, 'reciters.added', ref.id, { eventId });
     return { id: ref.id };
   });
@@ -718,10 +780,17 @@ async function setInvitationOpen(db, input, actor) {
   });
 }
 
-const PUBLIC = { '/lookup': lookup, '/submit': submit, '/reply-view': replyView, '/reply': reply };
+const PUBLIC = {
+  '/lookup': lookup,
+  '/submit': submit,
+  '/me': (db, input, account) => ({ name: account.name, mobile: account.mobile }),
+  '/reply-view': replyView,
+  '/reply': reply
+};
 const ADMIN = {
   '/admin/decide': decide,
   '/admin/add': addReciter,
+  '/admin/history': history,
   '/admin/finalise': finalise,
   '/admin/needed': saveNeeded,
   '/admin/invite': saveInvitation,
@@ -781,7 +850,12 @@ async function handle(req, res, { db, getAuth, origins, appCheck }) {
         lookups ? 30 : 60,
         15
       );
-      return res.json(await open(db, input));
+      // Only these two use a My MWA sign-in. Without one the form asks for a mobile number.
+      const signed = path === '/me' || (path === '/submit' && !!req.get('Authorization')),
+        account = signed ? await require('./reciters-own').signedIn(req, db, getAuth) : null;
+      if (path === '/submit' && account && !account.mobile)
+        throw R.fault(409, 'Your My MWA record has no mobile number. Enter one on the form.');
+      return res.json(await open(db, input, account));
     }
     const action = find(ADMIN);
     if (!action) throw R.fault(404, 'Not found.');
@@ -804,6 +878,7 @@ module.exports = {
   reply,
   answer,
   board,
+  history,
   decide,
   addReciter,
   finalise,

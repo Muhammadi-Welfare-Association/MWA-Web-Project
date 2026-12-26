@@ -137,6 +137,7 @@ service cloud.firestore {
     match /reciterEOIs/{path=**} { allow read, write: if false; }
     match /reciterEvents/{path=**} { allow read, write: if false; }
     match /reciterProfiles/{path=**} { allow read, write: if false; }
+    match /reciterPeople/{path=**} { allow read, write: if false; }
     match /_reciterLinks/{path=**} { allow read, write: if false; }
     match /_reciterLimits/{path=**} { allow read, write: if false; }
     match /_reciterServiceNotices/{path=**} { allow read, write: if false; }

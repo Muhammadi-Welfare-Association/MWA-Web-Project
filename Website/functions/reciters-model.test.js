@@ -76,3 +76,27 @@ test('numbers needed are whole and limited', () => {
   assert.throws(() => R.needed({ total: 51 }), { status: 400 });
   assert.throws(() => R.needed({ byType: { Song: 1 } }), { status: 400 });
 });
+test('clashes compare real times, and match people by key or community record', () => {
+  const at = (id, start, end) => ({
+      id,
+      title: id,
+      status: 'confirmed',
+      departmentName: 'MWA Programs',
+      startAt: `2027-02-01T${start}:00.000Z`,
+      ...(end ? { endAt: `2027-02-01T${end}:00.000Z` } : {})
+    }),
+    events = [at('a', '08:00', '10:00'), at('b', '09:30'), at('c', '10:00', '11:00')],
+    row = (id, eventId, status, extra = {}) => ({ id, eventId, status, key: 'k', ...extra }),
+    list = (rows) => Object.fromEntries(R.clashes(rows, events));
+  assert.deepEqual(list([row('1', 'a', 'pending'), row('2', 'b', 'going')]), { 1: ['b'] });
+  assert.deepEqual(list([row('1', 'a', 'going'), row('2', 'c', 'going')]), {}, 'back to back');
+  assert.deepEqual(list([row('1', 'a', 'pending'), row('2', 'b', 'rejected')]), {});
+  assert.deepEqual(list([row('1', 'a', 'going'), row('2', 'b', 'going', { key: 'other' })]), {});
+  assert.deepEqual(
+    list([
+      row('1', 'a', 'approved', { personId: 'p' }),
+      row('2', 'b', 'pending', { key: 'other', personId: 'p' })
+    ]),
+    { 2: ['a'] }
+  );
+});

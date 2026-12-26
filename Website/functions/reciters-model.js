@@ -119,6 +119,40 @@ function markAnswer(list, eoiKey, going) {
   });
   return changed ? next : null;
 }
+const HOUR = 3600000;
+/** When an event runs. One with no end time is taken to last two hours. */
+const span = (event) => {
+  const start = Date.parse(event.startAt),
+    end = Date.parse(event.endAt);
+  return [start, end > start ? end : start + 2 * HOUR];
+};
+/**
+ * For each waiting or selected EOI, the events at the same time where this person is already
+ * approved. A family can share a mobile, so people are matched by EOI key or community record.
+ */
+function clashes(eois, events) {
+  const byId = new Map(events.filter(confirmed).map((event) => [event.id, event])),
+    live = eois.filter((eoi) => byId.has(eoi.eventId)),
+    found = new Map();
+  for (const eoi of live) {
+    if (!['pending', 'approved', 'going'].includes(eoi.status)) continue;
+    const [start, end] = span(byId.get(eoi.eventId)),
+      others = live.filter((other) => {
+        if (other.eventId === eoi.eventId || !['approved', 'going'].includes(other.status))
+          return false;
+        if (other.key !== eoi.key && !(eoi.personId && other.personId === eoi.personId))
+          return false;
+        const [from, to] = span(byId.get(other.eventId));
+        return from < end && start < to;
+      });
+    if (others.length)
+      found.set(
+        eoi.id,
+        others.map((other) => byId.get(other.eventId).title || 'MWA programme')
+      );
+  }
+  return found;
+}
 const upcoming = (event, now = Date.now()) => Date.parse(event?.startAt) > now;
 /** A confirmed MWA programme, whatever its date. */
 const confirmed = (event) => !!event && Niaz.eligible(event, event.id);
@@ -146,6 +180,7 @@ module.exports = {
   label,
   eventItem,
   markAnswer,
+  clashes,
   upcoming,
   confirmed,
   open

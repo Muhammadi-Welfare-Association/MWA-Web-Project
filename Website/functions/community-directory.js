@@ -54,11 +54,12 @@ function linkTag(link) {
 }
 async function load(db, { now }) {
   const { people, memberships } = await Store.inventory(db);
-  const [links, accounts, accountLinks, applications] = await Promise.all([
+  const [links, accounts, accountLinks, applications, reciters] = await Promise.all([
     bounded(db.collection('_communitySourceLinks').where('status', '==', 'reviewed')),
     bounded(db.collection('_communityPersonAccounts').orderBy('__name__')),
     bounded(db.collection('_communityAccountLinks').orderBy('__name__')),
-    bounded(db.collection('membershipApplications').orderBy('__name__'))
+    bounded(db.collection('membershipApplications').orderBy('__name__')),
+    bounded(db.collection('reciterPeople').orderBy('__name__'))
   ]);
   const reviewed = links
     .map((d) => d.data())
@@ -71,7 +72,8 @@ async function load(db, { now }) {
     'niaz-eoi': ['niazEOIs', 'createdAt'],
     'event-contact': ['events', 'startAt'],
     'education-enquiry': ['enquiries', 'createdAt'],
-    enquiry: ['enquiries', 'createdAt']
+    enquiry: ['enquiries', 'createdAt'],
+    reciter: ['reciterProfiles', 'createdAt']
   };
   const path = (l) => {
     if (l.sourceType === 'registration-response') {
@@ -90,6 +92,14 @@ async function load(db, { now }) {
       tag: l.tag,
       date: Model.when(records.get(path(l))?.[collection[l.sourceType]?.[1] || 'createdAt'])
     }));
+  // Everyone who offered to recite or was added by a coordinator (#455), under the kept record.
+  const mergedInto = new Map(people.map((p) => [p.id, p.mergedInto]));
+  for (const doc of reciters)
+    sources.push({
+      personId: mergedInto.get(doc.id) || doc.id,
+      tag: 'reciter',
+      date: Model.when(doc.data().lastAt)
+    });
   // A form respondent's activity is each registration response linked to them.
   const respondents = reviewed.filter(
     (l) => l.tag === 'form-respondent' && l.sourceType !== 'registration-response'
