@@ -1,8 +1,10 @@
-// Reciters (#453): emails. Runs every few minutes; nothing is ever sent for a rejection.
+// Reciters (#453, #456): emails, reminders and event changes. Runs every few minutes.
+// Nothing is ever sent for a rejection.
 'use strict';
 const { randomBytes } = require('node:crypto');
 const R = require('./reciters-model'),
   A = require('./reciters-api'),
+  T = require('./reciters-timeline'),
   C = require('./enquiries-core'),
   { accessActive } = require('./moduleAccess'),
   { OWNER_EMAIL } = require('./adminAccess');
@@ -23,30 +25,104 @@ const line = (event, recited) =>
   `- ${event.title || 'MWA programme'}, ${when(event.startAt)}` +
   (event.venueName ? `, ${event.venueName}` : '') +
   (recited ? ` (${recited})` : '');
+const SIGN = 'Muhammadi Welfare Association',
+  ASK =
+    'You can change your answer until the event starts. Please keep this link to yourself.\n\n' +
+    SIGN;
+/** Which EOIs each message is for, checked again just before sending. */
+const KINDS = {
+  received: T.WAITING,
+  approved: ['approved'],
+  moved: ['approved'],
+  moved_pending: ['pending'],
+  venue: T.WAITING,
+  cancelled: ['cancelled'],
+  reply: ['approved'],
+  soon: ['going']
+};
+const LINKED = ['approved', 'moved', 'reply'];
+// The coordinator is asked to call when one of these could not be emailed.
+const FLAGGED = ['approved', 'moved', 'moved_pending', 'venue', 'cancelled', 'reply'];
 function compose(kind, name, rows, link) {
   const list = rows
-    .map(({ eoi, event }) =>
-      line(event, R.label(kind === 'approved' ? eoi.approved : eoi.offered, eoi.other))
-    )
-    .join('\n');
-  if (kind === 'approved')
-    return {
-      subject: 'MWA - You are approved to recite',
-      body:
-        `Salaam ${name},\n\nThank you. You are approved to recite at:\n\n${list}\n\n` +
-        `Please tell us if you are going or not going:\n${link}\n\n` +
-        'You can change your answer until the event starts. Please keep this link to yourself.\n\n' +
-        'Muhammadi Welfare Association'
-    };
-  return {
-    subject: 'MWA - We received your offer to recite',
-    body:
-      `Salaam ${name},\n\nThank you for offering to recite at:\n\n${list}\n\n` +
-      "We'll contact you if you're selected. If you don't hear from us before the event, " +
-      "you haven't been selected this time.\n\n" +
-      "If this wasn't you, please tell the MWA reciter coordinator.\n\n" +
-      'Muhammadi Welfare Association'
-  };
+      .map(({ eoi, event }) => {
+        const recited = R.label(
+            R.SELECTED.includes(eoi.status) ? eoi.approved : eoi.offered,
+            eoi.other
+          ),
+          was =
+            kind.startsWith('moved') && eoi.was
+              ? `\n  It was ${when(eoi.was.startAt)}.`
+              : kind === 'venue' && eoi.was?.venueName
+                ? `\n  It was at ${eoi.was.venueName}.`
+                : '';
+        return line(event, recited) + was;
+      })
+      .join('\n'),
+    many = rows.length > 1,
+    hello = `Salaam ${name},\n\n`;
+  switch (kind) {
+    case 'approved':
+      return {
+        subject: 'MWA - You are approved to recite',
+        body:
+          `${hello}Thank you. You are approved to recite at:\n\n${list}\n\n` +
+          `Please tell us if you are going or not going:\n${link}\n\n${ASK}`
+      };
+    case 'moved':
+      return {
+        subject: 'MWA - New date or time: please confirm again',
+        body:
+          `${hello}The date or time has changed for:\n\n${list}\n\n` +
+          `Please tell us again if you are going or not going:\n${link}\n\n${ASK}`
+      };
+    case 'reply':
+      return {
+        subject: 'MWA - Are you going tomorrow?',
+        body:
+          `${hello}You are approved to recite tomorrow at:\n\n${list}\n\n` +
+          `We have not heard from you yet. Please choose going or not going:\n${link}\n\n${ASK}`
+      };
+    case 'soon':
+      return {
+        subject: 'MWA - Reminder: you are reciting tomorrow',
+        body:
+          `${hello}Thank you for confirming. You are reciting tomorrow at:\n\n${list}\n\n` +
+          'If you can no longer come, please use the link in your earlier email or tell the MWA ' +
+          `reciter coordinator.\n\n${SIGN}`
+      };
+    case 'moved_pending':
+      return {
+        subject: 'MWA - New date or time for a programme you offered to recite at',
+        body:
+          `${hello}The date or time has changed for:\n\n${list}\n\n` +
+          "Your offer still stands and we'll contact you if you're selected. If the new time does " +
+          `not suit you, please tell the MWA reciter coordinator.\n\n${SIGN}`
+      };
+    case 'venue':
+      return {
+        subject: 'MWA - New venue',
+        body:
+          `${hello}The venue has changed for:\n\n${list}\n\n` +
+          `You do not need to do anything.\n\n${SIGN}`
+      };
+    case 'cancelled':
+      return {
+        subject: many ? 'MWA - Programmes cancelled' : 'MWA - Programme cancelled',
+        body:
+          `${hello}${many ? 'These programmes' : 'This programme'} will not go ahead:\n\n${list}\n\n` +
+          `Thank you for offering to recite.\n\n${SIGN}`
+      };
+    default:
+      return {
+        subject: 'MWA - We received your offer to recite',
+        body:
+          `${hello}Thank you for offering to recite at:\n\n${list}\n\n` +
+          "We'll contact you if you're selected. If you don't hear from us before the event, " +
+          "you haven't been selected this time.\n\n" +
+          `If this wasn't you, please tell the MWA reciter coordinator.\n\n${SIGN}`
+      };
+  }
 }
 async function contactFor(db, eoi) {
   if (eoi.email) return eoi.email;
@@ -74,9 +150,11 @@ async function deliver(db, group, { send, now }) {
     ),
     rows = [];
   for (const eoi of group) {
-    const event = events.get('events/' + eoi.eventId),
-      valid = kind === 'received' || eoi.status === 'approved';
-    if (valid && event && R.open(event, event.id, now)) rows.push({ eoi, event });
+    // A cancelled event may be gone from the calendar, so its last known details are used.
+    const event = kind === 'cancelled' ? eoi.was : events.get('events/' + eoi.eventId),
+      current =
+        event && (kind === 'cancelled' ? R.upcoming(event, now) : R.open(event, event.id, now));
+    if (KINDS[kind].includes(eoi.status) && current) rows.push({ eoi, event });
     else await settle(db, eoi, { mail: '' });
   }
   if (!rows.length) return 0;
@@ -85,7 +163,10 @@ async function deliver(db, group, { send, now }) {
     done = (mailState) =>
       Promise.all(
         rows.map(({ eoi }) =>
-          settle(db, eoi, { mail: '', ...(kind === 'approved' ? { mailState } : {}) })
+          settle(db, eoi, {
+            mail: '',
+            ...(FLAGGED.includes(kind) ? { mailState, mailAbout: kind } : {})
+          })
         )
       );
   if (!to) {
@@ -93,7 +174,7 @@ async function deliver(db, group, { send, now }) {
     return 0;
   }
   let link = '';
-  if (kind === 'approved') {
+  if (LINKED.includes(kind)) {
     const token = randomBytes(32).toString('base64url');
     await db.doc('_reciterLinks/' + R.hash(token)).create({
       eoiIds: rows.map(({ eoi }) => eoi.id),
@@ -131,6 +212,23 @@ async function coordinators(db, now) {
     emails = found.docs.filter((doc) => accessActive(doc.data(), now)).map((doc) => doc.id);
   return emails.length ? emails : [OWNER_EMAIL];
 }
+async function tellCoordinators(db, { send, now, subject, body, key }) {
+  let sent = 0;
+  for (const to of await coordinators(db, now))
+    try {
+      await send(db, {
+        to,
+        subject,
+        body: `${body}\n${SITE}/admin-login?module=${A.MODULE}`,
+        key: `reciters:${key}:${C.email(to)}`,
+        service: 'reciters'
+      });
+      sent++;
+    } catch (error) {
+      if (!error.deliveryUncertain) throw error;
+    }
+  return sent;
+}
 async function dropouts(db, { send, now }) {
   const found = await db.collection('reciterEOIs').where('dropout', '==', true).limit(50).get();
   let sent = 0;
@@ -138,22 +236,73 @@ async function dropouts(db, { send, now }) {
     const eoi = { id: doc.id, ...doc.data() },
       event = (await db.doc('events/' + eoi.eventId).get()).data();
     if (eoi.status === 'not_going' && event && R.open(event, eoi.eventId, now))
-      for (const to of await coordinators(db, now))
-        try {
-          await send(db, {
-            to,
-            subject: 'MWA Reciters - A reciter is not going',
-            body:
-              `${eoi.name} is not going to:\n\n${line(event, R.label(eoi.approved, eoi.other))}\n\n` +
-              `Arrange a replacement and update the final list:\n${SITE}/admin-login?module=${A.MODULE}`,
-            key: `reciters:dropout:${eoi.id}:${eoi.answeredAt}:${C.email(to)}`,
-            service: 'reciters'
-          });
-          sent++;
-        } catch (error) {
-          if (!error.deliveryUncertain) throw error;
-        }
+      sent += await tellCoordinators(db, {
+        send,
+        now,
+        subject: 'MWA Reciters - A reciter is not going',
+        body:
+          `${eoi.name} is not going to:\n\n${line(event, R.label(eoi.approved, eoi.other))}\n\n` +
+          'Arrange a replacement and update the final list:',
+        key: `dropout:${eoi.id}:${eoi.answeredAt}`
+      });
     await settle(db, eoi, { dropout: false }, 'dropout');
+  }
+  return sent;
+}
+/** Numbers and names for the coordinator. Mobile numbers stay on the screen, not in email. */
+function coordinatorNote(kind, event, state, eois) {
+  const named = (status) => eois.filter((eoi) => eoi.status === status),
+    names = (list) => list.map((eoi) => eoi.name).join(', ') || 'nobody',
+    short = T.shortage(state.needed, eois),
+    going = named('going'),
+    waiting = named('approved'),
+    pending = named('pending');
+  return {
+    subject:
+      kind === 'finalise'
+        ? 'MWA Reciters - Finalise the reciters'
+        : 'MWA Reciters - Check the final list for tomorrow',
+    body: [
+      kind === 'finalise'
+        ? 'EOIs have closed. Please decide the pending ones and finalise the reciters for:'
+        : 'Please check the final list for tomorrow. Anyone missing can be added by hand:',
+      '',
+      line(event, ''),
+      '',
+      `Going (${going.length}): ${names(going)}`,
+      `Approved, no reply yet (${waiting.length}): ${names(waiting)}`,
+      `EOIs still to decide (${pending.length}): ${names(pending)}`,
+      `Still needed: ${short.join(', ') || (state.needed?.total || Object.keys(state.needed?.byType || {}).length ? 'nothing, you have enough' : 'no numbers were set')}`,
+      `Final list: ${!state.finalisedAt ? 'not finalised yet' : state.stale ? 'finalised, but something has changed since' : 'finalised'}`,
+      '',
+      'Open Reciters:'
+    ].join('\n')
+  };
+}
+/** Applies calendar changes for one event, then sends or queues any reminder that is due. */
+async function timeline(db, eventId, { send, now }) {
+  if (!(await T.reconcile(db, eventId, now))) return 0;
+  const ref = db.doc('reciterEvents/' + eventId),
+    state = (await ref.get()).data(),
+    event = (await db.doc('events/' + eventId).get()).data();
+  if (!state?.active || !event) return 0;
+  let sent = 0;
+  for (const item of T.due(event.startAt, state, now)) {
+    if (['reply', 'soon'].includes(item.kind)) {
+      await T.queueReminder(db, eventId, item, now);
+      continue;
+    }
+    const eois = (
+        await db.collection('reciterEOIs').where('eventId', '==', eventId).get()
+      ).docs.map((doc) => doc.data()),
+      at = new Date(item.at).toISOString();
+    sent += await tellCoordinators(db, {
+      send,
+      now,
+      ...coordinatorNote(item.kind, event, state, eois),
+      key: `${item.kind}:${eventId}:${at}`
+    });
+    await ref.update({ ['sent.' + item.kind]: at });
   }
   return sent;
 }
@@ -161,9 +310,18 @@ async function run(
   db,
   { send = require('./enquiries-gmail').sendServiceNotice, now = Date.now() } = {}
 ) {
+  let sent = 0,
+    failure = null;
+  const active = await db.collection('reciterEvents').where('active', '==', true).get();
+  for (const doc of active.docs)
+    try {
+      sent += await timeline(db, doc.id, { send, now });
+    } catch (error) {
+      failure = failure || error; // Tried again on the next run.
+    }
   const found = await db
       .collection('reciterEOIs')
-      .where('mail', 'in', ['received', 'approved'])
+      .where('mail', 'in', Object.keys(KINDS))
       .limit(500)
       .get(),
     groups = new Map();
@@ -172,8 +330,6 @@ async function run(
       key = eoi.mail + ':' + eoi.key;
     groups.set(key, [...(groups.get(key) || []), eoi]);
   }
-  let sent = 0,
-    failure = null;
   for (const group of groups.values()) {
     if (
       group[0].mail === 'approved' &&
@@ -183,7 +339,7 @@ async function run(
     try {
       sent += await deliver(db, group, { send, now });
     } catch (error) {
-      failure = failure || error; // Tried again on the next run.
+      failure = failure || error;
     }
   }
   try {

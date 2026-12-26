@@ -77,7 +77,14 @@ test('invitations cover only upcoming confirmed MWA programmes', options, () =>
       view.events.map((row) => row.id),
       ['e1', 'e2']
     );
-    assert.deepEqual(Object.keys(view.events[0]).sort(), ['id', 'startAt', 'title', 'venueName']);
+    assert.deepEqual(Object.keys(view.events[0]).sort(), [
+      'closesAt',
+      'id',
+      'late',
+      'startAt',
+      'title',
+      'venueName'
+    ]);
     await A.setInvitationOpen(db, { id: invite.id, revision: 1, open: false }, actor);
     await assert.rejects(A.invitation(db, invite.id), { status: 410 });
   })

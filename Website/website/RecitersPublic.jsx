@@ -76,6 +76,12 @@ export function EventChoices({ events, chosen, onChange }) {
                 {eventWhen(event.startAt)}
                 {event.venueName ? ' · ' + event.venueName : ''}
               </small>
+              {event.closesAt && (
+                <small className={event.late ? 'reciter-urgent' : ''}>
+                  {event.late ? 'Urgent: closes soon, ' : 'Closes '}
+                  {eventWhen(event.closesAt)}
+                </small>
+              )}
             </span>
           </label>
           {chosen[event.id] && (
@@ -336,7 +342,10 @@ function EoiForm({ inviteId }) {
       <h2>{invite.title}</h2>
       {invite.note && <p className="reciter-note">{invite.note}</p>}
       {!invite.events.length ? (
-        <Message>There are no upcoming events left on this invitation.</Message>
+        <Message>
+          No events on this invitation are open now. To offer to recite, contact the MWA reciter
+          coordinator.
+        </Message>
       ) : (
         <form
           onSubmit={(e) => {

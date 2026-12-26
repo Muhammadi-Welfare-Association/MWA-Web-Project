@@ -69,7 +69,7 @@ flowchart TD
 
 1. The coordinator filters calendar events by date, then selects one, several or a whole repeat series. Only confirmed MWA Programs events can be selected.
 2. For each event they may set how many reciters are needed, in total or by recitation (for example 1 Marsiya, 2 Noha).
-3. They may set an earlier closing time.
+3. They may set an earlier closing time for an event, as a number of days before it (always 12 noon).
 4. They copy the link or share it to WhatsApp.
 
 ### 4.2 Submit an EOI
@@ -153,6 +153,8 @@ People who were rejected, withdrew or said Not going are not told. A "time chang
 | Rejected | – | – |
 | Coordinator: finalise, and check final list | Only if short of reciters | Yes |
 | Coordinator: a reciter drops out | Only within 48 hours of the event | Yes |
+
+**Until SMS is ready (stage 2), the reminders to reciters go by email.** A calendar change is announced only after it has stayed the same for 15 minutes, or within about 5 minutes if the event is within 24 hours, so a quick correction does not send a wrong message.
 
 Example approval SMS:
 

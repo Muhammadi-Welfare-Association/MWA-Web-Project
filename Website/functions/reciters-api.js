@@ -2,6 +2,7 @@
 'use strict';
 const { randomBytes, randomUUID } = require('node:crypto');
 const R = require('./reciters-model'),
+  T = require('./reciters-timeline'),
   Identity = require('./community-identity'),
   Names = require('./community-recording-model'),
   { resolveAdmin } = require('./moduleAccess'),
@@ -146,6 +147,15 @@ const publicEvent = (event) => ({
   startAt: event.startAt,
   venueName: event.venueName || ''
 });
+/** Reciter settings by event id. */
+async function statesFor(db, reader, ids) {
+  const found = await readAll(
+    db,
+    reader,
+    ids.map((id) => 'reciterEvents/' + id)
+  );
+  return new Map([...found].map(([path, state]) => [path.slice(14), state || {}]));
+}
 async function openInvitation(db, inviteId) {
   const invite = data(await db.doc('reciterInvitations/' + R.id(inviteId)).get());
   if (!invite || invite.status !== 'open')
@@ -158,14 +168,18 @@ async function invitation(db, inviteId) {
       db,
       db,
       invite.eventIds.map((id) => 'events/' + id)
-    );
+    ),
+    states = await statesFor(db, db, invite.eventIds);
   return {
     id: invite.id,
     title: invite.title,
     note: invite.note || '',
     events: [...events.values()]
-      .filter((event) => event && R.open(event, event.id))
-      .map(publicEvent)
+      .filter((event) => event && T.isOpen(event, states.get(event.id)))
+      .map((event) => ({
+        ...publicEvent(event),
+        ...T.closing(event.startAt, states.get(event.id))
+      }))
       .sort((a, b) => a.startAt.localeCompare(b.startAt))
   };
 }
@@ -179,9 +193,16 @@ async function submit(db, input) {
     db,
     wanted.map((row) => 'events/' + row.eventId)
   );
-  for (const row of wanted)
-    if (!R.open(events.get('events/' + row.eventId), row.eventId))
-      throw R.fault(409, 'One of these events is no longer open. Refresh the page and try again.');
+  const states = await statesFor(
+    db,
+    db,
+    wanted.map((row) => row.eventId)
+  );
+  for (const row of wanted) {
+    const event = events.get('events/' + row.eventId);
+    if (!event || !T.isOpen(event, states.get(row.eventId)))
+      throw R.fault(409, 'One of these events has closed. Refresh the page and try again.');
+  }
   const person = await identify(db, input);
   await limit(db, 'submit:' + person.key, 20, 60);
   await db.runTransaction(async (tx) => {
@@ -214,7 +235,7 @@ async function submit(db, input) {
           createdAt: stamp,
           updatedAt: stamp
         });
-      } else if (['pending', 'withdrawn'].includes(current.status))
+      } else if (['pending', 'withdrawn', 'cancelled'].includes(current.status))
         tx.update(refs[i], {
           ...offer,
           status: 'pending',
@@ -243,16 +264,25 @@ async function linkFor(db, token) {
     throw R.fault(404, 'This link is not valid. Open it again from your email.');
   const link = data(await db.doc('_reciterLinks/' + R.hash(token)).get());
   if (!link) throw R.fault(404, 'This link is not valid. Open it again from your email.');
-  return link;
+  // An EOI for a merged event points to the one that was kept.
+  const eois = new Map();
+  let ids = link.eoiIds;
+  for (let step = 0; ids.length && step < 5; step++) {
+    const rows = await readAll(
+      db,
+      db,
+      ids.map((id) => 'reciterEOIs/' + id)
+    );
+    ids = [];
+    for (const row of rows.values())
+      if (row?.movedTo) ids.push(R.id(row.movedTo));
+      else if (row) eois.set(row.id, row);
+  }
+  return { id: link.id, eois: [...eois.values()] };
 }
 async function replyView(db, input) {
   const link = await linkFor(db, input.token),
-    eois = await readAll(
-      db,
-      db,
-      link.eoiIds.map((id) => 'reciterEOIs/' + id)
-    ),
-    rows = [...eois.values()].filter((row) => row && R.SELECTED.includes(row.status)),
+    rows = link.eois.filter((row) => R.SELECTED.includes(row.status)),
     events = await readAll(
       db,
       db,
@@ -300,7 +330,8 @@ async function answer(db, eoiKey, value, { actor = null, revision } = {}) {
       answeredAt: stamp,
       answeredBy: actor ? 'coordinator' : 'reciter',
       // An approval email still waiting is no longer needed once a phone reply is recorded.
-      ...(actor ? { mail: '' } : {}),
+      ...(actor || eoi.mail === 'reply' ? { mail: '' } : {}),
+      mailState: '',
       dropout: !going && !actor,
       revision: eoi.revision + 1,
       updatedAt: stamp
@@ -314,12 +345,7 @@ async function answer(db, eoiKey, value, { actor = null, revision } = {}) {
 async function reply(db, input) {
   const link = await linkFor(db, input.token),
     eventId = R.id(input.eventId),
-    eois = await readAll(
-      db,
-      db,
-      link.eoiIds.map((id) => 'reciterEOIs/' + id)
-    ),
-    row = [...eois.values()].find((item) => item?.eventId === eventId);
+    row = link.eois.find((item) => item.eventId === eventId);
   if (!row) throw R.fault(404, 'This event is not part of your link.');
   await limit(db, 'reply:' + link.id, 60, 60);
   return answer(db, row.id, input.answer);
@@ -341,6 +367,7 @@ const eoiView = (eoi) => ({
   status: eoi.status,
   mailWaiting: eoi.mail === 'approved',
   mailState: eoi.mailState || '',
+  mailAbout: eoi.mailAbout || '',
   revision: eoi.revision,
   createdAt: eoi.createdAt
 });
@@ -379,6 +406,9 @@ async function board(db, query) {
       const state = states.get('reciterEvents/' + event.id);
       return {
         ...publicEvent(event),
+        ...T.closing(event.startAt, state || {}),
+        closeDays: state?.closeDays || 2,
+        canInvite: T.canInvite(event),
         seriesId: event.seriesId || '',
         active: R.confirmed(event),
         needed: state?.needed || { total: 0, byType: {} },
@@ -409,6 +439,11 @@ async function decide(db, input, actor) {
         tx,
         eois.filter(Boolean).map((eoi) => 'events/' + eoi.eventId)
       ),
+      states = await statesFor(
+        db,
+        tx,
+        eois.filter(Boolean).map((eoi) => eoi.eventId)
+      ),
       stamp = iso();
     const changes = eois.map((eoi, i) => {
       if (!eoi || eoi.revision !== items[i].revision)
@@ -417,7 +452,7 @@ async function decide(db, input, actor) {
         const event = events.get('events/' + eoi.eventId);
         if (!event || !R.open(event, event.id))
           throw R.fault(409, 'The event has started or is no longer going ahead.');
-        if (!['pending', 'rejected', 'withdrawn'].includes(eoi.status))
+        if (!['pending', 'rejected', 'withdrawn', 'cancelled'].includes(eoi.status))
           throw R.fault(409, eoi.name + ' is already approved for this event.');
         const offer = eoi.newOffer || eoi,
           chosen = input.recitations
@@ -451,6 +486,14 @@ async function decide(db, input, actor) {
         ...(unsent || action === 'withdraw' ? { mail: '' } : {})
       };
     });
+    if (action === 'approve')
+      for (const [eventId, state] of states)
+        if (!state.active)
+          tx.set(
+            db.doc('reciterEvents/' + eventId),
+            T.begin(events.get('events/' + eventId), state),
+            { merge: true }
+          );
     changes.forEach((change, i) => {
       const past = { approve: 'approved', reject: 'rejected', withdraw: 'withdrawn' }[action];
       tx.update(db.doc('reciterEOIs/' + items[i].id), {
@@ -485,7 +528,10 @@ async function addReciter(db, input, actor) {
       throw R.fault(409, 'Choose an upcoming, confirmed MWA programme.');
     if ((await tx.get(ref)).exists)
       throw R.fault(409, 'This mobile already has an EOI for this event. Update that one instead.');
-    const stamp = iso();
+    const stamp = iso(),
+      stateRef = db.doc('reciterEvents/' + eventId),
+      state = data(await tx.get(stateRef));
+    tx.set(stateRef, { ...T.begin(event, state), updatedAt: stamp }, { merge: true });
     tx.create(ref, {
       eventId,
       inviteId: null,
@@ -548,17 +594,20 @@ async function finalise(db, input, actor) {
 }
 async function saveNeeded(db, input, actor) {
   const eventId = R.id(input.eventId),
-    value = R.needed(input.needed);
+    value = R.needed(input.needed),
+    closeDays = input.closeDays ?? 2;
+  if (!Number.isInteger(closeDays) || closeDays < 2 || closeDays > 30)
+    throw R.fault(400, 'EOIs can close between 2 and 30 days before the event.');
   return db.runTransaction(async (tx) => {
     const event = data(await tx.get(db.doc('events/' + eventId)));
     if (!event || !R.confirmed(event)) throw R.fault(409, 'Choose a confirmed MWA programme.');
     tx.set(
       db.doc('reciterEvents/' + eventId),
-      { needed: value, updatedAt: iso() },
+      { needed: value, closeDays, updatedAt: iso() },
       { merge: true }
     );
     audit(db, tx, actor, 'reciters.needed_saved', eventId);
-    return { needed: value };
+    return { needed: value, closeDays };
   });
 }
 async function invitations(db) {
@@ -581,6 +630,19 @@ async function invitations(db) {
       }))
   };
 }
+/** Records that reciters were invited now, which sets the closing time for each event. */
+function callFor(db, tx, eventIds, events, states) {
+  for (const id of eventIds)
+    tx.set(
+      db.doc('reciterEvents/' + id),
+      {
+        ...T.begin(events.get('events/' + id), states.get(id)),
+        calledAt: iso(),
+        updatedAt: iso()
+      },
+      { merge: true }
+    );
+}
 async function saveInvitation(db, input, actor) {
   const title = R.text(input.title || '', 'the invitation title', 120, true),
     note = R.text(input.note || '', 'the message', 1000);
@@ -601,6 +663,13 @@ async function saveInvitation(db, input, actor) {
     );
     if (eventIds.some((id) => !R.open(events.get('events/' + id), id)))
       throw R.fault(409, 'Choose only upcoming, confirmed MWA programmes.');
+    if (eventIds.some((id) => !T.canInvite(events.get('events/' + id))))
+      throw R.fault(
+        409,
+        'It is too late to invite for one of these events. Add its reciters by hand instead.'
+      );
+    const states = await statesFor(db, tx, eventIds);
+    callFor(db, tx, eventIds, events, states);
     const value = {
       title,
       note,
@@ -625,6 +694,24 @@ async function setInvitationOpen(db, input, actor) {
     if (invite.revision !== input.revision)
       throw R.fault(409, 'This invitation changed. Refresh before saving.');
     const status = input.open ? 'open' : 'closed';
+    if (input.open) {
+      const events = await readAll(
+          db,
+          tx,
+          invite.eventIds.map((id) => 'events/' + id)
+        ),
+        states = await statesFor(db, tx, invite.eventIds);
+      callFor(
+        db,
+        tx,
+        invite.eventIds.filter((id) => {
+          const event = events.get('events/' + id);
+          return event && T.canInvite(event);
+        }),
+        events,
+        states
+      );
+    }
     tx.update(ref, { status, revision: invite.revision + 1, updatedAt: iso() });
     audit(db, tx, actor, 'reciters.invitation_' + status, ref.id);
     return { status, revision: invite.revision + 1 };

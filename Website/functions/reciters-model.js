@@ -19,7 +19,15 @@ const RECITATIONS = [
   'Dua e Nudba',
   'Other'
 ];
-const STATUSES = ['pending', 'approved', 'going', 'not_going', 'rejected', 'withdrawn'];
+const STATUSES = [
+  'pending',
+  'approved',
+  'going',
+  'not_going',
+  'rejected',
+  'withdrawn',
+  'cancelled'
+];
 // The reciter has been selected, so they may answer Going or Not going.
 const SELECTED = ['approved', 'going', 'not_going'];
 const MAX_EVENTS = 60;
