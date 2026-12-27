@@ -317,6 +317,8 @@ exports.websiteCmsApi = onRequest(
       }
       if (req.path.replace(/\/$/, '') === '/api/notification-settings')
         return require('./notification-settings').handle(req, res, { db, getAuth, origins });
+      if (req.path.replace(/\/$/, '') === '/api/sms-settings')
+        return require('./sms-settings').handle(req, res, { db, getAuth, origins });
       if (req.path.replace(/\/$/, '') === '/api/khadim-status' && req.method === 'GET')
         return require('./mwa-ai-settings').status(db, res);
       if (req.path.replace(/\/$/, '') === '/api/khadim-settings')
@@ -868,7 +870,9 @@ exports.niazNotificationWorker = require('firebase-functions/v2/scheduler').onSc
   },
   () => require('./niaz-notifications').run(db)
 );
-// Reciters (#453): receipts, approvals with a Going / Not going link, and drop-out alerts.
+// Reciters (#453, #454): emails and SMS to reciters, reminders and drop-out alerts. SMS stays off until
+// the Super Admin turns it on in Notification Settings.
+const smsToken = defineSecret('DATAFLOWS_API_TOKEN');
 exports.reciterNotificationWorker = require('firebase-functions/v2/scheduler').onSchedule(
   {
     schedule: 'every 5 minutes',
@@ -876,7 +880,7 @@ exports.reciterNotificationWorker = require('firebase-functions/v2/scheduler').o
     timeoutSeconds: 240,
     maxInstances: 1,
     concurrency: 1,
-    secrets: mailSecrets
+    secrets: [...mailSecrets, smsToken]
   },
   () => require('./reciters-notifications').run(db)
 );

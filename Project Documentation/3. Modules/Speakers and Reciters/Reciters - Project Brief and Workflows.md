@@ -22,6 +22,7 @@ An expression of interest is called an **EOI** below. All times are Sydney time.
 | New people | They verify the mobile with a one-time code and give their name. This creates a community record, so next time the mobile is enough. |
 | Who sees details | The coordinator sees names and mobile numbers. The event's reciter list shows names. |
 | Rejections | No email or SMS is ever sent. |
+| Wording | Reciters are never told approved, selected, accepted or rejected. They see "submitted", "please confirm if you can recite", or that places were not available. Approve and Reject appear only on the coordinator's screen. |
 | Channels | Email and SMS, using the owner's DataFlows account. Other modules will use the same SMS service once pricing is settled. |
 | Closing time | EOIs for each event close two days before it. The coordinator is reminded then to finalise, and again the day before to check the list. |
 | Late call | An EOI sent late stays open until 12 noon the day before the event. |
@@ -154,11 +155,11 @@ People who were rejected, withdrew or said Not going are not told. A "time chang
 | Coordinator: finalise, and check final list | Only if short of reciters | Yes |
 | Coordinator: a reciter drops out | Only within 48 hours of the event | Yes |
 
-**Until SMS is ready (stage 2), the reminders to reciters go by email.** A calendar change is announced only after it has stayed the same for 15 minutes, or within about 5 minutes if the event is within 24 hours, so a quick correction does not send a wrong message.
+**While SMS is off, the reminders to reciters go by email.** With SMS on, a reminder is emailed only if its SMS could not be sent. A calendar change is announced only after it has stayed the same for 15 minutes, or within about 5 minutes if the event is within 24 hours, so a quick correction does not send a wrong message.
 
 Example approval SMS:
 
-> MWA: You are approved to recite at Majlis, Fri 15 Jan 7:30pm (Marsiya). Please tell us if you are going: [link]
+> MWA: Ali, please confirm reciting at Majlis, Fri 15 Jan 7:30pm: [link]
 
 The table flags anyone with no email or a failed SMS, so the coordinator can call them.
 
@@ -226,7 +227,7 @@ Someone who knows another person's mobile could submit an EOI for them. Coordina
 
 1. Rejected, withdrawn and Not going reciters receive no event-change messages. The first request was to tell everyone regardless of status.
 2. Approvals made within 15 minutes are combined into one message.
-3. Event-change SMS are sent between 8 am and 9 pm, unless the event is within 24 hours.
+3. When SMS is on, messages about decisions and event changes are sent between 8 am and 9 pm, unless the event is within 24 hours. The email waits too, so both arrive together.
 4. An EOI can still be approved after closing.
 
 **Question for the owner** (needed for stage 2)
@@ -235,7 +236,7 @@ Someone who knows another person's mobile could submit an EOI for them. Coordina
 
 **Needed from DataFlows**
 
-1. API documentation, including delivery reports.
+1. ~~API documentation, including delivery reports.~~ Public at docs.dataflows.com.au. "Delivered" there means the phone company accepted the SMS, not that it reached the phone.
 2. Whether the sender name (for example "MWA") is on the ACMA SMS Sender ID Register. Unregistered names may show as "Unverified".
 3. Final price per SMS, including long messages and Urdu script.
 

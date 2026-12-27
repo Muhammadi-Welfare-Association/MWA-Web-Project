@@ -244,6 +244,8 @@ async function submit(db, input, account) {
           mail: 'received',
           mailSince: Date.now(),
           mailState: '',
+          smsState: '',
+          smsId: '',
           dropout: false,
           revision: 1,
           createdAt: stamp,
@@ -275,10 +277,10 @@ async function submit(db, input, account) {
 
 // ── Going / Not going ───────────────────────────────────────────────────────
 async function linkFor(db, token) {
-  if (typeof token !== 'string' || !/^[A-Za-z0-9_-]{43}$/.test(token))
-    throw R.fault(404, 'This link is not valid. Open it again from your email.');
+  if (typeof token !== 'string' || !/^[A-Za-z0-9_-]{22}$/.test(token))
+    throw R.fault(404, 'This link is not valid. Open it again from your message.');
   const link = data(await db.doc('_reciterLinks/' + R.hash(token)).get());
-  if (!link) throw R.fault(404, 'This link is not valid. Open it again from your email.');
+  if (!link) throw R.fault(404, 'This link is not valid. Open it again from your message.');
   // An EOI for a merged event points to the one that was kept.
   const eois = new Map();
   let ids = link.eoiIds;
@@ -329,7 +331,7 @@ async function answer(db, eoiKey, value, { actor = null, revision } = {}) {
     if (revision !== undefined && eoi.revision !== revision)
       throw R.fault(409, 'This EOI changed. Refresh before saving.');
     if (!R.SELECTED.includes(eoi.status))
-      throw R.fault(409, 'Only an approved reciter can be Going or Not going.');
+      throw R.fault(409, 'This programme is not waiting for your answer.');
     const eventRef = db.doc('events/' + eoi.eventId),
       event = data(await tx.get(eventRef)),
       stateRef = db.doc('reciterEvents/' + eoi.eventId),
@@ -347,6 +349,8 @@ async function answer(db, eoiKey, value, { actor = null, revision } = {}) {
       // An approval email still waiting is no longer needed once a phone reply is recorded.
       ...(actor || eoi.mail === 'reply' ? { mail: '' } : {}),
       mailState: '',
+      smsState: '',
+      smsId: '',
       dropout: !going && !actor,
       revision: eoi.revision + 1,
       updatedAt: stamp
@@ -383,6 +387,7 @@ const eoiView = (eoi, clash = []) => ({
   mailWaiting: eoi.mail === 'approved',
   mailState: eoi.mailState || '',
   mailAbout: eoi.mailAbout || '',
+  smsState: eoi.smsState || '',
   clash,
   revision: eoi.revision,
   createdAt: eoi.createdAt
@@ -529,7 +534,9 @@ async function decide(db, input, actor) {
           newOffer: null,
           mail: 'approved',
           mailSince: Date.now(),
-          mailState: ''
+          mailState: '',
+          smsState: '',
+          smsId: ''
         };
       }
       // Someone already told they are approved must hear it from a person, not from silence.
@@ -611,6 +618,8 @@ async function addReciter(db, input, actor) {
       mail: status === 'approved' ? 'approved' : '',
       mailSince: Date.now(),
       mailState: '',
+      smsState: '',
+      smsId: '',
       dropout: false,
       decidedAt: stamp,
       decidedBy: actor.uid,

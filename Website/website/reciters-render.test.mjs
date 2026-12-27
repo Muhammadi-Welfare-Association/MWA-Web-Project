@@ -229,3 +229,17 @@ test('My MWA lists approved programmes and past recitations', async () => {
     /Ali Test.*0400 000 001.*Use another mobile/s
   );
 });
+test('the coordinator sees how the email and SMS went, and when to call', async () => {
+  const { mailNote } = await import('./reciters-model.mjs'),
+    note = (smsState, mailState) => mailNote({ mailAbout: 'approved', smsState, mailState });
+  assert.equal(note('sent', 'sent'), 'Request to confirm: SMS sent, email sent');
+  assert.equal(
+    note('delivered', 'no-email'),
+    'Request to confirm: SMS accepted by the phone company, no email on record'
+  );
+  assert.match(note('failed', 'sent'), /SMS not delivered, email sent: please call$/);
+  assert.match(note('limit', 'no-email'), /: please call$/);
+  assert.doesNotMatch(note('limit', 'sent'), /please call/);
+  assert.match(note('', 'no-email'), /no email on record: please call$/);
+  assert.equal(note('', 'sent'), '');
+});

@@ -141,6 +141,10 @@ service cloud.firestore {
     match /_reciterLinks/{path=**} { allow read, write: if false; }
     match /_reciterLimits/{path=**} { allow read, write: if false; }
     match /_reciterServiceNotices/{path=**} { allow read, write: if false; }
+    // Shared SMS service (#454).
+    match /_smsSettings/{path=**} { allow read, write: if false; }
+    match /_smsMessages/{path=**} { allow read, write: if false; }
+    match /_smsUsage/{path=**} { allow read, write: if false; }
     match /registrationListings/{path=**} { allow read, write: if false; }
     match /_registrationRateLimits/{path=**} { allow read, write: if false; }
     match /_registrationPosterCleanup/{path=**} { allow read, write: if false; }

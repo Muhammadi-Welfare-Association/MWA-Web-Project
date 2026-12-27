@@ -6,6 +6,7 @@ import TeamTab from '../components/AdminTeam.jsx';
 import HijriTab from '../components/HijriSettings.jsx';
 import AuditLog from '../components/AuditLog.jsx';
 import NotificationSettings from '../components/NotificationSettings.jsx';
+import SmsSettings from '../components/SmsSettings.jsx';
 import KhadimSettings from '../components/KhadimSettings.jsx';
 import KhadimNotes from '../components/KhadimNotes.jsx';
 import KhadimQuestions from '../components/KhadimQuestions.jsx';
@@ -139,22 +140,25 @@ export function ToolsAutomation() {
             <KhadimQuestions key={'questions-' + user?.uid} />
           </>
         ) : tab === 'notifications' ? (
-          <NotificationSettings
-            key={[
-              user?.uid,
-              ...[
-                'events-bookings',
-                'calendar-management',
-                'niaz',
-                'niaz-read',
-                'membership-admin',
-                'membership-community',
-                'membership-finance',
-                'donations',
-                'enquiries'
-              ].map((id) => (canAccess(id) ? id : ''))
-            ].join(':')}
-          />
+          <>
+            <NotificationSettings
+              key={[
+                user?.uid,
+                ...[
+                  'events-bookings',
+                  'calendar-management',
+                  'niaz',
+                  'niaz-read',
+                  'membership-admin',
+                  'membership-community',
+                  'membership-finance',
+                  'donations',
+                  'enquiries'
+                ].map((id) => (canAccess(id) ? id : ''))
+              ].join(':')}
+            />
+            {isOwner && <SmsSettings key={'sms-' + user?.uid} />}
+          </>
         ) : tab === 'team' ? (
           <TeamTab
             registerBack={registerBack}

@@ -84,7 +84,7 @@ export function EoiRow({ eoi, heading, busy, selected, onSelect, act, recited })
               {recitationText(eoi.newOffer.offered, eoi.newOffer.other)}
             </small>
           )}
-          {eoi.mailWaiting && <small>Approval email goes within about 20 minutes.</small>}
+          {eoi.mailWaiting && <small>The request to confirm goes within about 20 minutes, or after 8 am if it is night.</small>}
           {mailNote(eoi) && <small>{mailNote(eoi)}</small>}
         </div>
         <span className={'niaz-badge reciter-status is-' + eoi.status}>
