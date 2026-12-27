@@ -40,15 +40,21 @@ ${two(
 ${table(
   ['What happens', 'What it means for you'],
   [
-    ['You get a message saying your offer was received', 'You are not selected yet.'],
     [
-      'You get an approval message',
-      'You are selected. Open the link in it and choose <b>Going</b> or <b>Not going</b>.'
+      'You get a message saying your offer was submitted',
+      'MWA has your offer. Please wait to hear from us.'
     ],
-    ['You hear nothing more before the event', 'You have not been selected this time.'],
+    [
+      'You get a message asking you to confirm',
+      'A place is available for you. Open the link in it and choose <b>Going</b> or <b>Not going</b>.'
+    ],
+    [
+      'You hear nothing more before the event',
+      'Places were not available this time. Please offer again.'
+    ],
     [
       'The date or time changes',
-      'If you were selected, please answer <b>Going</b> or <b>Not going</b> again.'
+      'If we had asked you to confirm, please answer <b>Going</b> or <b>Not going</b> again.'
     ],
     ['The event is cancelled', 'We tell you. You do not need to do anything.']
   ]
@@ -60,8 +66,8 @@ ${list([
   'If you are going, we remind you at 5 pm the day before.'
 ])}
 <h2>In My MWA</h2>
-<p>Sign in to <b>My MWA</b> and press <b>Reciting</b>. You can answer for your approved programmes and see where you have recited before. <b>Reciting</b> appears once you have an approved programme.</p>
-${card('No email on your record?', `<p>Messages go by email for now. If MWA has no email for you, the coordinator will call you. To add one, write to ${INFO}.</p>`, 'warn')}`
+<p>Sign in to <b>My MWA</b> and press <b>Reciting</b>. You can answer for the programmes MWA asked you to confirm, and see where you have recited before. <b>Reciting</b> appears once there is a programme to confirm.</p>
+${card('No email on your record?', `<p>MWA may contact you by email, SMS or phone. If you have no email on your record, the coordinator can call you. To add one, write to ${INFO}.</p>`, 'warn')}`
   }
 ];
 export default guide({
@@ -78,8 +84,8 @@ export default guide({
     [
       { t: 'Open the invitation link', k: 'start' },
       'Choose events and recitations',
-      { t: 'The coordinator chooses', k: 'dec' },
-      { t: 'Approval message', k: 'mail' },
+      { t: 'Is a place available?', k: 'dec' },
+      { t: 'Message to confirm', k: 'mail' },
       { t: 'Answer Going', k: 'good' }
     ],
     110
@@ -91,8 +97,8 @@ export default guide({
   right: [
     'Good to know',
     [
-      'An offer is not an approval.',
-      'If you hear nothing before the event, you were not selected this time.',
+      'Please wait for our message before you plan to recite.',
+      'If you hear nothing before the event, places were not available this time.',
       'Your mobile number is never shown to the public.'
     ]
   ],

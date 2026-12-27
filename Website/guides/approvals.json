@@ -73,9 +73,9 @@
   },
   "my-mwa": {
     "by": "Project Owner",
-    "on": "2026-12-22",
-    "guide": "de25af47fffd0c73",
-    "module": "93afacc811e12d0a"
+    "on": "2026-12-27",
+    "guide": "9336ec367edad3c2",
+    "module": "a0198e309c6d817b"
   },
   "niaz-admin": {
     "by": "Project Owner",
@@ -128,13 +128,13 @@
   "reciting": {
     "by": "Project Owner",
     "on": "2026-12-27",
-    "guide": "984fcfb6eddd1d1e",
-    "module": "fc4a8416cf96d890"
+    "guide": "8e04f5d7e63c4742",
+    "module": "315c61c847a1fb38"
   },
   "speakers-reciters": {
     "by": "Project Owner",
     "on": "2026-12-27",
-    "guide": "978689772bc996a7",
-    "module": "ba8644b70654c4c7"
+    "guide": "c3169b545b916236",
+    "module": "f04ef68c555d6ae4"
   }
 }

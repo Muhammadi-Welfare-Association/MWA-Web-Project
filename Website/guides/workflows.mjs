@@ -385,10 +385,10 @@ export const WORKFLOWS = {
       offer: 'Offer to recite at MWA programmes from an invitation link',
       mobile: 'Find or verify a mobile number, or offer while signed in to My MWA',
       closing: 'When offers close, and urgent invitations',
-      selected: 'How a reciter hears that they are selected, and what no message means',
+      selected: 'How a reciter is asked to confirm, and what no message means',
       reply: 'Answer Going or Not going, and change the answer',
       changes: 'What happens when a programme is moved or cancelled',
-      'my-mwa': 'See approved programmes and past recitations in My MWA'
+      'my-mwa': 'See programmes to confirm and past recitations in My MWA'
     }
   },
   'speakers-reciters': {
