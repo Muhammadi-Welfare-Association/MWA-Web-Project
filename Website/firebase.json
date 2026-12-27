@@ -3,6 +3,7 @@
     {
       "target": "website",
       "public": "dist",
+      "predeploy": ["node check-release.mjs"],
       "ignore": [
         "firebase.json",
         "**/.*",

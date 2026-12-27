@@ -91,7 +91,21 @@ let stopLinkedFocus = () => {};
 function focusLinkedSection() {
   stopLinkedFocus();
   const id = location.hash.slice(1);
-  if (!['today-panels', 'events', 'services', 'school', 'tutoring', 'contact'].includes(id)) return;
+  if (
+    ![
+      'today-panels',
+      'events',
+      'services',
+      'school',
+      'tutoring',
+      'donate',
+      'resources',
+      'contact'
+    ].includes(id)
+  )
+    return;
+  // A link to one fund opens the donation form itself (donation-fields.js).
+  if (id === 'donate' && new URLSearchParams(location.search).has('donationFund')) return;
   const target = document.getElementById(id);
   if (!target) return;
   const align = () => {
