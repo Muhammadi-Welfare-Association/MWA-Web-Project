@@ -3,6 +3,16 @@
 
 > **Competition Management handoff for Code:** [Continue the Logo Competition release](#code-takeover-for-the-logo-competition--21-december-2026-sydney).
 
+## Live site repaired: missing Firebase settings, and Donate (Issue #467, branch `fix/467-release-settings-and-donate`) — 27 December 2026 (Claude Code)
+
+**State: published with the owner's approval on 27 December 2026; the same fixes are in a pull request awaiting review.**
+
+- **Cause:** the Reciters release (`index-Bx1L9I8s.js`) was built in the new folder `MWA-release-reciters`, which had no `.env.local`. The live build had empty Firebase settings, so Google sign-in, Events & Booking and everything else needing Firebase failed. No data was changed. `build-env-guard.mjs` did not stop it, because it only checks builds that already name the live project.
+- **Prevention:** `Website/check-release.mjs` runs before every website hosting release (`predeploy` in `Website/firebase.json`) and stops it unless both the website and calendar builds hold the live project's settings. It rejected the broken live file and accepted the repaired build. **Any new release folder needs `.env.local` copied into both `Website` and `Centralised Calendar` before building.**
+- **Donate:** `website-polish.js` now keeps `donate` and `resources` in place while content above them loads. Links to one fund (`donationFund`) still open the form itself.
+- **Released:** local branch `release/20261227-repair` (`c22e25c`) = `c9de21a` plus this fix, both hosting sites, `index-BFEegWaw.js`. No functions or rules were deployed. **The next release must start from this branch, not `release/20261227-reciters`.**
+- **Verified:** website tests 304 passed, 0 failed, 1 skipped; ESLint clean. Live: both addresses serve the new build with settings, the calendar shows its events, and Donate opens at Donate from the calendar page. **Not checked:** a completed Google sign-in.
+
 ## Reciters stage 2: shared SMS service through DataFlows, and gentler wording (Issue #454, branch `feature/454-reciters-sms`) — 27 December 2026 (Claude Code)
 
 **State: merged (PR #465, `7f3f930`) and live since 27 December 2026, with all four Reciters stages, SMS off and the DataFlows key not connected. No real SMS has been sent.** Epic #457.
