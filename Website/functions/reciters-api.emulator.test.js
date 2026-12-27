@@ -227,7 +227,7 @@ test(
       assert.equal(mail.sent[0].to, 'ali@example.org');
       assert.match(mail.sent[0].body, /Programme e1/);
       assert.doesNotMatch(mail.sent[0].body, /Programme e2|reject/i);
-      const token = /#reply=([A-Za-z0-9_-]{43})/.exec(mail.sent[0].body)[1];
+      const token = /#r=([A-Za-z0-9_-]{22})/.exec(mail.sent[0].body)[1];
       assert.doesNotMatch(
         JSON.stringify(
           (await db.collection('_reciterLinks').get()).docs.map((d) => [d.id, d.data()])

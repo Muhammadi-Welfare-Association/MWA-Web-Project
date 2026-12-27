@@ -481,6 +481,10 @@ ${table(
       'See what you have done with MWA',
       'Press <b>Activity</b>. It lists forms, enquiries and bookings in your name. Some older ones may be missing.'
     ],
+    [
+      'Reply about reciting at a programme',
+      'Press <b>Reciting</b>, shown when MWA asks you to confirm a programme. Choose <b>Going</b> or <b>Not going</b>. Your past recitations are listed there too.'
+    ],
     ['See your number, status and category', 'Press <b>My membership</b>.'],
     [
       'See member benefits',

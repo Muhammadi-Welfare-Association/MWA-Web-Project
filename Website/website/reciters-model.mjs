@@ -24,7 +24,7 @@ export const STATUS_LABELS = {
   cancelled: 'Event cancelled'
 };
 export const AFTER_NOTE =
-  "We'll contact you if you're selected. If you don't hear from us before the event, you haven't been selected this time.";
+  "We'll send you a message if a place is available. If you don't hear from us before the event, places were not available this time.";
 export const recitationText = (list, other) =>
   (list || []).map((item) => (item === 'Other' && other ? other : item)).join(', ');
 export const eventWhen = (startAt) =>
@@ -38,17 +38,37 @@ export const eventWhen = (startAt) =>
     minute: '2-digit'
   });
 const MAIL_ABOUT = {
-  approved: 'Approval',
+  approved: 'Request to confirm',
   moved: 'New time',
   moved_pending: 'New time',
   venue: 'New venue',
   cancelled: 'Cancellation',
   reply: 'Reminder'
 };
-/** Asks the coordinator to call someone who could not be emailed. */
-export function mailNote({ mailState, mailAbout }) {
+const SMS = {
+    sent: 'SMS sent',
+    delivered: 'SMS accepted by the phone company',
+    failed: 'SMS not delivered',
+    check: 'SMS may not have arrived',
+    limit: 'SMS not sent, monthly limit reached',
+    'no-mobile': 'no Australian mobile for SMS'
+  },
+  EMAIL = {
+    sent: 'email sent',
+    'no-email': 'no email on record',
+    check: 'email may not have arrived'
+  };
+/** How the last message went, and whether the coordinator should call. */
+export function mailNote({ mailState, mailAbout, smsState }) {
   const about = MAIL_ABOUT[mailAbout];
   if (!about) return '';
+  if (SMS[smsState]) {
+    const reached = ['sent', 'delivered'].includes(smsState) || mailState === 'sent';
+    return (
+      `${about}: ${[SMS[smsState], EMAIL[mailState]].filter(Boolean).join(', ')}` +
+      (reached && smsState !== 'failed' ? '' : ': please call')
+    );
+  }
   if (mailState === 'no-email') return about + ' not sent, no email on record: please call';
   return mailState === 'check' ? about + ' email may not have arrived: please call' : '';
 }

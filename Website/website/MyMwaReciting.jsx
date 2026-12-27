@@ -36,7 +36,7 @@ export default function MyMwaReciting({ data, onChange }) {
       {data.events.length > 0 ? (
         <ReplyList events={data.events} busy={busy} onAnswer={answer} />
       ) : (
-        <p>You have no approved programmes coming up.</p>
+        <p>You have no programmes to confirm.</p>
       )}
       {data.past.length > 0 && (
         <>

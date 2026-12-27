@@ -41,7 +41,7 @@ ${table(
     ['<b>Withdrawn</b>', 'They told you they no longer wish to recite.']
   ]
 )}
-<p>To decide several at once, tick them and use the buttons under the list. An approval email goes within about 20 minutes. Until then you can still press <b>Reject</b>.</p>
+<p>To decide several at once, tick them and use the buttons under the list. Their message goes within about 20 minutes. When SMS is on, a decision made after 9 pm is sent after 8 am, unless the event is within a day. Until it goes you can still press <b>Reject</b>.</p>
 <h2>Be fair</h2>
 ${list([
   'Each pending EOI shows how often that person recited in the last 12 months, and when last.',
@@ -52,13 +52,17 @@ ${list([
 ${table(
   ['Status', 'Message'],
   [
-    ['EOI pending', 'Their offer was received'],
-    ['Approved', 'They are selected, with a link to answer'],
-    ['Rejected or Withdrawn', 'Nothing'],
+    ['EOI pending', 'Their offer was submitted'],
+    ['Approved', 'Please confirm if you can recite, with a link to answer'],
+    [
+      'Rejected or Withdrawn',
+      'Nothing. The form has already said that no message means places were not available.'
+    ],
     ['Not going', 'Nothing more']
   ]
 )}
-${card('Please call', '<p>If a message could not be emailed, the reciter’s row says <b>please call</b>. Without your call, they may think they were not selected.</p>', 'warn')}`
+<p>Reciters are never told “approved” or “rejected”. Please use the same gentle words when you call them.</p>
+${card('Please call', '<p>The reciter’s row shows how the last email and SMS went. <b>Please call</b> means a message did not reach them. Without your call, they may think no place was available. <b>Accepted by the phone company</b> does not prove that the SMS was read.</p>', 'warn')}`
   },
   {
     title: 'Replies and the final list',
@@ -67,7 +71,7 @@ ${card('Please call', '<p>If a message could not be emailed, the reciter’s row
 <h2>Replies</h2>
 ${list([
   'Reciters answer with their link or in My MWA. If they tell you by phone, press <b>Record Going</b> or <b>Record Not going</b>.',
-  'To add someone yourself, press <b>Add a reciter</b>. Leave the box ticked if they already said yes, and no email is sent.',
+  'To add someone yourself, press <b>Add a reciter</b>. Leave the box ticked if they already said yes, and no message is sent.',
   'If someone drops out, the event shows who else offered the same recitation, with their numbers.'
 ])}
 <h2>Finalise</h2>

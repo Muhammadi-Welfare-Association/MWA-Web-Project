@@ -1,11 +1,11 @@
 import React from 'react';
 import { eventWhen } from './reciters-model.mjs';
-/** Approved events with Going / Not going, used by the emailed link and by My MWA. */
+/** Programmes to confirm, with Going / Not going, used by the emailed link and by My MWA. */
 export function ReplyList({ events, busy, onAnswer }) {
   if (!events.length)
     return (
       <p className="niaz-message" role="status">
-        None of your approved events is still coming up. Thank you.
+        You have no programmes to confirm. Thank you.
       </p>
     );
   return events.map((event) => (

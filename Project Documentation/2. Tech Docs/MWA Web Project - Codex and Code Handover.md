@@ -3,9 +3,24 @@
 
 > **Competition Management handoff for Code:** [Continue the Logo Competition release](#code-takeover-for-the-logo-competition--21-december-2026-sydney).
 
+## Reciters stage 2: shared SMS service through DataFlows, and gentler wording (Issue #454, branch `feature/454-reciters-sms`) — 27 December 2026 (Claude Code)
+
+**State: built and tested locally against a stand-in for DataFlows; pull request open for review. Not merged or deployed. No real SMS has been sent.** Epic #457.
+
+- **Shared service (`Website/functions/sms-service.js`):** any module can use it. One switch per module (only `reciters` so far), a monthly limit counted in SMS parts by Sydney month, and one message per key: a message that may have gone is never repeated. Stores a fingerprint only, never the number or words. Australian mobiles only.
+- **Settings (`sms-settings.js`, `SmsSettings.jsx`):** Super Admin only, under Tools & Automation, Notification Settings. Sender name, monthly limit, coordinators' mobiles, module switch, usage, the last refusal from DataFlows, and a real test SMS. Everything is off until a sender name and limit are saved. The owner is emailed at 80% and at the limit.
+- **Reciters:** request to confirm, new time, new venue and cancellation go by SMS and email; reminders go by SMS, with an email only if the SMS fails; the receipt stays email only. From 9 pm to 8 am messages wait, unless the event is within a day. Coordinators get an SMS only when reciters are short or someone drops out within 48 hours.
+- **Delivery:** DataFlows returns no message id when sending, so the worker matches its own fingerprint in their sent list. "Delivered" there means the phone company accepted it. **The match and their status words are taken from their documents and need checking with the first real SMS.**
+- **Wording (owner decision, 27 December 2026):** reciters are never told approved, selected, accepted or rejected. They see "submitted", "please confirm if you can recite", and "places were not available this time". Tests check every email and SMS. "Approve" and "Reject" stay on the coordinator's screen.
+- **Reply link:** now `/reciters/#r=` with 22 characters (128 random bits) so that it fits in one SMS. The old form was never live.
+- **Secret:** the owner saved `DATAFLOWS_API_TOKEN` in Secret Manager; it exists and is enabled, and its value was not read. Only `reciterNotificationWorker` uses it. **Firestore rules gain three deny lines, so the rules must be deployed with the release.**
+- **Guides:** `reciting`, `speakers-reciters` and `my-mwa` have the new wording, approved by the Project Owner on 27 December 2026 and included here. The My MWA guide now covers the Reciting button. **A release without Reciters must leave out all three changes.**
+- **Checks:** SMS emulator tests 9/9 and unit tests 5/5; reciters emulator tests 20/20; database rules 9/9; Website 305 passed, 2 skipped; Website Functions 786 passed (167 emulator tests skipped there); Calendar 109/109; format, ESLint (no errors) and both production builds passed; settings panel viewed with sample data. Not tested: DataFlows itself, a real phone, or a real Super Admin sign-in.
+- **Next action:** merge PR #465 once its checks pass (approved by the owner); this deploys nothing. Then ask the owner to approve a release of Reciters with SMS off: Firestore rules, `websiteCmsApi`, `reciterNotificationWorker`, `mwaAiChat` and both hosting sites, still without the unreleased Expenses work unless approved. Before turning SMS on: sender name registered, price confirmed, limit chosen, and one approved test SMS.
+
 ## Reciters stage 4: My MWA, Reciter tag, fair sharing, standby, exports and draft guides (Issue #455, branch `feature/455-reciters-integration`) — 27 December 2026 (Claude Code)
 
-**State: built and tested locally; pull request open for review. Not merged or deployed.** Stages 1 (#453, PR #461) and 3 (#456, PR #462) are merged, also not deployed. Stage 2, SMS (#454), waits for the DataFlows details. Epic #457.
+**State: merged into `main` in PR #464 with all checks passing. Not deployed.** Stages 1 (#453, PR #461) and 3 (#456, PR #462) are merged, also not deployed. Epic #457.
 
 - **My MWA (`Website/functions/reciters-own.js`, `MyMwaReciting.jsx`):** `/api/my-mwa/reciting` lists approved upcoming programmes, saves Going / Not going, and lists past recitations. The **Reciting** button shows only when there is something to list. Pending, rejected, withdrawn and cancelled EOIs are never returned, nor is an approval whose email has not gone yet, because the coordinator can still undo it. Records merged into the person are included.
 - **Signed-in form:** `/api/reciters/me` and `/submit` accept a My MWA sign-in. The server uses that person's own record and ignores any name or mobile in the request. Without a linked account or a mobile, the normal mobile step appears.

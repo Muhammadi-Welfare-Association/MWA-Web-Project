@@ -387,7 +387,7 @@ function EoiForm({ inviteId }) {
           Thank you
         </h2>
         <p>
-          We received your offer to recite at {done} event{done === 1 ? '' : 's'}.
+          Your offer to recite at {done} event{done === 1 ? '' : 's'} has been submitted.
         </p>
         <p>{AFTER_NOTE}</p>
       </section>
@@ -485,7 +485,7 @@ function Reply({ token }) {
 export default function RecitersPublic() {
   const [route] = useState(() => ({
     // The private link stays after the #, so it is never sent in a web address.
-    token: /^#reply=([A-Za-z0-9_-]{43})$/.exec(location.hash)?.[1] || '',
+    token: /^#r=([A-Za-z0-9_-]{22})$/.exec(location.hash)?.[1] || '',
     invite: new URLSearchParams(location.search).get('invite') || ''
   }));
   useEffect(() => {

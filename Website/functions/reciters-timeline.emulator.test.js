@@ -100,8 +100,8 @@ test('a new time is announced once it settles, and asks for a new answer', optio
     ]);
     const pending = sent.find((mail) => mail.to.startsWith('pending')).body,
       going = sent.find((mail) => mail.to.startsWith('going')).body;
-    assert.doesNotMatch(pending, /#reply=|approved/);
-    assert.match(going, /It was .*#reply=/s);
+    assert.doesNotMatch(pending, /#r=|approved/);
+    assert.match(going, /It was .*#r=/s);
     assert.equal(await status('Going'), 'approved');
     assert.equal(await status('Rejected'), 'rejected');
     assert.deepEqual(await run(now + 60 * 60000), [], 'told once');
@@ -207,7 +207,7 @@ test('merged events move and combine EOIs, and emailed links still work', option
     await run();
     const link = (await db.collection('_reciterLinks').get()).docs[0];
     assert.deepEqual(link.data().eoiIds, [R.eoiId('Both', 'e2')]);
-    const token = 'a'.repeat(43);
+    const token = 'a'.repeat(22);
     await db.doc('_reciterLinks/' + R.hash(token)).set(link.data());
     await db.doc('events/e2').delete();
     await db.doc('_eventMerges/e2').set({ keptId: 'e1', removedId: 'e2' });

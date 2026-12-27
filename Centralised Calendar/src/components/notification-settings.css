@@ -62,3 +62,5 @@
 .notification-state{color:var(--muted-foreground);white-space:nowrap}
 .sr-only{position:absolute;width:1px;height:1px;margin:-1px;padding:0;overflow:hidden;clip:rect(0,0,0,0);white-space:nowrap;border:0}
 @media(max-width:600px){.notification-hero{align-items:flex-start;gap:14px;border-radius:20px}.notification-hero-icon{width:52px;height:52px;border-radius:26px 10px 10px 10px}.notification-hero-icon svg{width:24px;height:24px}.send-to{padding:14px}.notification-section-icon{width:46px;height:46px}}
+.sms-settings form{display:grid;gap:14px;justify-items:start}
+.sms-settings form label:not(.notification-check){width:100%;max-width:420px}

@@ -77,6 +77,8 @@ function changed(eoi, kind, told, now) {
           mail: kind === 'moved' && !selected ? 'moved_pending' : kind,
           mailSince: now,
           mailState: '',
+          smsState: '',
+          smsId: '',
           was: moving ? eoi.was : told
         }),
     dropout: false
