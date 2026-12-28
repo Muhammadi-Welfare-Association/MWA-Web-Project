@@ -12,7 +12,8 @@
 - **Under-18s, agreed:** parent or guardian's name and mobile required; confirmation to both, later messages to the young person only; other volunteers see "Young volunteer"; jobs are 18 or over unless the Lead opens them; "18 or over" is remembered, under-18s are asked each time; no date of birth stored.
 - **Mobile identifies the person:** a number registered to an adult cannot sign up a child. A child without a mobile comes along with a parent who has signed up. The parent's copy of the confirmation also has the drop-out link.
 - **Rules, agreed:** drop out until the job starts; the Lead chooses whether a removed person is told; after a date or time change people stay listed as "not confirmed" until they answer; the Ladies or Gents label blocks nobody; reminders at 5 pm the day before.
-- **Still proposed:** what happens when an event is cancelled or merged, and the three build stages.
+- **Cancelled or merged events, agreed:** everyone signed up is told of a cancellation; sign-ups move to the event that is kept.
+- **Still proposed:** the three build stages.
 - **Already in the code:** the `volunteers` access (Volunteer Administration) is in the Admin Team catalog, and events have a hand-typed `volunteers` list. There are no volunteer call screens. Much of the Reciters module can be reused.
 - **Checks:** none run; no code changed.
 - **Next action:** the owner reviews the brief. Stage 1 needs its own issue and approval before any building.

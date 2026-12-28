@@ -11,7 +11,7 @@ The Volunteer Module replaces WhatsApp job polls with one shared link per volunt
 - **A Volunteer Lead runs the call.** The Lead does not need to be on the Executive Committee (EC) or have an admin account.
 - **Open calls also appear in My MWA**, for people who miss the WhatsApp message.
 
-Nothing is built yet. The eight main decisions are agreed and listed at the end. Points marked **(proposed)** are still suggestions.
+Nothing is built yet. The main decisions, the sign-up rules and the handling of under-18s are agreed. The build stages are a suggestion until building is approved.
 
 ## What changes from today
 
@@ -80,7 +80,7 @@ The Lead sees each job with its names, who is under 18, and whether it has enoug
 
 ## Rules
 
-The number needed is a guide, not a limit. Nobody is turned away, and there is no standby list. These rules are agreed with the owner, except where marked (proposed).
+The number needed is a guide, not a limit. Nobody is turned away, and there is no standby list. These rules are agreed with the owner.
 
 - **Job with enough people:** it stays open and shows, for example, "5 signed up, 4 needed". The Lead can ask people to move to a job that is short.
 - **Ladies or Gents label:** shown clearly at the top of the call. Nobody is asked their gender or blocked; the Lead can remove a mistaken sign-up.
@@ -89,8 +89,8 @@ The number needed is a guide, not a limit. Nobody is turned away, and there is n
 - **Removing someone:** the Lead can remove a mistaken or duplicate sign-up, and chooses each time whether to tell the person.
 - **Event date or time changed:** everyone signed up is told and asked whether they can still come. They stay on the list, marked **not confirmed**, until they answer.
 - **Reminders:** volunteers at 5 pm the day before. The Lead hears which jobs are short two days before, and again the day before.
-- **Event or activity cancelled:** everyone signed up is told **(proposed)**.
-- **Two events merged:** sign-ups move to the event that is kept **(proposed)**.
+- **Event or activity cancelled:** everyone signed up is told.
+- **Two events merged:** sign-ups move to the event that is kept.
 
 ### Under-18s
 
