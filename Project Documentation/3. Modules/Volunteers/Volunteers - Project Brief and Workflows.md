@@ -70,7 +70,7 @@ Example jobs for an event: setting up, parking, serving Niaz, kitchen, cleaning 
 ### Sign up
 
 1. The volunteer opens the link and enters their mobile. A number already in the Community Database needs nothing more.
-2. Someone new verifies the number with a one-time code and gives their name, once. Everyone chooses "18 or over" or "Under 18". Neither is chosen in advance the first time, and "18 or over" is remembered after that.
+2. Someone new verifies the number with a one-time code and gives their name, once. Everyone chooses "18 or over" or "Under 18". A mobile already registered to an adult is not asked again.
 3. They tick one or more jobs. The page shows how many are needed and signed up, lists short jobs first, and warns if two chosen jobs overlap.
 4. The page says they are signed up, and a confirmation goes to the contact on record. They can now see who else has signed up for that call.
 
@@ -80,30 +80,32 @@ The Lead sees each job with its names, who is under 18, and whether it has enoug
 
 ## Rules
 
-The number needed is a guide, not a limit. Nobody is turned away, and there is no standby list. The other rules here are proposed.
+The number needed is a guide, not a limit. Nobody is turned away, and there is no standby list. These rules are agreed with the owner, except where marked (proposed).
 
 - **Job with enough people:** it stays open and shows, for example, "5 signed up, 4 needed". The Lead can ask people to move to a job that is short.
-- **Ladies or Gents label:** shown clearly on the call. Nobody is asked their gender or blocked.
+- **Ladies or Gents label:** shown clearly at the top of the call. Nobody is asked their gender or blocked; the Lead can remove a mistaken sign-up.
 - **Names:** people who have signed up see first names and last initials for that call, never mobiles. Everyone else sees numbers only.
-- **Dropping out:** allowed until the job starts, only through the volunteer's private link or My MWA. Typing a mobile number into the public form never shows or cancels a sign-up.
-- **Removing someone:** the Lead can remove a mistaken or duplicate sign-up, and chooses whether to tell the person.
-- **Event cancelled or moved:** everyone signed up is told. If the date or time changes, they are asked whether they can still come.
-- **Two events merged:** sign-ups move to the event that is kept.
-- **Activity cancelled:** the Lead cancels the call and everyone is told.
+- **Dropping out:** allowed until the job starts, only through the private link or My MWA. The Lead is told straight away. Typing a mobile number into the public form never shows or cancels a sign-up.
+- **Removing someone:** the Lead can remove a mistaken or duplicate sign-up, and chooses each time whether to tell the person.
+- **Event date or time changed:** everyone signed up is told and asked whether they can still come. They stay on the list, marked **not confirmed**, until they answer.
+- **Reminders:** volunteers at 5 pm the day before. The Lead hears which jobs are short two days before, and again the day before.
+- **Event or activity cancelled:** everyone signed up is told **(proposed)**.
+- **Two events merged:** sign-ups move to the event that is kept **(proposed)**.
 
 ### Under-18s
 
-Under-18s can volunteer for jobs the Lead has opened to them. Agreed with the owner, except where marked **(proposed)**:
+Under-18s can volunteer for jobs the Lead has opened to them, using their own mobile. All of this is agreed with the owner.
 
-- **Parent or guardian:** their name and mobile are required. Their email is optional.
-- **Confirmation:** goes to both the young person and the parent. The parent's copy also has the link to drop out **(proposed)**.
+- **Own mobile:** the mobile number identifies the person. A number registered to an adult cannot be used to sign up a child.
+- **No mobile of their own:** the child does not sign up. They come along with a parent who has signed up and stays with them.
+- **Parent or guardian:** their name and mobile are required, and the mobile must be different from the young person's. Their email is optional.
+- **Confirmation:** goes to both the young person and the parent. Either can drop out using the link in it, and the Lead is told.
 - **Later messages:** reminders and changes go to the young person only.
 - **No email:** while SMS is off, the Lead's list says **please call** for a young person or parent with no email.
 - **Lead's list:** shows the full name, marked **Under 18**, with the parent's contact beside it.
 - **Other volunteers:** see "Young volunteer" instead of a name.
 - **Jobs:** every job is for 18 or over unless the Lead opens it. Under-18s see the other jobs but cannot choose them.
 - **Age record:** no date of birth is stored. "18 or over" is remembered, and under-18s are asked on every call.
-- **Shared mobiles:** the form shows the remembered answer with a **Change** button, so a child using a parent's number is not taken for an adult **(proposed)**.
 
 ### Risks to accept or reduce
 
