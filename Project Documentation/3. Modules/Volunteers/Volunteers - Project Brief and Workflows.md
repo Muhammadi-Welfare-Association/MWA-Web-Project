@@ -61,7 +61,7 @@ flowchart LR
    - **Event:** pick one or more calendar events. Date, time and venue come from the calendar.
    - **Activity:** enter a title, date, time, place and what to bring.
 2. They label the call **Ladies** or **Gents**. If both are needed, the call can be copied to make the second one, with its own link and jobs.
-3. They add jobs. Each has a name, the number of people needed, and optionally its own start and finish time and a short note.
+3. They add jobs. Each has a name, the number of people needed, and optionally its own start and finish time and a short note. Every job is for 18 or over unless the Lead opens it to under-18s.
 4. They set a closing time, or leave it open until the start.
 5. They share the link in the ladies' or gents' WhatsApp group. The call also appears in My MWA with its label.
 
@@ -70,7 +70,7 @@ Example jobs for an event: setting up, parking, serving Niaz, kitchen, cleaning 
 ### Sign up
 
 1. The volunteer opens the link and enters their mobile. A number already in the Community Database needs nothing more.
-2. Someone new verifies the number with a one-time code and gives their name, once. Everyone chooses "18 or over" or "Under 18"; neither is chosen in advance.
+2. Someone new verifies the number with a one-time code and gives their name, once. Everyone chooses "18 or over" or "Under 18". Neither is chosen in advance the first time, and "18 or over" is remembered after that.
 3. They tick one or more jobs. The page shows how many are needed and signed up, lists short jobs first, and warns if two chosen jobs overlap.
 4. The page says they are signed up, and a confirmation goes to the contact on record. They can now see who else has signed up for that call.
 
@@ -93,14 +93,17 @@ The number needed is a guide, not a limit. Nobody is turned away, and there is n
 
 ### Under-18s
 
-Under-18s can volunteer, and the choice on the form changes how the sign-up is handled **(proposed)**:
+Under-18s can volunteer for jobs the Lead has opened to them. Agreed with the owner, except where marked **(proposed)**:
 
-- **Parent or guardian:** the form also asks for their name and mobile, and an email if they have one.
-- **Messages:** the confirmation, reminder and changes go to the parent or guardian. The private link to drop out goes to them too.
-- **Lead's list:** the person is marked **Under 18**, with the parent's contact beside them.
-- **Names:** other volunteers do not see an under-18's name. They are only counted in the numbers.
-- **Adult-only jobs:** the Lead can mark a job "18 or over", for example parking or using power tools. Under-18s cannot choose it.
-- **Privacy:** only "18 or over" or "Under 18" is stored, not a date of birth. It is asked for each call, so it stays correct.
+- **Parent or guardian:** their name and mobile are required. Their email is optional.
+- **Confirmation:** goes to both the young person and the parent. The parent's copy also has the link to drop out **(proposed)**.
+- **Later messages:** reminders and changes go to the young person only.
+- **No email:** while SMS is off, the Lead's list says **please call** for a young person or parent with no email.
+- **Lead's list:** shows the full name, marked **Under 18**, with the parent's contact beside it.
+- **Other volunteers:** see "Young volunteer" instead of a name.
+- **Jobs:** every job is for 18 or over unless the Lead opens it. Under-18s see the other jobs but cannot choose them.
+- **Age record:** no date of birth is stored. "18 or over" is remembered, and under-18s are asked on every call.
+- **Shared mobiles:** the form shows the remembered answer with a **Change** button, so a child using a parent's number is not taken for an adult **(proposed)**.
 
 ### Risks to accept or reduce
 
@@ -113,7 +116,7 @@ Messages go by email at first, because the shared SMS service is built but switc
 
 | Message | Sent to | When |
 | --- | --- | --- |
-| You are signed up, with a private link to change or drop out | Volunteer | Straight away |
+| You are signed up, with a private link to change or drop out | Volunteer, and the parent or guardian if under 18 | Straight away |
 | Reminder with job, time, place and what to bring | Volunteer | 5 pm the day before |
 | Date, time or venue changed, or cancelled | Volunteer | Soon after the change |
 | Someone dropped out | Lead | When it happens |
@@ -152,6 +155,6 @@ Agreed with the owner on 28 December 2026.
 | 3 | Job with enough people | Keep accepting people; the number is a guide |
 | 4 | Who sees names | Only people who have signed up for that call; others see numbers |
 | 5 | Ladies and gents | Separate, labelled calls, each link shared in its own group |
-| 6 | Under-18s | Can sign up, after choosing "18 or over" or "Under 18" on the form, so the Lead and the system can handle them correctly |
+| 6 | Under-18s | Can sign up for jobs the Lead opens to them, with a parent or guardian's name and mobile. Details are under Rules. |
 | 7 | Jobs looking after children | Kept out of volunteer calls |
 | 8 | Where calls appear | By link and in My MWA, not on the public website |
