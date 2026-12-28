@@ -3,6 +3,17 @@
 
 > **Competition Management handoff for Code:** [Continue the Logo Competition release](#code-takeover-for-the-logo-competition--21-december-2026-sydney).
 
+## Volunteer Module: project brief (Issue #471, branch `docs/471-volunteer-brief`) — 28 December 2026 (Claude Code)
+
+**State: brief written, waiting for the owner's review. Documentation only: nothing is built or deployed.** File: `Project Documentation/3. Modules/Volunteers/Volunteers - Project Brief and Workflows.md`.
+
+- **Purpose:** replaces WhatsApp job polls. Each call is linked to calendar events, or to an activity such as shed cleaning.
+- **Agreed with the owner:** no approval; the number needed is a guide, not a limit; Leads may be outside the EC, are appointed by a Volunteer Coordinator or the Super Admin, and then create and run their own calls; separate labelled ladies' and gents' calls; names seen only by people signed up for that call; calls found by link and in My MWA; jobs looking after children are kept out; the form asks "18 or over" or "Under 18".
+- **Still proposed:** how under-18s are handled (parent's contact, messages to the parent, name hidden from other volunteers, adult-only jobs), the other rules, and the three build stages.
+- **Already in the code:** the `volunteers` access (Volunteer Administration) is in the Admin Team catalog, and events have a hand-typed `volunteers` list. There are no volunteer call screens. Much of the Reciters module can be reused.
+- **Checks:** none run; no code changed.
+- **Next action:** the owner reviews the brief. Stage 1 needs its own issue and approval before any building.
+
 ## Reciters stage 2: shared SMS service through DataFlows, and gentler wording (Issue #454, branch `feature/454-reciters-sms`) — 27 December 2026 (Claude Code)
 
 **State: merged (PR #465, `7f3f930`) and live since 27 December 2026, with all four Reciters stages, SMS off and the DataFlows key not connected. No real SMS has been sent.** Epic #457.
