@@ -3,9 +3,26 @@
 
 > **Competition Management handoff for Code:** [Continue the Logo Competition release](#code-takeover-for-the-logo-competition--21-december-2026-sydney).
 
+## Volunteer Module stage 1: calls, sign-up and Volunteer Leads (Issue #473, branch `feature/473-volunteers-core`) — 28 December 2026 (Claude Code)
+
+**State: built and tested with sample data. Not merged and NOT deployed. No email has been sent and no live data touched.** Follows the agreed brief below. **No real link is shared until stages 1 and 2 are both live.**
+
+- **Server (`Website/functions/volunteers-*.js`):** `-model` pure rules; `-store` database helpers and the event list; `-api` public `/api/volunteers/*`; `-run` calls for Leads and Coordinators; `-own` My MWA; `-notifications` emails, sent by the new `volunteerNotificationWorker` (every 5 minutes).
+- **Screens (`Website/website/`):** `/volunteers/` (`VolunteersPublic.jsx`), My MWA **Volunteering** and **Volunteer calls** (`MyMwaVolunteering.jsx`), admin **Volunteers** (`VolunteersAdmin.jsx`). Leads and Coordinators share `VolunteerCalls.jsx`.
+- **Access:** Coordinators hold `volunteers`. A Lead must have a My MWA account, sees only their own calls, and loses access at once when removed. Eight server-only collections (`volunteerCalls`, `volunteerSignups`, `volunteerLeads`, `volunteerProfiles`, `volunteerAdults`, `_volunteerLinks`, `_volunteerLimits`, `_volunteerServiceNotices`) are denied in `firestore.rules`.
+- **Event list:** sign-ups fill the event's existing `volunteers` list with ids starting `vol_`, without mobiles. Typed names are kept. The limit is now 500. The Calendar cannot edit `vol_` entries by hand; `updateProgramExtras` is now a transaction so that a save cannot drop them.
+- **Shared code changed:** Reciters exports a few helpers and `moduleApi(base)`; `coordinators()` takes a module name; test-data deletion keeps an event that has a volunteer call.
+- **Details chosen while building:** a new number may give an optional email, kept only in Volunteers; under-18s are not added to the Community Database; a Lead types the name of a person they add, so no recorded name is revealed; only a Lead can change an existing under-18 sign-up to 18 or over.
+- **Not in this stage:** reminders, short-job alerts, event change and cancellation messages, merged events, open calls in My MWA (stage 2); history, Volunteer tag, PDF and Excel, guides (stage 3); SMS. When events are merged, names already listed are copied as plain entries.
+- **Checks:** volunteer rules 6/6, volunteer database tests 11/11 (including 60 people signing up at once) and new screen tests 7/7; all Website database suites: 151 passed, 24 skipped (they need the sign-in emulator), 3 files could not load `sharp`; Calendar functions: every unit test passes after one expected limit test was updated; database rules 9/9, event merge 1/1, admin bookings 1/1; Website pages 311 passed and Calendar pages 97 passed; 7 files could not load Vite; Website Functions unit tests: the only failures were 28 that could not load `sharp`; Admin Team owner and read-only check passed in Website; the Calendar copy needs Vite; format, ESLint (no errors) and syntax checks passed; not run here: both production builds and the My MWA sign-in suite, which GitHub CI runs.
+- **Seen by eye with sample data, phone and desktop:** appoint a Lead, create and copy a call, adult and under-18 sign-up, parent's link, Lead's list, add a person, change jobs, drop out, Lead's email, names on the event.
+- **This PC only:** Windows Application Control blocks the `sharp` and Vite (`rolldown`) binaries. Tests that load them and both production builds cannot run here and depend on GitHub CI. It was not worked around.
+- **Release needs, each with the owner's approval:** Firestore rules, `websiteCmsApi`, `volunteerNotificationWorker`, the Calendar functions `updateProgramExtras` and event merge, and both hosting sites. First review who holds Volunteer Administration: admins with no set module list already have it, and it now shows mobile numbers. The Secret Manager note under Reciters stage 2 still applies to a functions release from `main`.
+- **Next action:** the owner reviews the pull request. Stage 2 needs its own issue and approval.
+
 ## Volunteer Module: project brief (Issue #471, branch `docs/471-volunteer-brief`) — 28 December 2026 (Claude Code)
 
-**State: brief written, waiting for the owner's review. Documentation only: nothing is built or deployed.** File: `Project Documentation/3. Modules/Volunteers/Volunteers - Project Brief and Workflows.md`.
+**State: brief agreed and merged (PR #472, `b4d19ee`). Stage 1 is built under Issue #473, see above.** File: `Project Documentation/3. Modules/Volunteers/Volunteers - Project Brief and Workflows.md`.
 
 - **Purpose:** replaces WhatsApp job polls. Each call is linked to calendar events, or to an activity such as shed cleaning.
 - **Agreed with the owner:** no approval; the number needed is a guide, not a limit; Leads may be outside the EC, are appointed by a Volunteer Coordinator or the Super Admin, and then create and run their own calls; separate labelled ladies' and gents' calls; names seen only by people signed up for that call; calls found by link and in My MWA; jobs looking after children are kept out; the form asks "18 or over" or "Under 18".
@@ -13,10 +30,10 @@
 - **Mobile identifies the person:** a number registered to an adult cannot sign up a child. A child without a mobile comes along with a parent who has signed up. The parent's copy of the confirmation also has the drop-out link.
 - **Rules, agreed:** drop out until the job starts; the Lead chooses whether a removed person is told; after a date or time change people stay listed as "not confirmed" until they answer; the Ladies or Gents label blocks nobody; reminders at 5 pm the day before.
 - **Cancelled or merged events, agreed:** everyone signed up is told of a cancellation; sign-ups move to the event that is kept.
-- **Still proposed:** the three build stages.
-- **Already in the code:** the `volunteers` access (Volunteer Administration) is in the Admin Team catalog, and events have a hand-typed `volunteers` list. There are no volunteer call screens. Much of the Reciters module can be reused.
+- **Build stages:** stage 1 approved by the owner on 28 December 2026 (Issue #473); stages 2 and 3 are still proposed.
+- **Already in the code:** the `volunteers` access (Volunteer Administration) is in the Admin Team catalog, and events have a hand-typed `volunteers` list. Stage 1 reuses much of the Reciters module.
 - **Checks:** none run; no code changed.
-- **Next action:** the owner reviews the brief. Stage 1 needs its own issue and approval before any building.
+- **Next action:** see stage 1 above.
 
 ## Reciters stage 2: shared SMS service through DataFlows, and gentler wording (Issue #454, branch `feature/454-reciters-sms`) — 27 December 2026 (Claude Code)
 

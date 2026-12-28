@@ -692,7 +692,7 @@ async function sendServiceNotice(
     service = 'niaz'
   }
 ) {
-  if (!['niaz', 'membership', 'registrations', 'reciters'].includes(service))
+  if (!['niaz', 'membership', 'registrations', 'reciters', 'volunteers'].includes(service))
     throw C.fault(400, 'Choose a supported notice service.');
   const token = await tokenFor(db),
     messageId = C.rfcId('service-' + C.hash(key));
@@ -717,7 +717,9 @@ async function sendServiceNotice(
         ? '_registrationResponseNotices/'
         : service === 'reciters'
           ? '_reciterServiceNotices/'
-          : '_niazServiceNotices/') + C.hash(key)
+          : service === 'volunteers'
+            ? '_volunteerServiceNotices/'
+            : '_niazServiceNotices/') + C.hash(key)
   );
   const firstAttempt = await db.runTransaction(async (tx) => {
     const current = await tx.get(intent);

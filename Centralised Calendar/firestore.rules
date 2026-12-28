@@ -141,6 +141,15 @@ service cloud.firestore {
     match /_reciterLinks/{path=**} { allow read, write: if false; }
     match /_reciterLimits/{path=**} { allow read, write: if false; }
     match /_reciterServiceNotices/{path=**} { allow read, write: if false; }
+    // Volunteers (#473): names, mobiles and under-18 details, so only trusted API handlers use them.
+    match /volunteerCalls/{path=**} { allow read, write: if false; }
+    match /volunteerSignups/{path=**} { allow read, write: if false; }
+    match /volunteerLeads/{path=**} { allow read, write: if false; }
+    match /volunteerProfiles/{path=**} { allow read, write: if false; }
+    match /volunteerAdults/{path=**} { allow read, write: if false; }
+    match /_volunteerLinks/{path=**} { allow read, write: if false; }
+    match /_volunteerLimits/{path=**} { allow read, write: if false; }
+    match /_volunteerServiceNotices/{path=**} { allow read, write: if false; }
     // Shared SMS service (#454).
     match /_smsSettings/{path=**} { allow read, write: if false; }
     match /_smsMessages/{path=**} { allow read, write: if false; }

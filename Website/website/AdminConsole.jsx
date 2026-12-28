@@ -56,7 +56,8 @@ export const adminModules = [
     id: 'volunteers',
     name: 'Volunteer Administration',
     icon: HandHeart,
-    description: 'Organise volunteer teams and responsibilities.'
+    description: 'Run volunteer calls, see who has signed up and appoint Volunteer Leads.',
+    href: '/admin-login?module=volunteers'
   },
   {
     id: 'membership',

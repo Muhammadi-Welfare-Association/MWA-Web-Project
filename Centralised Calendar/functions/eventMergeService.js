@@ -2,6 +2,7 @@
 
 const { createHash } = require('node:crypto');
 const { validatePair, mergedTitle, selectedItems } = require('./eventMergePolicy');
+const { LIMITS, sanitizeProgramExtras } = require('./programExtras');
 const { OWNER_EMAIL } = require('./adminAccess');
 const MAX_LINKS = 320;
 const hash = (value) => createHash('sha256').update(value).digest('hex');
@@ -253,11 +254,12 @@ function normalizeExtras(inv, input, HttpsError) {
     } catch (error) {
       fail('invalid-argument', error.message, HttpsError);
     }
-    if (chosen[kind].length > 50)
-      fail('invalid-argument', `Select no more than 50 ${kind}.`, HttpsError);
+    const max = LIMITS[kind] || LIMITS.list;
+    if (chosen[kind].length > max)
+      fail('invalid-argument', `Select no more than ${max} ${kind}.`, HttpsError);
   }
   try {
-    const safe = require('./programExtras').sanitizeProgramExtras(chosen);
+    const safe = sanitizeProgramExtras(chosen);
     if (
       ['volunteers', 'reciters', 'expenses'].some(
         (kind) => safe[kind].length !== chosen[kind].length

@@ -47,7 +47,8 @@ async function row(db, reader, doc, own) {
     kind = link.sourceType;
   if (link.personId !== own.personId || link.status !== 'reviewed') return null;
   // Reciters see only events they are approved for, never a bare offer (#453, #455).
-  if (kind === 'reciter') return null;
+  // Volunteers see their own jobs under Volunteering instead (#473).
+  if (kind === 'reciter' || kind === 'volunteer') return null;
   let found;
   try {
     found = await original(db, reader, link);

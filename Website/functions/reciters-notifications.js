@@ -345,10 +345,10 @@ async function deliver(db, group, { send, now, sms }) {
   return count + 1;
 }
 /** Coordinators given this module by name; the Super Admin if there are none. */
-async function coordinators(db, now) {
+async function coordinators(db, now, module = A.MODULE) {
   const found = await db
       .collection('adminAllowlist')
-      .where('modules', 'array-contains', A.MODULE)
+      .where('modules', 'array-contains', module)
       .get(),
     emails = found.docs.filter((doc) => accessActive(doc.data(), now)).map((doc) => doc.id);
   return emails.length ? emails : [OWNER_EMAIL];

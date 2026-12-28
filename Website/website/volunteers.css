@@ -1,0 +1,35 @@
+/* Volunteers (#473): additions to the shared Niaz and Reciters page styles. */
+.volunteer-group{display:inline-block;border-radius:20px;padding:6px 16px;font-size:15px;font-weight:700;background:var(--primary);color:var(--on-primary,#fff)}
+section>.volunteer-group{margin-bottom:12px}
+.volunteer-calls{scroll-margin-top:170px}
+.volunteer-calls>.niaz-back-link{margin-top:14px}
+.volunteer-title{margin:12px 0 4px}
+.niaz-page .volunteer-place{border:0;padding:0;margin:18px 0}
+.niaz-page .volunteer-place legend{font-size:17px;padding:0}
+.volunteer-place>.niaz-hint{margin:2px 0 10px}
+.niaz-page .registration-check.volunteer-job{align-items:flex-start;border:1px solid var(--line);border-radius:12px;padding:12px 16px;margin:10px 0;background:var(--paper);cursor:pointer}
+.volunteer-job>span:not(.niaz-badge){flex:1;min-width:0;overflow-wrap:anywhere}
+.volunteer-job.is-chosen{border-color:var(--accent)}
+.niaz-page .volunteer-job.is-off{cursor:default;opacity:.7}
+.volunteer-job small{display:block;color:var(--muted);font-size:13px;margin-top:3px}
+.volunteer-short{flex-shrink:0;font-weight:600}
+.volunteer-mine,.volunteer-others{list-style:none;padding:0;margin:12px 0}
+.volunteer-mine li{border-left:3px solid var(--accent);padding:4px 0 4px 12px;margin:10px 0}
+.volunteer-mine span{display:block;color:var(--muted);font-size:14px}
+.volunteer-others li{padding:4px 0}
+.volunteer-choices{display:flex;flex-wrap:wrap;gap:0 28px}
+.volunteer-call-row{display:flex;align-items:center;gap:14px;width:100%;text-align:left;padding:16px;margin:10px 0;border:1px solid var(--line);border-radius:12px;background:var(--surface);color:var(--ink);font:inherit;cursor:pointer}
+.volunteer-call-row:hover{border-color:var(--accent)}
+.volunteer-call-row>span:nth-child(2){flex:1;min-width:0;overflow-wrap:anywhere}
+.volunteer-call-row small{display:block;color:var(--muted);font-size:13px;margin-top:3px}
+.volunteer-call-row .volunteer-group{font-size:12px;padding:4px 10px;flex-shrink:0}
+.volunteer-edit-job{border:1px solid var(--line);border-radius:12px;padding:4px 16px 14px;margin:12px 0;background:var(--paper)}
+.volunteer-edit-grid{display:grid;grid-template-columns:repeat(auto-fit,minmax(min(140px,100%),1fr));gap:0 14px}
+.volunteer-edit-grid .is-wide{grid-column:1/-1}
+.volunteer-events{max-height:320px;overflow-y:auto;border:1px solid var(--line);border-radius:12px;padding:0 14px}
+.volunteer-link{overflow-wrap:anywhere;font-size:14px}
+.volunteer-found{display:flex;align-items:center;flex-wrap:wrap;gap:12px}
+.volunteer-found strong{flex:1}
+.volunteer-young{font-weight:600}
+.niaz-page small.volunteer-ring{color:var(--ink);font-weight:600}
+@media(max-width:640px){.volunteer-call-row{flex-wrap:wrap}.volunteer-call-row>span:nth-child(2){flex-basis:100%;order:3}.niaz-page .registration-check.volunteer-job{flex-wrap:wrap}.volunteer-job>span:not(.niaz-badge){flex-basis:calc(100% - 40px)}.volunteer-short{margin-left:30px}}

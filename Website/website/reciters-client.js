@@ -4,7 +4,7 @@ import { appCheckHeaders } from './app-check-headers.js';
  * Coordinator requests carry the admin's own sign-in. Public pages send none, except the form for
  * someone already signed in to My MWA, which passes that account's token.
  */
-export async function recitersApi(path, body, memberToken) {
+export const moduleApi = (base) => async (path, body, memberToken) => {
   const admin = path.startsWith('/admin/'),
     user = admin ? auth.currentUser : null,
     headers = { 'Content-Type': 'application/json' };
@@ -13,7 +13,7 @@ export async function recitersApi(path, body, memberToken) {
   if (body && !admin) Object.assign(headers, await appCheckHeaders());
   let response;
   try {
-    response = await fetch('/api/reciters' + path, {
+    response = await fetch(base + path, {
       method: body ? 'POST' : 'GET',
       headers,
       body: body ? JSON.stringify(body) : undefined,
@@ -30,4 +30,5 @@ export async function recitersApi(path, body, memberToken) {
     throw Error('Your session changed. Refresh before continuing.');
   if (!response.ok) throw Error(data.error || 'This could not be completed. Please try again.');
   return data;
-}
+};
+export const recitersApi = moduleApi('/api/reciters');

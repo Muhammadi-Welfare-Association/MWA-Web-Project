@@ -20,6 +20,7 @@ const EnquiriesPage = lazy(() => import('./EnquiriesPage.jsx'));
 const Registrations = lazy(() => import('./Registrations.jsx'));
 const NiazEOI = lazy(() => import('./NiazEOI.jsx'));
 const RecitersPublic = lazy(() => import('./RecitersPublic.jsx'));
+const VolunteersPublic = lazy(() => import('./VolunteersPublic.jsx'));
 const RegistrationList = lazy(() =>
   import('./Registrations.jsx').then((module) => ({ default: module.RegistrationList }))
 );
@@ -201,6 +202,14 @@ if (recitersRoute) {
   document.querySelector('#main').after(main);
   document.querySelector('.skip')?.setAttribute('href', '#reciters-main');
 }
+const volunteersRoute = location.pathname.replace(/\/$/, '') === '/volunteers';
+if (volunteersRoute) {
+  document.querySelector('#main').hidden = true;
+  const main = document.createElement('main');
+  main.id = 'volunteers-main';
+  document.querySelector('#main').after(main);
+  document.querySelector('.skip')?.setAttribute('href', '#volunteers-main');
+}
 const communityRoute = ['/my-mwa', '/member-login'].includes(location.pathname.replace(/\/$/, ''));
 if (communityRoute) {
   document.querySelector('#main').hidden = true;
@@ -344,6 +353,8 @@ createRoot(sessionRoot).render(
         <WebsiteSession />
         {recitersRoute &&
           createPortal(<RecitersPublic />, document.querySelector('#reciters-main'))}
+        {volunteersRoute &&
+          createPortal(<VolunteersPublic />, document.querySelector('#volunteers-main'))}
         {niazRoute && createPortal(<NiazEOI />, document.querySelector('#niaz-main'))}
       </Suspense>
     </WorkspaceBoundary>

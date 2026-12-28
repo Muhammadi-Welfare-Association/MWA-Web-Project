@@ -247,9 +247,10 @@ test('a booking with money, Niaz or a form is kept; clashes are updated both way
   db.put('events/c', event({ createdAt: 1, expenses: [{ amount: 5 }] }));
   db.put('niazSponsorships/s', { eventId: 'c', sponsorId: 'x' });
   db.put('reciterEOIs/r', { eventId: 'c' });
+  db.put('volunteerCalls/v', { eventIds: ['c'] });
   db.put('registrationForms/' + FORM, { eventId: 'c' });
   const { items } = await T.preview(db, { module: 'bookings', ids: ['c'] });
-  assert.equal(items[0].blockers.length, 4);
+  assert.equal(items[0].blockers.length, 5);
   assert.equal((await del(db, 'bookings', ['a'])).results[0].ok, true, 'a past booking can go');
   assert.deepEqual(db.records.get('events/b').conflictWith, []);
   assert.equal(db.records.get('events/b').hasConflict, false);

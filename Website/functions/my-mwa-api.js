@@ -195,6 +195,22 @@ async function handle(
       return res.json(await require('./reciters-own').list(db, who, req.query || {}));
     if (path === '/reciting' && req.method === 'POST')
       return res.json(await require('./reciters-own').answer(db, who, req.body || {}));
+    if (path === '/volunteering' && req.method === 'GET')
+      return res.json(await require('./volunteers-own').list(db, who, req.query || {}));
+    if (path === '/volunteering' && req.method === 'POST')
+      return res.json(await require('./volunteers-own').change(db, who, req.body || {}));
+    if (path.startsWith('/volunteer-calls/')) {
+      const get = req.method === 'GET';
+      return res.json(
+        await require('./volunteers-own').run(
+          db,
+          who,
+          path.slice('/volunteer-calls'.length),
+          get,
+          (get ? req.query : req.body) || {}
+        )
+      );
+    }
     if (path === '/history' && req.method === 'GET')
       return res.json(await require('./my-mwa-history').list(db, who, req.query || {}));
     if (path === '/receipts' && req.method === 'GET')

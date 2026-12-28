@@ -169,6 +169,10 @@ const MODULES = {
             'Reciters are connected to it, so it is kept for now.'
           ],
           [
+            db.collection('volunteerCalls').where('eventIds', 'array-contains', ref.id),
+            'A volunteer call is connected to it, so it is kept for now.'
+          ],
+          [
             db.collection('_stripeSandboxDonations').where('niaz.eventId', '==', ref.id),
             'It has sandbox donations. Delete those first.'
           ],

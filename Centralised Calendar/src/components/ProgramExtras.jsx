@@ -38,6 +38,7 @@ const money = (n) =>
   `$${(Number(n) || 0).toLocaleString('en-AU', { minimumFractionDigits: 2, maximumFractionDigits: 2 })}`;
 const total = (list) => (list || []).reduce((s, e) => s + (Number(e.amount) || 0), 0);
 const blank = (key) => Object.fromEntries(EXTRA_SECTIONS[key].fields.map(([f]) => [f, '']));
+const fromCall = (item) => String(item?.id || '').startsWith('vol_');
 const joinParts = (...p) => p.filter(Boolean).join(' · ');
 
 function describe(key, item) {
@@ -112,9 +113,12 @@ export function ProgramExtrasSummary({
 /** Separate dialog to add/edit/remove the entries of one section. */
 export function ProgramExtrasEditor({ eventId, section, initial, onClose, onSaved }) {
   const sec = EXTRA_SECTIONS[section];
+  // People from a volunteer call (#473) are managed there; the server keeps them whatever is saved.
+  const signedUp = section === 'volunteers' ? (initial || []).filter(fromCall).length : 0;
   const [rows, setRows] = useState(() => {
     if (sec.single) return [initial ? { ...blank(section), ...initial } : blank(section)];
-    return (initial || []).map((r) => ({ ...blank(section), ...r, amount: r.amount ?? '' }));
+    const typed = (initial || []).filter((r) => section !== 'volunteers' || !fromCall(r));
+    return typed.map((r) => ({ ...blank(section), ...r, amount: r.amount ?? '' }));
   });
   const [busy, setBusy] = useState(false);
   const [err, setErr] = useState('');
@@ -150,6 +154,13 @@ export function ProgramExtrasEditor({ eventId, section, initial, onClose, onSave
           ✕
         </button>
         <h3 style={{ marginTop: 0, paddingRight: 36 }}>{sec.title}</h3>
+        {signedUp > 0 && (
+          <p className="muted">
+            {signedUp === 1 ? '1 person has' : `${signedUp} people have`} signed up through a
+            volunteer call. They stay on the list and can only be changed in Volunteer
+            Administration.
+          </p>
+        )}
         {rows.map((r, i) => (
           <div key={r.id || i} className="card extras-row">
             <div className="r2">

@@ -4,7 +4,14 @@
 // monitor verifies and logs the outcome but never blocks; enforce rejects a missing or invalid token.
 // Logs carry only the area, endpoint, mode and outcome — never tokens, IPs or form data.
 const MODES = new Set(['off', 'monitor', 'enforce']);
-const AREAS = Object.freeze(['ENQUIRIES', 'REGISTRATIONS', 'NIAZ', 'DONATIONS', 'RECITERS']);
+const AREAS = Object.freeze([
+  'ENQUIRIES',
+  'REGISTRATIONS',
+  'NIAZ',
+  'DONATIONS',
+  'RECITERS',
+  'VOLUNTEERS'
+]);
 const REFRESH_MESSAGE = 'Refresh the page and try again with the MWA security check enabled.';
 
 function appCheckMode(area, env = process.env) {

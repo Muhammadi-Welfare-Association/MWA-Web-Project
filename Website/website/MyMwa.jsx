@@ -25,6 +25,8 @@ import {
 } from './community-auth.js';
 import {
   Activity,
+  ClipboardList,
+  HandHeart,
   MicVocal,
   ArrowLeft,
   IdCard,
@@ -61,6 +63,7 @@ import CommunityEmailContact from './CommunityEmailContact.jsx';
 import MembershipOwnHistory from './MembershipOwnHistory.jsx';
 import MembershipOwnActivity from './MembershipOwnActivity.jsx';
 import MyMwaReciting from './MyMwaReciting.jsx';
+import { MyMwaVolunteerCalls, MyMwaVolunteering } from './MyMwaVolunteering.jsx';
 import { MembershipCard, MembershipCardVerification } from './MembershipCard.jsx';
 import PasswordInput from './PasswordInput.jsx';
 const empty = () => ({ firstName: '', lastName: '', preferredName: '', suburb: '' });
@@ -239,6 +242,7 @@ function MyMwaAccount() {
     [refresh, setRefresh] = useState(0),
     [view, setView] = useState('membership'),
     [reciting, setReciting] = useState(null),
+    [volunteering, setVolunteering] = useState(null),
     [notMine, setNotMine] = useState(false);
   const epoch = useRef(0),
     controller = useRef(null),
@@ -468,6 +472,18 @@ function MyMwaAccount() {
       .catch(() => {});
     return () => abort.abort();
   }, [recitingUid]);
+  // Volunteering appears for someone with a job to come; Volunteer calls only for a Lead (#473).
+  useEffect(() => {
+    setVolunteering(null);
+    if (!recitingUid) return undefined;
+    const abort = new AbortController();
+    portalApi('/volunteering?accountUid=' + encodeURIComponent(recitingUid), null, abort.signal)
+      .then((value) => {
+        if (!abort.signal.aborted && value?.accountUid === recitingUid) setVolunteering(value);
+      })
+      .catch(() => {});
+    return () => abort.abort();
+  }, [recitingUid, refresh]);
   const active = data?.accountStatus === 'active',
     reclaim = membershipClaimAvailable && !notMine ? data?.reclaim : null,
     historyEnabled = import.meta.env?.VITE_MWA_OWN_HISTORY_ENABLED === 'true',
@@ -514,6 +530,8 @@ function MyMwaAccount() {
               [active && historyEnabled, 'history', 'Payments', Receipt],
               [active && activityEnabled, 'activity', 'Activity', Activity],
               [active && reciting, 'reciting', 'Reciting', MicVocal],
+              [active && volunteering?.calls.length > 0, 'volunteering', 'Volunteering', HandHeart],
+              [active && volunteering?.lead, 'volunteer-calls', 'Volunteer calls', ClipboardList],
               [
                 contactChangeAvailable ? active && data.contacts?.email : emailEnabled && !google,
                 'email',
@@ -843,6 +861,12 @@ function MyMwaAccount() {
               )}
               {active && view === 'reciting' && reciting && (
                 <MyMwaReciting data={reciting} onChange={setReciting} />
+              )}
+              {active && view === 'volunteering' && volunteering?.calls.length > 0 && (
+                <MyMwaVolunteering data={volunteering} onChange={setVolunteering} />
+              )}
+              {active && view === 'volunteer-calls' && volunteering?.lead && (
+                <MyMwaVolunteerCalls key={user.uid} uid={user.uid} />
               )}
               {active && view === 'mobile' && data.security?.canLinkMobile !== false && (
                 <section className="membership-embedded">
