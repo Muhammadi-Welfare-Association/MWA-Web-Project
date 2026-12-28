@@ -18,11 +18,12 @@
 - **Checks:** SMS emulator tests 9/9 and unit tests 5/5; reciters emulator tests 20/20; database rules 9/9; Website 305 passed, 2 skipped; Website Functions 786 passed (167 emulator tests skipped there); Calendar 109/109; format, ESLint (no errors) and both production builds passed; settings panel viewed with sample data. Not tested: DataFlows itself, a real phone, or a real Super Admin sign-in.
 - **Released** from the local branch `release/20261227-reciters` (`c9de21a`, folder `MWA-release-reciters`): the previous release `30eb82f` plus Reciters, still without the Expenses reconciliation, reminders, suppliers, purchase requests and budgets. Firestore rules, `websiteCmsApi`, `mwaAiChat`, the new `reciterNotificationWorker` (every 5 minutes) and both hosting sites (`index-Bx1L9I8s.js`). On the release copy: Website 302 passed, Website Functions 770 passed, SMS and reciters emulator tests 29/29, rules 9/9. Checked live: signed-out admin and SMS settings requests get 401, an unknown invitation is refused, `/reciters/` opens, and the three guide PDFs match the approved files. **Not checked:** the module signed in, a real offer, or a reciter email.
 - **SMS key:** the first functions release failed and changed no function: the signed-in account may not change access to `DATAFLOWS_API_TOKEN` (403 on `setIamPolicy`). The release copy therefore leaves the key out of the worker. **`main` still lists it, so a functions release from `main` that includes this worker will fail until the owner gives the functions' service account Secret Manager Secret Accessor on that key.** Until then a test SMS reports "The DataFlows key is not connected."
+- **Brief updated (Issue #469, 28 December 2026, documentation only):** `Reciters - Project Brief and Workflows.md` is now version 2 and describes the module as built, checked against the code, with the live-test and SMS checklists. The PDF copy beside it is made from that file and is not in Git. Good to know: with SMS off, emails to reciters go at any hour; the 9 pm to 8 am wait applies only when SMS is on.
 - **Next action:** the owner tries one test event from invitation to final list before sharing any link. Before turning SMS on: key access given, sender name registered, price confirmed, limit chosen, a small functions release, and one approved test SMS.
 
 ## Reciters stage 4: My MWA, Reciter tag, fair sharing, standby, exports and draft guides (Issue #455, branch `feature/455-reciters-integration`) — 27 December 2026 (Claude Code)
 
-**State: merged into `main` in PR #464 with all checks passing. Not deployed.** Stages 1 (#453, PR #461) and 3 (#456, PR #462) are merged, also not deployed. Epic #457.
+**State: merged into `main` in PR #464 with all checks passing.** **Live since 27 December 2026 with the stage 2 release above.** Epic #457.
 
 - **My MWA (`Website/functions/reciters-own.js`, `MyMwaReciting.jsx`):** `/api/my-mwa/reciting` lists approved upcoming programmes, saves Going / Not going, and lists past recitations. The **Reciting** button shows only when there is something to list. Pending, rejected, withdrawn and cancelled EOIs are never returned, nor is an approval whose email has not gone yet, because the coordinator can still undo it. Records merged into the person are included.
 - **Signed-in form:** `/api/reciters/me` and `/submit` accept a My MWA sign-in. The server uses that person's own record and ignores any name or mobile in the request. Without a linked account or a mobile, the normal mobile step appears.
@@ -35,7 +36,7 @@
 
 ## Reciters stage 3: closing times, reminders and event changes (Issue #456, branch `feature/456-reciters-timeline`) — 27 December 2026 (Claude Code)
 
-**State: merged into `main` in PR #462 with all checks passing. Not deployed.** Stage 1 (#453) is merged in PR #461, also not deployed. Epic #457.
+**State: merged into `main` in PR #462 with all checks passing.** **Live since 27 December 2026 with the stage 2 release above.** Epic #457.
 
 - **How it works:** `reciterEvents/{eventId}` keeps `active`, `told` (the title, time and venue reciters last heard), `calledAt`, `closeDays` and `sent`. The existing `reciterNotificationWorker` compares `told` with the calendar every 5 minutes. No new function, trigger, index or rule. Logic is in the new `Website/functions/reciters-timeline.js`.
 - **Closing:** 12 noon Sydney two days before, or up to 30 days before if the coordinator chooses. An invitation created or reopened within 24 hours of closing, or after it, is a late call until 12 noon the day before; after that, reciters are added by hand.
@@ -63,7 +64,7 @@
 - **Next:** merge. To release: `websiteCmsApi`, `registrationResponseEmail`, `insightsMultiSnapshotCleanup`, `mwaAiChat`, then hosting, from the release branch. After that, ask the owner about special rules before Stage 2 (members, accounts) and Stage 3 (Expenses).
 ## Reciters stage 1: invitations, EOI form, approval and final lists (Issue #453, branch `feature/453-reciters-core`) — 27 December 2026 (Claude Code)
 
-**State: merged into `main` in PR #461 with all checks passing. Not deployed.** The brief (#451, PR #452) is also merged. Epic #457.
+**State: merged into `main` in PR #461 with all checks passing.** **Live since 27 December 2026 with the stage 2 release above.** The brief (#451, PR #452) is also merged. Epic #457.
 
 - **Public page `/reciters/?invite=<id>`:** find a complete mobile, choose events, choose recitations for each event. A known number needs no code and shows no name. A shared number asks for the full name. A new number needs a one-time code and first and last name.
 - **Reply page `/reciters/#reply=<code>`:** Going / Not going for each approved event. Opening it saves nothing.
