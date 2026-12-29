@@ -45,6 +45,13 @@ const kinds = {
     role: 'reciter',
     grants: ['speakers-reciters'],
     manual: false
+  },
+  volunteer: {
+    collection: 'volunteerProfiles',
+    module: 'volunteers',
+    role: 'volunteer',
+    grants: ['volunteers'],
+    manual: false
   }
 };
 const version = (s) => (s.exists ? `${s.updateTime.seconds}:${s.updateTime.nanoseconds}` : ''),

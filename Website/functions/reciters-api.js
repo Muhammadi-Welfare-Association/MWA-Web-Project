@@ -880,6 +880,10 @@ module.exports = {
   MODULE,
   handle,
   readAll,
+  // Shared with Volunteers (#473).
+  peopleWith,
+  displayName,
+  verifiedMobile,
   lookup,
   invitation,
   submit,

@@ -23,7 +23,7 @@
     {
       "id": "volunteers",
       "name": "Volunteer Administration",
-      "live": false
+      "live": true
     },
     {
       "id": "members",

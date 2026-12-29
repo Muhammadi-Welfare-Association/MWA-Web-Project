@@ -62,6 +62,15 @@ const SOURCES = {
     grants: ['speakers-reciters'],
     mode: 'auto',
     label: 'Reciter'
+  },
+  // Recorded when a new volunteer aged 18 or over verifies their mobile (#473).
+  volunteer: {
+    collection: 'volunteerProfiles',
+    module: 'volunteers',
+    role: 'volunteer',
+    grants: ['volunteers'],
+    mode: 'auto',
+    label: 'Volunteer'
   }
 };
 // Real donations connect here once live payments exist. Test donations never count.
@@ -156,7 +165,8 @@ function contact(kind, source, extra = {}) {
       return { skip: 'repeat-date' };
     return person(source.contactName, source.contactEmail, source.contactPhone);
   }
-  if (kind === 'reciter') return person(source.name, '', source.mobile);
+  // The email a volunteer types is not proven, so it is not used to match or fill a record.
+  if (kind === 'reciter' || kind === 'volunteer') return person(source.name, '', source.mobile);
   if (kind === 'donation') {
     if (source.sandbox === true || source.livemode !== true) return { skip: 'test' };
     if (source.anonymous === true) return { skip: 'anonymous' };

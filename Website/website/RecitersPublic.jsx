@@ -110,7 +110,7 @@ export function EventChoices({ events, chosen, onChange }) {
     </div>
   );
 }
-function useTask() {
+export function useTask() {
   const [busy, setBusy] = useState(false),
     [error, setError] = useState('');
   const run = async (action) => {
@@ -126,7 +126,7 @@ function useTask() {
   };
   return { busy, error, run };
 }
-function Message({ error, children }) {
+export function Message({ error, children }) {
   return (
     <p className={'niaz-message' + (error ? ' niaz-error' : '')} role={error ? 'alert' : 'status'}>
       {error || children}
@@ -134,7 +134,7 @@ function Message({ error, children }) {
   );
 }
 /** The My MWA account signed in on this device, if it is ready to use and has a mobile number. */
-function useMember() {
+export function useMember(api = recitersApi) {
   const [member, setMember] = useState(null);
   useEffect(() => {
     let live = true,
@@ -151,7 +151,7 @@ function useMember() {
           setMember(null);
           if (!user) return;
           try {
-            const found = await recitersApi('/me', {}, await user.getIdToken());
+            const found = await api('/me', {}, await user.getIdToken());
             if (live && communityAuth.currentUser?.uid === user.uid && found.mobile)
               setMember({ ...found, token: () => user.getIdToken() });
           } catch {
@@ -186,8 +186,11 @@ export function MemberStep({ member, onOther }) {
     </section>
   );
 }
-/** Mobile search: a complete number is looked up and offered for selection. No name is shown. */
-function MobileStep({ person, setPerson }) {
+/**
+ * Mobile search: a complete number is looked up and offered for selection. No name is shown.
+ * Volunteers (#473) use it too, with their own `api` and an optional email for a new number.
+ */
+export function MobileStep({ person, setPerson, api = recitersApi, askEmail = false }) {
   const [digits, setDigits] = useState(''),
     [match, setMatch] = useState(null),
     [code, setCode] = useState(''),
@@ -200,7 +203,7 @@ function MobileStep({ person, setPerson }) {
     session.current = crypto.randomUUID().replace(/-/g, '');
   const find = (value) =>
     run(async () => {
-      const found = await recitersApi('/lookup', { mobile: verificationPhone(value) });
+      const found = await api('/lookup', { mobile: verificationPhone(value) });
       if (latest.current === value) setMatch(found);
     });
   function change(raw) {
@@ -270,7 +273,9 @@ function MobileStep({ person, setPerson }) {
         <button
           type="button"
           className="reciter-match"
-          onClick={() => setPerson({ mobile: match.mobile, shared: match.shared })}
+          onClick={() =>
+            setPerson({ mobile: match.mobile, shared: match.shared, adult: match.adult })
+          }
         >
           <Phone size={18} aria-hidden="true" />
           <span>{mobileText(match.mobile)}</span>
@@ -349,6 +354,19 @@ function MobileStep({ person, setPerson }) {
               onChange={(e) => setPerson({ ...person, lastName: e.target.value })}
             />
           </label>
+          {askEmail && (
+            <label>
+              Email (optional)
+              <input
+                type="email"
+                autoComplete="email"
+                maxLength={254}
+                value={person.email || ''}
+                onChange={(e) => setPerson({ ...person, email: e.target.value })}
+              />
+              <small>For your confirmation and a private link to change your jobs.</small>
+            </label>
+          )}
         </div>
       )}
     </section>

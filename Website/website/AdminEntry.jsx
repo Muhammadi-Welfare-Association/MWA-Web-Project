@@ -7,6 +7,7 @@ const modules = {
   membership: lazy(() => import('./MembershipAdmin.jsx')),
   niaz: lazy(() => import('./NiazAdmin.jsx')),
   'speakers-reciters': lazy(() => import('./RecitersAdmin.jsx')),
+  volunteers: lazy(() => import('./VolunteersAdmin.jsx')),
   donations: lazy(() => import('./DonationsAdmin.jsx')),
   expenses: lazy(() => import('./ExpensesAdmin.jsx')),
   treasurer: lazy(() => import('./TreasurerDashboard.jsx')),
@@ -50,19 +51,21 @@ export default function AdminEntry() {
                       ? 'Niaz Administration'
                       : returnTo?.includes('module=speakers-reciters')
                         ? 'Speakers & Reciters'
-                        : returnTo?.includes('module=form-builder')
-                          ? 'Form Builder'
-                          : returnTo?.includes('insights')
-                            ? 'Form Insights'
-                            : returnTo?.startsWith('/cms')
-                              ? 'Website CMS'
-                              : returnTo?.startsWith('/enquiries')
-                                ? 'Contact & Enquiries'
-                                : returnTo?.startsWith('/tools-automation')
-                                  ? 'Tools & Automation'
-                                  : returnTo?.startsWith('/calendar-management')
-                                    ? 'Calendar Management'
-                                    : 'Events & Bookings';
+                        : returnTo?.includes('module=volunteers')
+                          ? 'Volunteer Administration'
+                          : returnTo?.includes('module=form-builder')
+                            ? 'Form Builder'
+                            : returnTo?.includes('insights')
+                              ? 'Form Insights'
+                              : returnTo?.startsWith('/cms')
+                                ? 'Website CMS'
+                                : returnTo?.startsWith('/enquiries')
+                                  ? 'Contact & Enquiries'
+                                  : returnTo?.startsWith('/tools-automation')
+                                    ? 'Tools & Automation'
+                                    : returnTo?.startsWith('/calendar-management')
+                                      ? 'Calendar Management'
+                                      : 'Events & Bookings';
   useEffect(() => {
     window.mwaPageReady?.();
   }, []);

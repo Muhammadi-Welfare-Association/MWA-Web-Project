@@ -1,6 +1,6 @@
 const test = require('node:test');
 const assert = require('node:assert');
-const { sanitizeProgramExtras, expensesTotal } = require('./programExtras');
+const { sanitizeProgramExtras, keepSignups, expensesTotal } = require('./programExtras');
 const { projectPublicEvent } = require('./publicProjection');
 
 test('program extras: partial patches, trimming, empty rows dropped', () => {
@@ -27,10 +27,28 @@ test('program extras: invalid amounts and oversized lists are rejected', () => {
     /positive number/
   );
   assert.throws(
-    () => sanitizeProgramExtras({ volunteers: Array.from({ length: 51 }, () => ({ name: 'v' })) }),
-    /at most 50/
+    () => sanitizeProgramExtras({ reciters: Array.from({ length: 51 }, () => ({ name: 'v' })) }),
+    /at most 50 /
   );
+  // Volunteer calls can bring many more people to one event (#473).
+  const many = (length) =>
+    sanitizeProgramExtras({ volunteers: Array.from({ length }, () => ({ name: 'v' })) });
+  assert.equal(many(500).volunteers.length, 500);
+  assert.throws(() => many(501), /at most 500 /);
   assert.throws(() => sanitizeProgramExtras({ reciters: 'nope' }), /must be a list/);
+});
+
+test('saving typed volunteers never removes, changes or forges a sign-up from a call', () => {
+  const typed = { id: 'a', name: 'Typed' },
+    current = { id: 'vol_1', name: 'Signed up after the form was opened' };
+  assert.deepEqual(
+    keepSignups(
+      [{ id: 'old', name: 'Removed by hand' }, current],
+      [typed, { id: 'vol_1', name: 'Edited' }, { id: 'vol_2', name: 'Forged' }]
+    ),
+    [typed, current]
+  );
+  assert.deepEqual(keepSignups(undefined, [typed]), [typed]);
 });
 
 test('program extras never reach the public projection', () => {

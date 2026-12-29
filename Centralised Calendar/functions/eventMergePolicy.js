@@ -35,7 +35,8 @@ function mergedTitle(value) {
 function selectedItems(keepItems, removeItems, ids, label) {
   if (
     !Array.isArray(ids) ||
-    ids.length > 100 ||
+    // Two full lists: volunteers can hold 500 each.
+    ids.length > 1000 ||
     ids.some((id) => typeof id !== 'string') ||
     new Set(ids).size !== ids.length
   )

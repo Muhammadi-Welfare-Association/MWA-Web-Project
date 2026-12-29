@@ -70,7 +70,7 @@ const { generateOccurrences, RecurrenceError } = require('./recurrence');
 const { normalizeScope, selectSeriesTargets, retimeOccurrence } = require('./seriesScope');
 const { toOrgTimeParts } = require('./dateUtils');
 const { sanitizePrayer, resolvePrayerInstants } = require('./prayerTimes');
-const { sanitizeProgramExtras, expensesTotal } = require('./programExtras');
+const { sanitizeProgramExtras, keepSignups, expensesTotal } = require('./programExtras');
 const {
   OWNER_EMAIL,
   normalizeEmail,
@@ -1543,9 +1543,13 @@ exports.updateProgramExtras = onCall(async (request) => {
   }
   if (!Object.keys(patch).length) throw new HttpsError('invalid-argument', 'Nothing to update.');
   const ref = db.collection('events').doc(eventId);
-  const snap = await ref.get();
-  if (!snap.exists) throw new HttpsError('not-found', 'Booking not found.');
-  await ref.update({ ...patch, updatedAt: new Date().toISOString() });
+  await db.runTransaction(async (tx) => {
+    const snap = await tx.get(ref);
+    if (!snap.exists) throw new HttpsError('not-found', 'Booking not found.');
+    if ('volunteers' in patch)
+      patch.volunteers = keepSignups(snap.data().volunteers, patch.volunteers);
+    tx.update(ref, { ...patch, updatedAt: new Date().toISOString() });
+  });
   const parts = [];
   if ('reciters' in patch) parts.push(`${patch.reciters.length} reciter(s)`);
   if ('volunteers' in patch) parts.push(`${patch.volunteers.length} volunteer(s)`);

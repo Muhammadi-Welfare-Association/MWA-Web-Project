@@ -3,7 +3,8 @@
 // expenses. They live on the event document (admin-read only per firestore.rules), are edited only
 // through the updateProgramExtras callable, and are never part of the public projection.
 
-const LIMITS = { list: 50, name: 120, short: 60, notes: 500 };
+// Volunteer calls can fill an event's list, so it holds more people than the other two.
+const LIMITS = { list: 50, volunteers: 500, name: 120, short: 60, notes: 500 };
 
 const text = (v, max) => (typeof v === 'string' ? v.trim().slice(0, max) : '');
 
@@ -12,10 +13,10 @@ function itemId(v, i) {
   return s || `i${Date.now().toString(36)}${i}`;
 }
 
-function sanitizeList(list, label, mapItem) {
+function sanitizeList(list, label, mapItem, max = LIMITS.list) {
   if (list == null) return [];
   if (!Array.isArray(list)) throw new Error(`${label} must be a list.`);
-  if (list.length > LIMITS.list) throw new Error(`${label}: at most ${LIMITS.list} entries.`);
+  if (list.length > max) throw new Error(`${label}: at most ${max} entries.`);
   return list
     .filter((x) => x && typeof x === 'object')
     .map((x, i) => ({ id: itemId(x.id, i), ...mapItem(x) }))
@@ -47,11 +48,16 @@ function sanitizeProgramExtras(input) {
     }));
   }
   if ('volunteers' in src) {
-    out.volunteers = sanitizeList(src.volunteers, 'Volunteers', (x) => ({
-      name: text(x.name, LIMITS.name),
-      phone: text(x.phone, LIMITS.short),
-      duty: text(x.duty, LIMITS.name)
-    }));
+    out.volunteers = sanitizeList(
+      src.volunteers,
+      'Volunteers',
+      (x) => ({
+        name: text(x.name, LIMITS.name),
+        phone: text(x.phone, LIMITS.short),
+        duty: text(x.duty, LIMITS.name)
+      }),
+      LIMITS.volunteers
+    );
   }
   if ('expenses' in src) {
     out.expenses = sanitizeList(src.expenses, 'Expenses', (x) => ({
@@ -64,11 +70,22 @@ function sanitizeProgramExtras(input) {
   return out;
 }
 
+// Entries from a volunteer call (#473). They change only when someone signs up, moves or drops out.
+const FROM_CALL = 'vol_';
+const fromCall = (item) => String(item?.id || '').startsWith(FROM_CALL);
+/** Saves hand-typed volunteers and keeps the current sign-ups, even if the form was opened earlier. */
+const keepSignups = (current, typed) => [
+  ...typed.filter((item) => !fromCall(item)),
+  ...(Array.isArray(current) ? current : []).filter(fromCall)
+];
+
 const expensesTotal = (expenses) =>
   Math.round((expenses || []).reduce((sum, e) => sum + (Number(e.amount) || 0), 0) * 100) / 100;
 
 module.exports = {
+  LIMITS,
   sanitizeProgramExtras,
+  keepSignups,
   expensesTotal,
   PROGRAM_EXTRA_KEYS: ['reciters', 'volunteers', 'expenses']
 };
