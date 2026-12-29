@@ -5,7 +5,7 @@
 
 ## Volunteer Module stage 1: calls, sign-up and Volunteer Leads (Issue #473, branch `feature/473-volunteers-core`) — 28 December 2026 (Claude Code)
 
-**State: built and tested with sample data. Not merged and NOT deployed. No email has been sent and no live data touched.** Follows the agreed brief below. **No real link is shared until stages 1 and 2 are both live.**
+**State: merged on 29 December 2026 (PR #474, `0dd9155`) with every GitHub check passing. NOT deployed. No email has been sent and no live data touched.** Follows the agreed brief below. **No real link is shared until stages 1 and 2 are both live.**
 
 - **Server (`Website/functions/volunteers-*.js`):** `-model` pure rules; `-store` database helpers and the event list; `-api` public `/api/volunteers/*`; `-run` calls for Leads and Coordinators; `-own` My MWA; `-notifications` emails, sent by the new `volunteerNotificationWorker` (every 5 minutes).
 - **Screens (`Website/website/`):** `/volunteers/` (`VolunteersPublic.jsx`), My MWA **Volunteering** and **Volunteer calls** (`MyMwaVolunteering.jsx`), admin **Volunteers** (`VolunteersAdmin.jsx`). Leads and Coordinators share `VolunteerCalls.jsx`.
@@ -18,7 +18,9 @@
 - **Seen by eye with sample data, phone and desktop:** appoint a Lead, create and copy a call, adult and under-18 sign-up, parent's link, Lead's list, add a person, change jobs, drop out, Lead's email, names on the event.
 - **This PC only:** Windows Application Control blocks the `sharp` and Vite (`rolldown`) binaries. Tests that load them and both production builds cannot run here and depend on GitHub CI. It was not worked around.
 - **Release needs, each with the owner's approval:** Firestore rules, `websiteCmsApi`, `volunteerNotificationWorker`, the Calendar functions `updateProgramExtras` and event merge, and both hosting sites. First review who holds Volunteer Administration: admins with no set module list already have it, and it now shows mobile numbers. The Secret Manager note under Reciters stage 2 still applies to a functions release from `main`.
-- **Next action:** the owner reviews the pull request. Stage 2 needs its own issue and approval.
+- **GitHub checks on PR #474, all passed:** both production builds, Website and Calendar render tests, functions unit tests, database suites, the My MWA sign-in suite and CodeQL. These cover what this PC could not run.
+- **Still open from Issue #473 (closed by the merge):** the review of who holds Volunteer Administration, approval of each deployment, and the live test with the owner using a test event.
+- **Next action:** write the stage 2 issue for the owner to approve. Do not share a real link until stages 1 and 2 are live.
 
 ## Volunteer Module: project brief (Issue #471, branch `docs/471-volunteer-brief`) — 28 December 2026 (Claude Code)
 

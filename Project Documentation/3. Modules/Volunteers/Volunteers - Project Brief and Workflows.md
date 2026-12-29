@@ -11,7 +11,7 @@ The Volunteer Module replaces WhatsApp job polls with one shared link per volunt
 - **A Volunteer Lead runs the call.** The Lead does not need to be on the Executive Committee (EC) or have an admin account.
 - **Open calls also appear in My MWA**, for people who miss the WhatsApp message.
 
-Stage 1 is built and waiting for review; nothing is live yet. The main decisions, the sign-up rules and the handling of under-18s are agreed. Stages 2 and 3 are a suggestion until building is approved.
+Stage 1 is built and merged; nothing is live yet. The main decisions, the sign-up rules and the handling of under-18s are agreed. Stages 2 and 3 are a suggestion until building is approved.
 
 ## What changes from today
 
