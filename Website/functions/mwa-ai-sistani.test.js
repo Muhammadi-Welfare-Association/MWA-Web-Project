@@ -401,7 +401,54 @@ test('two rulings may be joined, each sentence citing its own (#480)', async () 
   // The page named after urine is opened; "fall" no longer finds "Infallible".
   assert.ok(opened.some((u) => u.endsWith('/english/book/48/2129/')));
   assert.ok(!opened.some((u) => u.endsWith('/english/book/48/2284/')));
-  assert.equal(opened.length, 3);
+  // Both urine pages, clothing in prayer, and the exceptions to it (#493).
+  assert.equal(opened.length, 4);
+});
+
+test('praying with something impure always opens the clothing rulings and exceptions (#493)', async () => {
+  const urine = '/english/book/48/2129/',
+    clothes = ['/english/book/48/2220/', '/english/book/48/2221/'],
+    known = new Set(S.pages('en').map((p) => p.path));
+  for (const path of [urine, ...clothes]) assert.ok(known.has(path), path);
+  for (const question of [
+    'Can I pray namaz if few drops of urine fall in my pants and I remember it',
+    'Peshab ke chand qatre kapron par gir jayen to namaz ho sakti hai',
+    'کپڑوں پر پیشاب کے قطرے ہوں تو نماز ہو سکتی ہے'
+  ])
+    assert.deepEqual(S.related(question), [urine, ...clothes], question);
+  for (const question of ['Can I pray with blood on my shirt', 'Najis kapron mein namaz'])
+    assert.deepEqual(S.related(question), clothes, question);
+  for (const question of [
+    'Kya tiles par sajda ho sakta hai',
+    'Is urine najis',
+    'How do I pray on a journey',
+    'Does donating blood break my fast'
+  ])
+    assert.deepEqual(S.related(question), [], question);
+  // Even when the page picker finds nothing, in either script.
+  for (const question of ['Can I pray with urine on my clothes', 'پیشاب کے ساتھ نماز']) {
+    const opened = [],
+      seen = [];
+    await S.answer(
+      { question },
+      {
+        generateAnswer: async ({ input }) => {
+          if (!input.message.includes('PASSAGES: '))
+            return JSON.stringify({ personal: false, pages: [], terms: [] });
+          seen.push(input.message);
+          return JSON.stringify({ covers: 'no', points: [] });
+        },
+        fetcher: async (url) => {
+          opened.push(new URL(url).pathname);
+          return page(
+            `<div class="baz book-text">Ruling ${url.includes('/2220/') ? 786 : 1}. Text.<br />Ruling 9. Next.</div>`
+          );
+        }
+      }
+    );
+    for (const path of [urine, ...clothes]) assert.ok(opened.includes(path), path);
+    assert.ok(seen[0].includes('B48R786'));
+  }
 });
 
 test('a Roman Urdu question can be answered from the Urdu library (#486)', async () => {
