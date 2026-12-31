@@ -5,7 +5,7 @@
 
 ## Verified contacts before an EOI or volunteer sign-up, and one-credit SMS (Issue #490, branch `feature/490-verified-contacts`) — 31 December 2026 (Claude Code)
 
-**State: built and tested with sample data. Not merged and NOT deployed. SMS is still off, nothing was sent and no live data was touched.** Part of Epic #457. The branch starts from PR #485 (Volunteers stage 2), so that one merges first.
+**State: built and tested with sample data. Not merged and NOT deployed. SMS is still off, nothing was sent and no live data was touched.** Part of Epic #457. It builds on PR #485 (Volunteers stage 2), now merged.
 
 - **Shared check, `Website/functions/contact-check.js`:** used by both forms and run again when the form is sent.
   - A mobile is verified once with a code, for everyone, under-18s included. Before the code, the answer never says whether the number is known or shared.
@@ -24,12 +24,12 @@
 - **Seen by eye with sample data:** the settings table on desktop and phone, saving a choice, the read-only view, and both forms on a phone for a known, new and shared number
 - **Before release, each with the owner's approval:** everything listed for stages 1 and 2 below; the secret and its access for the volunteer worker; the DataFlows sender name (after 4 January 2027), monthly limit and one real test SMS. The office should sort out shared numbers first, because those people cannot use the forms until then.
 - **Guide:** the owner approved the new first step of the **reciting** guide on 31 December; the PDF, the Help page and Khadim's words are rebuilt, and guide tests pass 9/9. Khadim's copy goes live only with a Functions release. The Tools guide does not mention the message choices yet; adding them needs the owner's approval of the wording.
-- **Git:** PR #495, to merge after PR #485. Main was merged into both branches on 31 December; only this handover clashed.
-- **Next action:** the owner reviews PR #485, then PR #495.
+- **Git:** PR #495. Main was merged into both branches on 31 December; only this handover clashed.
+- **Next action:** the owner reviews PR #495.
 
 ## Volunteer Module stage 2: reminders, changes and open calls (Issue #482, branch `feature/482-volunteers-reminders`) — 31 December 2026 (Claude Code)
 
-**State: built and tested with sample data. Not merged and NOT deployed. No email has been sent and no live data touched.** Builds on stage 1 below. The branch also carries the documents from PR #479.
+**State: merged into `main` on 31 December 2026 (PR #485, which also carried PR #479). NOT deployed. No email has been sent and no live data touched.** Builds on stage 1 below.
 
 - **New `Website/functions/volunteers-timeline.js`:** follows each current call (`watch: true`) from the existing `volunteerNotificationWorker`. No new function, collection, rule, index or secret.
 - **How changes are found:** each sign-up keeps what the person was last shown for each job (`seen`). The worker compares it with the calendar, so an interrupted run carries on and nobody is told twice. The call keeps `told` and `changes` for each event. A change must stand for 15 minutes, or goes at the next run within 24 hours of the start.
@@ -42,7 +42,7 @@
 - **Checks:** 15 new stage 2 database tests, including 200 people told exactly once after an interrupted run; stage 1 volunteer database tests 11/11; event merge 1/1; all earlier Website database suites 165 passed, 24 skipped; Website Functions unit tests 793 passed, 192 skipped; Calendar functions 215 passed, 34 skipped; Website pages 313 passed and Calendar pages 97 passed, where 7 files could not load Vite; Website Admin Team 2/2; format, ESLint (no errors) and syntax passed. `sharp` loads on this PC again; Vite is still blocked. Not run here: both production builds and the My MWA sign-in suite, which GitHub CI runs.
 - **Seen by eye with sample data:** the question on a phone, answering it, open calls and My MWA on a phone, the Lead's list on desktop, and the wording of the change, reminder, short-job and cancellation emails.
 - **Release needs, each with the owner's approval:** the same as stage 1: Firestore rules, `websiteCmsApi`, `volunteerNotificationWorker`, the Calendar functions `updateProgramExtras` and event merge, and both hosting sites. Release both stages together.
-- **Next action:** the owner reviews the pull request. Then the access review, release approvals and live test in #473 and #482. Stage 3 needs its own issue.
+- **Next action:** the access review, release approvals and live test in #473 and #482. Stage 3 needs its own issue.
 
 ## MWA Khadim: praying with something impure on the clothes or body (Issue #493, branch `fix/493-khadim-impure-clothes`) — 31 December 2026 (Claude Code)
 
