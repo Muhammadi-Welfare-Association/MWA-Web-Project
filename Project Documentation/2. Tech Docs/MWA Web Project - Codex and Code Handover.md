@@ -3,6 +3,13 @@
 
 > **Competition Management handoff for Code:** [Continue the Logo Competition release](#code-takeover-for-the-logo-competition--21-december-2026-sydney).
 
+## MWA Khadim: joined Sistani.org rulings with a citation per sentence (#480)
+
+- **Problem:** "Can I pray namaz if few drops of urine fall in my pants and I remember it" got "I could not find a clear answer on Sistani.org". The answer is split over two rulings (urine is impure: Islamic Laws, "1. & 2. Urine and faeces"; praying in impure clothing: Rulings 786 and 790), and the answer prompt forbade combining rulings. Separately, the extra pages opened by title matched parts of words, so "fall" found "Infallible" and pushed out the "Urine and faeces" page.
+- **Change (`Website/functions/mwa-ai-sistani.js`):** the answer prompt now lets passages be joined when together they state the ruling directly, each as its own point (up to 4 points, 100 words). Every point is still checked against its own passage, and each sentence now ends with its source, e.g. "(Islamic Laws, Ruling 786)", matching the links shown. English page titles are matched on word starts; Urdu keeps substring matching because Urdu text often leaves out spaces.
+- **Tests:** `mwa-ai-sistani.test.js` adds a joined-rulings test (citations, sources, and that the urine page is opened while the "Infallible" page is not); two existing assertions now include the citation.
+- **Deploy:** `functions:mwa-website:mwaAiChat` (the Khadim callable) only; no hosting or rules change. Not deployed by Claude.
+
 ## Volunteer Module stage 1: calls, sign-up and Volunteer Leads (Issue #473, branch `feature/473-volunteers-core`) — 28 December 2026 (Claude Code)
 
 **State: built and tested with sample data. Not merged and NOT deployed. No email has been sent and no live data touched.** Follows the agreed brief below. **No real link is shared until stages 1 and 2 are both live.**

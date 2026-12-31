@@ -307,7 +307,7 @@ test('a rule based on precaution never loses those words (#437)', async () => {
     kept = { ref: 'Q10', text: 'Based on obligatory precaution, you must stop.' },
     other = { ref: 'Q11', text: 'Stop if you can.' };
   const again = await run({ covers: 'fully', points: [lost] }, { covers: 'fully', points: [kept] });
-  assert.equal(again.text, kept.text);
+  assert.equal(again.text, kept.text + ' (Question 10)');
   // The prayer named after precaution is not a rule based on it, so nothing is asked again.
   const named = QA.replace('you must;', 'offer نمازِ احتیاط;').replaceAll('10', '12');
   let asked = 0;
@@ -327,7 +327,7 @@ test('a rule based on precaution never loses those words (#437)', async () => {
   // An overview leaves the point out if it is still wrong the second time.
   const wide = { covers: 'overview', points: [lost, other] };
   const overview = await run(wide, wide);
-  assert.equal(overview.text, '• ' + other.text);
+  assert.equal(overview.text, '• ' + other.text + ' (Question 11)');
   assert.deepEqual(
     overview.sources.map((x) => x.title),
     ['Question 11']
@@ -364,4 +364,42 @@ test('spoken yes works too, and the taqleed question is spoken', async () => {
   const second = await run('Yes, I do.', first.reply.taqleed);
   assert.deepEqual(second.calls.asked, ['Is fish halal?']);
   assert.match(said[1], /You must stop/);
+});
+
+test('two rulings may be joined, each sentence citing its own (#480)', async () => {
+  const urine = `<div class="baz book-text">Ruling 84. The urine of a human being is impure.<br />Ruling 85. Next.</div>`,
+    clothes = `<div class="baz book-text">Ruling 786. If someone voluntarily prays with impure clothing, his prayers are invalid.<br />Ruling 787. Next.</div>`;
+  const opened = [],
+    queue = [
+      { personal: false, pages: [282], terms: ['impure'] },
+      {
+        covers: 'fully',
+        points: [
+          { ref: 'B48R84', text: 'Human urine is impure.' },
+          { ref: 'B48R786', text: 'Knowingly praying in impure clothing makes the prayer invalid.' }
+        ]
+      }
+    ].map((r) => JSON.stringify(r));
+  const reply = await S.answer(
+    { question: 'Can I pray namaz if few drops of urine fall in my pants and I remember it' },
+    {
+      generateAnswer: async () => queue.shift(),
+      fetcher: async (url) => {
+        opened.push(url);
+        return page(url.includes('/2129/') ? urine : url.includes('/2220/') ? clothes : '');
+      }
+    }
+  );
+  assert.equal(
+    reply.text,
+    'Human urine is impure. (Islamic Laws, Ruling 84) Knowingly praying in impure clothing makes the prayer invalid. (Islamic Laws, Ruling 786)'
+  );
+  assert.deepEqual(
+    reply.sources.map((x) => x.title),
+    ['Islamic Laws, Ruling 84', 'Islamic Laws, Ruling 786']
+  );
+  // The page named after urine is opened; "fall" no longer finds "Infallible".
+  assert.ok(opened.some((u) => u.endsWith('/english/book/48/2129/')));
+  assert.ok(!opened.some((u) => u.endsWith('/english/book/48/2284/')));
+  assert.equal(opened.length, 3);
 });
