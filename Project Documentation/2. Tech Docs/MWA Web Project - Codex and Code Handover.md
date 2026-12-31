@@ -24,7 +24,8 @@
 - **Seen by eye with sample data:** the settings table on desktop and phone, saving a choice, the read-only view, and both forms on a phone for a known, new and shared number
 - **Before release, each with the owner's approval:** everything listed for stages 1 and 2 below; the secret and its access for the volunteer worker; the DataFlows sender name (after 4 January 2027), monthly limit and one real test SMS. The office should sort out shared numbers first, because those people cannot use the forms until then.
 - **Guide:** the approved **reciting** guide still describes the old first step. Changed wording needs the owner's approval before release.
-- **Next action:** the owner reviews this pull request after PR #485.
+- **Git:** PR #495, to merge after PR #485. Main was merged into both branches on 31 December; only this handover clashed.
+- **Next action:** the owner reviews PR #485, then PR #495.
 
 ## Volunteer Module stage 2: reminders, changes and open calls (Issue #482, branch `feature/482-volunteers-reminders`) — 31 December 2026 (Claude Code)
 
