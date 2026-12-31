@@ -21,6 +21,7 @@ const passed = (input, match = 'same') =>
       asked: '',
       ruled: '',
       match,
+      turned: false,
       faithful: true,
       precautionLost: /precaution/.test(ruling) && !/precaution/i.test(reply)
     }))
@@ -514,6 +515,7 @@ const bySubject = (input) =>
       asked: 'gold',
       ruled: '',
       match: /gold/.test(ruling) ? 'same' : 'similar',
+      turned: false,
       faithful: true,
       precautionLost: false
     }))
@@ -608,7 +610,15 @@ test('Urdu script is written again in English letters, and the check judges thos
             asked.judged.push(JSON.parse(input.message.split('\nPOINTS: ')[1])[0].reply);
             return JSON.stringify({
               points: [
-                { n: 1, asked: '', ruled: '', match: 'same', faithful, precautionLost: false }
+                {
+                  n: 1,
+                  asked: '',
+                  ruled: '',
+                  match: 'same',
+                  turned: false,
+                  faithful,
+                  precautionLost: false
+                }
               ]
             });
           }
@@ -685,6 +695,8 @@ test('nothing is shown unless the separate check passes it (#497)', async () => 
     results({ faithful: false }),
     results({ precautionLost: true }),
     results({ precautionLost: undefined }),
+    results({ turned: true }),
+    results({ turned: undefined }),
     results({ match: 'different' }),
     // One part of a ruling, with no other point that settles the question.
     results({ match: 'step' })
