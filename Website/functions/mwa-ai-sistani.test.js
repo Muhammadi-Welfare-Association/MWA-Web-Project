@@ -594,15 +594,84 @@ test('a prohibition followed by except is written again, and never shown (#497)'
     assert.equal((await alike([wrote(clear)])).calls.read.length, 1, clear);
 });
 
-test('Urdu script in an English reply is asked for again once, not refused (#497)', async () => {
-  const mixed = {
-    covers: 'fully',
-    points: [{ ref: 'Q32', names: 'gold', text: 'سونا is allowed.' }]
+test('Urdu script is written again in English letters, and the check judges those words (#503)', async () => {
+  const run = async (question, script, text, letters, faithful = true) => {
+    const asked = { prompts: [], judged: [], order: [] };
+    const reply = await S.answer(
+      { question },
+      {
+        script,
+        fetcher: async () => page(ALIKE),
+        generateAnswer: async ({ schema, input, system }) => {
+          if (isCheck(schema)) {
+            asked.order.push('check');
+            asked.judged.push(JSON.parse(input.message.split('\nPOINTS: ')[1])[0].reply);
+            return JSON.stringify({
+              points: [
+                { n: 1, asked: '', ruled: '', match: 'same', faithful, precautionLost: false }
+              ]
+            });
+          }
+          if (schema.properties.texts) {
+            asked.order.push('letters');
+            asked.prompts.push(system);
+            return letters();
+          }
+          if (!schema.properties.covers)
+            return JSON.stringify({ personal: false, pages: [1], thing: [], terms: [] });
+          asked.order.push('write');
+          return JSON.stringify({
+            covers: 'fully',
+            points: [{ ref: script === 'ur' ? 'U32' : 'Q32', names: 'gold', text }]
+          });
+        }
+      }
+    );
+    return { reply, ...asked };
   };
-  const { reply, calls } = await alike([mixed, says('Q32', 'gold')]);
-  assert.equal(reply.text, 'It is allowed. (Question 32)');
-  assert.equal(calls.read.length, 2);
-  assert.ok((await alike([mixed, mixed])).reply.text);
+  const texts =
+    (...list) =>
+    () =>
+      JSON.stringify({ texts: list });
+  const urdu = 'سونا جائز نہیں ہے۔',
+    roman = 'Sona jaiz nahin hai.',
+    ask = 'Kya sona jaiz hai?';
+  const good = await run(ask, 'roman', urdu, texts(roman));
+  assert.equal(good.reply.text, roman + ' (Question 32)');
+  assert.deepEqual(good.order, ['write', 'letters', 'check']);
+  assert.deepEqual(good.judged, [roman]);
+  assert.match(good.prompts[0], /Roman Urdu/);
+  assert.match(
+    (await run('Is gold allowed?', 'en', urdu, texts('No.'))).prompts[0],
+    /plain English/
+  );
+  // A rewrite the check refuses is never shown.
+  assert.deepEqual((await run(ask, 'roman', urdu, texts('Sona jaiz hai.'), false)).reply, {
+    say: 'missing'
+  });
+  // A failed, wrong or misleading rewrite never costs the person the answer.
+  for (const bad of [
+    () => {
+      throw Error('down');
+    },
+    () => 'not JSON',
+    texts(),
+    texts(roman, roman),
+    texts(7),
+    texts(urdu),
+    texts('Sona 99 baar jaiz nahin hai.'),
+    texts('Sona jaiz nahin, chandi ke siwa.')
+  ]) {
+    const kept = await run(ask, 'roman', urdu, bad);
+    assert.equal(kept.reply.text, urdu + ' (Question 32)');
+    assert.deepEqual(kept.judged, [urdu]);
+  }
+  // Nothing extra is sent for a question in Urdu script, or when the letters are right already.
+  assert.deepEqual((await run('کیا سونا جائز ہے؟', 'ur', urdu, texts(roman))).order, [
+    'write',
+    'check'
+  ]);
+  assert.deepEqual((await run(ask, 'roman', roman, texts(roman))).order, ['write', 'check']);
 });
 
 test('nothing is shown unless the separate check passes it (#497)', async () => {
