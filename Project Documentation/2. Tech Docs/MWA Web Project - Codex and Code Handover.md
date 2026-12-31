@@ -44,14 +44,22 @@
 - **Release needs, each with the owner's approval:** the same as stage 1: Firestore rules, `websiteCmsApi`, `volunteerNotificationWorker`, the Calendar functions `updateProgramExtras` and event merge, and both hosting sites. Release both stages together.
 - **Next action:** the access review, release approvals and live test in #473 and #482. Stage 3 needs its own issue.
 
-## MWA Khadim: wrong or missing answer about sajda on tiles (Issue #497) — 31 December 2026 (Claude Code)
+## MWA Khadim: broader checks on every religious answer (Issue #497, branch `fix/497-khadim-broader-answers`) — 31 December 2026 (Claude Code)
 
-**State: cause found, fix proposed and waiting for the owner's approval. Nothing built.**
+**State: built and tested without OpenAI. PR open for review; not merged, not deployed. The live version still has the fault.** The owner asked for a fix for every subject, not for single questions, and approved this plan.
 
-- **Problem:** Roman Urdu was right on `mwaaichat-00059-sup` (not valid on tiles, سوال و جواب 18128). The owner's English question on the same revision got "Yes" from a ruling on concrete and mosaic (Question 14957), which is wrong for tiles. On `mwaaichat-00060-nof` the Roman Urdu question got no answer.
-- **Cause:** the Urdu Q&A page `/urdu/qa/01819/`, the only prostration page found that names tiles, opens only when the AI page picker chooses it. A replay without OpenAI put 18128 in the first reading every time that page was opened. The picker's choice is not logged, so what opened live is inferred.
-- **Proposed:** always open the English and Urdu prostration pages for prostration questions, and let the server refuse a passage that does not name tiles when the question does.
-- **Next action:** the owner approves the fix; build on its own branch; then a live test with approved OpenAI requests.
+- **Problem:** on `mwaaichat-00059-sup` the owner's English question about sajda on tiles got "Yes" from a ruling on concrete and mosaic (Question 14957), while Sistani.org says tiles are not valid (سوال و جواب 18128). On `mwaaichat-00060-nof` the Roman Urdu question got no answer. Two causes, for any subject: the AI picks pages by title and can miss the right one, and a ruling on something similar was used as if it were the same.
+- **Subjects (`mwa-ai-sistani-subjects.json`, new):** 103 subjects hold all 783 pages, English and Urdu, by number only. Khadim still sees every title and picks; the server then opens the other pages of those subjects, up to 18 pages. A test fails if a page has no subject, so run it after `sistani-index.mjs`.
+- **Reading:** half of each reading is kept for questions and answers, so long book chapters do not crowd them out.
+- **Check:** each point must give words that are really in its ruling (checked by the server), and a separate request judges whether the ruling is about the same thing and whether the reply is faithful. Only similar, or no result, is not shown. A rejected ruling is taken away and he tries once more.
+- **Wider search:** if nothing passes, he looks once in related subjects, then sends the person to the Resident Aalim.
+- **Removed:** the rule written only for impure clothes (#493). The general one covers it.
+- **Limits:** 26 seconds and 9 requests for one question, inside the website's 35 seconds. Usually one request more than before.
+- **Measured without OpenAI:** a stand-in picked one page only, often in the wrong language. The right ruling was in the first reading for 60 of 64 questions, against 44 for the live version (24 of the 64 were not used to adjust the groups: 22 against 16). One came in the second reading; three found no ruling (swimming, church, birthdays).
+- **Tests:** Functions 804 passed, 0 failed, 204 skipped (they need the emulator).
+- **Not checked:** the real AI's picks, wording and check, and the real time taken. `sistani-check.mjs` asks 41 questions in three languages; it sends nothing without `--max` and a key. The owner must approve the number of requests and the cost.
+- **Books:** the owner wants the text of the Sistani.org books kept so that Khadim can search inside them, and will ask their office for permission. Nothing is copied until the written permission arrives; this repository is public.
+- **Next action:** the owner approves the merge and the test. Then deploy `functions:mwa-website:mwaAiChat` only.
 
 ## MWA Khadim: praying with something impure on the clothes or body (Issue #493, branch `fix/493-khadim-impure-clothes`) — 31 December 2026 (Claude Code)
 
