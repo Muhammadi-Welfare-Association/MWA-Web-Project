@@ -85,6 +85,7 @@ const expensesTotal = (expenses) =>
 module.exports = {
   LIMITS,
   sanitizeProgramExtras,
+  fromCall,
   keepSignups,
   expensesTotal,
   PROGRAM_EXTRA_KEYS: ['reciters', 'volunteers', 'expenses']

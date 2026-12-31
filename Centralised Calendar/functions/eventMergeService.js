@@ -2,7 +2,7 @@
 
 const { createHash } = require('node:crypto');
 const { validatePair, mergedTitle, selectedItems } = require('./eventMergePolicy');
-const { LIMITS, sanitizeProgramExtras } = require('./programExtras');
+const { LIMITS, fromCall, sanitizeProgramExtras } = require('./programExtras');
 const { OWNER_EMAIL } = require('./adminAccess');
 const MAX_LINKS = 320;
 const hash = (value) => createHash('sha256').update(value).digest('hex');
@@ -248,7 +248,11 @@ function normalizeExtras(inv, input, HttpsError) {
       chosen[kind] = selectedItems(inv.keep[kind], inv.remove[kind], input?.[kind], kind).map(
         (item, index) => ({
           ...item,
-          id: `merged_${hash(`${kind}:${item.id}:${index}`).slice(0, 16)}`
+          // Sign-ups from a volunteer call keep their id, so the call can still update them (#482).
+          id:
+            kind === 'volunteers' && fromCall(item)
+              ? item.id
+              : `merged_${hash(`${kind}:${item.id}:${index}`).slice(0, 16)}`
         })
       );
     } catch (error) {

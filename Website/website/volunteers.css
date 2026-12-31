@@ -30,6 +30,7 @@ section>.volunteer-group{margin-bottom:12px}
 .volunteer-link{overflow-wrap:anywhere;font-size:14px}
 .volunteer-found{display:flex;align-items:center;flex-wrap:wrap;gap:12px}
 .volunteer-found strong{flex:1}
-.volunteer-young{font-weight:600}
+.volunteer-young,.volunteer-unsure{font-weight:600;margin-left:8px}
+.volunteer-ask h3{margin:0 0 6px}
 .niaz-page small.volunteer-ring{color:var(--ink);font-weight:600}
 @media(max-width:640px){.volunteer-call-row{flex-wrap:wrap}.volunteer-call-row>span:nth-child(2){flex-basis:100%;order:3}.niaz-page .registration-check.volunteer-job{flex-wrap:wrap}.volunteer-job>span:not(.niaz-badge){flex-basis:calc(100% - 40px)}.volunteer-short{margin-left:30px}}

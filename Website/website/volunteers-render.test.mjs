@@ -37,7 +37,10 @@ async function load(names) {
       stdin: {
         contents: names
           .map(
-            (name, i) => `export * from './${name}'; export { default as D${i} } from './${name}';`
+            (name, i) =>
+              `export * from './${name}';` +
+              // The first three are pages with a default export.
+              (i < 3 ? `export { default as D${i} } from './${name}';` : '')
           )
           .join('\n'),
         resolveDir: here,
@@ -104,7 +107,13 @@ const place = {
   };
 const noop = () => {};
 globalThis.location = { origin: 'https://example.org', hash: '', search: '' };
-const page = await load(['VolunteersPublic.jsx', 'VolunteersAdmin.jsx', 'VolunteerCalls.jsx']);
+const page = await load([
+  'VolunteersPublic.jsx',
+  'VolunteersAdmin.jsx',
+  'VolunteerCalls.jsx',
+  'VolunteerJobs.jsx',
+  'MyMwaVolunteering.jsx'
+]);
 
 test('the label comes first and the jobs show numbers, never names', () => {
   const shown = text(
@@ -212,4 +221,56 @@ test('what is missing is explained one step at a time', () => {
   assert.match(V.personProblem({ ...base, age: 'under18' }), /parent or guardian/);
   assert.match(V.personProblem({ ...base, person: { adult: true } }), /at least one job/);
   assert.equal(V.personProblem({ ...base, person: { adult: true }, jobs: ['a'] }), '');
+});
+test('after a change the page asks, and the Lead sees who has not confirmed', () => {
+  const own = { ...call, own: ['a', 'b'], others: [], ask: { jobs: ['a'], key: 'k' } },
+    asked = text(html(page.MyJobs, { call: own, busy: false, onChange: noop, onAnswer: noop }));
+  assert.match(asked, /Can you still come\?.*Job a.*I can still come.*Can’t make it/);
+  assert.match(asked, /Can’t make any of them/);
+  const quiet = text(
+    html(page.MyJobs, { call: { ...own, ask: { jobs: [], key: '' } }, busy: false, onChange: noop })
+  );
+  assert.doesNotMatch(quiet, /still come/);
+  const person = {
+      id: 's1',
+      name: 'Zain Test',
+      mobile: '+61400000001',
+      minor: false,
+      guardian: null,
+      jobs: ['a'],
+      unsure: ['a'],
+      status: 'in',
+      callThem: true,
+      about: 'moved',
+      revision: 1,
+      updatedAt: place.startAt
+    },
+    shown = text(
+      html(page.CallDetail, {
+        call: { ...call, jobs: [job('a', { unsure: 1 })], people: [person] },
+        busy: false,
+        act: noop,
+        onEdit: noop,
+        onCopy: noop,
+        onBack: noop
+      })
+    );
+  assert.match(shown, /1 person signed up , 1 not confirmed|1 person signed up, 1 not confirmed/);
+  assert.match(shown, /Zain Test Not confirmed/);
+  assert.match(shown, /Please call about the new date or time/);
+  assert.match(shown, /They can still come/);
+  assert.match(shown, /1 signed up, 1 not confirmed, 3 needed/);
+});
+test('My MWA lists open calls with their label, numbers and the sign-up page', () => {
+  const open = [{ id: 'c1', group: 'gents', title: 'Shed', places: [place], jobs: [job('a')] }],
+    markup = html(page.MyMwaVolunteering, { data: { calls: [], open }, onChange: noop });
+  assert.match(
+    text(markup),
+    /Calls for volunteers.*Gents.*Shed.*Test programme.*1 signed up, 3 needed/
+  );
+  assert.match(markup, /href="\/volunteers\/\?call=c1"/);
+  assert.doesNotMatch(
+    html(page.MyMwaVolunteering, { data: { calls: [], open: [] }, onChange: noop }),
+    /Calls for volunteers/
+  );
 });

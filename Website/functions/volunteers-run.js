@@ -173,6 +173,7 @@ async function calls(db, input, viewer) {
           places: places.map(({ title, startAt, live }) => ({ title, startAt, live })),
           leads: call.leads.map((id) => names.get(id)).filter(Boolean),
           people: signups.filter((row) => row.status === 'in').length,
+          unsure: signups.filter((row) => row.status === 'in' && V.unsure(row).length).length,
           short: past ? 0 : jobs.filter((job) => job.signed < job.needed).length
         };
       })
@@ -196,6 +197,8 @@ const personView = (row) => ({
   source: row.source,
   // No email address, or an email that may not have arrived.
   callThem: ['no-email', 'check'].includes(row.mailState),
+  about: row.about || '',
+  unsure: row.status === 'in' ? V.unsure(row) : [],
   callParent: row.minor && ['no-email', 'check'].includes(row.parentState),
   waiting: !!row.mail || !!row.parentMail,
   revision: row.revision,
@@ -291,6 +294,7 @@ async function save(db, input, viewer) {
           ...value,
           title: value.title || places[0].title,
           leads: chosen,
+          watch: true, // The worker looks at this call until it is over (#482).
           updatedAt: stamp
         };
       if (creating)
@@ -330,6 +334,7 @@ async function setStatus(db, input, viewer) {
       if (call.status === input.status) return [];
       tx.update(ref, {
         status: input.status,
+        watch: true,
         listed: input.status !== 'cancelled' || !call.eventIds.length,
         revision: call.revision + 1,
         updatedAt: iso()
@@ -367,7 +372,8 @@ async function add(db, input, viewer) {
     ref = S.signupRef(db, V.signupId(input.id, key));
   if (minor && known) throw V.fault(409, ADULT_NUMBER);
   const eventIds = await db.runTransaction(async (tx) => {
-    const { call, jobs } = await open(db, tx, viewer, input.id),
+    const found = await open(db, tx, viewer, input.id),
+      { call, jobs } = found,
       current = data(await tx.get(ref)),
       adult = await tx.get(S.adultRef(db, phone)),
       stamp = iso();
@@ -389,6 +395,8 @@ async function add(db, input, viewer) {
       minor,
       guardian: parent,
       jobs: wanted,
+      seen: V.seenNow(found, wanted),
+      joinedAt: stamp,
       mail: tell ? 'signed' : '',
       mailSince: Date.now(),
       parentMail: tell && minor ? 'signed' : '',
@@ -433,7 +441,8 @@ async function edit(db, input, viewer, work) {
 const mail = (kind) => ({ mail: kind, mailSince: Date.now(), mailState: '' });
 /** Moves someone to other jobs, or corrects the age they gave. */
 const changePerson = (db, input, viewer) =>
-  edit(db, input, viewer, async (tx, { call, jobs }, signup, tell) => {
+  edit(db, input, viewer, async (tx, found, signup, tell) => {
+    const { call, jobs } = found;
     if (signup.status !== 'in' || call.status === 'cancelled')
       throw V.fault(409, 'This person is not on the list now. Add them again instead.');
     if (!['adult', 'under18'].includes(input.age))
@@ -458,9 +467,14 @@ const changePerson = (db, input, viewer) =>
       action: moved ? 'volunteers.person_moved' : 'volunteers.person_corrected',
       writes,
       jobs: wanted,
+      seen: { ...signup.seen, ...V.seenNow(found, added) },
+      unsure: V.unsure(signup).filter((key) => wanted.includes(key)),
       minor,
       guardian,
-      ...(tell && moved ? mail(signup.mail === 'signed' ? 'signed' : 'changed') : {}),
+      // A message still waiting to go out already carries the new list of jobs.
+      ...(tell && moved
+        ? mail(['signed', 'news'].includes(signup.mail) ? signup.mail : 'changed')
+        : {}),
       ...(!minor
         ? { parentMail: '', parentState: '' }
         : tell && !signup.minor
@@ -475,9 +489,18 @@ const removePerson = (db, input, viewer) =>
       action: 'volunteers.person_removed',
       status: 'removed',
       jobs: [],
+      news: {},
+      unsure: [],
       parentMail: '',
       ...(tell ? { ...mail('removed'), lastJobs: signup.jobs } : { mail: '', mailState: '' })
     };
+  });
+/** The Lead has spoken to someone, who can still come after a change. */
+const confirmPerson = (db, input, viewer) =>
+  edit(db, { ...input, tell: false }, viewer, async (tx, { call }, signup) => {
+    if (signup.status !== 'in' || call.status === 'cancelled')
+      throw V.fault(409, 'This person is not on the list now.');
+    return { action: 'volunteers.person_confirmed', unsure: [], mailState: '', about: '' };
   });
 
 const READ = { '/start': start, '/calls': calls, '/call': detail },
@@ -486,6 +509,7 @@ const READ = { '/start': start, '/calls': calls, '/call': detail },
     '/status': setStatus,
     '/add': add,
     '/person': changePerson,
+    '/confirm': confirmPerson,
     '/remove': removePerson
   },
   // Appointing Leads is never open to a Lead.

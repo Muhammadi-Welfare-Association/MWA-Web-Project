@@ -102,12 +102,70 @@ export function Others({ call, others }) {
     </ul>
   );
 }
+/** Asked after a date or time changes. Nothing is answered until a button is pressed (#482). */
+function StillComing({ call, busy, onAnswer, onChange }) {
+  const [sure, setSure] = useState(false),
+    asked = call.jobs.filter((job) => call.ask.jobs.includes(job.id)),
+    keep = call.own.filter((id) => !call.ask.jobs.includes(id));
+  return (
+    <div className="niaz-message volunteer-ask" role="group" aria-label="Can you still come?">
+      <h3>Can you still come?</h3>
+      <p>These details have changed since you signed up:</p>
+      <ul className="volunteer-mine">
+        {asked.map((job) => {
+          const place = call.places.find((row) => row.id === job.at);
+          return (
+            <li key={job.id}>
+              <strong>{job.name}</strong>
+              <span>
+                {place.title}, {placeWhen(place)}
+                {place.venueName ? ' · ' + place.venueName : ''}
+              </span>
+              {job.startAt && <span>Job time: {jobHours(job, place)}</span>}
+            </li>
+          );
+        })}
+      </ul>
+      {sure ? (
+        <>
+          <p>
+            Come off the list for {asked.length === 1 ? 'this job' : 'these jobs'}? The Volunteer
+            Lead will be told.
+          </p>
+          <div className="registration-actions">
+            <button type="button" className="btn" disabled={busy} onClick={() => onChange(keep)}>
+              {busy ? 'Saving…' : 'Yes, I can’t make it'}
+            </button>
+            <button type="button" className="btn alt" onClick={() => setSure(false)}>
+              Go back
+            </button>
+          </div>
+        </>
+      ) : (
+        <div className="registration-actions">
+          <button
+            type="button"
+            className="btn"
+            disabled={busy}
+            onClick={() => onAnswer(call.ask.key)}
+          >
+            {busy ? 'Saving…' : 'I can still come'}
+          </button>
+          <button type="button" className="btn alt" onClick={() => setSure(true)}>
+            Can’t make it
+          </button>
+        </div>
+      )}
+    </div>
+  );
+}
 /** Someone's own sign-up: from their private link, their parent's link, or My MWA. */
-export function MyJobs({ call, busy, onChange, heading: Heading = 'h2' }) {
+export function MyJobs({ call, busy, onChange, onAnswer, heading: Heading = 'h2' }) {
   const [edit, setEdit] = useState(null),
     [leaving, setLeaving] = useState(false),
     { own, parent } = call,
     mine = call.jobs.filter((job) => own.includes(job.id)),
+    asking = call.ask?.jobs.length > 0,
     canLeave = mine.length > 0 && mine.every((job) => !job.started);
   useEffect(() => {
     setEdit(null);
@@ -130,6 +188,15 @@ export function MyJobs({ call, busy, onChange, heading: Heading = 'h2' }) {
         <p className="niaz-message" role="status">
           {status}
         </p>
+      )}
+      {asking && !edit && (
+        <StillComing
+          key={call.ask.key}
+          call={call}
+          busy={busy}
+          onAnswer={onAnswer}
+          onChange={(jobs) => onChange(jobs)}
+        />
       )}
       {mine.length > 0 && !edit && (
         <>
@@ -165,12 +232,15 @@ export function MyJobs({ call, busy, onChange, heading: Heading = 'h2' }) {
                 minor={call.minor}
                 held={own}
               />
+              {asking && (
+                <p className="niaz-hint">Saving also tells us you can still come for these jobs.</p>
+              )}
               <div className="registration-actions">
                 <button
                   type="button"
                   className="btn"
                   disabled={busy || !edit.length}
-                  onClick={() => onChange(edit)}
+                  onClick={() => onChange(edit, call.ask?.key)}
                 >
                   {busy ? 'Saving…' : 'Save my jobs'}
                 </button>
@@ -179,7 +249,7 @@ export function MyJobs({ call, busy, onChange, heading: Heading = 'h2' }) {
                 </button>
               </div>
               {!edit.length && own.length > 0 && (
-                <p className="niaz-hint">To leave every job, go back and press Can’t make it.</p>
+                <p className="niaz-hint">To leave every job, go back and say you can’t make it.</p>
               )}
             </>
           ) : leaving ? (
@@ -206,9 +276,13 @@ export function MyJobs({ call, busy, onChange, heading: Heading = 'h2' }) {
                   {own.length ? 'Change my jobs' : 'Choose jobs'}
                 </button>
               )}
-              {canLeave && (
+              {canLeave && !(asking && call.ask.jobs.length === own.length) && (
                 <button type="button" className="btn alt" onClick={() => setLeaving(true)}>
-                  {parent ? `${call.name} can’t take part` : 'Can’t make it'}
+                  {parent
+                    ? `${call.name} can’t take part`
+                    : asking
+                      ? 'Can’t make any of them'
+                      : 'Can’t make it'}
                 </button>
               )}
             </div>

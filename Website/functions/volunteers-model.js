@@ -161,7 +161,8 @@ function occasions(call, events) {
         startAt: call.activity.startAt,
         endAt: call.activity.endAt,
         venueName: call.activity.place,
-        live: true
+        live: true,
+        gone: false
       }
     ];
   return call.eventIds
@@ -174,11 +175,15 @@ function occasions(call, events) {
         endAt: event?.endAt || '',
         venueName: event?.venueName || '',
         // A cancelled or removed event takes no more sign-ups.
-        live: !!event && Niaz.eligible(event, eventId)
+        live: !!event && Niaz.eligible(event, eventId),
+        // Certainly not happening. Not live and not gone means the office is still deciding.
+        gone: !event || ['cancelled', 'rejected'].includes(event.status)
       };
     })
     .sort((a, b) => a.startAt.localeCompare(b.startAt));
 }
+/** Jobs whose date or time changed and that this person has not confirmed since. */
+const unsure = (signup) => (signup.unsure || []).filter((key) => signup.jobs.includes(key));
 /** Every job with its hours, how many have signed up, and what can still be done with it. */
 function board(call, places, signups, now = Date.now()) {
   const byId = new Map(places.map((place) => [place.id, place])),
@@ -194,6 +199,8 @@ function board(call, places, signups, now = Date.now()) {
         ...hours,
         order,
         signed: signups.filter((row) => row.status === 'in' && row.jobs.includes(job.id)).length,
+        // Still counted in `signed`: they keep their place until they answer.
+        unsure: signups.filter((row) => row.status === 'in' && unsure(row).includes(job.id)).length,
         // Sign-ups stop when the job or its event starts, whichever is first.
         open: !closed && !!place?.live && Math.min(starts, eventStart) > now,
         started: starts <= now
@@ -267,8 +274,149 @@ function eventList(list, items) {
   );
   return [...typed, ...items];
 }
+
+// ── What each person was last shown (#482) ──────────────────────────────────
+const when = (value, options) =>
+  new Date(value).toLocaleString('en-AU', { timeZone: 'Australia/Sydney', ...options });
+const date = (value) => when(value, { weekday: 'long', day: 'numeric', month: 'long' }),
+  day = (value) =>
+    when(value, {
+      weekday: 'long',
+      day: 'numeric',
+      month: 'long',
+      year: 'numeric',
+      hour: 'numeric',
+      minute: '2-digit'
+    }),
+  clock = (value) => when(value, { hour: 'numeric', minute: '2-digit' });
+const count = (job) =>
+  `${job.signed} signed up${job.unsure ? `, ${job.unsure} not confirmed` : ''}, ${job.needed} needed`;
+const placeDetails = (place) => ({
+  title: place.title,
+  at: place.startAt,
+  startAt: '',
+  endAt: place.endAt,
+  venue: place.venueName,
+  off: false
+});
+/** The details of one job that matter to the person doing it. */
+const glance = (job, place) => ({
+  ...placeDetails(place),
+  startAt: job.startAt,
+  endAt: job.startAt ? job.endAt : place.endAt,
+  off: !place.live
+});
+/** Changes when anything a volunteer at this place should hear about changes. */
+const placeKey = (place, jobs) =>
+  hash(
+    JSON.stringify(
+      place.gone
+        ? 'gone'
+        : [
+            place.startAt,
+            place.endAt,
+            place.venueName,
+            jobs.map((job) => [job.id, job.startAt, job.endAt]).sort()
+          ]
+    )
+  );
+/** The kind of news between two sets of details, or '' when there is none. */
+function difference(before, after) {
+  if (after.off) return before.off ? '' : 'cancelled';
+  if (before.off) return 'back';
+  if (before.at !== after.at || before.startAt !== after.startAt) return 'moved';
+  return before.endAt !== after.endAt || before.venue !== after.venue ? 'details' : '';
+}
+const same = (a, b) =>
+  a.off === b.off &&
+  a.at === b.at &&
+  a.startAt === b.startAt &&
+  a.endAt === b.endAt &&
+  a.venue === b.venue;
+/** `seen` for jobs someone has just chosen: they were looking at these details. */
+const seenNow = ({ places, jobs }, ids) =>
+  Object.fromEntries(
+    jobs
+      .filter((job) => ids.includes(job.id))
+      .map((job) => [
+        job.id,
+        glance(
+          job,
+          places.find((place) => place.id === job.at)
+        )
+      ])
+  );
+/**
+ * What one person needs to hear about the jobs in `ids`; null when nothing has changed for them.
+ * News not yet sent is joined up, so two quick changes are one message about the final details.
+ */
+function news(signup, { call, places, jobs }, ids, now) {
+  const seen = { ...signup.seen },
+    pending = signup.mail === 'news' ? { ...signup.news } : {},
+    ask = new Set(unsure(signup));
+  let changed = false,
+    told = false;
+  for (const id of signup.jobs.filter((key) => ids.includes(key))) {
+    const job = jobs.find((row) => row.id === id),
+      place = job && places.find((row) => row.id === job.at),
+      last = seen[id];
+    if (!place || !last) continue;
+    const off = call.status === 'cancelled' || place.gone,
+      next = off ? { ...last, off: true } : glance(job, place);
+    if (same(last, next)) continue;
+    const from = pending[id]?.was || last;
+    // Nobody is told about something that has already started.
+    if (Date.parse(from.at) <= now || Date.parse(next.at) <= now) continue;
+    const kind = difference(from, next),
+      asked = pending[id]?.asked || !ask.has(id);
+    seen[id] = next;
+    changed = true;
+    if (!kind) {
+      if (pending[id]?.asked) ask.delete(id);
+      delete pending[id];
+      continue;
+    }
+    if (kind === 'moved' || kind === 'back') ask.add(id);
+    if (kind === 'cancelled') ask.delete(id);
+    pending[id] = { kind, was: from, asked };
+    told = true;
+  }
+  if (!changed) return null;
+  const waiting = Object.keys(pending).length > 0;
+  return {
+    seen,
+    news: pending,
+    unsure: [...ask],
+    told,
+    ...(waiting ? { mail: 'news' } : signup.mail === 'news' ? { mail: '' } : {})
+  };
+}
+/** Stands for exactly the details being asked about, so an old page cannot confirm a new time. */
+function question(signup, { places, jobs }) {
+  const rows = unsure(signup)
+    .map((id) => jobs.find((job) => job.id === id))
+    .map((job) => [job, places.find((place) => place.id === job?.at)])
+    .filter(([job, place]) => place?.live && !job.started);
+  return {
+    jobs: rows.map(([job]) => job.id),
+    key: rows.length
+      ? hash(JSON.stringify(rows.map(([job, place]) => [job.id, glance(job, place)]))).slice(0, 32)
+      : ''
+  };
+}
 module.exports = {
   GROUPS,
+  date,
+  day,
+  clock,
+  count,
+  unsure,
+  placeDetails,
+  placeKey,
+  difference,
+  seenNow,
+  news,
+  question,
   MAX_JOBS,
   ACTIVITY,
   YOUNG,

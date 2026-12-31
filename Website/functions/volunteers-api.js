@@ -35,7 +35,7 @@ const publicCall = (call) => ({
   bring: call.activity?.bring || '',
   closesAt: call.closesAt
 });
-const publicJob = ({ id, at, name, needed, note, minors, startAt, endAt, signed, open }) => ({
+const publicJob = ({
   id,
   at,
   name,
@@ -45,6 +45,19 @@ const publicJob = ({ id, at, name, needed, note, minors, startAt, endAt, signed,
   startAt,
   endAt,
   signed,
+  unsure,
+  open
+}) => ({
+  id,
+  at,
+  name,
+  needed,
+  note,
+  minors,
+  startAt,
+  endAt,
+  signed,
+  unsure,
   open
 });
 /** What anyone with the link sees: jobs and numbers. No names, and no mobiles. */
@@ -56,7 +69,7 @@ async function view(db, callId) {
   if (call.status === 'cancelled') throw V.fault(410, 'This volunteer call has been cancelled.');
   return {
     ...publicCall(call),
-    places: places.map(({ live: _, ...place }) => place),
+    places: places.map(({ live: _, gone: __, ...place }) => place),
     jobs: jobs.map(publicJob),
     open: jobs.some((job) => job.open)
   };
@@ -136,6 +149,12 @@ const blank = {
   parentState: '',
   alerting: false,
   alert: null,
+  // What they were last shown for each job, what is still to be sent, and what they must confirm.
+  seen: {},
+  news: {},
+  unsure: [],
+  remindDay: '',
+  about: '',
   revision: 0
 };
 async function submit(db, input, account) {
@@ -162,7 +181,8 @@ async function submit(db, input, account) {
   await S.limit(db, 'submit:' + person.key, 20, 60);
   const ref = S.signupRef(db, V.signupId(callId, person.key)),
     eventIds = await db.runTransaction(async (tx) => {
-      const { call } = check(await S.loadCall(db, callId, { tx })),
+      const found = check(await S.loadCall(db, callId, { tx })),
+        { call } = found,
         { id: _, ...current } = data(await tx.get(ref)) || {},
         adult = await tx.get(S.adultRef(db, phone)),
         stamp = iso();
@@ -190,7 +210,12 @@ async function submit(db, input, account) {
         guardian: minor ? guardian : null,
         status: 'in',
         jobs: [...held, ...added],
-        mail: 'signed',
+        seen: { ...current.seen, ...V.seenNow(found, added) },
+        ...(current.status === 'in'
+          ? {}
+          : { joinedAt: stamp, news: {}, unsure: [], remindDay: '' }),
+        // News still waiting to go out lists their other jobs too, so it is not replaced.
+        mail: current.mail === 'news' ? 'news' : 'signed',
         mailSince: Date.now(),
         mailState: '',
         parentMail: minor ? 'signed' : '',
@@ -224,7 +249,11 @@ async function mine(db, signup, parent = false) {
     found = await S.loadCall(db, signup.callId, { signups });
   if (!found) throw V.fault(404, 'This volunteer call is no longer available.');
   const { call, places, jobs } = found,
-    own = signup.status === 'in' ? signup.jobs : [];
+    own = signup.status === 'in' ? signup.jobs : [],
+    ask =
+      parent || !own.length || call.status === 'cancelled'
+        ? { jobs: [], key: '' }
+        : V.question(signup, found);
   return {
     ...publicCall(call),
     signupId: signup.id,
@@ -234,7 +263,8 @@ async function mine(db, signup, parent = false) {
     minor: signup.minor,
     parent,
     own,
-    places: places.map(({ live, ...place }) => ({ ...place, cancelled: !live })),
+    ask,
+    places: places.map(({ live, gone: _, ...place }) => ({ ...place, cancelled: !live })),
     jobs: jobs
       .filter((job) => !parent || own.includes(job.id))
       .map((job) => ({ ...publicJob(job), started: job.started })),
@@ -252,19 +282,28 @@ async function change(db, signupId, input, { parent = false } = {}) {
       throw V.fault(409, 'You are not on this list. Please contact the Volunteer Lead.');
     if (parent && !signup.minor)
       throw V.fault(409, 'This link no longer works. Please contact the Volunteer Lead.');
-    const { call, jobs } = await S.loadCall(db, signup.callId, { tx }),
+    const found = await S.loadCall(db, signup.callId, { tx }),
+      { call, jobs } = found,
       held = signup.status === 'in' ? signup.jobs.filter((k) => jobs.some((j) => j.id === k)) : [],
       { added, lost } = V.choose(jobs, held, wanted, { minor: signup.minor });
     if (call.status === 'cancelled' && added.length)
       throw V.fault(410, 'This volunteer call has been cancelled.');
-    if (!added.length && !lost.length) return [];
+    if (!added.length && !lost.length) {
+      if (input.ask) await answer(db, tx, signup, input.ask);
+      return [];
+    }
     const stamp = iso(),
+      // Saving from a page that asked the question answers it for the jobs that are kept.
+      answered = input.ask && input.ask === V.question(signup, found).key,
       names = jobs.filter((job) => lost.includes(job.id)).map((job) => job.name);
     tx.update(ref, {
       status: wanted.length ? 'in' : 'out',
       jobs: wanted,
       // Nothing still waiting to go out would be right any more.
-      ...(wanted.length ? {} : { mail: '', parentMail: '' }),
+      ...(wanted.length ? {} : { mail: '', parentMail: '', news: {} }),
+      ...(held.length ? {} : { joinedAt: stamp, remindDay: '' }),
+      seen: { ...signup.seen, ...V.seenNow(found, added) },
+      unsure: answered ? [] : V.unsure(signup).filter((key) => wanted.includes(key)),
       alerting: lost.length > 0,
       alert: lost.length ? { jobs: names, out: !wanted.length, parent, at: stamp } : null,
       listed: !call.eventIds.length,
@@ -285,6 +324,38 @@ async function change(db, signupId, input, { parent = false } = {}) {
   });
   if (eventIds.length) await S.sync(db, [ref], eventIds);
   return mine(db, data(await ref.get()), parent);
+}
+/** Someone says they can still come, for exactly the details their page showed. */
+async function answer(db, tx, signup, ask) {
+  const found = await S.loadCall(db, signup.callId, { tx }),
+    question = V.question(signup, found);
+  if (signup.status !== 'in') throw V.fault(409, 'You are not on this list now.');
+  if (found.call.status === 'cancelled')
+    throw V.fault(410, 'This volunteer call has been cancelled.');
+  if (!V.unsure(signup).length) return;
+  if (question.key !== ask)
+    throw V.fault(409, 'The details have changed again. Refresh the page before you answer.');
+  tx.update(S.signupRef(db, signup.id), {
+    unsure: V.unsure(signup).filter((key) => !question.jobs.includes(key)),
+    revision: signup.revision + 1,
+    updatedAt: iso()
+  });
+  S.audit(db, tx, null, 'volunteers.confirmed', signup.callId, { jobs: question.jobs.length });
+}
+async function confirm(db, signupId, input) {
+  const ref = S.signupRef(db, signupId);
+  await db.runTransaction(async (tx) => {
+    const signup = data(await tx.get(ref));
+    if (!signup) throw V.fault(404, 'You are not on this list now.');
+    await answer(db, tx, signup, input.ask);
+  });
+  return mine(db, data(await ref.get()));
+}
+async function linkConfirm(db, input) {
+  const link = await linkFor(db, input.token);
+  if (link.who === 'parent') throw V.fault(403, 'This link can only be used to drop out.');
+  await S.limit(db, 'link:' + link.id, 60, 60);
+  return confirm(db, link.signupId, input);
 }
 async function linkView(db, input) {
   const link = await linkFor(db, input.token),
@@ -311,7 +382,8 @@ const PUBLIC = {
       (await S.isAdult(db, account.mobile, await A.peopleWith(db, account.mobile)))
   }),
   '/mine': linkView,
-  '/mine-change': linkChange
+  '/mine-change': linkChange,
+  '/mine-confirm': linkConfirm
 };
 async function coordinator(req, db, getAuth) {
   const bearer = /^Bearer (.+)$/.exec(req.get('Authorization') || '');
@@ -384,7 +456,9 @@ module.exports = {
   submit,
   mine,
   change,
+  confirm,
   linkView,
   linkChange,
+  linkConfirm,
   blank
 };

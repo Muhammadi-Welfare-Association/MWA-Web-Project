@@ -1,20 +1,59 @@
 import React, { useMemo, useState } from 'react';
 import { portalApi } from './community-auth.js';
-import { MyJobs } from './VolunteerJobs.jsx';
+import { GroupLabel, MyJobs } from './VolunteerJobs.jsx';
+import { countText, placeWhen } from './volunteers-view.mjs';
 import VolunteerCalls from './VolunteerCalls.jsx';
 
-/** A signed-in person's own jobs still to come (#473). */
+/** Calls still taking sign-ups. They open the same page as the shared link (#482). */
+export function OpenCalls({ calls }) {
+  if (!calls.length) return null;
+  return (
+    <>
+      <h3>Calls for volunteers</h3>
+      {calls.map((call) => (
+        <section key={call.id} className="niaz-panel" aria-label={call.title}>
+          <GroupLabel group={call.group} />
+          <h4>{call.title}</h4>
+          {call.places.map((place) => (
+            <div key={place.id}>
+              <p className="niaz-hint">
+                {[place.title !== call.title && place.title, placeWhen(place), place.venueName]
+                  .filter(Boolean)
+                  .join(' · ')}
+              </p>
+              <ul className="volunteer-others">
+                {call.jobs
+                  .filter((job) => job.at === place.id)
+                  .map((job) => (
+                    <li key={job.id}>
+                      <strong>{job.name}:</strong> {countText(job)}
+                    </li>
+                  ))}
+              </ul>
+            </div>
+          ))}
+          <div className="registration-actions">
+            <a className="btn" href={'/volunteers/?call=' + encodeURIComponent(call.id)}>
+              Choose jobs
+            </a>
+          </div>
+        </section>
+      ))}
+    </>
+  );
+}
+/** A signed-in person's own jobs still to come (#473), then open calls. */
 export function MyMwaVolunteering({ data, onChange }) {
   const [busy, setBusy] = useState(false),
     [error, setError] = useState('');
-  async function save(signupId, jobs) {
+  async function save(signupId, answer) {
     setBusy(true);
     setError('');
     try {
       const saved = await portalApi('/volunteering', {
         accountUid: data.accountUid,
         signupId,
-        jobs
+        ...answer
       });
       onChange({
         ...data,
@@ -40,9 +79,11 @@ export function MyMwaVolunteering({ data, onChange }) {
           call={call}
           busy={busy}
           heading="h3"
-          onChange={(jobs) => save(call.signupId, jobs)}
+          onChange={(jobs, ask) => save(call.signupId, { jobs, ask })}
+          onAnswer={(ask) => save(call.signupId, { confirm: true, ask })}
         />
       ))}
+      <OpenCalls calls={data.open || []} />
     </section>
   );
 }

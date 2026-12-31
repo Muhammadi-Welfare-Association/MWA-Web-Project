@@ -12,7 +12,8 @@ import {
   countText,
   jobHours,
   otherGroup,
-  placeWhen
+  placeWhen,
+  ringText
 } from './volunteers-view.mjs';
 
 const STATUS = { open: 'Open', closed: 'Closed', cancelled: 'Cancelled' };
@@ -37,6 +38,7 @@ export function CallList({ items, onOpen }) {
         {!call.past && call.status !== 'cancelled' && (
           <small>
             {call.people} signed up
+            {call.unsure > 0 && `, ${call.unsure} not confirmed`}
             {call.short > 0 && `, ${call.short} job${call.short === 1 ? '' : 's'} still short`}
           </small>
         )}
@@ -168,6 +170,11 @@ export function CallForm({ initial, saved = [], options, busy, all, onSave, onCl
       }}
     >
       <h3>{form.id ? 'Edit call' : 'New volunteer call'}</h3>
+      {form.id && (
+        <p className="niaz-hint">
+          If you change a date, time or place, people signed up are emailed about 15 minutes later.
+        </p>
+      )}
       <div className="volunteer-choices">
         {!form.id && (
           <fieldset className="reciter-picker">
@@ -521,6 +528,8 @@ export function PersonRow({ person, call, busy, act }) {
     [age, setAge] = useState(person.minor ? 'under18' : 'adult'),
     [guardian, setGuardian] = useState(person.guardian || NO_GUARDIAN),
     base = { signupId: person.id, revision: person.revision },
+    unsure = person.unsure?.length > 0,
+    ring = ringText(person.about),
     allowed = age !== 'under18' || jobs.every((id) => call.jobs.find((j) => j.id === id)?.minors);
   function start(next) {
     setJobs(person.jobs);
@@ -534,6 +543,7 @@ export function PersonRow({ person, call, busy, act }) {
         <div>
           <strong>{person.name}</strong>
           {person.minor && <span className="niaz-badge volunteer-young">Under 18</span>}
+          {unsure && <span className="niaz-badge volunteer-unsure">Not confirmed</span>}
           <a className="reciter-mobile" href={'tel:' + person.mobile}>
             {mobileText(person.mobile)}
           </a>
@@ -545,7 +555,8 @@ export function PersonRow({ person, call, busy, act }) {
           )}
           {person.callThem && (
             <small className="volunteer-ring">
-              Please call: we have no email for them, or it may not have arrived.
+              Please call{ring && ' ' + ring}: we have no email for them, or it may not have
+              arrived.
             </small>
           )}
           {person.callParent && (
@@ -557,6 +568,16 @@ export function PersonRow({ person, call, busy, act }) {
         </div>
         {!mode && call.status !== 'cancelled' && (
           <div className="registration-actions">
+            {unsure && (
+              <button
+                type="button"
+                className="btn alt"
+                disabled={busy}
+                onClick={() => act('/confirm', base)}
+              >
+                They can still come
+              </button>
+            )}
             <button type="button" className="btn alt" onClick={() => start('change')}>
               Change
             </button>
@@ -631,6 +652,7 @@ export function CallDetail({ call, busy, act, onEdit, onCopy, onBack }) {
     links = callLinks(location.origin, call),
     going = call.people.filter((person) => person.status === 'in'),
     gone = call.people.filter((person) => person.status !== 'in'),
+    unsure = going.filter((person) => person.unsure?.length).length,
     status = (value) =>
       act('/status', { revision: call.revision, status: value }).then(
         (done) => done && setCancelling(false)
@@ -723,7 +745,7 @@ export function CallDetail({ call, busy, act, onEdit, onCopy, onBack }) {
             <p>
               Cancelling cannot be undone.{' '}
               {going.length > 0 &&
-                `Nobody is told automatically yet, so please contact the ${going.length} ${going.length === 1 ? 'person' : 'people'} signed up.`}
+                `The ${going.length} ${going.length === 1 ? 'person' : 'people'} signed up will be emailed. Please call anyone we have no email for.`}
             </p>
             <div className="registration-actions">
               <button
@@ -744,6 +766,7 @@ export function CallDetail({ call, busy, act, onEdit, onCopy, onBack }) {
       <div className="niaz-section-heading">
         <h3>
           {going.length} {going.length === 1 ? 'person' : 'people'} signed up
+          {unsure > 0 && `, ${unsure} not confirmed`}
         </h3>
         {call.status !== 'cancelled' && !adding && (
           <button type="button" className="btn" onClick={() => setAdding(true)}>
