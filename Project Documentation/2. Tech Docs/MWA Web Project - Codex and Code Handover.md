@@ -59,7 +59,13 @@
 
 ## MWA Khadim: broader checks on every religious answer (Issue #497, branch `fix/497-khadim-broader-answers`) — 31 December 2026 (Claude Code)
 
-**State: built, and tested with the real AI. PR #500 open for review; not merged, not deployed. The live version still has the fault.** The owner asked for a fix for every subject, not for single questions, and approved this plan.
+**State: LIVE since 31 December 2026.** PR #500 merged into `main` as `e23db68`; `functions:mwa-website:mwaAiChat` only, deployed from there with the owner's approval. ACTIVE, revision `mwaaichat-00062-wox`, updated 11:26 UTC, no warnings in the log. No hosting, rules or other function was deployed. It replaced `mwaaichat-00061-net` from the Volunteers release (#499), whose Khadim files were the same as `main` before PR #500. Functions tests before the deploy: 808 passed, 0 failed, 204 skipped (emulator).
+
+- **Live check, each asked once:** "Can we protate on tiles floor" and "Kya tiles par sajda ho sakta hai" both said tiles are not valid (سوال و جواب 18128); the perfume question was right (Questions 15494 and 26118, سوال و جواب 18332). Each took 5 to 6 seconds.
+- **Known flaw:** the Roman Urdu question was answered in Urdu script. The server asks for Roman letters once, then shows the answer as it is.
+- **Not asked live on this version:** the urine question. It was right 2 of 2 in the short repeat before the last wording change.
+
+The owner asked for a fix for every subject, not for single questions, and approved this plan.
 
 - **Problem:** on `mwaaichat-00059-sup` the owner's English question about sajda on tiles got "Yes" from a ruling on concrete and mosaic (Question 14957), while Sistani.org says tiles are not valid (سوال و جواب 18128). On `mwaaichat-00060-nof` the Roman Urdu question got no answer. Two causes, for any subject: the AI picks pages by title and can miss the right one, and a ruling on something similar was used as if it were the same.
 - **Subjects (`mwa-ai-sistani-subjects.json`, new):** 103 subjects hold all 783 pages, English and Urdu, by number only. Khadim still sees every title and picks; the server then opens the other pages of those subjects, up to 18 pages. A test fails if a page has no subject, so run it after `sistani-index.mjs`.
@@ -78,10 +84,10 @@
   - Rounds 3 and 4, 41 questions twice (owner approved up to 400 requests, 309 sent, about US$0.17): 75 of 82 as expected after reading them (71 marked by the script, 4 more were its patterns). 7 had no answer: nail polish in prayer 2, hajj without a mahram 2, combining Zuhr and Asr 2, forgotten rakahs 1. No answer rested on a merely similar ruling. Tiles 4 of 4.
   - The doubtful answers were compared with the rulings on Sistani.org. Two wording faults: one perfume answer could be read as allowing wine and beer (Question 26118), and one marriage answer left "based on precaution" out of one part (Question 14875). The answer and check instructions now cover both, in general words.
   - Short repeat, 20 questions (77 requests): tiles 3 of 3 and urine 2 of 2 right, but 2 of 5 perfume answers still read "may not be drunk, except wine and beer". **Merge stopped.** Cause: an older rule of ours sent back any reply without the word precaution when the ruling had it anywhere, so he added an unrelated sentence. Now the separate check decides whether the precaution belongs to the rule given (`precautionLost`), the server refuses a prohibition followed by "except" (`MISREAD`), and Urdu script in an English or Roman Urdu reply is asked for again once. After it: perfume 4 of 4 and gelatin right (15 requests).
-- **Not checked:** rulings based on precaution (beard, marriage, fitrah) with the real AI since that change, because it moves that judgement from a fixed rule to the check. Roman Urdu on the live site.
+  - Last test before merging, 17 questions, 15 on rulings based on precaution (64 requests, about US$0.03): 16 answered, and those answers were compared with the rulings on Sistani.org; no wrong ruling and no precaution lost. "Can a woman in her period stay in a mosque?" got no answer, because the check refused a ruling on the time after the period.
 - **`sistani-check.mjs`** asks the 41 questions again. It sends nothing without `--max` and a key, and the owner approves the number first.
 - **Books:** the owner wants the text of the Sistani.org books kept so that Khadim can search inside them, and will ask their office for permission. Nothing is copied until the written permission arrives; this repository is public.
-- **Next action:** with the owner's approval, a short repeat of the questions whose rulings are based on precaution, then merge. Then deploy `functions:mwa-website:mwaAiChat` only.
+- **Next action:** Roman Urdu answers in Roman letters, if the owner wants it; the Resident Aalim's spot-check of real answers; then close Issues #497 and #493 after the urine question is asked live.
 
 ## MWA Khadim: praying with something impure on the clothes or body (Issue #493, branch `fix/493-khadim-impure-clothes`) — 31 December 2026 (Claude Code)
 
