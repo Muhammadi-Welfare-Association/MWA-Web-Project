@@ -3,6 +3,17 @@
 
 > **Competition Management handoff for Code:** [Continue the Logo Competition release](#code-takeover-for-the-logo-competition--21-december-2026-sydney).
 
+## Verified contacts before an EOI or volunteer sign-up, and SMS spending (no issue yet) — 31 December 2026 (Claude Code)
+
+**State: decisions being collected from the owner. Nothing built, and SMS is still off.**
+
+- **Rule 1:** a person with both a mobile and an email on record, neither verified, verifies both or at least one before going on.
+- **Rule 2:** a person with only one or none verifies at least one. For the other they may choose "I don't have a mobile" or "I don't have an email".
+- **Every time:** the check runs at each visit, and that choice is never remembered.
+- **Found in the code:** only My MWA accounts and mobiles verified on the reciter or volunteer form are recorded as verified. Both forms identify people by mobile only, so going on with only an email is new work.
+- **SMS (proposal):** at most one credit (160 plain characters) for each text, alerts only, details by email. Today `composeSms` can reach 2 or 3 credits when several programmes are listed. The owner is reviewing a matrix of who gets an email or a text. DataFlows registers the sender name after 4 January 2027.
+- **Next action:** agree under-18s and families who share a contact, then write the issue for approval.
+
 ## Volunteer Module stage 2: reminders, changes and open calls (Issue #482, branch `feature/482-volunteers-reminders`) — 31 December 2026 (Claude Code)
 
 **State: built and tested with sample data. Not merged and NOT deployed. No email has been sent and no live data touched.** Builds on stage 1 below. The branch also carries the documents from PR #479.
@@ -19,6 +30,16 @@
 - **Seen by eye with sample data:** the question on a phone, answering it, open calls and My MWA on a phone, the Lead's list on desktop, and the wording of the change, reminder, short-job and cancellation emails.
 - **Release needs, each with the owner's approval:** the same as stage 1: Firestore rules, `websiteCmsApi`, `volunteerNotificationWorker`, the Calendar functions `updateProgramExtras` and event merge, and both hosting sites. Release both stages together.
 - **Next action:** the owner reviews the pull request. Then the access review, release approvals and live test in #473 and #482. Stage 3 needs its own issue.
+
+## MWA Khadim: search both English and Urdu Sistani.org libraries, prefer the exact match (#486)
+
+**State: merged, not deployed.** PR #487 merged into `main` as `95733ef` on 31 December 2026 after all 5 CI checks passed; Issue #486 closed. Goes live with the next `functions:mwa-website:mwaAiChat` deploy, together with #480 (PR #481). After deploy, ask "Kya tiles par sajda ho sakta hai" in Khadim and check that the answer comes from the Urdu Q&A (سوال و جواب 18128) with its link.
+
+- **Problem:** "Kya tiles par sajda ho sakta hai" (Roman Urdu) got a nearby ruling (brick and clay, Islamic Laws Ruling 1067) instead of the exact answer in Sistani.org's Urdu Q&A (سجدہ, `/urdu/qa/01819/#18128`: ٹایلس پر صحیح نہیں ہے). Khadim chose the library by the question's script, so Roman Urdu (Latin letters) searched only the English pages, which never mention tiles.
+- **Change (`Website/functions/mwa-ai-sistani.js`):** every question now searches both libraries, with the question's own script first. The page picker may choose up to 8 pages from both and gives search words in English and Urdu. Title matching uses word starts for English titles and any part for Urdu titles. The answer prompt prefers the passage that names the very thing asked about, Q&A or book, and gives both when both answer it directly. Urdu Q&A passages are now `U<number>` (English stay `Q<number>`), so the two can't clash. The reply stays in the visitor's language; the citation shows the source's own title, e.g. "(سوال و جواب 18128)".
+- **Tests:** `mwa-ai-sistani.test.js` adds a Roman Urdu → Urdu Q&A test (answer, citation, link, separate ids). Functions 794/794.
+- **Cost:** the page picker's list grows from 478 to 783 titles, so each religious question uses somewhat more AI input.
+- **Deploy:** `functions:mwa-website:mwaAiChat` only. Not deployed by Claude; the owner's other session handles deploys.
 
 ## MWA Khadim: joined Sistani.org rulings with a citation per sentence (#480)
 
