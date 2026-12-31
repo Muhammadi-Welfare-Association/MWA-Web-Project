@@ -5,7 +5,7 @@
 
 ## Verified contacts before an EOI or volunteer sign-up, and one-credit SMS (Issue #490, branch `feature/490-verified-contacts`) — 31 December 2026 (Claude Code)
 
-**State: built and tested with sample data. Not merged and NOT deployed. SMS is still off, nothing was sent and no live data was touched.** Part of Epic #457. It builds on PR #485 (Volunteers stage 2), now merged.
+**State: merged into `main` on 31 December 2026 (PR #495, `8171b38`) with every GitHub check passing. NOT deployed. SMS is still off, nothing was sent and no live data was changed.** Part of Epic #457. It builds on PR #485 (Volunteers stage 2), now merged.
 
 - **Shared check, `Website/functions/contact-check.js`:** used by both forms and run again when the form is sent.
   - A mobile is verified once with a code, for everyone, under-18s included. Before the code, the answer never says whether the number is known or shared.
@@ -25,7 +25,8 @@
 - **Before release, each with the owner's approval:** everything listed for stages 1 and 2 below; the secret and its access for the volunteer worker; the DataFlows sender name (after 4 January 2027), monthly limit and one real test SMS. The office should sort out shared numbers first, because those people cannot use the forms until then.
 - **Guide:** the owner approved the new first step of the **reciting** guide on 31 December; the PDF, the Help page and Khadim's words are rebuilt, and guide tests pass 9/9. Khadim's copy goes live only with a Functions release. The Tools guide does not mention the message choices yet; adding them needs the owner's approval of the wording.
 - **Git:** PR #495. Main was merged into both branches on 31 December; only this handover clashed.
-- **Next action:** the owner reviews PR #495.
+- **Live check, read only, 31 December 2026 (approved by the owner):** no mobile or email is shared between Community Database records. There are 11 records: 4 with a verified mobile and email, 6 with no mobile, 7 with no email. 12 of 14 admins can open both Volunteer Administration and Speakers & Reciters; 2 of the 12 have no module list set and get them automatically.
+- **Next action:** the owner decides which admins keep the two modules. Then prepare one release with both modules and SMS off, without the unreleased Expenses work, test it and ask for approval to deploy. `reciterNotificationWorker` and `volunteerNotificationWorker` both list `DATAFLOWS_API_TOKEN`, so either the owner grants access to it first or the release leaves it out, as on 27 December.
 
 ## Volunteer Module stage 2: reminders, changes and open calls (Issue #482, branch `feature/482-volunteers-reminders`) — 31 December 2026 (Claude Code)
 
