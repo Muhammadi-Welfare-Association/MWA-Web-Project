@@ -3,6 +3,14 @@
 
 > **Competition Management handoff for Code:** [Continue the Logo Competition release](#code-takeover-for-the-logo-competition--21-december-2026-sydney).
 
+## Membership module test checklist (branch `claude/youthful-goodall-v4fdbm`) — 31 December 2026 (Claude Code cloud session)
+
+**State: documentation only. No test has been run, and no code, switch, rule or deployment changed.** Saved on the branch; no pull request yet.
+
+- **File:** `Project Documentation/4. Testing/Membership module test checklist.md` (new folder, allowed in `.gitignore`). It has the testing order, setup and switches, member and officer checks, access checks, what depends on real dates, and the sign-off steps. The owner also has a private editable copy; ticks made there do not update this file.
+- **Seen while preparing it, read only:** signed out, `/api/membership-info` on the live site returned the $140 fee, no joining fee, no benefits and the consent prompt off. The live switches themselves were not read; the last record (22 December) says they are off.
+- **Next:** the owner will say when testing starts. Each test window, switch change and deployment needs separate approval.
+
 ## Verified contacts before an EOI or volunteer sign-up, and one-credit SMS (Issue #490, branch `feature/490-verified-contacts`) — 31 December 2026 (Claude Code)
 
 **State: merged into `main` on 31 December 2026 (PR #495, `8171b38`) and LIVE since 31 December 2026 (Issue #499). SMS is off.** Part of Epic #457. It builds on PR #485 (Volunteers stage 2), now merged.
