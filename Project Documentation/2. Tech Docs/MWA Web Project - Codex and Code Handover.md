@@ -51,7 +51,9 @@
 
 ## MWA Khadim: Roman Urdu questions answered in English letters (Issue #503, branch `fix/503-roman-urdu-answers`) — 31 December 2026 (Claude Code)
 
-**State: PR #504 open, not merged, not deployed. Do not merge yet: the check still lets some answers through with a condition the wrong way round.** The live version uses the same kind of check, so it can make the same mistake.
+**State: LIVE since 31 December 2026.** PR #504 merged into `main` as `e61d757`; `functions:mwa-website:mwaAiChat` only, deployed from there with the owner's approval. ACTIVE, revision `mwaaichat-00063-wut`, updated 13:04 UTC, no warnings in the log. No hosting, rules or other function was deployed. Functions tests on `main` before the deploy: 809 passed, 0 failed, 204 skipped (emulator).
+
+- **Live check, each asked once:** "Kya tiles par sajda ho sakta hai" was answered in English letters, not valid (سوال و جواب 18128); it spelled tiles as "Taylas". The urine question was right (Islamic Laws, Rulings 81 and 786; توضیح المسائل، مسئلہ 154), but did not cover someone who remembers only during or after prayer (Ruling 790). Each took 7 seconds.
 
 - **Problem:** on `mwaaichat-00062-wox`, "Kya tiles par sajda ho sakta hai" got the right ruling in Urdu script. The server asked for English letters once, then showed the second reply as it was.
 - **Change (`Website/functions/mwa-ai-sistani.js`):** when a reply to an English or Roman Urdu question has Urdu script, `inLetters()` sends only those points in one small request to be written in English letters. It runs before the separate check, so the check judges the words that are shown. It replaces asking for the whole reply again.
@@ -64,7 +66,9 @@
 - **Check tested by itself (13 requests), before `sides` was added:** 5 of 6 wrong answers refused, one of three wrong beard answers passed; 5 of 7 right answers passed. `sides` was added for that.
 - **Check tested by itself again, with `sides` (56 requests, US$0.011):** 25 of 28 wrong answers refused. Passed although wrong: handshake Question 15243 twice (harm from shaking hands, where the ruling has harm from refusing; the check wrote the difference down and still approved) and syrup سوال و جواب 17221 once (it took the words of the question for the ruling). 15 of 28 right answers passed; some of those left out a part of the ruling.
 - **Cause and change:** every Khadim request runs with `reasoning: none`. Only the check now asks for `think: 'low'` (`mwa-ai-openai.js`); it is told that only the answer of a question is the ruling, and that leaving out what was not asked is not unfaithful. Retried with 4 requests: the syrup and barley water cases right, the handshake case still passed. The 60 approved requests for this test are used; the 16 questions were not repeated.
-- **Next action:** with the owner's approval of the number of requests, compare `low` and `medium` for the check on the same wrong and right answers, then the questions again; only then merge, deploy `functions:mwa-website:mwaAiChat` only, and ask live.
+- **Thinking level, 120 requests on 15 wrong and 15 right answers:** `low` refused 60 of 60 wrong answers and passed 22 of 30 right ones; the 8 refused were four samples, each leaving out a part of its ruling. `medium` refused 15 of 15, took 3 to 7 seconds instead of about 2, and ran out of time twice. `low` is used. One earlier single try at `low` had let the handshake case pass, so a miss is still possible.
+- **The 16 questions again (74 requests):** 15 answered, every answer agrees with its ruling on Sistani.org, no Urdu script in the wrong place. No answer: hajj without a mahram. Gelatin reached the test's own limit once, then was right twice. Slowest answer 20 seconds, inside the website's 35. These 194 requests cost about US$0.09; the live questions were not measured.
+- **Next action:** the Resident Aalim's spot-check of real answers. Issue #493 stays open for Ruling 790.
 
 ## MWA Khadim: broader checks on every religious answer (Issue #497, branch `fix/497-khadim-broader-answers`) — 31 December 2026 (Claude Code)
 
