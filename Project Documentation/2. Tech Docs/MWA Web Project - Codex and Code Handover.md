@@ -3,6 +3,17 @@
 
 > **Competition Management handoff for Code:** [Continue the Logo Competition release](#code-takeover-for-the-logo-competition--21-december-2026-sydney).
 
+## MWA Khadim: praying with something impure on the clothes or body (Issue #493, branch `fix/493-khadim-impure-clothes`) — 31 December 2026 (Claude Code)
+
+**State: built and tested without OpenAI; PR open for review. Not merged, not deployed.**
+
+- **Problem:** after the 31 December deploy, "Can I pray namaz if few drops of urine fall in my pants and I remember it" still got "I could not find a clear answer". Title matching opened the urine pages, but the clothing page (Islamic Laws, Rulings 785–833) opened only when the AI page picker chose it. That is the likely cause, not a proven one: the picker's choice is not logged, and the answer step may also have refused.
+- **Change (`Website/functions/mwa-ai-sistani.js`):** `related()` recognises a question that names both prayer and something impure, in English, Urdu or Roman Urdu. The server then always opens the clothing page and its exceptions (Rulings 834–850), plus the urine page for urine, and adds fixed search words so they are read first. The answer prompt and its checks are unchanged.
+- **Tests:** Functions 795 passed, 0 failed, 178 skipped (emulator). A replay on the real Sistani.org pages with a stand-in for the AI put Rulings 786 and 790 in the first reading for 4 questions, each with 8 different picker results.
+- **Not checked:** the real AI's wording. No OpenAI request was made. The owner must approve the count and cost before any live test.
+- **Cost:** up to 3 more pages are opened for these questions; the text sent to the AI keeps its existing limit.
+- **Deploy:** `functions:mwa-website:mwaAiChat` only, with the owner's approval. Then ask the urine question and the tiles question again.
+
 ## MWA Khadim: search both English and Urdu Sistani.org libraries, prefer the exact match (#486)
 
 **State: merged, not deployed.** PR #487 merged into `main` as `95733ef` on 31 December 2026 after all 5 CI checks passed; Issue #486 closed. Goes live with the next `functions:mwa-website:mwaAiChat` deploy, together with #480 (PR #481). After deploy, ask "Kya tiles par sajda ho sakta hai" in Khadim and check that the answer comes from the Urdu Q&A (سوال و جواب 18128) with its link.
