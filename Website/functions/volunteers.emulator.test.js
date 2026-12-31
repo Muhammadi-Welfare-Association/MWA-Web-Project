@@ -586,6 +586,22 @@ test(
         const own = await Own.list(db, who, value);
         assert.equal(own.lead, true);
         assert.equal(own.calls[0].title, 'Clean the shed');
+        // Open calls leave out the one they are already on (#482).
+        assert.deepEqual(
+          own.open.map((item) => item.title),
+          ['Kitchen team']
+        );
+        await db
+          .doc('volunteerSignups/' + own.calls[0].signupId)
+          .update({ unsure: [call.jobs[0].id] });
+        const asked = (await Own.list(db, who, value)).calls[0],
+          sure = await Own.change(db, who, {
+            ...value,
+            signupId: asked.signupId,
+            confirm: true,
+            ask: asked.ask.key
+          });
+        assert.deepEqual([asked.ask.jobs.length, sure.ask.jobs.length], [1, 0]);
         await assert.rejects(Own.list(db, who, { accountUid: 'other' }), { status: 409 });
         assert.equal((await Own.run(db, who, '/calls', true, value)).items.length, 0);
         const left = await Own.change(db, who, {

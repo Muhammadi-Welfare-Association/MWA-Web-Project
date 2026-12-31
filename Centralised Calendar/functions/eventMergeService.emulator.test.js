@@ -50,7 +50,10 @@ test(
       ...keep,
       title: 'Second occasion',
       status: 'pending',
-      volunteers: [{ id: 'v2', name: 'B' }]
+      volunteers: [
+        { id: 'v2', name: 'B' },
+        { id: 'vol_signup', name: 'C', duty: 'Ladies: Kitchen' }
+      ]
     };
     const sponsorId = `${prefix}-sponsor`,
       assignmentId = Merge.mergeKey(sponsorId, removeId, 'coordinator'),
@@ -154,7 +157,11 @@ test(
         removeId,
         version: review.version,
         title: 'Combined programme',
-        extras: { volunteers: ['keep:v1', 'remove:v2'], reciters: [], expenses: [] },
+        extras: {
+          volunteers: ['keep:v1', 'remove:v2', 'remove:vol_signup'],
+          reciters: [],
+          expenses: []
+        },
         sponsorIds: [assignmentId],
         donationIds: [donationId],
         coverageSource: 'remove',
@@ -187,7 +194,10 @@ test(
       const saved = (await db.doc(`events/${keepId}`).get()).data();
       assert.equal(saved.title, 'Combined programme');
       assert.equal(saved.status, 'confirmed');
-      assert.equal(saved.volunteers.length, 2);
+      assert.equal(saved.volunteers.length, 3);
+      // A sign-up keeps its id, so its volunteer call still updates it (#482).
+      assert.equal(saved.volunteers[2].id, 'vol_signup');
+      assert.match(saved.volunteers[1].id, /^merged_/);
       assert.equal(
         (await db.doc(`_stripeSandboxDonations/${donationId}`).get()).data().niaz.eventId,
         keepId

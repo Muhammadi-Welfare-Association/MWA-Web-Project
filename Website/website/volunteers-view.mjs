@@ -22,7 +22,19 @@ export function jobHours(job, place) {
       : new Date(job.startAt).toLocaleDateString('en-AU', { ...zone, weekday: 'long' }) + ' ';
   return day + clock(job.startAt) + (job.endAt ? ' to ' + clock(job.endAt) : '');
 }
-export const countText = (job) => `${job.signed} signed up, ${job.needed} needed`;
+export const countText = (job) =>
+  `${job.signed} signed up${job.unsure ? `, ${job.unsure} not confirmed` : ''}, ${job.needed} needed`;
+/** Why the Lead should ring someone we could not email. */
+export const ringText = (about) =>
+  ({
+    moved: 'about the new date or time',
+    back: 'to say it is going ahead after all',
+    cancelled: 'to say it is not going ahead',
+    details: 'about the new place or finish time',
+    reminder: 'to remind them about tomorrow',
+    changed: 'about their new jobs',
+    removed: 'to say they are off the list'
+  })[about] || '';
 const HOUR = 3600000;
 /**
  * Chosen jobs that run at the same time. Two jobs at one event with no hours of their own are not

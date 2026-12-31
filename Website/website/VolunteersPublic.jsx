@@ -144,8 +144,11 @@ function PrivateLink({ token }) {
         <MyJobs
           call={call}
           busy={busy}
-          onChange={(jobs) =>
-            run(async () => setCall(await volunteersApi('/mine-change', { token, jobs })))
+          onChange={(jobs, ask) =>
+            run(async () => setCall(await volunteersApi('/mine-change', { token, jobs, ask })))
+          }
+          onAnswer={(ask) =>
+            run(async () => setCall(await volunteersApi('/mine-confirm', { token, ask })))
           }
         />
       )}

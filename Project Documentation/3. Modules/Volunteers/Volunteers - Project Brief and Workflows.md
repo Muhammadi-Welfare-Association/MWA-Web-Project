@@ -1,6 +1,6 @@
 # Volunteers: Project Brief and Workflows
 
-**Version:** 1, agreed · **Updated:** 31 December 2026 · **Issues:** #471 (brief), #473 (stage 1), #482 (stage 2, waiting for approval)
+**Version:** 1, agreed · **Updated:** 31 December 2026 · **Issues:** #471 (brief), #473 (stage 1), #482 (stage 2)
 
 ## Summary
 
@@ -11,7 +11,7 @@ The Volunteer Module replaces WhatsApp job polls with one shared link per volunt
 - **A Volunteer Lead runs the call.** The Lead does not need to be on the Executive Committee (EC) or have an admin account.
 - **Open calls also appear in My MWA**, for people who miss the WhatsApp message.
 
-Stage 1 is built and merged; nothing is live yet. The main decisions, the sign-up rules and the handling of under-18s are agreed. Stages 2 and 3 are a suggestion until building is approved.
+Stage 1 is built and merged, and stage 2 is built and waiting for review. Nothing is live yet. Stage 3 is a suggestion until building is approved.
 
 ## What changes from today
 
@@ -33,7 +33,7 @@ Once appointed, a Volunteer Lead creates and runs calls without the EC, and sees
 | Person | Can do |
 | --- | --- |
 | Volunteer | Sign up, change jobs or drop out, by private link or in My MWA. No account needed. |
-| Volunteer Lead (EC or not) | Create calls, share links, see names and mobiles for their own calls, add or remove people, message them, close the call |
+| Volunteer Lead (EC or not) | Create calls, share links, see names and mobiles for their own calls, add or remove people, close the call |
 | Volunteer Coordinator (Volunteer Administration access) | Everything a Lead can do, on all calls. Appoints and removes Leads, as can the Super Admin. |
 | Events officer | See the volunteer names and jobs on an event |
 | Super Admin | Everything |
@@ -87,8 +87,8 @@ The number needed is a guide, not a limit. Nobody is turned away, and there is n
 - **Names:** people who have signed up see first names and last initials for that call, never mobiles. Everyone else sees numbers only.
 - **Dropping out:** allowed until the job starts, only through the private link or My MWA. The Lead is told straight away. Typing a mobile number into the public form never shows or cancels a sign-up.
 - **Removing someone:** the Lead can remove a mistaken or duplicate sign-up, and chooses each time whether to tell the person.
-- **Event date or time changed:** everyone signed up is told and asked whether they can still come. They stay on the list, marked **not confirmed**, until they answer.
-- **Reminders:** volunteers at 5 pm the day before. The Lead hears which jobs are short two days before, and again the day before.
+- **Event date or time changed:** everyone signed up is told and asked whether they can still come. They stay on the list and still count, marked **not confirmed**, until they answer. A new place or finish time is told without a question.
+- **Reminders:** volunteers at 5 pm the day before. The Lead hears at 9 am which jobs are short two days before, and again the day before.
 - **Event or activity cancelled:** everyone signed up is told.
 - **Two events merged:** sign-ups move to the event that is kept.
 
@@ -122,7 +122,8 @@ Messages go by email at first, because the shared SMS service is built but switc
 | Reminder with job, time, place and what to bring | Volunteer | 5 pm the day before |
 | Date, time or venue changed, or cancelled | Volunteer | Soon after the change |
 | Someone dropped out | Lead | When it happens |
-| Jobs still short | Lead | Two days before, and the day before |
+| Event moved, changed or cancelled on the calendar | Lead | Soon after the change |
+| Jobs still short | Lead | 9 am two days before, and the day before |
 
 | Module | Link |
 | --- | --- |
@@ -142,7 +143,7 @@ Share the first real link once stages 1 and 2 are live, so volunteers get remind
 2. **Reminders and changes:** day-before reminders, alerts for short jobs, event changes and cancellations, open calls listed in My MWA.
 3. **History and reuse:** My MWA history, Volunteer tag, PDF and Excel lists, guides.
 
-**Later, if wanted:** calls that repeat automatically, ticking who attended, thank-you messages, hours and certificates.
+**Later, if wanted:** a Lead writing to everyone on a call, calls that repeat automatically, ticking who attended, thank-you messages, hours and certificates.
 
 **Out of scope:** jobs looking after children, automatic posting to WhatsApp, payments, and a general register of skills or availability.
 

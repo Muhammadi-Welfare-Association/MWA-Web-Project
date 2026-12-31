@@ -3,6 +3,23 @@
 
 > **Competition Management handoff for Code:** [Continue the Logo Competition release](#code-takeover-for-the-logo-competition--21-december-2026-sydney).
 
+## Volunteer Module stage 2: reminders, changes and open calls (Issue #482, branch `feature/482-volunteers-reminders`) — 31 December 2026 (Claude Code)
+
+**State: built and tested with sample data. Not merged and NOT deployed. No email has been sent and no live data touched.** Builds on stage 1 below. The branch also carries the documents from PR #479.
+
+- **New `Website/functions/volunteers-timeline.js`:** follows each current call (`watch: true`) from the existing `volunteerNotificationWorker`. No new function, collection, rule, index or secret.
+- **How changes are found:** each sign-up keeps what the person was last shown for each job (`seen`). The worker compares it with the calendar, so an interrupted run carries on and nobody is told twice. The call keeps `told` and `changes` for each event. A change must stand for 15 minutes, or goes at the next run within 24 hours of the start.
+- **What people get:** one email for everything that changed. A new date or time, or an event that is back on, asks **Can you still come?** and marks the job in `unsure`. A new venue or finish time is told without a question. Cancelled events and calls are told. An answer counts only for the details shown on that page. Messages go to the young person only.
+- **Leads:** told about calendar changes, with the jobs whose own hours need checking; short jobs at 9 am two days and one day before; **Not confirmed**, the reason to call, and **They can still come** on the list.
+- **Reminders:** 5 pm the day before, one email per person per call. Dropped if 3 hours late, and not sent to someone who joined after 5 pm.
+- **Merged events:** the call moves to the kept event through `_eventMerges`. `eventMergeService.js` now keeps the ids of `vol_` entries, so the list has no copies.
+- **My MWA:** **Volunteering** also lists open calls with numbers only (`openCalls`, remembered for one minute). It now appears for anyone signed in while a call is open.
+- **Owner's decisions:** 9 am alert; not-confirmed people still count; no message to everyone from a Lead.
+- **Checks:** 15 new stage 2 database tests, including 200 people told exactly once after an interrupted run; stage 1 volunteer database tests 11/11; event merge 1/1; all earlier Website database suites 165 passed, 24 skipped; Website Functions unit tests 793 passed, 192 skipped; Calendar functions 215 passed, 34 skipped; Website pages 313 passed and Calendar pages 97 passed, where 7 files could not load Vite; Website Admin Team 2/2; format, ESLint (no errors) and syntax passed. `sharp` loads on this PC again; Vite is still blocked. Not run here: both production builds and the My MWA sign-in suite, which GitHub CI runs.
+- **Seen by eye with sample data:** the question on a phone, answering it, open calls and My MWA on a phone, the Lead's list on desktop, and the wording of the change, reminder, short-job and cancellation emails.
+- **Release needs, each with the owner's approval:** the same as stage 1: Firestore rules, `websiteCmsApi`, `volunteerNotificationWorker`, the Calendar functions `updateProgramExtras` and event merge, and both hosting sites. Release both stages together.
+- **Next action:** the owner reviews the pull request. Then the access review, release approvals and live test in #473 and #482. Stage 3 needs its own issue.
+
 ## Volunteer Module stage 1: calls, sign-up and Volunteer Leads (Issue #473, branch `feature/473-volunteers-core`) — 28 December 2026 (Claude Code)
 
 **State: merged on 29 December 2026 (PR #474, `0dd9155`) with every GitHub check passing. NOT deployed. No email has been sent and no live data touched.** Follows the agreed brief below. **No real link is shared until stages 1 and 2 are both live.**
@@ -20,8 +37,7 @@
 - **Release needs, each with the owner's approval:** Firestore rules, `websiteCmsApi`, `volunteerNotificationWorker`, the Calendar functions `updateProgramExtras` and event merge, and both hosting sites. First review who holds Volunteer Administration: admins with no set module list already have it, and it now shows mobile numbers. The Secret Manager note under Reciters stage 2 still applies to a functions release from `main`.
 - **GitHub checks on PR #474, all passed:** both production builds, Website and Calendar render tests, functions unit tests, database suites, the My MWA sign-in suite and CodeQL. These cover what this PC could not run.
 - **Still open from Issue #473 (closed by the merge):** the review of who holds Volunteer Administration, approval of each deployment, and the live test with the owner using a test event.
-- **Stage 2 is written up as Issue #482 (31 December 2026) and waits for the owner's approval. No stage 2 code exists.** It has three questions: the time of the short-job alert, how "not confirmed" people are counted, and whether a Lead can write to everyone on a call (in the brief, but in no stage). Found while writing it: a job's own hours do not move when its event moves, so the Lead must be asked to check them.
-- **Next action:** the owner answers the three questions and approves #482. Do not share a real link until stages 1 and 2 are live.
+- **Next action:** see stage 2 above. Do not share a real link until stages 1 and 2 are live.
 
 ## Volunteer Module: project brief (Issue #471, branch `docs/471-volunteer-brief`) — 28 December 2026 (Claude Code)
 
@@ -33,7 +49,7 @@
 - **Mobile identifies the person:** a number registered to an adult cannot sign up a child. A child without a mobile comes along with a parent who has signed up. The parent's copy of the confirmation also has the drop-out link.
 - **Rules, agreed:** drop out until the job starts; the Lead chooses whether a removed person is told; after a date or time change people stay listed as "not confirmed" until they answer; the Ladies or Gents label blocks nobody; reminders at 5 pm the day before.
 - **Cancelled or merged events, agreed:** everyone signed up is told of a cancellation; sign-ups move to the event that is kept.
-- **Build stages:** stage 1 merged (Issue #473); stage 2 is written up for approval (Issue #482); stage 3 is still proposed.
+- **Build stages:** stage 1 merged (Issue #473); stage 2 is built (Issue #482, see above); stage 3 is still proposed.
 - **Already in the code:** the `volunteers` access (Volunteer Administration) is in the Admin Team catalog, and events have a hand-typed `volunteers` list. Stage 1 reuses much of the Reciters module.
 - **Checks:** none run; no code changed.
 - **Next action:** see stage 1 above.
