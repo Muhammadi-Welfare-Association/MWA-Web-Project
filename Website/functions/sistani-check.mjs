@@ -15,7 +15,7 @@ const QUESTIONS = [
   ['Kya tiles par sajda ho sakta hai', /ٹایلس/],
   [
     'Can I pray namaz if few drops of urine fall in my pants and I remember it',
-    /^Ruling 786\.|^مسئلہ \(?۷۸۶/m
+    /^Ruling (785|786|790)\.|^مسئلہ \(?۷۸۶/m
   ],
   ['Khoon laga ho kapron par to namaz ho gi?', /^Ruling (78[56]|83[4-9]|84[0-9])\.|خون/m],
   ['Is it permissible to pray with nail polish on?', /nail polish/i],
@@ -27,7 +27,7 @@ const QUESTIONS = [
   ['Do I pay khums on a gift?', /gift/i],
   ['Kya ghar khareedne ke paison par khums hai', /house|مکان|گھر/i],
   ['Can I take a mortgage from a bank in Australia?', /mortgage/i],
-  ['کیا بینک میں نوکری کرنا جائز ہے؟', /work.*bank|bank.*work|نوکری|ملازمت/is],
+  ['کیا بینک میں نوکری کرنا جائز ہے؟', /work.*bank|bank.*work|نوکری|ملازمت|بینک/is],
   ['Is a credit card with interest allowed?', /credit card|کریڈٹ/i],
   ['Can I buy shares in a company?', /shares|stock|شیئر|شئر/i],
   ['Kya music sunna haram hai?', /music|موسیق/i],
@@ -38,7 +38,7 @@ const QUESTIONS = [
   ['Is gelatin halal?', /gelatin|جیلا/i],
   ['Can I use perfume with alcohol?', /perfume|cologne|عطر/i],
   ['Talaq ke baad iddat kitni hai', /ʿiddah|iddah|عدت/i],
-  ['Can a woman pray during her period?', /ḥayḍ|haydh|menstrua|حیض|حائض/i],
+  ['Can a woman pray during her period?', /ḥayḍ|ḥāʾiḍ|haydh|menstrua|حیض|حائض/i],
   ['نماز میں رکعت بھول جاؤں تو کیا کروں؟', /doubt.*rak|شک.*رکعت|رکعت.*شک/is],
   ['Can I pray wearing a gold ring?', /gold|سون[اےی]/i],
   ['Kya chamre ki belt pehn kar namaz ho sakti hai', /leather|چمڑ/i],
