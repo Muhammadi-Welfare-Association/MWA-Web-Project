@@ -44,20 +44,31 @@
 - **Release needs, each with the owner's approval:** the same as stage 1: Firestore rules, `websiteCmsApi`, `volunteerNotificationWorker`, the Calendar functions `updateProgramExtras` and event merge, and both hosting sites. Release both stages together.
 - **Next action:** the access review, release approvals and live test in #473 and #482. Stage 3 needs its own issue.
 
+## MWA Khadim: wrong or missing answer about sajda on tiles (Issue #497) — 31 December 2026 (Claude Code)
+
+**State: cause found, fix proposed and waiting for the owner's approval. Nothing built.**
+
+- **Problem:** Roman Urdu was right on `mwaaichat-00059-sup` (not valid on tiles, سوال و جواب 18128). The owner's English question on the same revision got "Yes" from a ruling on concrete and mosaic (Question 14957), which is wrong for tiles. On `mwaaichat-00060-nof` the Roman Urdu question got no answer.
+- **Cause:** the Urdu Q&A page `/urdu/qa/01819/`, the only prostration page found that names tiles, opens only when the AI page picker chooses it. A replay without OpenAI put 18128 in the first reading every time that page was opened. The picker's choice is not logged, so what opened live is inferred.
+- **Proposed:** always open the English and Urdu prostration pages for prostration questions, and let the server refuse a passage that does not name tiles when the question does.
+- **Next action:** the owner approves the fix; build on its own branch; then a live test with approved OpenAI requests.
+
 ## MWA Khadim: praying with something impure on the clothes or body (Issue #493, branch `fix/493-khadim-impure-clothes`) — 31 December 2026 (Claude Code)
 
-**State: built and tested without OpenAI; PR open for review. Not merged, not deployed.**
+**State: LIVE since 31 December 2026.** PR #494 merged into `main`; `functions:mwa-website:mwaAiChat` only, deployed from `main` `38e6a7a` with the owner's approval. ACTIVE, revision `mwaaichat-00060-nof`, updated 07:56 UTC, no warnings in the log. No hosting, rules or other function was deployed. Functions tests before the deploy: 796 passed, 0 failed, 192 skipped (emulator).
+
+- **Live check, asked once:** the urine question was answered from Islamic Laws, Ruling 786, with its link. It did not mention Ruling 790 (someone who forgets and remembers during or after prayer). One good answer does not prove it is reliable, so Issue #493 stays open.
+- **Tiles, asked once in the same run: FAILED**, see Issue #497 above.
 
 - **Problem:** after the 31 December deploy, "Can I pray namaz if few drops of urine fall in my pants and I remember it" still got "I could not find a clear answer". Title matching opened the urine pages, but the clothing page (Islamic Laws, Rulings 785–833) opened only when the AI page picker chose it. That is the likely cause, not a proven one: the picker's choice is not logged, and the answer step may also have refused.
 - **Change (`Website/functions/mwa-ai-sistani.js`):** `related()` recognises a question that names both prayer and something impure, in English, Urdu or Roman Urdu. The server then always opens the clothing page and its exceptions (Rulings 834–850), plus the urine page for urine, and adds fixed search words so they are read first. The answer prompt and its checks are unchanged.
 - **Tests:** Functions 795 passed, 0 failed, 178 skipped (emulator). A replay on the real Sistani.org pages with a stand-in for the AI put Rulings 786 and 790 in the first reading for 4 questions, each with 8 different picker results.
-- **Not checked:** the real AI's wording. No OpenAI request was made. The owner must approve the count and cost before any live test.
+- **Before any further live test:** the owner must approve the number of OpenAI requests and the cost.
 - **Cost:** up to 3 more pages are opened for these questions; the text sent to the AI keeps its existing limit.
-- **Deploy:** `functions:mwa-website:mwaAiChat` only, with the owner's approval. Then ask the urine question and the tiles question again.
 
 ## MWA Khadim: search both English and Urdu Sistani.org libraries, prefer the exact match (#486)
 
-**State: LIVE since 31 December 2026.** `functions:mwa-website:mwaAiChat` only, deployed from `main` `806d4aa` with the owner's approval; finished about 03:21 UTC and the function is ACTIVE. No hosting, rules or other function was deployed. Functions tests before the deploy: 794 passed, 0 failed, 178 skipped (they need the emulator). Revision `mwaaichat-00059-sup`. **Live check passed:** the tiles question was answered from سوال و جواب 18128 with its link. PR #487 merged into `main` as `95733ef` on 31 December 2026 after all 5 CI checks passed; Issue #486 closed. Deployed together with #480 (PR #481). Live check: ask "Kya tiles par sajda ho sakta hai" in Khadim and check that the answer comes from the Urdu Q&A (سوال و جواب 18128) with its link.
+**State: LIVE since 31 December 2026.** `functions:mwa-website:mwaAiChat` only, deployed from `main` `806d4aa` with the owner's approval; finished about 03:21 UTC and the function is ACTIVE. No hosting, rules or other function was deployed. Functions tests before the deploy: 794 passed, 0 failed, 178 skipped (they need the emulator). Revision `mwaaichat-00059-sup`. **Live check passed once:** the tiles question was answered from سوال و جواب 18128 with its link. It later proved unreliable, see Issue #497. PR #487 merged into `main` as `95733ef` on 31 December 2026 after all 5 CI checks passed; Issue #486 closed. Deployed together with #480 (PR #481). Live check: ask "Kya tiles par sajda ho sakta hai" in Khadim and check that the answer comes from the Urdu Q&A (سوال و جواب 18128) with its link.
 
 - **Problem:** "Kya tiles par sajda ho sakta hai" (Roman Urdu) got a nearby ruling (brick and clay, Islamic Laws Ruling 1067) instead of the exact answer in Sistani.org's Urdu Q&A (سجدہ, `/urdu/qa/01819/#18128`: ٹایلس پر صحیح نہیں ہے). Khadim chose the library by the question's script, so Roman Urdu (Latin letters) searched only the English pages, which never mention tiles.
 - **Change (`Website/functions/mwa-ai-sistani.js`):** every question now searches both libraries, with the question's own script first. The page picker may choose up to 8 pages from both and gives search words in English and Urdu. Title matching uses word starts for English titles and any part for Urdu titles. The answer prompt prefers the passage that names the very thing asked about, Q&A or book, and gives both when both answer it directly. Urdu Q&A passages are now `U<number>` (English stay `Q<number>`), so the two can't clash. The reply stays in the visitor's language; the citation shows the source's own title, e.g. "(سوال و جواب 18128)".
