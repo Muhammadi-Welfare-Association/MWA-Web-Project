@@ -16,12 +16,13 @@ const BOOK = `<div class="baz book-text">Heading<br />Ruling 177. Earth purifies
 const isCheck = (schema) => Boolean(schema.properties.points?.items.properties.match);
 const passed = (input, match = 'same') =>
   JSON.stringify({
-    points: JSON.parse(input.message.split('\nPOINTS: ')[1]).map(({ n }) => ({
+    points: JSON.parse(input.message.split('\nPOINTS: ')[1]).map(({ n, ruling, reply }) => ({
       n,
       asked: '',
       ruled: '',
       match,
-      faithful: true
+      faithful: true,
+      precautionLost: /precaution/.test(ruling) && !/precaution/i.test(reply)
     }))
   });
 // Stands in for the AI where a test is not about the separate check (#497): the check passes, and
@@ -513,7 +514,8 @@ const bySubject = (input) =>
       asked: 'gold',
       ruled: '',
       match: /gold/.test(ruling) ? 'same' : 'similar',
-      faithful: true
+      faithful: true,
+      precautionLost: false
     }))
   });
 
@@ -572,6 +574,37 @@ test('rulings that name the very thing are read by themselves first (#497)', asy
   assert.ok(none.reply.text);
 });
 
+test('a prohibition followed by except is written again, and never shown (#497)', async () => {
+  const wrote = (text) => ({ covers: 'fully', points: [{ ref: 'Q32', names: 'gold', text }] });
+  const good = 'Gold is allowed. Wine may not be drunk. It is also impure.';
+  for (const bad of [
+    'It is pure and may not be drunk, except wine, which is impure.',
+    'Peena jaiz nahin, wine ke siwa.',
+    'پینا جائز نہیں، سوائے شراب کے۔'
+  ]) {
+    assert.equal((await alike([wrote(bad), wrote(good)])).reply.text, good + ' (Question 32)');
+    assert.deepEqual((await alike([wrote(bad), wrote(bad)])).reply, { say: 'missing' });
+  }
+  for (const clear of [
+    'It is not allowed unless a life depends on it.',
+    'It is not allowed except when a life depends on it.',
+    'Everything is allowed except wine.',
+    'It is not allowed. Fish is allowed except when it has no scales.'
+  ])
+    assert.equal((await alike([wrote(clear)])).calls.read.length, 1, clear);
+});
+
+test('Urdu script in an English reply is asked for again once, not refused (#497)', async () => {
+  const mixed = {
+    covers: 'fully',
+    points: [{ ref: 'Q32', names: 'gold', text: 'سونا is allowed.' }]
+  };
+  const { reply, calls } = await alike([mixed, says('Q32', 'gold')]);
+  assert.equal(reply.text, 'It is allowed. (Question 32)');
+  assert.equal(calls.read.length, 2);
+  assert.ok((await alike([mixed, mixed])).reply.text);
+});
+
 test('nothing is shown unless the separate check passes it (#497)', async () => {
   const results = (over) => (input) => {
     const { points } = JSON.parse(passed(input));
@@ -581,6 +614,8 @@ test('nothing is shown unless the separate check passes it (#497)', async () => 
     () => JSON.stringify({ points: [] }),
     results({ n: 9 }),
     results({ faithful: false }),
+    results({ precautionLost: true }),
+    results({ precautionLost: undefined }),
     results({ match: 'different' }),
     // One part of a ruling, with no other point that settles the question.
     results({ match: 'step' })

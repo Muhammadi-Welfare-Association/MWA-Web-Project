@@ -57,17 +57,18 @@
 - **Removed:** the rule written only for impure clothes (#493). The general one covers it.
 - **Limits:** 26 seconds and 9 requests for one question, inside the website's 35 seconds. Usually one request more than before.
 - **Measured without OpenAI:** a stand-in picked one page only, often in the wrong language. The right ruling was in the first reading for 60 of 64 questions, against 44 for the live version (24 of the 64 were not used to adjust the groups: 22 against 16). One came in the second reading; three found no ruling (swimming, church, birthdays).
-- **Tests:** Functions 806 passed, 0 failed, 204 skipped (they need the emulator).
+- **Tests:** Functions 808 passed, 0 failed, 204 skipped (they need the emulator).
 - **Real AI (`gpt-6-luna`, owner approved up to 500 requests, 484 sent):**
   - Round 1, 41 questions: 9 without an answer although a ruling may exist. The check was too strict; put right.
   - Round 2, 41 questions: 4 without an answer (tiles in English, nail polish in prayer, khums on house money, hajj without a mahram). No answer rested on a merely similar ruling in either round. Most took 3 to 7 seconds, the longest 16.
   - Repeats then showed 1 wrong tiles answer in 7, from a general ruling stretched to tiles. That led to **the very thing first** and a stricter check. After it: tiles 9 of 9 right, the urine question 2 of 2, glass and nail polish in prayer no answer.
   - Rounds 3 and 4, 41 questions twice (owner approved up to 400 requests, 309 sent, about US$0.17): 75 of 82 as expected after reading them (71 marked by the script, 4 more were its patterns). 7 had no answer: nail polish in prayer 2, hajj without a mahram 2, combining Zuhr and Asr 2, forgotten rakahs 1. No answer rested on a merely similar ruling. Tiles 4 of 4.
   - The doubtful answers were compared with the rulings on Sistani.org. Two wording faults: one perfume answer could be read as allowing wine and beer (Question 26118), and one marriage answer left "based on precaution" out of one part (Question 14875). The answer and check instructions now cover both, in general words.
-- **Not checked:** the real AI since that last change to the instructions. Roman Urdu sometimes came out in Urdu script or mixed; the website's own language rule was not part of this test, so look at it live.
+  - Short repeat, 20 questions (77 requests): tiles 3 of 3 and urine 2 of 2 right, but 2 of 5 perfume answers still read "may not be drunk, except wine and beer". **Merge stopped.** Cause: an older rule of ours sent back any reply without the word precaution when the ruling had it anywhere, so he added an unrelated sentence. Now the separate check decides whether the precaution belongs to the rule given (`precautionLost`), the server refuses a prohibition followed by "except" (`MISREAD`), and Urdu script in an English or Roman Urdu reply is asked for again once. After it: perfume 4 of 4 and gelatin right (15 requests).
+- **Not checked:** rulings based on precaution (beard, marriage, fitrah) with the real AI since that change, because it moves that judgement from a fixed rule to the check. Roman Urdu on the live site.
 - **`sistani-check.mjs`** asks the 41 questions again. It sends nothing without `--max` and a key, and the owner approves the number first.
 - **Books:** the owner wants the text of the Sistani.org books kept so that Khadim can search inside them, and will ask their office for permission. Nothing is copied until the written permission arrives; this repository is public.
-- **Next action:** with the owner's approval, a short repeat of the perfume, marriage, tiles and similar questions, then merge. Then deploy `functions:mwa-website:mwaAiChat` only.
+- **Next action:** with the owner's approval, a short repeat of the questions whose rulings are based on precaution, then merge. Then deploy `functions:mwa-website:mwaAiChat` only.
 
 ## MWA Khadim: praying with something impure on the clothes or body (Issue #493, branch `fix/493-khadim-impure-clothes`) — 31 December 2026 (Claude Code)
 
