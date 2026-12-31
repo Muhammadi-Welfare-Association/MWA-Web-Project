@@ -90,8 +90,8 @@ export function SmsForm({ data, busy, onSave, onTest }) {
             onChange={(e) => set({ coordinatorMobiles: e.target.value })}
           />
           <small>
-            Up to four, with commas between them. Used only when reciters are short, or someone
-            drops out within 48 hours.
+            Up to four, with commas between them. When they get an SMS is chosen under Speakers &
+            Reciters above. Volunteer Leads get theirs on the mobile in their own record.
           </small>
         </label>
         {data.modules.map(({ id, name }) => (
@@ -107,14 +107,17 @@ export function SmsForm({ data, busy, onSave, onTest }) {
             {name}: {draft.modules[id] ? 'On' : 'Off'}
           </label>
         ))}
-        <p>Other modules send email only. They are added here as SMS is connected to each one.</p>
+        <p>
+          Other modules send email only. They are added here, with their own email and SMS choices
+          above, as SMS is connected to each one.
+        </p>
         <button className="lb lb-default" disabled={busy}>
           Save SMS settings
         </button>
       </form>
       <p>
-        Used this month: {usage.parts} of {data.monthlyLimit || 0} SMS. A long message counts as two
-        or more.
+        Used this month: {usage.parts} of {data.monthlyLimit || 0} SMS. Every message is kept to
+        one.
         {usage.blocked > 0 && ` ${usage.blocked} not sent because of the limit.`}
       </p>
       {usage.problem && (

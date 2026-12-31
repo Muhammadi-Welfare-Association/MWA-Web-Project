@@ -3,13 +3,16 @@ import { auth } from '../firebase/firebase.js';
 import {
   Bell,
   CalendarDays,
+  HandHeart,
   HeartHandshake,
   IdCard,
   Lock,
   MessagesSquare,
+  MicVocal,
   UserRound,
   Utensils
 } from 'lucide-react';
+import MessageMatrix, { MatrixGuide } from './MessageMatrix.jsx';
 import NotificationRecipients from './NotificationRecipients.jsx';
 import './notification-settings.css';
 const ICONS = {
@@ -18,7 +21,9 @@ const ICONS = {
   enquiries: MessagesSquare,
   donations: HeartHandshake,
   membership: IdCard,
-  'community-accounts': UserRound
+  'community-accounts': UserRound,
+  'speakers-reciters': MicVocal,
+  volunteers: HandHeart
 };
 async function api(body) {
   const user = auth.currentUser;
@@ -331,14 +336,16 @@ export default function NotificationSettings({ request = api }) {
       generation.current++;
     };
   }, [request]);
-  const sections = data
-    ? Object.values(
-        data.rules.reduce((out, r) => {
-          (out[r.module] ??= { id: r.module, name: r.moduleName, rules: [] }).rules.push(r);
-          return out;
-        }, {})
-      )
-    : [];
+  // One card for each module: its emails, its Send to lists and, once it can send SMS, its choices.
+  const sections = [],
+    tables = data?.matrix || [],
+    sectionFor = (id, name) => {
+      let found = sections.find((section) => section.id === id);
+      if (!found) sections.push((found = { id, name, rules: [], tables: [] }));
+      return found;
+    };
+  for (const rule of data?.rules || []) sectionFor(rule.module, rule.moduleName).rules.push(rule);
+  for (const table of tables) sectionFor(table.module, table.name).tables.push(table);
   const groups = data?.recipientGroups || [];
   return (
     <section className="notification-settings" aria-label="Notification Settings">
@@ -349,8 +356,9 @@ export default function NotificationSettings({ request = api }) {
         <div>
           <h2>Notification Settings</h2>
           <p>
-            Choose who gets each team’s alerts, and see every email MWA sends. Emails to the person
-            who booked, applied or donated always go to that person.
+            Choose who gets each team’s alerts, which messages go by email or SMS, and see every
+            email MWA sends. Emails to the person who booked, applied or donated always go to that
+            person.
           </p>
         </div>
       </div>
@@ -368,12 +376,13 @@ export default function NotificationSettings({ request = api }) {
             <strong>The on/off switches are locked for everyone until Membership launches.</strong>{' '}
             This stops member emails starting by accident.{' '}
             {groups.some((g) => g.canManage)
-              ? 'You can change the Send to lists now.'
-              : 'Only the Super Admin can change the Send to lists.'}
+              ? 'You can change the Send to lists and the email and SMS choices now.'
+              : 'Only the Super Admin can change the Send to lists and the email and SMS choices.'}
           </span>
         </p>
       )}
       {data && !sections.length && <p>No notification sections are assigned to your account.</p>}
+      {tables.length > 0 && <MatrixGuide />}
       {sections.map((section) => {
         const Icon = ICONS[section.id] || Bell,
           lists = groups.filter((g) => g.module === section.id),
@@ -387,8 +396,16 @@ export default function NotificationSettings({ request = api }) {
               <div>
                 <h3>{section.name}</h3>
                 <p>
-                  {section.rules.length} {section.rules.length === 1 ? 'email' : 'emails'} ·{' '}
-                  {lists.find((g) => g.held)?.held || on + ' on'}
+                  {section.rules.length > 0 && (
+                    <>
+                      {section.rules.length} {section.rules.length === 1 ? 'email' : 'emails'} ·{' '}
+                      {lists.find((g) => g.held)?.held || on + ' on'}
+                    </>
+                  )}
+                  {section.tables.map(
+                    (table) =>
+                      `${section.rules.length ? ' · ' : ''}Email and SMS choices · SMS ${table.smsOn ? 'on' : 'off'}`
+                  )}
                 </p>
               </div>
               {section.id === 'niaz' && (
@@ -417,7 +434,18 @@ export default function NotificationSettings({ request = api }) {
                 ))}
               </div>
             )}
-            <div className="notification-rules">
+            {section.tables.map((table) => (
+              <MessageMatrix
+                key={table.id + ':' + table.revision}
+                table={table}
+                request={request}
+                onSaved={(fresh) => {
+                  setData(fresh);
+                  setNotice(`Saved. ${table.name} messages now follow the new choices.`);
+                }}
+              />
+            ))}
+            <div className="notification-rules" hidden={!section.rules.length}>
               {section.rules.map((rule) => (
                 <Rule
                   key={rule.id + ':' + rule.revision}

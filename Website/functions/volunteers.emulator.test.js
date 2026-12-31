@@ -42,7 +42,13 @@ async function setup(work) {
     await db.doc('events/past').set(event('past', -2));
     const person = async (id, firstName, lastName, mobile, email = '') => {
       const profile = { firstName, lastName, mobile, email };
-      await db.doc('communityPeople/' + id).set({ personId: id, profile, revision: 1 });
+      // Already verified through a form, so these tests start at the choices themselves.
+      await db.doc('communityPeople/' + id).set({
+        personId: id,
+        profile,
+        revision: 1,
+        formVerified: { mobile: { value: mobile }, ...(email ? { email: { value: email } } : {}) }
+      });
       const ref = db.doc('_communityContactIndex/' + Identity.hash(['mobile', mobile])),
         old = (await ref.get()).data()?.personIds || [];
       await ref.set({ personIds: [...old, id] });
@@ -116,7 +122,7 @@ const verify = async (db, contact) => {
   await db.doc('_bookingVerificationChallenges/' + challengeId).set({
     purpose: 'public-booking',
     scope: 'contact',
-    method: 'mobile',
+    method: contact.includes('@') ? 'email' : 'mobile',
     contact,
     status: 'verified',
     expiresAt: Timestamp.fromMillis(Date.now() + 600000),
@@ -134,8 +140,8 @@ test(
     setup(async (db, call, job) => {
       assert.deepEqual(await A.lookup(db, { mobile: '0400000001' }), {
         mobile: '+61400000001',
-        known: true,
-        shared: false,
+        verified: true,
+        email: true,
         adult: false
       });
       const input = { callId: call.id, mobile: '0400000001', jobs: [job.kitchen] };
@@ -158,7 +164,7 @@ test(
       assert.deepEqual(next.others, [{ name: 'Ali T.', jobs: [job.kitchen, job.parking] }]);
     })
 );
-test('a new number needs a code and a name; a shared one needs the full name', options, () =>
+test('a new number needs codes and a name; a shared one cannot be used', options, () =>
   setup(async (db, call, job) => {
     const input = {
       callId: call.id,
@@ -167,7 +173,7 @@ test('a new number needs a code and a name; a shared one needs the full name', o
       jobs: [job.kitchen],
       firstName: 'New',
       lastName: 'Person',
-      email: 'new@example.org'
+      emailVerification: await verify(db, 'new@example.org')
     };
     await assert.rejects(A.submit(db, input), { status: 401 });
     await assert.rejects(
@@ -175,27 +181,27 @@ test('a new number needs a code and a name; a shared one needs the full name', o
       { status: 401 }
     );
     assert.equal((await all(db)).length, 0);
-    assert.equal((await A.lookup(db, { mobile: '0400000010' })).known, false);
+    assert.deepEqual(await A.lookup(db, { mobile: '0400000010' }), {
+      mobile: '+61400000010',
+      verified: false
+    });
     await A.submit(db, { ...input, verification: await verify(db, '+61400000010') });
     const [row] = await all(db),
       person = (await db.doc('communityPeople/' + row.personId).get()).data();
     assert.equal(row.name, 'New Person');
-    assert.equal(person.profile.email, '', 'an unproven email is not put on the record');
+    assert.equal(person.profile.email, 'new@example.org');
     const mail = mailer();
     await N.run(db, mail);
     assert.equal(mail.to('new@example.org').length, 1);
 
     const shared = { callId: call.id, mobile: '0400000002', age: 'adult', jobs: [job.kitchen] };
-    await assert.rejects(A.submit(db, shared), { status: 400 });
-    await A.submit(db, { ...shared, name: 'zain shared' });
-    await A.submit(db, { ...shared, name: 'Sara Shared' });
-    assert.deepEqual(
-      (await all(db))
-        .map((r) => r.personId)
-        .filter(Boolean)
-        .sort(),
-      [row.personId, 'sara', 'zain'].sort()
+    await assert.rejects(A.submit(db, shared), { status: 401 });
+    const verification = await verify(db, '+61400000002');
+    await assert.rejects(
+      A.submit(db, { ...shared, verification, noEmail: true, name: 'Zain Shared' }),
+      /more than one MWA record/
     );
+    assert.equal((await all(db)).length, 1);
   })
 );
 test('many people signing up at the same moment all get on the list and the event', options, () =>
@@ -207,12 +213,14 @@ test('many people signing up at the same moment all get on the list and the even
         await db.doc('volunteerProfiles/' + V.hash('mobile:' + phone)).set({
           name: 'Person Number',
           mobile: phone,
+          verified: true,
           createdAt: '2027-01-01'
         });
         // Under-18s skip the community recorder, so this measures sign-ups alone.
         return A.submit(db, {
           callId: call.id,
           mobile: phone,
+          noEmail: true,
           age: 'under18',
           guardian: { ...PARENT, mobile: '+614200000' + String(i).padStart(2, '0') },
           jobs: [job.water]
@@ -468,7 +476,7 @@ test('a Lead adds, moves, corrects and removes people, choosing who is told', op
       leila
     );
     assert.equal(find().minor, true);
-    assert.equal((await A.lookup(db, { mobile: '0400000020' })).adult, false);
+    assert.equal((await A.lookup(db, { mobile: '0400000020' })).adult, undefined);
     await N.run(db, mail);
     assert.equal(mail.to('parent@example.org').length, 1);
     await assert.rejects(

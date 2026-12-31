@@ -172,7 +172,7 @@ export function CallForm({ initial, saved = [], options, busy, all, onSave, onCl
       <h3>{form.id ? 'Edit call' : 'New volunteer call'}</h3>
       {form.id && (
         <p className="niaz-hint">
-          If you change a date, time or place, people signed up are emailed about 15 minutes later.
+          If you change a date, time or place, people signed up are told about 15 minutes later.
         </p>
       )}
       <div className="volunteer-choices">
@@ -502,7 +502,7 @@ function AddPerson({ call, busy, act, onClose }) {
       <TellButtons
         busy={busy}
         disabled={!ready}
-        yes="Add and email them"
+        yes="Add and tell them"
         no="Add without telling them"
         back="Cancel"
         onClose={onClose}
@@ -544,6 +544,7 @@ export function PersonRow({ person, call, busy, act }) {
           <strong>{person.name}</strong>
           {person.minor && <span className="niaz-badge volunteer-young">Under 18</span>}
           {unsure && <span className="niaz-badge volunteer-unsure">Not confirmed</span>}
+          {person.noEmail && <span className="niaz-badge">No email</span>}
           <a className="reciter-mobile" href={'tel:' + person.mobile}>
             {mobileText(person.mobile)}
           </a>
@@ -555,16 +556,15 @@ export function PersonRow({ person, call, busy, act }) {
           )}
           {person.callThem && (
             <small className="volunteer-ring">
-              Please call{ring && ' ' + ring}: we have no email for them, or it may not have
-              arrived.
+              Please call{ring && ' ' + ring}: our message may not have reached them.
             </small>
           )}
           {person.callParent && (
             <small className="volunteer-ring">
-              Please call their parent or guardian: no email, or it may not have arrived.
+              Please call their parent or guardian: our message may not have reached them.
             </small>
           )}
-          {person.waiting && <small>An email goes to them in a few minutes.</small>}
+          {person.waiting && <small>A message goes to them in a few minutes.</small>}
         </div>
         {!mode && call.status !== 'cancelled' && (
           <div className="registration-actions">
@@ -592,7 +592,7 @@ export function PersonRow({ person, call, busy, act }) {
           <p>Take {person.name} off all their jobs on this call?</p>
           <TellButtons
             busy={busy}
-            yes="Remove and email them"
+            yes="Remove and tell them"
             no="Remove without telling them"
             back="Keep"
             onClose={() => setMode('')}
@@ -624,7 +624,7 @@ export function PersonRow({ person, call, busy, act }) {
           <TellButtons
             busy={busy}
             disabled={!jobs.length || !allowed || !guardianReady(age, guardian)}
-            yes="Save and email them"
+            yes="Save and tell them"
             no="Save without telling them"
             onClose={() => setMode('')}
             onChoose={async (tell) => {
@@ -745,7 +745,7 @@ export function CallDetail({ call, busy, act, onEdit, onCopy, onBack }) {
             <p>
               Cancelling cannot be undone.{' '}
               {going.length > 0 &&
-                `The ${going.length} ${going.length === 1 ? 'person' : 'people'} signed up will be emailed. Please call anyone we have no email for.`}
+                `The ${going.length} ${going.length === 1 ? 'person' : 'people'} signed up will be told. Your list shows anyone you need to call.`}
             </p>
             <div className="registration-actions">
               <button
@@ -830,7 +830,7 @@ export function CallDetail({ call, busy, act, onEdit, onCopy, onBack }) {
                 </small>
                 {person.callThem && person.status === 'removed' && (
                   <small className="volunteer-ring">
-                    Please call: we could not email them about this.
+                    Please call: our message about this may not have reached them.
                   </small>
                 )}
               </li>

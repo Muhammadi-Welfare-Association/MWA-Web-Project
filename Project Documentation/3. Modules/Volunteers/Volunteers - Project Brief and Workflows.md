@@ -69,8 +69,8 @@ Example jobs for an event: setting up, parking, serving Niaz, kitchen, cleaning 
 
 ### Sign up
 
-1. The volunteer opens the link and enters their mobile. A number already in the Community Database needs nothing more.
-2. Someone new verifies the number with a one-time code and gives their name, once. Everyone chooses "18 or over" or "Under 18". A mobile already registered to an adult is not asked again.
+1. The volunteer opens the link and enters their own mobile. It is verified once with a code; next time the number is enough. A number on more than one record stops the form, and goes to the office to sort out (#490).
+2. They verify an email once, or tick **I don't have an email**, which is asked for again at every visit. Someone new gives their name. Everyone chooses "18 or over" or "Under 18". A mobile already registered to an adult is not asked again.
 3. They tick one or more jobs. The page shows how many are needed and signed up, lists short jobs first, and warns if two chosen jobs overlap.
 4. The page says they are signed up, and a confirmation goes to the contact on record. They can now see who else has signed up for that call.
 
@@ -101,7 +101,7 @@ Under-18s can volunteer for jobs the Lead has opened to them, using their own mo
 - **Parent or guardian:** their name and mobile are required, and the mobile must be different from the young person's. Their email is optional.
 - **Confirmation:** goes to both the young person and the parent. Either can drop out using the link in it, and the Lead is told.
 - **Later messages:** reminders and changes go to the young person only.
-- **No email:** while SMS is off, the Lead's list says **please call** for a young person or parent with no email.
+- **No email:** while SMS is off, or when an SMS could not be sent, the Lead's list says **please call** for a young person or parent with no email.
 - **Lead's list:** shows the full name, marked **Under 18**, with the parent's contact beside it.
 - **Other volunteers:** see "Young volunteer" instead of a name.
 - **Jobs:** every job is for 18 or over unless the Lead opens it. Under-18s see the other jobs but cannot choose them.
@@ -109,12 +109,14 @@ Under-18s can volunteer for jobs the Lead has opened to them, using their own mo
 
 ### Risks to accept or reduce
 
-- **Signing up someone else.** A person who knows another's mobile could sign them up. With no approval step, the safeguards are the confirmation message and the Lead's power to remove people.
+- **Signing up someone else.** A person who knows another's already verified mobile could sign them up. With no approval step, the safeguards are the confirmation message and the Lead's power to remove people.
 - **Wrong age choice.** The module relies on people answering honestly. A Lead who knows better can correct it.
 
 ## Messages and links to other modules
 
-Messages go by email at first, because the shared SMS service is built but switched off. A volunteer with no email on record would get no messages, so the Lead's screen marks them **please call**.
+Messages go by email at first, because SMS is built but switched off. While it is off, a volunteer with no email gets no messages, so the Lead's screen marks them **please call**.
+
+Once SMS is on for volunteers, someone with no email gets every message below as a short SMS with a private link. Someone with an email gets an SMS only when it is urgent: a reminder or change within 24 hours of the start, and any cancellation. The Super Admin can change these choices in the Admin Console: Tools & Automation, Notification Settings, Volunteers.
 
 | Message | Sent to | When |
 | --- | --- | --- |

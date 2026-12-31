@@ -4,7 +4,8 @@
 // dates and counts from sources their own access covers.
 const M = require('./community-identity'),
   Dates = require('./membership-eligibility-model'),
-  Fees = require('./membership-fees-model');
+  Fees = require('./membership-fees-model'),
+  { verifiedContacts } = require('./contact-check');
 const ENGAGEMENT = {
   'niaz-sponsor': { label: 'Niaz Sponsor', grant: 'niaz' },
   'niaz-applicant': { label: 'Niaz Applicant', grant: 'niaz' },
@@ -94,6 +95,7 @@ function facts({ people, sources, accounts, memberships, applications, financial
       return {
         personId: p.id,
         profile: p.profile || {},
+        verified: verifiedContacts(p),
         revision: p.revision,
         createdAt: p.createdAt,
         engagement,
@@ -118,6 +120,7 @@ function project(person, seen) {
         typeof person.profile?.[key] === 'string' ? person.profile[key] : ''
       ])
     ),
+    verified: person.verified,
     revision: person.revision,
     mergedInto: null,
     createdAt: person.createdAt,

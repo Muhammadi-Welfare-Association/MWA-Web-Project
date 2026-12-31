@@ -3,8 +3,8 @@
 const { randomBytes, randomUUID } = require('node:crypto');
 const R = require('./reciters-model'),
   T = require('./reciters-timeline'),
+  Contact = require('./contact-check'),
   Identity = require('./community-identity'),
-  Names = require('./community-recording-model'),
   { resolveAdmin } = require('./moduleAccess'),
   { requireAppCheck } = require('./app-check-gate'),
   { extractClientIp } = require('./clientIp');
@@ -47,107 +47,19 @@ async function limit(db, name, max, minutes, now = Date.now()) {
 }
 
 // ── Identification ──────────────────────────────────────────────────────────
-/** Community people with exactly this mobile, following merged records once. */
-async function peopleWith(db, phone) {
-  const index = await db.doc('_communityContactIndex/' + Identity.hash(['mobile', phone])).get(),
-    ids = (index.data()?.personIds || []).filter(Identity.validId).slice(0, 20),
-    found = new Map();
-  if (!ids.length) return [];
-  for (const person of (
-    await readAll(
-      db,
-      db,
-      ids.map((id) => 'communityPeople/' + id)
-    )
-  ).values()) {
-    const kept =
-      person?.mergedInto && Identity.validId(person.mergedInto)
-        ? data(await db.doc('communityPeople/' + person.mergedInto).get())
-        : person;
-    if (kept && !kept.mergedInto && Names.fullName(kept.profile)) found.set(kept.id, kept);
-  }
-  return [...found.values()];
-}
-const profileRef = (db, phone) => db.doc('reciterProfiles/' + R.hash('mobile:' + phone));
-const displayName = (person) =>
-  [person.profile.firstName, person.profile.lastName].filter(Boolean).join(' ').trim();
-/** Says only whether the number is known and shared. Never a name. */
-async function lookup(db, input) {
-  const phone = R.mobile(input.mobile),
-    people = await peopleWith(db, phone);
-  if (people.length) return { mobile: phone, known: true, shared: people.length > 1 };
-  return { mobile: phone, known: (await profileRef(db, phone).get()).exists, shared: false };
-}
-async function verifiedMobile(db, verification, phone) {
-  const proof = await require('./niaz-api').identity(
-    { get: () => '', body: { verification } },
-    db,
-    () => null
-  );
-  if (proof.phone !== phone)
-    throw R.fault(401, 'Verify the same mobile number you entered, then submit again.');
-}
-/** Adds a new reciter to the Community Database, or its review queue when it needs checking. */
-async function recordPerson(db, profileId) {
-  try {
-    await require('./community-recording').record(db, 'reciter', profileId, { enabled: true });
-  } catch (error) {
-    // The EOI still counts. The next submission from this number tries again.
-    console.error('A new reciter could not be added to the Community Database.', error);
-  }
-}
+const { peopleWith, displayName } = Contact;
 async function identify(db, input, account) {
-  // Signed in to My MWA: their own record, whatever else the form sent.
-  if (account) {
-    const shared = (await peopleWith(db, account.mobile)).length > 1;
-    return {
-      mobile: account.mobile,
-      key: R.personKey(account.mobile, shared ? account.fullName : ''),
-      name: account.name,
-      personId: account.personId,
-      needsIdentity: false
-    };
-  }
-  const phone = R.mobile(input.mobile),
-    people = await peopleWith(db, phone);
-  if (people.length === 1)
-    return {
-      mobile: phone,
-      key: R.personKey(phone),
-      name: displayName(people[0]),
-      personId: people[0].id,
-      needsIdentity: false
-    };
-  if (people.length > 1) {
-    const name = R.text(input.name || '', 'your full name', 160, true),
-      matches = people.filter(
-        (person) => Names.fullName(person.profile) === Identity.normalName(name)
-      );
-    return {
-      mobile: phone,
-      key: R.personKey(phone, name),
-      name,
-      personId: matches.length === 1 ? matches[0].id : null,
-      needsIdentity: matches.length !== 1
-    };
-  }
-  const ref = profileRef(db, phone);
-  let profile = data(await ref.get());
-  if (!profile) {
-    const first = R.text(input.firstName || '', 'your first name', 80, true),
-      last = R.text(input.lastName || '', 'your last name', 80, true);
-    await verifiedMobile(db, input.verification, phone);
-    profile = { name: first + ' ' + last, mobile: phone, verified: true, createdAt: iso() };
-    await ref.set(profile);
-  }
-  await recordPerson(db, ref.id);
-  const [created] = await peopleWith(db, phone);
+  const who = await Contact.ready(db, input, account, 'reciter');
+  let { person } = who,
+    name = person && displayName(person);
+  if (!person) ({ person, name } = await Contact.add(db, 'reciter', who));
   return {
-    mobile: phone,
-    key: R.personKey(phone),
-    name: profile.name,
-    personId: created?.id || null,
-    needsIdentity: !created
+    mobile: who.phone,
+    key: R.personKey(who.phone),
+    name,
+    personId: person?.id || null,
+    needsIdentity: !person,
+    ...Contact.mailFields(who, person)
   };
 }
 
@@ -236,7 +148,8 @@ async function submit(db, input, account) {
           mobile: person.mobile,
           personId: person.personId,
           needsIdentity: person.needsIdentity,
-          email: '',
+          email: person.email,
+          noEmail: person.noEmail,
           ...offer,
           approved: [],
           status: 'pending',
@@ -257,6 +170,8 @@ async function submit(db, input, account) {
           status: 'pending',
           personId: person.personId || current.personId,
           needsIdentity: person.personId ? false : current.needsIdentity,
+          email: person.email,
+          noEmail: person.noEmail,
           revision: current.revision + 1,
           updatedAt: stamp
         });
@@ -264,6 +179,8 @@ async function submit(db, input, account) {
       else
         tx.update(refs[i], {
           newOffer: { ...offer, at: stamp },
+          email: person.email,
+          noEmail: person.noEmail,
           revision: current.revision + 1,
           updatedAt: stamp
         });
@@ -378,6 +295,7 @@ const eoiView = (eoi, clash = []) => ({
   name: eoi.name,
   mobile: eoi.mobile,
   needsIdentity: eoi.needsIdentity === true,
+  noEmail: eoi.noEmail === true,
   source: eoi.source,
   offered: eoi.offered,
   other: eoi.other || '',
@@ -790,9 +708,11 @@ async function setInvitationOpen(db, input, actor) {
 }
 
 const PUBLIC = {
-  '/lookup': lookup,
+  '/lookup': Contact.lookup,
+  '/details': (db, input) => Contact.details(db, input, 'reciter'),
+  '/email': (db, input) => Contact.email(db, input, 'reciter'),
   '/submit': submit,
-  '/me': (db, input, account) => ({ name: account.name, mobile: account.mobile }),
+  '/me': (db, input, account) => Contact.member(db, account),
   '/reply-view': replyView,
   '/reply': reply
 };
@@ -862,8 +782,6 @@ async function handle(req, res, { db, getAuth, origins, appCheck }) {
       // Only these two use a My MWA sign-in. Without one the form asks for a mobile number.
       const signed = path === '/me' || (path === '/submit' && !!req.get('Authorization')),
         account = signed ? await require('./reciters-own').signedIn(req, db, getAuth) : null;
-      if (path === '/submit' && account && !account.mobile)
-        throw R.fault(409, 'Your My MWA record has no mobile number. Enter one on the form.');
       return res.json(await open(db, input, account));
     }
     const action = find(ADMIN);
@@ -883,8 +801,6 @@ module.exports = {
   // Shared with Volunteers (#473).
   peopleWith,
   displayName,
-  verifiedMobile,
-  lookup,
   invitation,
   submit,
   replyView,

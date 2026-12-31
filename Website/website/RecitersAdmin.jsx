@@ -70,6 +70,7 @@ export function EoiRow({ eoi, heading, busy, selected, onSelect, act, recited })
               {mobileText(eoi.mobile)}
             </a>
           )}
+          {eoi.noEmail && <small>No email: messages go by SMS only.</small>}
           <p>{recitationText(answered ? eoi.approved : offer.offered, offer.other)}</p>
           {open && recitedText(recited) && <small>{recitedText(recited)}</small>}
           {eoi.clash?.length > 0 && (

@@ -64,3 +64,26 @@
 @media(max-width:600px){.notification-hero{align-items:flex-start;gap:14px;border-radius:20px}.notification-hero-icon{width:52px;height:52px;border-radius:26px 10px 10px 10px}.notification-hero-icon svg{width:24px;height:24px}.send-to{padding:14px}.notification-section-icon{width:46px;height:46px}}
 .sms-settings form{display:grid;gap:14px;justify-items:start}
 .sms-settings form label:not(.notification-check){width:100%;max-width:420px}
+
+/* Who gets an email and who gets an SMS (#490). On a phone each message becomes its own card. */
+.message-matrix table{width:100%;border-collapse:collapse}
+.message-matrix :is(th,td){padding:10px 12px;border-bottom:1px solid var(--border);text-align:start;vertical-align:middle}
+.message-matrix thead th{font-weight:600;color:var(--muted-foreground);vertical-align:bottom}
+.notification-settings .message-matrix tbody th{width:40%;background:none;color:inherit;font-size:1em;font-weight:500;letter-spacing:normal;text-transform:none;white-space:normal}
+.message-matrix tbody th small{display:block;margin-top:4px;font-weight:400;color:var(--muted-foreground)}
+.notification-settings .message-matrix select{width:100%;max-width:190px;min-height:42px;padding:8px 10px;border:1px solid var(--border);border-radius:10px;background:var(--card);color:inherit;font-weight:600}
+.notification-settings .message-matrix select.is-no{font-weight:400;color:var(--muted-foreground)}
+.message-matrix .notification-actions{margin-top:16px}
+.matrix-sms{padding:10px 14px;border-radius:12px;background:var(--secondary)}
+.matrix-sms.is-on{font-weight:600}
+.matrix-guide{margin-block:16px;padding:12px 18px;border:1px solid var(--border);border-radius:12px;background:var(--card)}
+.matrix-guide summary{cursor:pointer;font-weight:600}
+@media(max-width:700px){
+  .message-matrix thead{position:absolute;width:1px;height:1px;overflow:hidden;clip:rect(0,0,0,0)}
+  .message-matrix :is(table,tbody,tr,tbody th,td){display:block;width:auto}
+  .message-matrix tr{padding:12px 0;border-bottom:1px solid var(--border)}
+  .message-matrix :is(tbody th,td){border:0;padding:4px 14px}
+  .notification-settings .message-matrix tbody th{width:auto;font-weight:600}
+  .message-matrix tbody td{display:grid;grid-template-columns:1fr 150px;gap:12px;align-items:center}
+  .message-matrix tbody td::before{content:attr(data-label);color:var(--muted-foreground)}
+}

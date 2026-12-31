@@ -1,12 +1,17 @@
-// Volunteers (#473, #482): emails about sign-ups, changes and reminders, and the worker that finishes event lists. Runs every few
-// minutes. Mobile numbers are never put in an email: Leads and Coordinators see them on the screen.
+// Volunteers (#473, #482, #490): emails and texts about sign-ups, changes and reminders, and the worker
+// that finishes event lists. Runs every few minutes. Mobile numbers are never put in an email or a text:
+// Leads and Coordinators see them on the screen.
 'use strict';
 const { randomBytes } = require('node:crypto');
 const V = require('./volunteers-model'),
   S = require('./volunteers-store'),
   A = require('./reciters-api'),
+  Contact = require('./contact-check'),
   T = require('./volunteers-timeline'),
-  { coordinators } = require('./reciters-notifications');
+  Sms = require('./sms-service'),
+  Matrix = require('./message-matrix'),
+  { shortWhen, clock: shortClock, addressed } = require('./message-texts'),
+  { coordinators, resting } = require('./reciters-notifications');
 const { dateKey } = require('./donation-records'),
   { iso } = S;
 const SITE = 'https://refreshed.muhammadiwelfare.org.au';
@@ -157,6 +162,7 @@ async function settle(db, signup, field, change) {
   });
 }
 async function addressFor(db, signup) {
+  if (signup.noEmail) return Contact.laterEmail(db, signup.personId);
   if (signup.email) return signup.email;
   const person = await S.personFor(db, signup.personId);
   if (person?.profile?.email) return V.email(person.profile.email);
@@ -169,6 +175,94 @@ async function parentAddress(db, guardian) {
   if (guardian.email) return guardian.email;
   const people = await A.peopleWith(db, guardian.mobile);
   return people.length === 1 ? V.email(people[0].profile.email) : '';
+}
+/**
+ * The text for one person: one credit, whatever happened and however many jobs. `at` is when they are
+ * first needed; empty for an activity with no date.
+ */
+function composeSms(kind, { name, young, at, dates = 1, venue = '', link, ask, hasEmail = true }) {
+  const when = at ? shortWhen(at) : '',
+    on = when && (dates > 1 ? `, ${dates} dates from ${when}` : ' ' + when),
+    of = when ? ' for ' + when : '',
+    place = Sms.plain(venue).slice(0, 40);
+  // A parent's text names the young person instead.
+  if (kind === 'parent')
+    return addressed(
+      '',
+      (to) =>
+        `${to}${Sms.plain(young).slice(0, 16) || 'Your child'} has volunteered and gave you as parent. Details or to stop: ${link}`
+    );
+  return addressed(name, (to) => {
+    switch (kind) {
+      case 'signed':
+        return `${to}you are volunteering${on}. Change or cancel: ${link}`;
+      case 'changed':
+        return `${to}your volunteer jobs${of} have changed: ${link}`;
+      case 'removed':
+        return `${to}you are no longer on the volunteer list${of}.`;
+      case 'reminder':
+        return ask
+          ? `${to}are you still volunteering tomorrow ${shortClock(at)}? Please answer: ${link}`
+          : `${to}you are volunteering tomorrow ${shortClock(at)}. Details: ${link}`;
+      case 'moved':
+        return `${to}new time ${when}. Still coming? ${link}`;
+      case 'back':
+        return `${to}${when} is going ahead after all. Still coming? ${link}`;
+      case 'details':
+        return place
+          ? `${to}new venue${of}: ${place}.`
+          : `${to}new finish time${of}. Details: ${link}`;
+      case 'cancelled':
+        return (
+          `${to}volunteering${when && ` on ${dates > 1 ? dates + ' dates from ' : ''}${when}`} is cancelled. ` +
+          (dates > 1 && hasEmail ? 'Details are in your email.' : 'Thank you for offering.')
+        );
+      case 'several':
+        return `${to}your volunteering has changed. Please check: ${link}`;
+      default:
+        throw Error('No SMS for ' + kind);
+    }
+  });
+}
+/** What a text about this message needs to know, and how soon it matters. */
+function brief(signup, kind, { places, jobs }, chosen, now) {
+  const own = jobs
+      .filter((job) => chosen.includes(job.id))
+      .map((job) => ({ job, place: places.find((place) => place.id === job.at) })),
+    ahead = (values) =>
+      [...new Set(values.filter((at) => Date.parse(at) > now))].sort((a, b) => a.localeCompare(b));
+  if (kind !== 'news') {
+    const times = ahead(own.map(({ job, place }) => job.startAt || place.startAt));
+    return {
+      kinds: [kind],
+      text: kind,
+      at: times[0] || '',
+      dates: new Set(times.map(dateKey)).size,
+      soonest: times[0]
+    };
+  }
+  const news = own.map(({ job, place }) => ({ place, job, ...signup.news[job.id] })),
+    kinds = [...new Set(news.map((item) => item.kind))],
+    was = (item) => item.was.startAt || item.was.at,
+    is = (item) => (item.kind === 'cancelled' ? was(item) : item.job.startAt || item.place.startAt),
+    times = ahead(news.map(is)),
+    venues = new Set(news.map((item) => item.place.venueName));
+  return {
+    // "Going ahead after all" follows the same rule as a new time.
+    kinds: [...new Set(kinds.map((name) => (name === 'back' ? 'moved' : name)))],
+    text:
+      kinds.length > 1 || (kinds[0] !== 'cancelled' && new Set(times).size !== 1)
+        ? 'several'
+        : kinds[0],
+    at: times[0] || '',
+    dates: new Set(times.map(dateKey)).size,
+    venue:
+      news.every((item) => item.was.venue !== item.place.venueName) && venues.size === 1
+        ? [...venues][0]
+        : '',
+    // Something moved from tomorrow to next month is urgent today, so the earlier time counts.
+    soonest: ahead(news.flatMap((item) => [was(item), is(item)]))[0]
+  };
 }
 async function newLink(db, signupId, who, now) {
   // 128 random bits. Only a hash is stored, so the link cannot be read back from the database.
@@ -210,10 +304,12 @@ function relevant(signup, kind, found, now) {
   return { chosen: removed ? signup.lastJobs || [] : signup.jobs };
 }
 /** Sends one message to a volunteer (`mail`) or to a young volunteer's parent (`parentMail`). */
-async function deliver(db, signup, field, { send, now }) {
+async function deliver(db, signup, field, { send, now, sms }) {
   const parent = field === 'parentMail',
     kind = parent ? 'parent' : signup.mail,
     state = parent ? 'parentState' : 'mailState',
+    textState = parent ? 'parentSmsState' : 'smsState',
+    textId = parent ? 'parentSmsId' : 'smsId',
     found = await S.loadCall(db, signup.callId, { now }),
     current = relevant(signup, kind, found, now),
     news = kind === 'news' ? { news: {} } : {},
@@ -233,13 +329,60 @@ async function deliver(db, signup, field, { send, now }) {
     return 0;
   }
   const to = parent ? await parentAddress(db, signup.guardian) : await addressFor(db, signup);
-  if (!to) {
-    await settle(db, signup, field, { [field]: '', [state]: 'no-email', ...news, ...about });
+  // Who gets an email or a text is set in Notification Settings (#490).
+  const facts = brief(signup, kind, found, current.chosen, now),
+    choices = facts.kinds.map((name) =>
+      Matrix.decide(sms.matrix[name], { hasEmail: !!to, startAt: facts.soonest, now })
+    ),
+    byEmail = choices.some((choice) => choice.email),
+    texting = sms.on && choices.some((choice) => choice.text),
+    unsent = to ? '' : 'no-email',
+    text = { id: '', state: '' },
+    done = (result) =>
+      settle(db, signup, field, {
+        [field]: '',
+        [state]: result,
+        [textState]: text.state,
+        [textId]: text.id,
+        ...news,
+        // Kept unless the email went, in case the text turns out not to have arrived.
+        ...(result === 'sent' ? { about: '' } : about)
+      });
+  // The email waits for the morning too, so both arrive together.
+  if (texting && resting(now, facts.soonest || iso(now + 7 * 86400000))) return 0;
+  if (!byEmail && !texting) {
+    await done(unsent);
     return 0;
   }
   const young = signup.name.split(' ')[0],
     link = kind === 'removed' ? '' : await newLink(db, signup.id, parent ? 'parent' : 'self', now),
-    { call, places, jobs } = found;
+    { call, places, jobs } = found,
+    ask = V.unsure(signup).some((id) => current.chosen.includes(id)),
+    key = `volunteers:${kind}:${signup.id}@${signup.mailSince}`;
+  let count = 0;
+  if (texting) {
+    // Sent first: if the email then fails and is tried again, the same key stops a second text.
+    Object.assign(
+      text,
+      await sms.send({
+        to: parent ? signup.guardian.mobile : signup.mobile,
+        text: composeSms(facts.text, {
+          ...facts,
+          name: young,
+          young,
+          link,
+          ask,
+          hasEmail: byEmail
+        }),
+        key
+      })
+    );
+    if (text.state === 'sent') count = 1;
+  }
+  if (!byEmail) {
+    await done(unsent);
+    return count;
+  }
   try {
     await send(db, {
       to,
@@ -251,27 +394,44 @@ async function deliver(db, signup, field, { send, now }) {
             list: schedule(call, places, jobs, current.chosen),
             bring: call.activity?.bring,
             link,
-            ask: V.unsure(signup).some((id) => current.chosen.includes(id))
+            ask
           })),
-      key: `volunteers:${kind}:${signup.id}@${signup.mailSince}`,
+      key,
       service: 'volunteers'
     });
   } catch (error) {
     // It may have gone out, so it is never repeated: the Lead is asked to call.
     if (!error.deliveryUncertain) throw error;
-    await settle(db, signup, field, { [field]: '', [state]: 'check', ...news, ...about });
-    return 0;
+    await done('check');
+    return count;
   }
-  await settle(db, signup, field, { [field]: '', [state]: 'sent', ...news, about: '' });
-  return 1;
+  await done('sent');
+  return count + 1;
 }
-/** Emails a call's Leads, or the Coordinators when no Lead has an email. */
-async function tellCall(db, call, { send, now, subject, body, key }) {
-  const leads = (await Promise.all(call.leads.map((id) => S.personFor(db, id))))
-      .map((person) => V.email(person?.profile?.email))
-      .filter(Boolean),
-    emails = leads.length ? leads : await coordinators(db, now, S.MODULE);
+/**
+ * Tells a call's Leads: by email, or the Coordinators when no Lead has an email, and by text to the
+ * Leads' own mobiles. `about` is the message's row in Notification Settings.
+ */
+async function tellCall(db, call, { send, now, sms, about, startAt, text, subject, body, key }) {
+  const people = (await Promise.all(call.leads.map((id) => S.personFor(db, id)))).map((person) => ({
+      to: V.email(person?.profile?.email),
+      mobile: person?.profile?.mobile || ''
+    })),
+    leads = people.map((person) => person.to).filter(Boolean),
+    want = Matrix.decide(sms.matrix[about], { hasEmail: true, startAt, now });
   let sent = 0;
+  if (sms.on && want.text && !resting(now, startAt))
+    for (const { to, mobile } of people) {
+      if (!mobile) continue;
+      const result = await sms.send({
+        to: mobile,
+        text: `MWA Volunteers: ${text} See ${to && want.email ? 'your email' : 'My MWA'}.`,
+        key: `${key}:${mobile}`
+      });
+      if (result.state === 'sent') sent++;
+    }
+  if (!want.email) return sent;
+  const emails = leads.length ? leads : await coordinators(db, now, S.MODULE);
   for (const to of new Set(emails))
     try {
       await send(db, {
@@ -290,7 +450,7 @@ async function tellCall(db, call, { send, now, subject, body, key }) {
   return sent;
 }
 /** Tells a call's Leads that someone dropped out; Coordinators when no Lead has an email. */
-async function tellLeads(db, signup, { send, now }) {
+async function tellLeads(db, signup, { send, now, sms }) {
   const { alert } = signup,
     ref = S.signupRef(db, signup.id),
     done = () =>
@@ -305,9 +465,16 @@ async function tellLeads(db, signup, { send, now }) {
   }
   const { call, places } = found,
     first = places.find((place) => place.startAt),
+    next = places.find((place) => Date.parse(place.startAt) > now),
     sent = await tellCall(db, call, {
       send,
       now,
+      sms,
+      about: 'dropout',
+      startAt: next?.startAt,
+      text:
+        `${Sms.plain(signup.name).split(' ')[0].slice(0, 20)} ` +
+        `${alert.out ? 'is not coming' : 'gave up a job'}${next ? ' ' + shortWhen(next.startAt) : ''}.`,
       subject: alert.out
         ? 'MWA Volunteers - Someone can’t make it'
         : 'MWA Volunteers - Someone gave up a job',
@@ -320,11 +487,29 @@ async function tellLeads(db, signup, { send, now }) {
   await done();
   return sent;
 }
+/** Keeps the latest delivery result, so a text that did not arrive shows as "please call". */
+async function delivery(db, options) {
+  for (const { id, state } of await Sms.refresh(db, 'volunteers', options))
+    for (const [key, value] of [
+      ['smsId', 'smsState'],
+      ['parentSmsId', 'parentSmsState']
+    ]) {
+      const found = await db.collection('volunteerSignups').where(key, '==', id).get();
+      for (const doc of found.docs)
+        await db.runTransaction(async (tx) => {
+          const row = (await tx.get(doc.ref)).data();
+          // An empty state means a newer message is waiting or the Lead has dealt with it.
+          if (row?.[key] === id && row[value]) tx.update(doc.ref, { [value]: state });
+        });
+    }
+}
 async function run(
   db,
   {
     send = require('./enquiries-gmail').sendServiceNotice,
     now = Date.now(),
+    // Tests replace these; normally the key comes from the worker's own secret.
+    smsOptions = {},
     // Stops starting new work well before the worker's own time limit. The next run carries on.
     limitMs = 180000
   } = {}
@@ -340,6 +525,13 @@ async function run(
       failure = failure || error; // Tried again on the next run.
     }
   };
+  const saved = await Sms.settings(db),
+    options = { ...smsOptions, now },
+    sms = {
+      on: Sms.isOn(saved, 'volunteers'),
+      matrix: (await Matrix.read(db, 'volunteers')).values,
+      send: (message) => Sms.send(db, { ...message, service: 'volunteers' }, options)
+    };
   const signups = db.collection('volunteerSignups'),
     rows = async (query) => (await query.limit(300).get()).docs.map(S.data);
   // Event lists that could not be refreshed when the change was saved, once for each call.
@@ -357,7 +549,7 @@ async function run(
   // Changes and reminders are worked out first, so every email below has the latest details.
   const calls = await db.collection('volunteerCalls').where('watch', '==', true).get(),
     leads = async (_, call, note) => {
-      sent += await tellCall(db, call, { ...note, send });
+      sent += await tellCall(db, call, { ...note, send, sms });
     };
   for (const doc of calls.docs)
     await attempt(async () => {
@@ -366,12 +558,13 @@ async function run(
     });
   for (const kind of ['news', 'reminder', 'removed', 'changed', 'signed'])
     for (const signup of await rows(signups.where('mail', '==', kind)))
-      await attempt(() => deliver(db, signup, 'mail', { send, now }));
+      await attempt(() => deliver(db, signup, 'mail', { send, now, sms }));
   for (const signup of await rows(signups.where('parentMail', '==', 'signed')))
-    await attempt(() => deliver(db, signup, 'parentMail', { send, now }));
+    await attempt(() => deliver(db, signup, 'parentMail', { send, now, sms }));
   for (const signup of await rows(signups.where('alerting', '==', true)))
-    await attempt(() => tellLeads(db, signup, { send, now }));
+    await attempt(() => tellLeads(db, signup, { send, now, sms }));
+  await attempt(() => delivery(db, options));
   if (failure) throw failure;
   return { sent };
 }
-module.exports = { compose, run };
+module.exports = { compose, composeSms, run };

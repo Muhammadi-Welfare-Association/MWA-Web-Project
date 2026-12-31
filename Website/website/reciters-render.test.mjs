@@ -27,7 +27,7 @@ const stubs = {
         export const communityAuth = null, communityReady = Promise.resolve(),
           portalApi = async () => ({}), onAuthStateChanged = () => {};
         export const recitersApi = async () => ({}),
-          startBookingVerification = () => {}, verifyBookingMobile = () => {},
+          startBookingVerification = () => {}, verifyBookingMobile = () => {}, verifyBookingEmailCode = () => {},
           contactError = () => '', verificationPhone = (v) => v;`
     }));
     b.onLoad({ filter: /\.css$/ }, () => ({ contents: '', loader: 'js' }));
@@ -121,14 +121,16 @@ test('the coordinator sees names, mobiles and only the actions each status allow
 });
 test('the form asks for what is missing and the reply page saves only on a tap', async () => {
   const { EventChoices, problemWith } = await load('RecitersPublic.jsx'),
+    email = true,
     { ReplyList } = await load('ReciterReplies.jsx'),
     ok = { e1: { recitations: ['Soz'], other: '' } };
-  assert.equal(problemWith({ mobile: 'x' }, ok), '');
+  assert.equal(problemWith({ mobile: 'x', email }, ok), '');
   assert.match(problemWith(null, ok), /mobile/);
-  assert.match(problemWith({ shared: true }, ok), /full name/);
+  assert.match(problemWith({ mobile: 'x', email: false }, ok), /Verify your email, or tick/);
+  assert.equal(problemWith({ mobile: 'x', email: false, noEmail: true }, ok), '');
   assert.match(problemWith({ isNew: true, firstName: 'A' }, ok), /first and last/);
-  assert.match(problemWith({}, {}), /event/);
-  assert.match(problemWith({}, { e1: { recitations: ['Other'], other: ' ' } }), /Describe/);
+  assert.match(problemWith({ email }, {}), /event/);
+  assert.match(problemWith({ email }, { e1: { recitations: ['Other'], other: ' ' } }), /Describe/);
   const chosen = { e1: ok.e1, e2: { recitations: [], other: '' } },
     html = renderToStaticMarkup(
       h(EventChoices, { events: [event, { ...event, id: 'e2' }], chosen, onChange() {} })
@@ -216,7 +218,7 @@ test('the PDF names selected reciters only, and Excel is the coordinator’s ful
 });
 test('My MWA lists approved programmes and past recitations', async () => {
   const { default: Reciting } = await load('MyMwaReciting.jsx'),
-    { MemberStep } = await load('RecitersPublic.jsx'),
+    { MemberStep, EmailStep } = await load('ContactCheck.jsx'),
     row = { ...event, recitations: 'Soz', answer: null },
     html = renderToStaticMarkup(
       h(Reciting, { data: { events: [row], past: [{ ...row, id: 'p' }], more: false } })
@@ -224,10 +226,26 @@ test('My MWA lists approved programmes and past recitations', async () => {
   assert.match(html, /Going.*Not going.*Past recitations.*Soz/s);
   assert.match(
     renderToStaticMarkup(
-      h(MemberStep, { member: { name: 'Ali Test', mobile: '+61400000001' }, onOther() {} })
+      h(MemberStep, {
+        member: { name: 'Ali Test', mobile: '+61400000001', email: true },
+        onOther() {}
+      })
     ),
-    /Ali Test.*0400 000 001.*Use another mobile/s
+    /Ali Test.*0400 000 001.*<\/p><button.*Use another mobile/s
   );
+  const step = (person) =>
+    renderToStaticMarkup(
+      h(EmailStep, { person: { mobile: '+61400000001', ...person }, setPerson() {} })
+    );
+  // An email is never added on a number alone, and "no email" is never ticked for them.
+  assert.match(step({ hint: 'a•••@example.org' }), /first verify your mobile again/);
+  assert.match(
+    step({ verification: {}, hint: 'a•••@example.org' }),
+    /type="email".*a•••@example\.org.*Send code by email.*I don’t have an email/s
+  );
+  assert.doesNotMatch(step({ verification: {} }), /checked/);
+  assert.doesNotMatch(step({ noEmail: true, verification: {} }), /type="email"/);
+  assert.match(step({ email: true }), /Your email is verified/);
 });
 test('the coordinator sees how the email and SMS went, and when to call', async () => {
   const { mailNote } = await import('./reciters-model.mjs'),

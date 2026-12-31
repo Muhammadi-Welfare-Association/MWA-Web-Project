@@ -53,7 +53,7 @@ async function setup(work, { on = true, limit = 100, coordinatorMobiles = [] } =
       await N.run(db, { now, send: async (_, mail) => mails.push(mail), smsOptions });
       return mails.map((mail) => mail.to);
     },
-    add = (status, extra = {}, startAt = noon + 5 * DAY) => {
+    add = (status, extra = {}, startAt = noon + DAY / 2) => {
       const id = R.eoiId('Ali', 'e1');
       return Promise.all([
         db.doc('events/e1').set({
@@ -187,36 +187,70 @@ test('an email that fails and is retried never sends a second SMS', options, () 
     assert.equal(sms.sent.length, 1);
   })
 );
-test('reminders use SMS only, with an email when the SMS fails', options, () =>
+test('an unanswered request goes by both; an ordinary reminder by email only', options, () =>
   setup(async ({ sms, run, add, eoi }) => {
     await add('approved', { mail: 'reply' }, noon + DAY / 2);
-    assert.deepEqual(await run(), []);
+    assert.deepEqual(await run(), ['ali@example.org']);
     assert.equal(sms.sent.length, 1);
-    sms.mode = 'refuse';
     await add('going', { mail: 'soon', mailSince: 2 }, noon + DAY / 2);
     assert.deepEqual(await run(), ['ali@example.org']);
+    assert.equal(sms.sent.length, 1);
     assert.equal((await eoi()).mail, '');
+    // With no email, the text is the only message.
+    await add('going', { mail: 'soon', mailSince: 3, noEmail: true, email: '' }, noon + DAY / 2);
+    assert.deepEqual(await run(), []);
+    assert.equal(sms.sent.length, 2);
   })
 );
-test('at night both wait until morning; with SMS off email goes at once', options, async () => {
-  const night = noon + 11 * 3600000;
-  await setup(async ({ sms, run, add }) => {
-    await add('approved', { mail: 'approved' });
-    assert.deepEqual(await run(night), []);
+test('days away, someone with an email is not texted; a cancellation always is', options, () =>
+  setup(async ({ sms, run, add }) => {
+    await add('approved', { mail: 'approved' }, noon + 5 * DAY);
+    assert.deepEqual(await run(), ['ali@example.org']);
     assert.equal(sms.sent.length, 0);
-    assert.deepEqual(await run(night + 13 * 3600000), ['ali@example.org']);
-    assert.equal(sms.sent.length, 1);
-  });
-  await setup(
-    async ({ sms, run, add, eoi }) => {
-      await add('approved', { mail: 'approved' });
-      assert.deepEqual(await run(night), ['ali@example.org']);
+    await add(
+      'pending',
+      { mail: 'received', mailSince: 2, noEmail: true, email: '' },
+      noon + 5 * DAY
+    );
+    assert.deepEqual(await run(), []);
+    assert.match(sms.sent[0].message, /we have received your offer to recite/);
+    // Moved from tomorrow to next week is urgent today.
+    const was = { startAt: new Date(noon + DAY / 2).toISOString() };
+    await add('approved', { mail: 'moved', mailSince: 3, was }, noon + 5 * DAY);
+    await run();
+    assert.equal(sms.sent.length, 2);
+    const gone = { startAt: new Date(noon + 5 * DAY).toISOString(), title: 'Majlis' };
+    await add('cancelled', { mail: 'cancelled', mailSince: 4, was: gone });
+    await run();
+    assert.match(sms.sent.at(-1).message, /cancelled: Majlis/);
+  })
+);
+test(
+  'at night a text and its email wait until morning; an email alone goes at once',
+  options,
+  async () => {
+    const night = noon + 11 * 3600000;
+    await setup(async ({ sms, run, add }) => {
+      const was = { startAt: new Date(noon + 5 * DAY).toISOString(), title: 'Majlis' };
+      await add('approved', { mail: 'approved' }, noon + 5 * DAY);
+      assert.deepEqual(await run(night), ['ali@example.org'], 'no text is due');
+      await add('cancelled', { mail: 'cancelled', mailSince: 2, was }, noon + 5 * DAY);
+      assert.deepEqual(await run(night), []);
       assert.equal(sms.sent.length, 0);
-      assert.equal((await eoi()).smsState, '');
-    },
-    { on: false }
-  );
-});
+      assert.deepEqual(await run(night + 13 * 3600000), ['ali@example.org']);
+      assert.equal(sms.sent.length, 1);
+    });
+    await setup(
+      async ({ sms, run, add, eoi }) => {
+        await add('approved', { mail: 'approved' });
+        assert.deepEqual(await run(night), ['ali@example.org']);
+        assert.equal(sms.sent.length, 0);
+        assert.equal((await eoi()).smsState, '');
+      },
+      { on: false }
+    );
+  }
+);
 test('a rejection sends nothing, and a late drop-out texts the coordinator', options, () =>
   setup(
     async ({ sms, run, add }) => {
@@ -227,13 +261,13 @@ test('a rejection sends nothing, and a late drop-out texts the coordinator', opt
       await add('not_going', out, noon + 5 * DAY);
       await run();
       assert.equal(sms.sent.length, 0, 'early drop-outs go by email only');
-      await add('not_going', out, noon + DAY);
+      await add('not_going', out, noon + DAY - 60000);
       await run();
       assert.deepEqual(
         sms.sent.map((row) => row.recipient),
         ['61400000009']
       );
-      assert.match(sms.sent[0].message, /Ali Test is not going: Majlis/);
+      assert.match(sms.sent[0].message, /Ali is not going: Majlis/);
     },
     { coordinatorMobiles: ['+61400000009'] }
   )

@@ -9,7 +9,18 @@ const person = (n, profile = {}) => ({
 });
 function build() {
   const people = [
-    person(1, { firstName: 'Fatima', email: 'fatima@example.invalid' }),
+    {
+      ...person(1, {
+        firstName: 'Fatima',
+        email: 'fatima@example.invalid',
+        mobile: '+61400000001'
+      }),
+      // Proved for an earlier number, which the office has since corrected.
+      formVerified: {
+        email: { value: 'fatima@example.invalid' },
+        mobile: { value: '+61400000002' }
+      }
+    },
     person(2, { suburb: 'Austral' }),
     person(3, { suburb: ' austral ' }),
     person(4),
@@ -53,6 +64,8 @@ test('tags and the one membership tag per person come from linked records', () =
   const rows = build().map((p) => D.project(p, all)),
     by = Object.fromEntries(rows.map((r) => [r.personId, r]));
   assert.equal(rows.length, 5, 'merged people are not counted');
+  assert.deepEqual(by.p1.verified, { email: true, mobile: false });
+  assert.deepEqual(by.p2.verified, { email: false, mobile: false });
   assert.deepEqual(by.p1.engagement, ['niaz-sponsor', 'event-contact']);
   assert.equal(by.p1.membership, 'financial');
   assert.equal(by.p1.firstActivity, '2020-07-01');

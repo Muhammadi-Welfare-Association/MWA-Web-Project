@@ -10,6 +10,8 @@ const test = require('node:test'),
   Run = require('./volunteers-run'),
   Own = require('./volunteers-own'),
   T = require('./volunteers-timeline'),
+  Sms = require('./sms-service'),
+  Matrix = require('./message-matrix'),
   N = require('./volunteers-notifications');
 const DAY = 86400000,
   MINUTE = 60000,
@@ -48,9 +50,12 @@ async function setup(work) {
       ['leila', '+61400000005', 'leila@example.org']
     ]) {
       const profile = { firstName: id[0].toUpperCase() + id.slice(1), lastName: 'Test', mobile };
-      await db
-        .doc('communityPeople/' + id)
-        .set({ personId: id, profile: { ...profile, email }, revision: 1 });
+      await db.doc('communityPeople/' + id).set({
+        personId: id,
+        profile: { ...profile, email },
+        revision: 1,
+        formVerified: { mobile: { value: mobile }, ...(email ? { email: { value: email } } : {}) }
+      });
       await db
         .doc('_communityContactIndex/' + Identity.hash(['mobile', mobile]))
         .set({ personIds: [id] });
@@ -80,10 +85,31 @@ async function setup(work) {
 /** Runs the worker at a chosen time, and collects the emails instead of sending them. */
 function tools(db, call) {
   const mobiles = { ali: '0400000001', mona: '0400000004', noel: '0400000007' };
+  // A stand-in for DataFlows: nothing leaves this computer.
+  const phoneCompany = {
+    sent: [],
+    status: 'Queued',
+    fetch: async (url, init) => {
+      const json = (data) => ({ status: 200, json: async () => ({ status: 'success', data }) });
+      if (init.method === 'GET')
+        return json({
+          data: phoneCompany.sent.map((row) => ({
+            to: row.recipient,
+            message: row.message,
+            customer_status: phoneCompany.status
+          }))
+        });
+      const row = JSON.parse(init.body);
+      assert.equal(Sms.parts(row.message), 1, row.message);
+      phoneCompany.sent.push(row);
+      return json({ sms_count: 1 });
+    }
+  };
   const run = async (now = Date.now(), fail) => {
     const sent = [];
     await N.run(db, {
       now,
+      smsOptions: { token: 'test-token', fetch: phoneCompany.fetch },
       send: async (_, mail) => {
         fail?.(mail, sent);
         assert.ok(!sent.some((old) => old.key === mail.key), 'the same message twice');
@@ -97,8 +123,30 @@ function tools(db, call) {
   };
   return {
     run,
+    phoneCompany,
+    /** Texts to one mobile since the last call. */
+    texts: (who) => {
+      const to = '61' + (mobiles[who] || who).slice(1),
+        found = phoneCompany.sent.filter((row) => row.recipient === to && !row.read);
+      found.forEach((row) => (row.read = true));
+      return found.map((row) => row.message);
+    },
+    textsOn: () =>
+      db.doc(Sms.SETTINGS).set({
+        modules: { volunteers: true },
+        senderId: 'MWA',
+        monthlyLimit: 100,
+        revision: 1
+      }),
     join: (who, jobs, extra = {}) =>
-      A.submit(db, { callId: call.id, mobile: mobiles[who], age: 'adult', jobs, ...extra }),
+      A.submit(db, {
+        callId: call.id,
+        mobile: mobiles[who],
+        noEmail: who === 'noel',
+        age: 'adult',
+        jobs,
+        ...extra
+      }),
     person: async (name) =>
       (await db.collection('volunteerSignups').get()).docs
         .map((doc) => ({ id: doc.id, ...doc.data() }))
@@ -483,5 +531,94 @@ test('open calls in My MWA show numbers only, and nothing closed, cancelled or p
       ['Parking']
     );
     assert.equal((await Own.openCalls(db, Date.now() + 20 * DAY)).length, 0);
+  })
+);
+
+/** Noon in Sydney, so night-time rules never matter by accident. */
+const noon = () =>
+  V.at(new Date().toLocaleDateString('en-CA', { timeZone: 'Australia/Sydney' }), '12:00');
+test('texts: everything for someone with no email, only what is urgent for others', options, () =>
+  setup(async ({ db, job, join, run, texts, textsOn, person, phoneCompany }) => {
+    await textsOn();
+    const now = noon() + DAY;
+    await join('ali', [job.kitchen]);
+    await join('noel', [job.kitchen, job.parking]);
+    let sent = await run(now);
+    assert.equal(sent.to('ali').length, 1);
+    assert.deepEqual(texts('ali'), [], 'an email is enough');
+    const [welcome, ...none] = texts('noel');
+    assert.equal(none.length, 0);
+    assert.match(welcome, /2 dates from .+ Change or cancel: https:.+#v=[A-Za-z0-9_-]{22}$/);
+    assert.equal((await person('noel')).smsState, 'sent');
+    // Moved with more than a day to go: a text only where there is no email.
+    await db.doc('events/e1').update({ ...times(11), updatedAt: 'x' });
+    await run(now);
+    sent = await run(now + 16 * MINUTE);
+    assert.equal(sent.to('ali').length, 1);
+    assert.deepEqual(texts('ali'), []);
+    assert.match(texts('noel')[0], /new time .+ Still coming\? https:/);
+    // Cancelled: everyone is texted, whenever it is.
+    await db.doc('events/e1').update({ status: 'cancelled' });
+    await run(now + 20 * MINUTE);
+    await run(now + 40 * MINUTE);
+    assert.match(texts('ali')[0], /is cancelled\. Thank you for offering\.$/);
+    assert.match(texts('noel')[0], /is cancelled/);
+    // The phone company could not deliver it, so the Lead is asked to call.
+    phoneCompany.status = 'Undelivered';
+    await run(now + 60 * MINUTE);
+    const row = await person('noel');
+    assert.deepEqual([row.smsState, row.mailState, row.about], ['failed', 'no-email', 'cancelled']);
+    assert.equal(
+      (await see(db, (await person('noel')).callId)).people.find((p) => p.name === 'Noel Test')
+        .callThem,
+      true
+    );
+  })
+);
+test('texts: within a day, volunteers and Leads are texted too, and never at night', options, () =>
+  setup(async ({ db, job, join, run, texts, textsOn }) => {
+    await textsOn();
+    const now = noon() + DAY,
+      soon = { startAt: iso(now + 20 * 3600000), endAt: iso(now + 22 * 3600000) };
+    await db.doc('events/e1').update(soon);
+    await join('ali', [job.kitchen]);
+    await run(now);
+    texts('ali');
+    texts('0400000005');
+    await db.doc('events/e1').update({ venueName: 'Other hall' });
+    await run(now);
+    await run(now + 16 * MINUTE);
+    assert.match(texts('ali')[0], /new venue for .+: Other hall\.$/);
+    assert.match(texts('0400000005')[0], /^MWA Volunteers: the event on .+ has changed\. See your/);
+    // Someone signing up late in the evening for next week is texted in the morning.
+    const night = now + 11 * 3600000;
+    await db.doc('events/e1').update(times(10));
+    await run(night);
+    await run(night + 16 * MINUTE);
+    texts('ali');
+    await join('noel', [job.parking]);
+    await run(night + 20 * MINUTE);
+    assert.deepEqual(texts('noel'), []);
+    await run(night + 10 * 3600000);
+    assert.equal(texts('noel').length, 1);
+  })
+);
+test('the choices in Notification Settings decide, and texts off means emails only', options, () =>
+  setup(async ({ db, job, join, run, texts, textsOn, person }) => {
+    const now = noon() + DAY;
+    await join('noel', [job.kitchen]);
+    await run(now);
+    assert.deepEqual(texts('noel'), []);
+    assert.equal((await person('noel')).mailState, 'no-email');
+    await textsOn();
+    const { values } = await Matrix.read(db, 'volunteers');
+    values.signed = { email: 'no', text: 'yes', noEmail: 'no' };
+    await Matrix.ref(db, 'volunteers').set({ values, revision: 1 });
+    await join('ali', [job.kitchen]);
+    await join('noel', [job.kitchen, job.parking]);
+    const sent = await run(now + MINUTE);
+    assert.equal(sent.to('ali').length, 0);
+    assert.equal(texts('ali').length, 1);
+    assert.deepEqual(texts('noel'), []);
   })
 );

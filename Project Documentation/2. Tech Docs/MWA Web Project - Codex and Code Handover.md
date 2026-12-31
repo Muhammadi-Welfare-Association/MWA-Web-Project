@@ -3,16 +3,28 @@
 
 > **Competition Management handoff for Code:** [Continue the Logo Competition release](#code-takeover-for-the-logo-competition--21-december-2026-sydney).
 
-## Verified contacts before an EOI or volunteer sign-up, and SMS spending (Issue #490) — 31 December 2026 (Claude Code)
+## Verified contacts before an EOI or volunteer sign-up, and one-credit SMS (Issue #490, branch `feature/490-verified-contacts`) — 31 December 2026 (Claude Code)
 
-**State: Issue #490 is written and waits for the owner's approval. Nothing built, and SMS is still off.** Added to Epic #457.
+**State: built and tested with sample data. Not merged and NOT deployed. SMS is still off, nothing was sent and no live data was touched.** Part of Epic #457. The branch starts from PR #485 (Volunteers stage 2), so that one merges first.
 
-- **Mobile:** a verified mobile is compulsory for everyone, under-18s included.
-- **Email:** the person adds and verifies one, or chooses "I don't have an email". That choice is never remembered, so they are asked at each visit.
-- **No sharing:** every person needs their own number. A number on more than one record stops the form, and goes to the existing Community Database review list for the office to sort out.
-- **Found in the code:** only My MWA accounts and mobiles verified on the reciter or volunteer form are recorded as verified. A known mobile is not checked with a code today, and a missing email is not asked for.
-- **SMS (proposal):** at most one credit (160 plain characters) for each text, alerts only, details by email. Today `composeSms` can reach 2 or 3 credits when several programmes are listed. The owner is reviewing a matrix of who gets an email or a text. DataFlows registers the sender name after 4 January 2027.
-- **Next action:** the owner approves Issue #490 and finishes reviewing the matrix in it. Then build on its own branch.
+- **Shared check, `Website/functions/contact-check.js`:** used by both forms and run again when the form is sent.
+  - A mobile is verified once with a code, for everyone, under-18s included. Before the code, the answer never says whether the number is known or shared.
+  - An email is verified once with a code, or the person ticks **I don't have an email**. The tick is never remembered.
+  - A number on more than one record is refused after the code and goes to the existing `_communityReviewQueue` as `shared-contact`. An email on another record is refused too.
+  - A missing email is added to a known record only after the mobile code, the email code and the right name. A different email is used for messages and goes to the office as `new-contact`; it does not overwrite the record.
+  - Results are kept on the person as `formVerified`, not `contactVerification`, which belongs to My MWA and stops office corrections. If the office changes a contact, it must be verified again. My MWA accounts keep their own contacts.
+  - Codes come from the Calendar booking service. The mobile and the email each use their own session, because a second code on one session cancels the first.
+- **Pages:** `Website/website/ContactCheck.jsx` is the first step of both forms. Coordinators and Leads see **No email**. The Community Database list marks verified contacts.
+- **One credit for each SMS:** `sms-service.js` refuses anything over 160 plain characters. Wording helpers are in `message-texts.js`. Several programmes or dates become a count.
+- **Who gets an email or an SMS, `message-matrix.js`:** the owner's updated matrix of 31 December, for reciters, volunteers, coordinators and Leads. **Late only** is within 24 hours of the start; for something that moved, the earlier of the old and new times counts.
+- **Admin Console:** each module's choices are in its own card in Tools & Automation, Notification Settings (`MessageMatrix.jsx`). Only the Super Admin can change them; other admins with Tools and that module can read them. Saved in `_notificationRules/matrix-<module>`, with revision checks and an audit entry. Another module needs a section in `message-matrix.js`, a switch in `MODULES` in `sms-service.js`, and a call to `Matrix.decide`.
+- **Volunteers' SMS:** same shared service, with their own switch, off at first. `volunteerNotificationWorker` now also needs the `DATAFLOWS_API_TOKEN` secret. Delivery results feed **please call**. Leads are texted on the mobile in their own record.
+- **Worth knowing:** the volunteer reminder goes at 5 pm the day before, so **Late only** texts people with an email only when the start is by 5 pm. The panel says so.
+- **Checks:** 9 new contact-check, matrix and SMS database tests plus the updated reciter, volunteer, SMS and settings ones; all Website database suites passed (one test expected the old, shorter My MWA reply; corrected and passed on its own); volunteer timeline 18/18, run in parts; Website Functions unit tests 797 passed, 204 skipped; Calendar functions 215 passed, 34 skipped; Website pages 315 passed, 2 skipped, and Calendar pages 109 passed, both with the Admin Team checks; format, ESLint (no errors) and syntax passed. Vite loads on this PC again, but the production build stops at CSS minifying (`lightningcss` native file missing here), so GitHub CI checks the build.
+- **Seen by eye with sample data:** the settings table on desktop and phone, saving a choice, the read-only view, and both forms on a phone for a known, new and shared number
+- **Before release, each with the owner's approval:** everything listed for stages 1 and 2 below; the secret and its access for the volunteer worker; the DataFlows sender name (after 4 January 2027), monthly limit and one real test SMS. The office should sort out shared numbers first, because those people cannot use the forms until then.
+- **Guide:** the approved **reciting** guide still describes the old first step. Changed wording needs the owner's approval before release.
+- **Next action:** the owner reviews this pull request after PR #485.
 
 ## Volunteer Module stage 2: reminders, changes and open calls (Issue #482, branch `feature/482-volunteers-reminders`) — 31 December 2026 (Claude Code)
 

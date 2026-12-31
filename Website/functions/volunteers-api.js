@@ -2,9 +2,8 @@
 'use strict';
 const V = require('./volunteers-model'),
   S = require('./volunteers-store'),
-  A = require('./reciters-api'),
   Identity = require('./community-identity'),
-  Names = require('./community-recording-model'),
+  Contact = require('./contact-check'),
   { resolveAdmin } = require('./moduleAccess'),
   { requireAppCheck } = require('./app-check-gate'),
   { extractClientIp } = require('./clientIp');
@@ -12,19 +11,17 @@ const { iso, data } = S;
 const ADULT_NUMBER =
   'This mobile belongs to someone aged 18 or over, so it can’t be used to sign up a child. ' +
   'A child without their own mobile can come along with a parent who has signed up.';
-const profileRef = (db, phone) => db.doc('volunteerProfiles/' + V.hash('mobile:' + phone));
-
-/** Says only whether the number is known, shared, and already recorded as 18 or over. */
+/** Whether the mobile is verified and, only then, what else is known about it. */
 async function lookup(db, input) {
-  const phone = V.mobile(input.mobile),
-    people = await A.peopleWith(db, phone),
-    known = people.length > 0 || (await profileRef(db, phone).get()).exists;
-  return {
-    mobile: phone,
-    known,
-    shared: people.length > 1,
-    adult: known && (await S.isAdult(db, phone, people))
-  };
+  return withAge(db, await Contact.lookup(db, input));
+}
+async function withAge(db, found) {
+  return found.verified && found.mobile
+    ? {
+        ...found,
+        adult: await S.isAdult(db, found.mobile, await Contact.peopleWith(db, found.mobile))
+      }
+    : found;
 }
 const publicCall = (call) => ({
   id: call.id,
@@ -80,73 +77,20 @@ const others = (signups, ownId) =>
     .filter((row) => row.status === 'in' && row.id !== ownId)
     .sort((a, b) => a.createdAt.localeCompare(b.createdAt))
     .map((row) => ({ name: V.shortName(row), jobs: row.jobs }));
-/**
- * Who is signing up. Nothing is written for a new number until everything else on the form is right.
- * An under-18 is not added to the Community Database: only this module keeps their name.
- */
-async function identify(db, input, account, people, phone, minor) {
-  if (account)
-    return {
-      mobile: phone,
-      key: V.personKey(phone, people.length > 1 ? account.fullName : ''),
-      name: account.name,
-      personId: account.personId
-    };
-  if (people.length === 1)
-    return {
-      mobile: phone,
-      key: V.personKey(phone),
-      name: A.displayName(people[0]),
-      personId: people[0].id
-    };
-  if (people.length > 1) {
-    const name = V.personName(input.name, 'your full name', 160),
-      matches = people.filter(
-        (person) => Names.fullName(person.profile) === Identity.normalName(name)
-      );
-    return {
-      mobile: phone,
-      key: V.personKey(phone, name),
-      name,
-      personId: matches.length === 1 ? matches[0].id : null
-    };
-  }
-  const ref = profileRef(db, phone);
-  let profile = data(await ref.get());
-  if (!profile) {
-    const first = V.personName(input.firstName, 'your first name'),
-      last = V.personName(input.lastName, 'your last name'),
-      email = V.email(input.email);
-    await A.verifiedMobile(db, input.verification, phone);
-    profile = { name: first + ' ' + last, mobile: phone, email, verified: true, createdAt: iso() };
-    await ref.set(profile);
-  }
-  let created = null;
-  if (!minor) {
-    try {
-      await require('./community-recording').record(db, 'volunteer', ref.id, { enabled: true });
-      [created] = await A.peopleWith(db, phone);
-    } catch (error) {
-      // The sign-up still counts. The next one from this number tries again.
-      console.error('A new volunteer could not be added to the Community Database.', error);
-    }
-  }
-  return {
-    mobile: phone,
-    key: V.personKey(phone),
-    name: profile.name,
-    personId: created?.id || null
-  };
-}
 const blank = {
   status: 'in',
   jobs: [],
   email: '',
+  noEmail: false,
   mail: '',
   mailSince: 0,
   mailState: '',
+  smsState: '',
+  smsId: '',
   parentMail: '',
   parentState: '',
+  parentSmsState: '',
+  parentSmsId: '',
   alerting: false,
   alert: null,
   // What they were last shown for each job, what is still to be sent, and what they must confirm.
@@ -161,9 +105,9 @@ async function submit(db, input, account) {
   const callId = V.id(input.callId),
     wanted = V.jobIds(input.jobs);
   if (!wanted.length) throw V.fault(400, 'Choose at least one job.');
-  const phone = account ? account.mobile : V.mobile(input.mobile),
-    people = await A.peopleWith(db, phone),
-    known = await S.isAdult(db, phone, people);
+  const who = await Contact.ready(db, input, account, 'volunteer'),
+    { phone } = who,
+    known = await S.isAdult(db, phone, who.people);
   if (known && input.age === 'under18') throw V.fault(409, ADULT_NUMBER);
   if (!known && !['adult', 'under18'].includes(input.age))
     throw V.fault(400, 'Choose 18 or over, or Under 18.');
@@ -177,7 +121,12 @@ async function submit(db, input, account) {
       return found;
     };
   check(await S.loadCall(db, callId));
-  const person = await identify(db, input, account, people, phone, minor);
+  // Nothing is saved for a new number until everything else on the form is right. An under-18 is not
+  // added to the Community Database: only this module keeps their name.
+  const { person: record, name } = who.person
+      ? { person: who.person, name: Contact.displayName(who.person) }
+      : await Contact.add(db, 'volunteer', who, { only: minor }),
+    person = { key: V.personKey(phone), name, personId: record?.id || null };
   await S.limit(db, 'submit:' + person.key, 20, 60);
   const ref = S.signupRef(db, V.signupId(callId, person.key)),
     eventIds = await db.runTransaction(async (tx) => {
@@ -195,7 +144,10 @@ async function submit(db, input, account) {
       const held = current.status === 'in' ? current.jobs : [],
         added = wanted.filter((key) => !held.includes(key));
       // Signing up again only ever adds jobs: the form never shows or removes an earlier choice.
-      if (current.status === 'in' && !added.length) return [];
+      if (current.status === 'in' && !added.length) {
+        tx.update(ref, Contact.mailFields(who, record));
+        return [];
+      }
       tx.set(ref, {
         ...blank,
         source: 'form',
@@ -206,6 +158,7 @@ async function submit(db, input, account) {
         name: person.name,
         mobile: phone,
         personId: person.personId || current.personId || null,
+        ...Contact.mailFields(who, record),
         minor,
         guardian: minor ? guardian : null,
         status: 'in',
@@ -218,8 +171,10 @@ async function submit(db, input, account) {
         mail: current.mail === 'news' ? 'news' : 'signed',
         mailSince: Date.now(),
         mailState: '',
+        smsState: '',
         parentMail: minor ? 'signed' : '',
         parentState: '',
+        parentSmsState: '',
         alerting: false,
         alert: null,
         listed: !call.eventIds.length,
@@ -373,14 +328,10 @@ async function linkChange(db, input) {
 
 const PUBLIC = {
   '/lookup': lookup,
+  '/details': async (db, input) => withAge(db, await Contact.details(db, input, 'volunteer')),
+  '/email': (db, input) => Contact.email(db, input, 'volunteer'),
   '/submit': submit,
-  '/me': async (db, input, account) => ({
-    name: account.name,
-    mobile: account.mobile,
-    adult:
-      !!account.mobile &&
-      (await S.isAdult(db, account.mobile, await A.peopleWith(db, account.mobile)))
-  }),
+  '/me': async (db, input, account) => withAge(db, await Contact.member(db, account)),
   '/mine': linkView,
   '/mine-change': linkChange,
   '/mine-confirm': linkConfirm
@@ -438,8 +389,6 @@ async function handle(req, res, { db, getAuth, origins, appCheck }) {
     // Only these two use a My MWA sign-in. Without one the form asks for a mobile number.
     const signed = path === '/me' || (path === '/submit' && !!req.get('Authorization')),
       account = signed ? await require('./reciters-own').signedIn(req, db, getAuth) : null;
-    if (path === '/submit' && account && !account.mobile)
-      throw V.fault(409, 'Your My MWA record has no mobile number. Enter one on the form.');
     return res.json(await open(db, input, account));
   } catch (error) {
     if (!error.status) console.error('Volunteers request failed.', error);

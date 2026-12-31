@@ -186,6 +186,11 @@ async function calls(db, input, viewer) {
     )
   };
 }
+/** Nobody could be reached by email or by text, or we cannot tell, so the Lead should call. */
+const unreached = (email, text) =>
+  email !== 'sent' &&
+  !['sent', 'delivered'].includes(text) &&
+  (['no-email', 'check'].includes(email) || !!text);
 const personView = (row) => ({
   id: row.id,
   name: row.name,
@@ -195,11 +200,11 @@ const personView = (row) => ({
   jobs: row.jobs,
   status: row.status,
   source: row.source,
-  // No email address, or an email that may not have arrived.
-  callThem: ['no-email', 'check'].includes(row.mailState),
+  noEmail: row.noEmail === true,
+  callThem: unreached(row.mailState, row.smsState),
   about: row.about || '',
   unsure: row.status === 'in' ? V.unsure(row) : [],
-  callParent: row.minor && ['no-email', 'check'].includes(row.parentState),
+  callParent: row.minor && unreached(row.parentState, row.parentSmsState),
   waiting: !!row.mail || !!row.parentMail,
   revision: row.revision,
   createdAt: row.createdAt,
@@ -438,7 +443,7 @@ async function edit(db, input, viewer, work) {
   if (eventIds.length) await S.sync(db, [ref], eventIds);
   return detail(db, { id: input.id }, viewer);
 }
-const mail = (kind) => ({ mail: kind, mailSince: Date.now(), mailState: '' });
+const mail = (kind) => ({ mail: kind, mailSince: Date.now(), mailState: '', smsState: '' });
 /** Moves someone to other jobs, or corrects the age they gave. */
 const changePerson = (db, input, viewer) =>
   edit(db, input, viewer, async (tx, found, signup, tell) => {
@@ -476,9 +481,9 @@ const changePerson = (db, input, viewer) =>
         ? mail(['signed', 'news'].includes(signup.mail) ? signup.mail : 'changed')
         : {}),
       ...(!minor
-        ? { parentMail: '', parentState: '' }
+        ? { parentMail: '', parentState: '', parentSmsState: '' }
         : tell && !signup.minor
-          ? { parentMail: 'signed', parentState: '' }
+          ? { parentMail: 'signed', parentState: '', parentSmsState: '' }
           : {})
     };
   });
@@ -492,7 +497,9 @@ const removePerson = (db, input, viewer) =>
       news: {},
       unsure: [],
       parentMail: '',
-      ...(tell ? { ...mail('removed'), lastJobs: signup.jobs } : { mail: '', mailState: '' })
+      ...(tell
+        ? { ...mail('removed'), lastJobs: signup.jobs }
+        : { mail: '', mailState: '', smsState: '' })
     };
   });
 /** The Lead has spoken to someone, who can still come after a change. */
@@ -500,7 +507,13 @@ const confirmPerson = (db, input, viewer) =>
   edit(db, { ...input, tell: false }, viewer, async (tx, { call }, signup) => {
     if (signup.status !== 'in' || call.status === 'cancelled')
       throw V.fault(409, 'This person is not on the list now.');
-    return { action: 'volunteers.person_confirmed', unsure: [], mailState: '', about: '' };
+    return {
+      action: 'volunteers.person_confirmed',
+      unsure: [],
+      mailState: '',
+      smsState: '',
+      about: ''
+    };
   });
 
 const READ = { '/start': start, '/calls': calls, '/call': detail },

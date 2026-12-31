@@ -1,16 +1,17 @@
-import React, { useEffect, useRef, useState } from 'react';
-import { CalendarDays, CheckCircle2, MicVocal, Phone } from 'lucide-react';
-import { startBookingVerification, verifyBookingMobile } from '@calendar/services/eventsService.js';
-import { contactError, verificationPhone } from '@calendar/utils/contactVerification.mjs';
+import React, { useEffect, useState } from 'react';
+import { CalendarDays, CheckCircle2, MicVocal } from 'lucide-react';
+import {
+  contactFields,
+  contactProblem,
+  MemberStep,
+  Message,
+  MobileStep,
+  useMember,
+  useTask
+} from './ContactCheck.jsx';
 import { recitersApi } from './reciters-client.js';
 import { ReplyList } from './ReciterReplies.jsx';
-import {
-  AFTER_NOTE,
-  RECITATIONS,
-  completeMobile,
-  eventWhen,
-  mobileText
-} from './reciters-model.mjs';
+import { AFTER_NOTE, RECITATIONS, eventWhen } from './reciters-model.mjs';
 import './registrations.css';
 import './niaz.css';
 import './reciters.css';
@@ -110,274 +111,10 @@ export function EventChoices({ events, chosen, onChange }) {
     </div>
   );
 }
-export function useTask() {
-  const [busy, setBusy] = useState(false),
-    [error, setError] = useState('');
-  const run = async (action) => {
-    setBusy(true);
-    setError('');
-    try {
-      return await action();
-    } catch (problem) {
-      setError(problem.message);
-    } finally {
-      setBusy(false);
-    }
-  };
-  return { busy, error, run };
-}
-export function Message({ error, children }) {
-  return (
-    <p className={'niaz-message' + (error ? ' niaz-error' : '')} role={error ? 'alert' : 'status'}>
-      {error || children}
-    </p>
-  );
-}
-/** The My MWA account signed in on this device, if it is ready to use and has a mobile number. */
-export function useMember(api = recitersApi) {
-  const [member, setMember] = useState(null);
-  useEffect(() => {
-    let live = true,
-      off;
-    (async () => {
-      try {
-        const [{ communityAuth, communityReady }, { onAuthStateChanged }] = await Promise.all([
-          import('./community-auth.js'),
-          import('firebase/auth')
-        ]);
-        await communityReady;
-        if (!live || !communityAuth) return;
-        off = onAuthStateChanged(communityAuth, async (user) => {
-          setMember(null);
-          if (!user) return;
-          try {
-            const found = await api('/me', {}, await user.getIdToken());
-            if (live && communityAuth.currentUser?.uid === user.uid && found.mobile)
-              setMember({ ...found, token: () => user.getIdToken() });
-          } catch {
-            // Not a ready My MWA account: the form asks for a mobile number as usual.
-          }
-        });
-      } catch {
-        // My MWA sign-in is unavailable: the form still works with a mobile number.
-      }
-    })();
-    return () => {
-      live = false;
-      off?.();
-    };
-  }, []);
-  return member;
-}
-/** Signed in to My MWA: no search or code is needed. */
-export function MemberStep({ member, onOther }) {
-  return (
-    <section className="niaz-panel" aria-labelledby="reciter-member-title">
-      <h2 id="reciter-member-title">
-        <CheckCircle2 size={22} aria-hidden="true" />
-        1. Your details
-      </h2>
-      <p>
-        You are signed in to My MWA as <strong>{member.name}</strong>, {mobileText(member.mobile)}.
-      </p>
-      <button type="button" className="btn alt" onClick={onOther}>
-        Use another mobile number
-      </button>
-    </section>
-  );
-}
-/**
- * Mobile search: a complete number is looked up and offered for selection. No name is shown.
- * Volunteers (#473) use it too, with their own `api` and an optional email for a new number.
- */
-export function MobileStep({ person, setPerson, api = recitersApi, askEmail = false }) {
-  const [digits, setDigits] = useState(''),
-    [match, setMatch] = useState(null),
-    [code, setCode] = useState(''),
-    [challenge, setChallenge] = useState(null),
-    { busy, error, run } = useTask(),
-    session = useRef(null),
-    phone = useRef(null),
-    latest = useRef('');
-  if (!session.current && typeof window !== 'undefined')
-    session.current = crypto.randomUUID().replace(/-/g, '');
-  const find = (value) =>
-    run(async () => {
-      const found = await api('/lookup', { mobile: verificationPhone(value) });
-      if (latest.current === value) setMatch(found);
-    });
-  function change(raw) {
-    const value = raw.replace(/\D/g, '').slice(0, 15);
-    latest.current = value;
-    setDigits(value);
-    setMatch(null);
-    setChallenge(null);
-    setCode('');
-    setPerson(null);
-    if (completeMobile(value)) find(value);
-  }
-  const sendCode = () =>
-    run(async () => {
-      const started = await startBookingVerification({
-        method: 'mobile',
-        sessionId: session.current,
-        contactEmail: '',
-        contactPhone: match.mobile
-      });
-      const service = await import('@calendar/services/phoneBookingAuth.js');
-      phone.current = await service.sendBookingPhoneCode(match.mobile);
-      setChallenge(started);
-    });
-  const confirmCode = () =>
-    run(async () => {
-      const service = await import('@calendar/services/phoneBookingAuth.js'),
-        idToken = await service.confirmBookingPhoneCode(phone.current, code),
-        proof = { challengeId: challenge.challengeId, sessionId: session.current };
-      await verifyBookingMobile({ ...proof, idToken });
-      setPerson({ mobile: match.mobile, isNew: true, verification: proof });
-    });
-  return (
-    <section className="niaz-panel" aria-labelledby="reciter-mobile-title">
-      <h2 id="reciter-mobile-title">
-        <Phone size={22} aria-hidden="true" />
-        1. Find your mobile number
-      </h2>
-      <label>
-        Your mobile number
-        <input
-          type="tel"
-          inputMode="numeric"
-          autoComplete="tel"
-          placeholder="0412345678"
-          value={digits}
-          aria-describedby="reciter-mobile-help"
-          onChange={(e) => change(e.target.value)}
-        />
-      </label>
-      <p className="niaz-hint" id="reciter-mobile-help">
-        Enter the whole number. For a number outside Australia, start with the country code.
-      </p>
-      {digits.length > 7 && !completeMobile(digits) && !match && (
-        <button
-          type="button"
-          className="btn alt"
-          disabled={busy || !!contactError('mobile', digits)}
-          onClick={() => find(digits)}
-        >
-          Find this number
-        </button>
-      )}
-      {busy && <p role="status">Please wait…</p>}
-      {error && <Message error={error} />}
-      {match?.known && !person && (
-        <button
-          type="button"
-          className="reciter-match"
-          onClick={() =>
-            setPerson({ mobile: match.mobile, shared: match.shared, adult: match.adult })
-          }
-        >
-          <Phone size={18} aria-hidden="true" />
-          <span>{mobileText(match.mobile)}</span>
-          <strong>Select</strong>
-        </button>
-      )}
-      {match && !match.known && !person && (
-        <>
-          <Message>
-            This number is new to us. Verify it once with a code; next time you only need the
-            number.
-          </Message>
-          <button type="button" className="btn alt" disabled={busy} onClick={sendCode}>
-            {challenge ? 'Send a new code' : 'Send code by SMS'}
-          </button>
-          {challenge && (
-            <>
-              <label>
-                6-digit code
-                <input
-                  inputMode="numeric"
-                  autoComplete="one-time-code"
-                  maxLength={6}
-                  value={code}
-                  onChange={(e) => setCode(e.target.value.replace(/\D/g, '').slice(0, 6))}
-                />
-              </label>
-              <button
-                type="button"
-                className="btn"
-                disabled={busy || code.length !== 6}
-                onClick={confirmCode}
-              >
-                Verify
-              </button>
-            </>
-          )}
-        </>
-      )}
-      <div id="booking-phone-recaptcha" />
-      {person && (
-        <p className="niaz-message niaz-verified" role="status">
-          <CheckCircle2 size={19} aria-hidden="true" />
-          {mobileText(person.mobile)} selected.
-        </p>
-      )}
-      {person?.shared && (
-        <label>
-          Your full name
-          <input
-            autoComplete="name"
-            maxLength={160}
-            value={person.name || ''}
-            onChange={(e) => setPerson({ ...person, name: e.target.value })}
-          />
-          <small>More than one person uses this number, so please tell us who you are.</small>
-        </label>
-      )}
-      {person?.isNew && (
-        <div className="reciter-names">
-          <label>
-            First name
-            <input
-              autoComplete="given-name"
-              maxLength={80}
-              value={person.firstName || ''}
-              onChange={(e) => setPerson({ ...person, firstName: e.target.value })}
-            />
-          </label>
-          <label>
-            Last name
-            <input
-              autoComplete="family-name"
-              maxLength={80}
-              value={person.lastName || ''}
-              onChange={(e) => setPerson({ ...person, lastName: e.target.value })}
-            />
-          </label>
-          {askEmail && (
-            <label>
-              Email (optional)
-              <input
-                type="email"
-                autoComplete="email"
-                maxLength={254}
-                value={person.email || ''}
-                onChange={(e) => setPerson({ ...person, email: e.target.value })}
-              />
-              <small>For your confirmation and a private link to change your jobs.</small>
-            </label>
-          )}
-        </div>
-      )}
-    </section>
-  );
-}
 export function problemWith(person, chosen) {
-  const rows = Object.values(chosen);
-  if (!person) return 'Select your mobile number first.';
-  if (person.shared && !person.name?.trim()) return 'Enter your full name.';
-  if (person.isNew && !(person.firstName?.trim() && person.lastName?.trim()))
-    return 'Enter your first and last name.';
+  const rows = Object.values(chosen),
+    contact = contactProblem(person);
+  if (contact) return contact;
   if (!rows.length) return 'Choose at least one event.';
   if (rows.some((row) => !row.recitations.length))
     return 'Choose at least one recitation for each event.';
@@ -391,8 +128,9 @@ function EoiForm({ inviteId }) {
     [chosen, setChosen] = useState({}),
     [done, setDone] = useState(0),
     [other, setOther] = useState(false),
+    [noEmail, setNoEmail] = useState(false),
     member = useMember(),
-    account = other ? null : member,
+    account = other || !member ? null : { ...member, noEmail },
     { busy, error, run } = useTask();
   useEffect(() => {
     run(async () => setInvite(await recitersApi('/invite?id=' + encodeURIComponent(inviteId))));
@@ -434,16 +172,12 @@ function EoiForm({ inviteId }) {
                 saved = account
                   ? await recitersApi(
                       '/submit',
-                      { inviteId: invite.id, choices },
+                      { inviteId: invite.id, choices, noEmail: !account.email && noEmail },
                       await account.token()
                     )
                   : await recitersApi('/submit', {
                       inviteId: invite.id,
-                      mobile: person.mobile,
-                      name: person.name,
-                      firstName: person.firstName,
-                      lastName: person.lastName,
-                      verification: person.verification,
+                      ...contactFields(person),
                       choices
                     });
               setDone(saved.received);
@@ -451,7 +185,12 @@ function EoiForm({ inviteId }) {
           }}
         >
           {account ? (
-            <MemberStep member={account} onOther={() => setOther(true)} />
+            <MemberStep
+              member={account}
+              noEmail={noEmail}
+              onNoEmail={setNoEmail}
+              onOther={() => setOther(true)}
+            />
           ) : (
             <MobileStep person={person} setPerson={setPerson} />
           )}

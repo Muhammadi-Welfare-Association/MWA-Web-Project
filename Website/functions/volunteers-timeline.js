@@ -6,7 +6,8 @@
 const V = require('./volunteers-model'),
   S = require('./volunteers-store'),
   { at, SETTLE_MS } = require('./reciters-timeline'),
-  { dateKey } = require('./donation-records');
+  { dateKey } = require('./donation-records'),
+  { shortWhen } = require('./message-texts');
 const HOUR = 3600000,
   DAY = 24 * HOUR,
   WINDOW = 3 * HOUR;
@@ -69,7 +70,7 @@ async function inform(db, signupId, call, places, jobs, ids, now) {
     const { told, ...patch } = change;
     tx.update(ref, {
       ...patch,
-      ...(told ? { mailSince: now, mailState: '' } : {}),
+      ...(told ? { mailSince: now, mailState: '', smsState: '' } : {}),
       revision: signup.revision + 1,
       updatedAt: iso(now)
     });
@@ -153,6 +154,9 @@ async function follow(db, callId, { now, tellCall }) {
       await tellCall(db, call, {
         now,
         ...changeNote(kind, call, before, details, own, here.length),
+        about: 'event',
+        startAt: [before.at, details.at].filter((at) => Date.parse(at) > now).sort()[0],
+        text: `the event on ${shortWhen(before.at || details.at)} ${kind === 'cancelled' ? 'is cancelled' : 'has changed'}.`,
         key: `change:${callId}:${place.id}:${before.since}`
       });
     told[place.id] = { ...details, key, since: now };
@@ -220,7 +224,13 @@ const queue = (db, signupId, jobs, date, now) =>
       signup = S.data(await tx.get(ref));
     if (signup?.status !== 'in' || signup.mail || signup.remindDay === date) return;
     if (!signup.jobs.some((id) => jobs.includes(id))) return;
-    tx.update(ref, { mail: 'reminder', mailSince: now, mailState: '', remindDay: date });
+    tx.update(ref, {
+      mail: 'reminder',
+      mailSince: now,
+      mailState: '',
+      smsState: '',
+      remindDay: date
+    });
   });
 async function remind(db, { call, places, jobs, ready }, { now, tellCall }) {
   const days = new Map();
@@ -257,6 +267,9 @@ async function remind(db, { call, places, jobs, ready }, { now, tellCall }) {
         if (short.length && call.createdAt <= iso(item.at))
           await tellCall(db, call, {
             now,
+            about: 'short',
+            startAt: here[0].startAt,
+            text: `${shortWhen(here[0].startAt)} still needs ${short.reduce((sum, job) => sum + job.needed - job.signed, 0)} more.`,
             subject: `MWA Volunteers - Jobs still short for ${V.date(here[0].startAt)}`,
             body:
               'These jobs still need people:\n\n' +

@@ -1,7 +1,9 @@
 'use strict';
 const { randomUUID } = require('node:crypto'),
   Catalog = require('./notification-catalog.json'),
+  Matrix = require('./message-matrix'),
   Recipients = require('./notification-recipients'),
+  Sms = require('./sms-service'),
   Runtime = require('./notification-runtime-policy'),
   Schedule = require('./notification-schedule'),
   Store = require('./community-store'),
@@ -148,6 +150,77 @@ async function saveRecipients(db, actor, input) {
     return { recipientGroup: def.id, revision, replayed: false };
   });
 }
+/** Who gets an email and who gets a text, for the modules this admin can see (#490). */
+async function matrixSections(db, current) {
+  const owner = isOwner(current.email),
+    sms = await Sms.settings(db);
+  return Promise.all(
+    Matrix.SECTIONS.filter((def) => owner || scopes(current, [def.module])).map(async (def) => {
+      const saved = await Matrix.read(db, def.id);
+      return {
+        id: def.id,
+        module: def.module,
+        name: def.name,
+        canManage: owner,
+        smsOn: Sms.isOn(sms, def.id),
+        revision: saved.revision,
+        updatedAt: saved.updatedAt,
+        messages: def.messages.map((message) => ({
+          id: message.id,
+          name: message.name,
+          note: message.note || '',
+          choices: Matrix.choices(message),
+          defaults: message.defaults,
+          value: saved.values[message.id]
+        }))
+      };
+    })
+  );
+}
+/** Super Admin only, because texts cost money. Nothing is texted until the module's SMS is on. */
+async function saveMatrix(db, actor, input) {
+  const def = Matrix.section(input.matrix),
+    authorise = async (tx) => {
+      const current = await Store.requireAccess(db, actor, ['tools-automation'], tx);
+      if (!isOwner(current.email))
+        M.fail(403, 'Only the Super Admin can change who gets emails and texts.');
+    };
+  await authorise();
+  if (!def) M.fail(400, 'Choose a listed section.');
+  if (!Number.isSafeInteger(input.revision) || input.revision < 0)
+    M.fail(400, 'Reload Notification Settings before saving.');
+  const next = Matrix.clean(def, input.values);
+  if (!next) M.fail(400, 'Choose one of the listed options for every message.');
+  await db.runTransaction(async (tx) => {
+    await authorise(tx);
+    const before = await Matrix.read(db, def.id, tx);
+    if (before.revision !== input.revision)
+      M.fail(409, 'These choices changed. Reload Notification Settings.');
+    const at = new Date().toISOString(),
+      revision = before.revision + 1,
+      diff = {};
+    for (const { id } of def.messages)
+      for (const key of Object.keys(next[id]))
+        if (next[id][key] !== before.values[id][key])
+          diff[`${id}.${key}`] = { before: before.values[id][key], after: next[id][key] };
+    if (!Object.keys(diff).length) return;
+    tx.set(Matrix.ref(db, def.id), {
+      values: next,
+      revision,
+      updatedAt: at,
+      updatedBy: actor.uid
+    });
+    tx.create(db.collection('auditLog').doc(), {
+      module: 'tools-automation',
+      action: 'notification.matrix_updated',
+      userId: actor.uid,
+      sourceModule: def.module,
+      diff,
+      revision,
+      timestamp: at
+    });
+  });
+}
 async function list(db, actor) {
   const current = await Store.requireAccess(db, actor, ['tools-automation']),
     rules = [];
@@ -171,7 +244,8 @@ async function list(db, actor) {
       deliveryState: state(def, extra)
     });
   }
-  const groups = await recipientGroups(db, current);
+  const groups = await recipientGroups(db, current),
+    matrix = await matrixSections(db, current);
   await Store.requireAccess(db, actor, ['tools-automation']);
   await db.collection('auditLog').add({
     module: 'tools-automation',
@@ -183,6 +257,7 @@ async function list(db, actor) {
   return {
     channels: Catalog.channels,
     rules,
+    matrix,
     recipientGroups: groups,
     recipientLimit: Recipients.LIMIT,
     editingEnabled: process.env.MWA_NOTIFICATION_SETTINGS_ENABLED === 'true'
@@ -279,6 +354,10 @@ async function handle(req, res, { db, getAuth, origins }) {
     }
     const actor = { uid: decoded.uid, token: decoded };
     if (req.method === 'GET') return res.json(await list(db, actor));
+    if (req.body?.matrix) {
+      await saveMatrix(db, actor, req.body);
+      return res.json(await list(db, actor));
+    }
     if (req.body?.recipientGroup) {
       await saveRecipients(db, actor, req.body);
       return res.json(await list(db, actor));
@@ -290,4 +369,4 @@ async function handle(req, res, { db, getAuth, origins }) {
       .json({ error: e.status ? e.message : 'Notification settings are temporarily unavailable.' });
   }
 }
-module.exports = { list, save, saveRecipients, handle };
+module.exports = { list, save, saveMatrix, saveRecipients, handle };
