@@ -3,15 +3,16 @@
 
 > **Competition Management handoff for Code:** [Continue the Logo Competition release](#code-takeover-for-the-logo-competition--21-december-2026-sydney).
 
-## Verified contacts before an EOI or volunteer sign-up, and SMS spending (no issue yet) — 31 December 2026 (Claude Code)
+## Verified contacts before an EOI or volunteer sign-up, and SMS spending (Issue #490) — 31 December 2026 (Claude Code)
 
-**State: decisions being collected from the owner. Nothing built, and SMS is still off.**
+**State: Issue #490 is written and waits for the owner's approval. Nothing built, and SMS is still off.** Added to Epic #457.
 
 - **Mobile:** a verified mobile is compulsory for everyone, under-18s included.
 - **Email:** the person adds and verifies one, or chooses "I don't have an email". That choice is never remembered, so they are asked at each visit.
+- **No sharing:** every person needs their own number. A number on more than one record stops the form, and goes to the existing Community Database review list for the office to sort out.
 - **Found in the code:** only My MWA accounts and mobiles verified on the reciter or volunteer form are recorded as verified. A known mobile is not checked with a code today, and a missing email is not asked for.
 - **SMS (proposal):** at most one credit (160 plain characters) for each text, alerts only, details by email. Today `composeSms` can reach 2 or 3 credits when several programmes are listed. The owner is reviewing a matrix of who gets an email or a text. DataFlows registers the sender name after 4 January 2027.
-- **Next action:** agree families who share a contact, then write the issue for approval.
+- **Next action:** the owner approves Issue #490 and finishes reviewing the matrix in it. Then build on its own branch.
 
 ## Volunteer Module stage 2: reminders, changes and open calls (Issue #482, branch `feature/482-volunteers-reminders`) — 31 December 2026 (Claude Code)
 
