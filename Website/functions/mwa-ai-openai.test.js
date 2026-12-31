@@ -129,3 +129,17 @@ test('the real reply shape stays within OpenAI’s limits', () => {
     'document'
   ]);
 });
+test('only a request that asks for it thinks first, with room for the thinking (#503)', () => {
+  const body = (think) =>
+    O.requestBody({
+      system: 's',
+      input: { history: [], message: 'm' },
+      schema: { type: 'OBJECT', properties: { a: { type: 'STRING' } } },
+      model: 'gpt-6-luna',
+      think
+    });
+  assert.deepEqual(body().reasoning, { effort: 'none' });
+  assert.equal(body().max_output_tokens, 2048);
+  assert.deepEqual(body('low').reasoning, { effort: 'low' });
+  assert.equal(body('low').max_output_tokens, 4096);
+});
