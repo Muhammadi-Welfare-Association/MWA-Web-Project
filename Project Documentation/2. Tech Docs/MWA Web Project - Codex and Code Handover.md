@@ -7,12 +7,11 @@
 
 **State: decisions being collected from the owner. Nothing built, and SMS is still off.**
 
-- **Rule 1:** a person with both a mobile and an email on record, neither verified, verifies both or at least one before going on.
-- **Rule 2:** a person with only one or none verifies at least one. For the other they may choose "I don't have a mobile" or "I don't have an email".
-- **Every time:** the check runs at each visit, and that choice is never remembered.
-- **Found in the code:** only My MWA accounts and mobiles verified on the reciter or volunteer form are recorded as verified. Both forms identify people by mobile only, so going on with only an email is new work.
+- **Mobile:** a verified mobile is compulsory for everyone, under-18s included.
+- **Email:** the person adds and verifies one, or chooses "I don't have an email". That choice is never remembered, so they are asked at each visit.
+- **Found in the code:** only My MWA accounts and mobiles verified on the reciter or volunteer form are recorded as verified. A known mobile is not checked with a code today, and a missing email is not asked for.
 - **SMS (proposal):** at most one credit (160 plain characters) for each text, alerts only, details by email. Today `composeSms` can reach 2 or 3 credits when several programmes are listed. The owner is reviewing a matrix of who gets an email or a text. DataFlows registers the sender name after 4 January 2027.
-- **Next action:** agree under-18s and families who share a contact, then write the issue for approval.
+- **Next action:** agree families who share a contact, then write the issue for approval.
 
 ## Volunteer Module stage 2: reminders, changes and open calls (Issue #482, branch `feature/482-volunteers-reminders`) — 31 December 2026 (Claude Code)
 
