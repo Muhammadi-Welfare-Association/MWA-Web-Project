@@ -51,18 +51,20 @@
 
 ## MWA Khadim: Roman Urdu questions answered in English letters (Issue #503, branch `fix/503-roman-urdu-answers`) — 31 December 2026 (Claude Code)
 
-**State: PR #504 open, not merged, not deployed. The real test stopped the merge: one answer had a condition the wrong way round.** The live version uses the same kind of check, so it can make the same mistake.
+**State: PR #504 open, not merged, not deployed. Do not merge yet: the check still lets some answers through with a condition the wrong way round.** The live version uses the same kind of check, so it can make the same mistake.
 
 - **Problem:** on `mwaaichat-00062-wox`, "Kya tiles par sajda ho sakta hai" got the right ruling in Urdu script. The server asked for English letters once, then showed the second reply as it was.
 - **Change (`Website/functions/mwa-ai-sistani.js`):** when a reply to an English or Roman Urdu question has Urdu script, `inLetters()` sends only those points in one small request to be written in English letters. It runs before the separate check, so the check judges the words that are shown. It replaces asking for the whole reply again.
 - **Safe side:** the first wording is kept when the rewrite fails, still has Urdu script, or breaks a rule (figures, length, misleading "except"). Questions in Urdu script are not touched. Source names such as سوال و جواب stay in Urdu.
 - **`sistani-check.mjs`** now passes the script as the website does and marks answers with `[URDU SCRIPT]`.
-- **Tests:** Functions 808 passed, 0 failed, 204 skipped (emulator). No OpenAI request was sent.
+- **Tests:** Functions 809 passed, 0 failed, 204 skipped (emulator). No OpenAI request was sent.
 - **Real test, 31 December 2026 (16 questions, 65 of 80 approved requests, about US$0.02):** no Urdu script in any answer to an English or Roman Urdu question; three rewrites were made for the beard and perfume questions and read correctly. No answer: hajj without a mahram, perfume in prayer (the check was too strict) and music (the check was too strict, then the test's own limit).
 - **Wrong condition:** Question 15550 lets a man shave if he fears harm from **not** shaving; the Roman Urdu answer said harm from shaving. Khadim wrote it that way himself, not the rewrite, and the check passed it.
-- **Check strengthened, for every subject:** it first puts the reply into plain English word for word (`means`), writes ruling and reply side by side for each condition (`sides`), and says whether anything is the wrong way round (`turned`); the server refuses unless `turned` is false. Two instructions that made it refuse right answers are clearer.
-- **Check tested by itself (13 requests), before `sides` was added:** 5 of 6 wrong answers refused, one of three wrong beard answers passed; 5 of 7 right answers passed. `sides` was added for that and has not been tried with the real AI.
-- **Next action:** with the owner's approval of the number of requests, test the check with many wrong and right answers, then the questions again; only then merge, deploy `functions:mwa-website:mwaAiChat` only, and ask live.
+- **Check strengthened, for every subject:** it first puts the reply into plain English word for word (`means`), writes ruling and reply side by side for each condition (`sides`), and says for each row whether they agree; the server refuses unless every row does. Two instructions that made it refuse right answers are clearer.
+- **Check tested by itself (13 requests), before `sides` was added:** 5 of 6 wrong answers refused, one of three wrong beard answers passed; 5 of 7 right answers passed. `sides` was added for that.
+- **Check tested by itself again, with `sides` (56 requests, US$0.011):** 25 of 28 wrong answers refused. Passed although wrong: handshake Question 15243 twice (harm from shaking hands, where the ruling has harm from refusing; the check wrote the difference down and still approved) and syrup سوال و جواب 17221 once (it took the words of the question for the ruling). 15 of 28 right answers passed; some of those left out a part of the ruling.
+- **Cause and change:** every Khadim request runs with `reasoning: none`. Only the check now asks for `think: 'low'` (`mwa-ai-openai.js`); it is told that only the answer of a question is the ruling, and that leaving out what was not asked is not unfaithful. Retried with 4 requests: the syrup and barley water cases right, the handshake case still passed. The 60 approved requests for this test are used; the 16 questions were not repeated.
+- **Next action:** with the owner's approval of the number of requests, compare `low` and `medium` for the check on the same wrong and right answers, then the questions again; only then merge, deploy `functions:mwa-website:mwaAiChat` only, and ask live.
 
 ## MWA Khadim: broader checks on every religious answer (Issue #497, branch `fix/497-khadim-broader-answers`) — 31 December 2026 (Claude Code)
 

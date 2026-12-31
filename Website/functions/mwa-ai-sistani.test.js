@@ -21,7 +21,7 @@ const passed = (input, match = 'same') =>
       asked: '',
       ruled: '',
       match,
-      turned: false,
+      sides: [{ ruling: '', reply: '', agrees: true }],
       faithful: true,
       precautionLost: /precaution/.test(ruling) && !/precaution/i.test(reply)
     }))
@@ -515,7 +515,7 @@ const bySubject = (input) =>
       asked: 'gold',
       ruled: '',
       match: /gold/.test(ruling) ? 'same' : 'similar',
-      turned: false,
+      sides: [{ ruling: '', reply: '', agrees: true }],
       faithful: true,
       precautionLost: false
     }))
@@ -615,7 +615,7 @@ test('Urdu script is written again in English letters, and the check judges thos
                   asked: '',
                   ruled: '',
                   match: 'same',
-                  turned: false,
+                  sides: [{ ruling: '', reply: '', agrees: true }],
                   faithful,
                   precautionLost: false
                 }
@@ -695,8 +695,9 @@ test('nothing is shown unless the separate check passes it (#497)', async () => 
     results({ faithful: false }),
     results({ precautionLost: true }),
     results({ precautionLost: undefined }),
-    results({ turned: true }),
-    results({ turned: undefined }),
+    results({ sides: [{ ruling: 'a', reply: 'not a', agrees: false }] }),
+    results({ sides: undefined }),
+    results({ sides: [] }),
     results({ match: 'different' }),
     // One part of a ruling, with no other point that settles the question.
     results({ match: 'step' })
