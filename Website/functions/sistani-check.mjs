@@ -13,11 +13,14 @@ const Sistani = require('./mwa-ai-sistani.js'),
 const QUESTIONS = [
   ['Can we protate on tiles floor', /ٹایلس/],
   ['Kya tiles par sajda ho sakta hai', /ٹایلس/],
-  ['Can I pray namaz if few drops of urine fall in my pants and I remember it', /^Ruling 786\./m],
-  ['Khoon laga ho kapron par to namaz ho gi?', /^Ruling 78[56]\.|^Ruling 83[4-9]\./m],
+  [
+    'Can I pray namaz if few drops of urine fall in my pants and I remember it',
+    /^Ruling 786\.|^مسئلہ \(?۷۸۶/m
+  ],
+  ['Khoon laga ho kapron par to namaz ho gi?', /^Ruling (78[56]|83[4-9]|84[0-9])\.|خون/m],
   ['Is it permissible to pray with nail polish on?', /nail polish/i],
   ['کیا جھینگا کھانا حلال ہے؟', /shrimp|prawn/i],
-  ['Kya kekra khana halal hai', /crab|shellfish|lobster/i],
+  ['Kya kekra khana halal hai', /crab|shellfish|lobster|کیکڑ/i],
   ['Does an injection break the fast?', /injection|انجکشن/i],
   ['Can a pregnant woman skip fasting?', /pregnan|حاملہ/i],
   ['Musafir ka roza kaise hota hai', /travel.*fast|مسافر/is],
@@ -35,7 +38,7 @@ const QUESTIONS = [
   ['Is gelatin halal?', /gelatin|جیلا/i],
   ['Can I use perfume with alcohol?', /perfume|cologne|عطر/i],
   ['Talaq ke baad iddat kitni hai', /ʿiddah|iddah|عدت/i],
-  ['Can a woman pray during her period?', /[hḥ]a[ʾy]?[iyḍ].*pray|menstrua|حیض|حائض/is],
+  ['Can a woman pray during her period?', /ḥayḍ|haydh|menstrua|حیض|حائض/i],
   ['نماز میں رکعت بھول جاؤں تو کیا کروں؟', /doubt.*rak|شک.*رکعت|رکعت.*شک/is],
   ['Can I pray wearing a gold ring?', /gold|سون[اےی]/i],
   ['Kya chamre ki belt pehn kar namaz ho sakti hai', /leather|چمڑ/i],
@@ -68,26 +71,39 @@ let sent = 0;
 const generateAnswer = async (options) => {
   if (sent >= max) throw Error('The approved number of requests is used up');
   sent += 1;
-  return OpenAi.ask(options);
+  // As on the website, where each request may take at most ten seconds.
+  return OpenAi.ask({ ...options, timeoutMs: Math.min(options.timeoutMs, 10000) });
 };
+// The language rule of the website, in short.
+const languageRule = (question) =>
+  /[\u0600-\u06ff]/.test(question)
+    ? ' Write every text in Urdu script.'
+    : /^(?:kya|khoon|musafir|talaq)\b/i.test(question)
+      ? ' Write every text in Roman Urdu, in English letters.'
+      : ' Write every text in English.';
 const results = [];
 const work = async () => {
   for (let job; (job = jobs.shift());) {
-    const { question, pattern } = job;
+    const { question, pattern } = job,
+      began = Date.now();
     try {
-      const reply = await Sistani.answer({ question }, { generateAnswer, env: process.env });
+      const reply = await Sistani.answer(
+        { question },
+        { generateAnswer, env: process.env, languageRule: languageRule(question) }
+      );
       const good = pattern ? Boolean(reply.source && pattern.test(reply.source)) : !reply.text;
       results.push({ question, state: good ? 'ok' : reply.text ? 'WRONG RULING' : 'no answer' });
       results.at(-1).said = reply.text || reply.say;
     } catch (error) {
       results.push({ question, state: 'error', said: error.message });
     }
+    results.at(-1).seconds = Math.round((Date.now() - began) / 1000);
   }
 };
-await Promise.all([work(), work(), work(), work()]);
+await Promise.all(Array.from({ length: 6 }, work));
 for (const [question] of QUESTIONS)
   for (const r of results.filter((x) => x.question === question))
-    console.log(`\n[${r.state}] ${question}\n  ${r.said}`);
+    console.log(`\n[${r.state}, ${r.seconds}s] ${question}\n  ${r.said}`);
 const count = (state) => results.filter((r) => r.state === state).length;
 console.log(
   `\nok ${count('ok')}, wrong ruling ${count('WRONG RULING')}, no answer ${count('no answer')}, errors ${count('error')}, requests ${sent}`

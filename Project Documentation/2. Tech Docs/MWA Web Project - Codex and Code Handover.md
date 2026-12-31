@@ -46,20 +46,26 @@
 
 ## MWA Khadim: broader checks on every religious answer (Issue #497, branch `fix/497-khadim-broader-answers`) — 31 December 2026 (Claude Code)
 
-**State: built and tested without OpenAI. PR open for review; not merged, not deployed. The live version still has the fault.** The owner asked for a fix for every subject, not for single questions, and approved this plan.
+**State: built, and tested with the real AI. PR #500 open for review; not merged, not deployed. The live version still has the fault.** The owner asked for a fix for every subject, not for single questions, and approved this plan.
 
 - **Problem:** on `mwaaichat-00059-sup` the owner's English question about sajda on tiles got "Yes" from a ruling on concrete and mosaic (Question 14957), while Sistani.org says tiles are not valid (سوال و جواب 18128). On `mwaaichat-00060-nof` the Roman Urdu question got no answer. Two causes, for any subject: the AI picks pages by title and can miss the right one, and a ruling on something similar was used as if it were the same.
 - **Subjects (`mwa-ai-sistani-subjects.json`, new):** 103 subjects hold all 783 pages, English and Urdu, by number only. Khadim still sees every title and picks; the server then opens the other pages of those subjects, up to 18 pages. A test fails if a page has no subject, so run it after `sistani-index.mjs`.
+- **The very thing first:** the AI names the object, substance or practice asked about, in both languages. Rulings that name it are read by themselves first, when there are 30 or fewer.
 - **Reading:** half of each reading is kept for questions and answers, so long book chapters do not crowd them out.
-- **Check:** each point must give words that are really in its ruling (checked by the server), and a separate request judges whether the ruling is about the same thing and whether the reply is faithful. Only similar, or no result, is not shown. A rejected ruling is taken away and he tries once more.
+- **Check:** each point must give words that are really in its ruling (checked by the server), and a separate request judges whether the ruling is about the same thing and whether the reply is faithful. Only similar, or no result, is not shown. A ruling on something else is left out; one on the subject that is not told faithfully stops the answer until he puts it right. He gets up to three tries for each reading.
 - **Wider search:** if nothing passes, he looks once in related subjects, then sends the person to the Resident Aalim.
 - **Removed:** the rule written only for impure clothes (#493). The general one covers it.
 - **Limits:** 26 seconds and 9 requests for one question, inside the website's 35 seconds. Usually one request more than before.
 - **Measured without OpenAI:** a stand-in picked one page only, often in the wrong language. The right ruling was in the first reading for 60 of 64 questions, against 44 for the live version (24 of the 64 were not used to adjust the groups: 22 against 16). One came in the second reading; three found no ruling (swimming, church, birthdays).
-- **Tests:** Functions 804 passed, 0 failed, 204 skipped (they need the emulator).
-- **Not checked:** the real AI's picks, wording and check, and the real time taken. `sistani-check.mjs` asks 41 questions in three languages; it sends nothing without `--max` and a key. The owner must approve the number of requests and the cost.
+- **Tests:** Functions 806 passed, 0 failed, 204 skipped (they need the emulator).
+- **Real AI (`gpt-6-luna`, owner approved up to 500 requests, 484 sent):**
+  - Round 1, 41 questions: 9 without an answer although a ruling may exist. The check was too strict; put right.
+  - Round 2, 41 questions: 4 without an answer (tiles in English, nail polish in prayer, khums on house money, hajj without a mahram). No answer rested on a merely similar ruling in either round. Most took 3 to 7 seconds, the longest 16.
+  - Repeats then showed 1 wrong tiles answer in 7, from a general ruling stretched to tiles. That led to **the very thing first** and a stricter check. After it: tiles 9 of 9 right, the urine question 2 of 2, glass and nail polish in prayer no answer.
+- **Not checked:** the 41 questions have not been run again since that last change. Roman Urdu sometimes came out in Urdu script or mixed; the website's own language rule was not part of this test. The amount OpenAI charged was not measured.
+- **`sistani-check.mjs`** asks the 41 questions again. It sends nothing without `--max` and a key, and the owner approves the number first.
 - **Books:** the owner wants the text of the Sistani.org books kept so that Khadim can search inside them, and will ask their office for permission. Nothing is copied until the written permission arrives; this repository is public.
-- **Next action:** the owner approves the merge and the test. Then deploy `functions:mwa-website:mwaAiChat` only.
+- **Next action:** with the owner's approval, run the 41 questions again, then merge. Then deploy `functions:mwa-website:mwaAiChat` only.
 
 ## MWA Khadim: praying with something impure on the clothes or body (Issue #493, branch `fix/493-khadim-impure-clothes`) — 31 December 2026 (Claude Code)
 

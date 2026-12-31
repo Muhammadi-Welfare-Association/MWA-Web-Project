@@ -295,7 +295,9 @@ test('a long chapter is read best match first, always in the same order, with a 
   assert.equal(reply.sources.length, 1);
 });
 test('a broad question gets an overview with up to five links (#437)', async () => {
-  const many = Array.from({ length: 7 }, (_, i) => QA.replaceAll('10', String(20 + i))).join('');
+  const many = Array.from({ length: 7 }, (_, i) =>
+    QA.replaceAll('10', String(20 + i)).replace('in a car', 'in car ' + (20 + i))
+  ).join('');
   const reply = await S.answer(
     { question: 'What are the rules of praying in a car?' },
     {
@@ -477,7 +479,7 @@ test('opening one page opens its subject in both languages, whatever the subject
 const ALIKE =
   QA.replace('May I pray in a car?', 'Is silver allowed?').replaceAll('10', '31') +
   QA.replace('May I pray in a car?', 'Is gold allowed?').replaceAll('10', '32');
-async function alike(replies, { check, wider = [], fetcher, clock } = {}) {
+async function alike(replies, { check, wider = [], thing = [], fetcher, clock } = {}) {
   const calls = { read: [], checks: 0, all: 0 };
   const reply = await S.answer(
     { question: 'Is gold allowed?' },
@@ -492,7 +494,7 @@ async function alike(replies, { check, wider = [], fetcher, clock } = {}) {
           return check ? check(input) : passed(input);
         }
         if (!schema.properties.covers)
-          return JSON.stringify({ personal: false, pages: [1], wider, terms: [] });
+          return JSON.stringify({ personal: false, pages: [1], wider, thing, terms: [] });
         calls.read.push(JSON.parse(input.message.split('\nPASSAGES: ')[1]).map((p) => p.id));
         return JSON.stringify(replies.shift() || { covers: 'no', points: [] });
       }
@@ -529,6 +531,47 @@ test('a ruling on something similar is never shown, and he tries again without i
   assert.deepEqual(only.reply, { say: 'missing' });
 });
 
+test('a stray ruling is left out, but a condition on the subject never is (#497)', async () => {
+  const both = {
+    covers: 'fully',
+    points: [...says('Q31', 'silver').points, ...says('Q32', 'gold').points]
+  };
+  const stray = await alike([both], { check: bySubject });
+  assert.deepEqual(
+    stray.reply.sources.map((x) => x.title),
+    ['Question 32']
+  );
+  const unfaithful = (input) =>
+    JSON.stringify({
+      points: JSON.parse(passed(input)).points.map((p) => ({ ...p, faithful: p.n === 1 }))
+    });
+  assert.deepEqual((await alike([both, both, both], { check: unfaithful })).reply, {
+    say: 'missing'
+  });
+});
+
+test('rulings that name the very thing are read by themselves first (#497)', async () => {
+  const list = [
+    { id: 'U1', text: 'ٹایلس پر صحیح نہیں ہے' },
+    { id: 'Q2', text: 'Yes, on concrete or mosaic, until then.' },
+    { id: 'Q3', text: 'Gold, such as a necklace or ring' },
+    { id: 'Q4', text: 'A silver ring' }
+  ];
+  const ids = (...names) => S.naming(list, names).map((p) => p.id);
+  assert.deepEqual(ids('ceramic', 'ٹائل'), ['U1']);
+  assert.deepEqual(ids('gold ring'), ['Q3']);
+  assert.deepEqual(ids(), []);
+  const { reply, calls } = await alike([says('Q32', 'gold')], { thing: ['gold'] });
+  assert.deepEqual(calls.read, [['Q32']]);
+  assert.equal(reply.sources[0].title, 'Question 32');
+  // They may not hold the answer: then everything is read as before.
+  const none = await alike([{ covers: 'no', points: [] }, says('Q31', 'silver')], {
+    thing: ['gold']
+  });
+  assert.equal(none.calls.read[1].length, 2);
+  assert.ok(none.reply.text);
+});
+
 test('nothing is shown unless the separate check passes it (#497)', async () => {
   const results = (over) => (input) => {
     const { points } = JSON.parse(passed(input));
@@ -560,6 +603,10 @@ test('the words he rests on must really be in the ruling (#497)', async () => {
   assert.equal(wrong.calls.checks, 0);
   const again = await alike([says('Q32', ''), says('Q32', 'GOLD allowed')]);
   assert.equal(again.reply.sources[0].title, 'Question 32');
+  // Side by side or not, but every word has to be there.
+  assert.ok((await alike([says('Q32', 'gold question')])).reply.text);
+  const part = await alike([says('Q32', 'gold ring'), says('Q32', 'gold ring')]);
+  assert.deepEqual(part.reply, { say: 'missing' });
 });
 
 test('before giving up he looks once more in the subjects next to it (#497)', async () => {
