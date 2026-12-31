@@ -1,6 +1,6 @@
 # Volunteers: Project Brief and Workflows
 
-**Version:** 1, agreed · **Updated:** 28 December 2026 · **Issues:** #471 (brief), #473 (stage 1)
+**Version:** 1, agreed · **Updated:** 31 December 2026 · **Issues:** #471 (brief), #473 (stage 1), #482 (stage 2, waiting for approval)
 
 ## Summary
 

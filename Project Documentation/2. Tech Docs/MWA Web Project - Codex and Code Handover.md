@@ -20,7 +20,8 @@
 - **Release needs, each with the owner's approval:** Firestore rules, `websiteCmsApi`, `volunteerNotificationWorker`, the Calendar functions `updateProgramExtras` and event merge, and both hosting sites. First review who holds Volunteer Administration: admins with no set module list already have it, and it now shows mobile numbers. The Secret Manager note under Reciters stage 2 still applies to a functions release from `main`.
 - **GitHub checks on PR #474, all passed:** both production builds, Website and Calendar render tests, functions unit tests, database suites, the My MWA sign-in suite and CodeQL. These cover what this PC could not run.
 - **Still open from Issue #473 (closed by the merge):** the review of who holds Volunteer Administration, approval of each deployment, and the live test with the owner using a test event.
-- **Next action:** write the stage 2 issue for the owner to approve. Do not share a real link until stages 1 and 2 are live.
+- **Stage 2 is written up as Issue #482 (31 December 2026) and waits for the owner's approval. No stage 2 code exists.** It has three questions: the time of the short-job alert, how "not confirmed" people are counted, and whether a Lead can write to everyone on a call (in the brief, but in no stage). Found while writing it: a job's own hours do not move when its event moves, so the Lead must be asked to check them.
+- **Next action:** the owner answers the three questions and approves #482. Do not share a real link until stages 1 and 2 are live.
 
 ## Volunteer Module: project brief (Issue #471, branch `docs/471-volunteer-brief`) — 28 December 2026 (Claude Code)
 
@@ -32,7 +33,7 @@
 - **Mobile identifies the person:** a number registered to an adult cannot sign up a child. A child without a mobile comes along with a parent who has signed up. The parent's copy of the confirmation also has the drop-out link.
 - **Rules, agreed:** drop out until the job starts; the Lead chooses whether a removed person is told; after a date or time change people stay listed as "not confirmed" until they answer; the Ladies or Gents label blocks nobody; reminders at 5 pm the day before.
 - **Cancelled or merged events, agreed:** everyone signed up is told of a cancellation; sign-ups move to the event that is kept.
-- **Build stages:** stage 1 approved by the owner on 28 December 2026 (Issue #473); stages 2 and 3 are still proposed.
+- **Build stages:** stage 1 merged (Issue #473); stage 2 is written up for approval (Issue #482); stage 3 is still proposed.
 - **Already in the code:** the `volunteers` access (Volunteer Administration) is in the Admin Team catalog, and events have a hand-typed `volunteers` list. Stage 1 reuses much of the Reciters module.
 - **Checks:** none run; no code changed.
 - **Next action:** see stage 1 above.
