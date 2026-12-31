@@ -186,6 +186,18 @@ const pages = (language) => {
     ...sections.map(([path, title]) => ({ path, title }))
   ];
 };
+// Praying with something impure on the body or clothes needs the rulings on clothing in prayer, whose
+// titles name neither. They are always opened, with the exceptions, and never left to the picker (#493).
+const PRAYER = /\b(?:pray(?:s|ed|er|ers|ing)?|namaa?z|sala(?:t|h|at|ah))\b|نماز/i,
+  URINE = /\b(?:urin\w*|pee(?:d|ing)?|p(?:e|i|ai)e?shaa?b)\b|پیشاب|پيشاب/i,
+  IMPURE =
+    /\b(?:naji?s|najaa?sa[th]?|na-?paa?k|impur\w*|blood|bleed\w*|khoon|semen|stools?|fa?eces|pakhana)\b|نجس|نجاس|ناپاک|خون|پاخان/i;
+const RELATED_TERMS = 'impure clothing body forgets prayers';
+function related(question) {
+  const urine = URINE.test(question);
+  if (!PRAYER.test(question) || !(urine || IMPURE.test(question))) return [];
+  return [...(urine ? ['2129'] : []), '2220', '2221'].map((id) => `/english/book/48/${id}/`);
+}
 // Fixed wording, so that asking costs nothing and is always the same.
 const SAY = {
   taqleed: {
@@ -321,7 +333,8 @@ async function answer(
       .slice(0, MAX_BY_TITLE)
       .map(({ i }) => i + 1);
   const picked = (Array.isArray(chosen.pages) ? chosen.pages : []).slice(0, MAX_PAGES),
-    opened = [...new Set([...picked, ...byTitle])].map((n) => list[n - 1]).filter(Boolean);
+    also = related(question).map((path) => list.findIndex((page) => page.path === path) + 1),
+    opened = [...new Set([...picked, ...byTitle, ...also])].map((n) => list[n - 1]).filter(Boolean);
   if (!opened.length) return { say: 'missing' };
   const read = await Promise.allSettled(
     opened.map(async ({ path }) => passages(path, await fetchPage(path, { fetcher })))
@@ -331,7 +344,7 @@ async function answer(
   const terms = Array.isArray(chosen.terms) ? chosen.terms.join(' ') : '',
     looks = inLooks(
       read.flatMap((r) => (r.status === 'fulfilled' ? r.value : [])),
-      [...own, ...subjectWords(terms)]
+      [...own, ...subjectWords(terms), ...(also.length ? subjectWords(RELATED_TERMS) : [])]
     );
   const ask = async (found, last = false) => {
     const reply = JSON.parse(
@@ -411,6 +424,7 @@ module.exports = {
   subjectWords,
   inLooks,
   pages,
+  related,
   remembered,
   yesOrNo,
   answer
