@@ -403,3 +403,39 @@ test('two rulings may be joined, each sentence citing its own (#480)', async () 
   assert.ok(!opened.some((u) => u.endsWith('/english/book/48/2284/')));
   assert.equal(opened.length, 3);
 });
+
+test('a Roman Urdu question can be answered from the Urdu library (#486)', async () => {
+  const list = [...S.pages('en'), ...S.pages('ur')],
+    sajda = list.findIndex((p) => p.path === '/urdu/qa/01819/') + 1,
+    urduQa = `<div class="one-qa"><a href="/urdu/qa/10/" name="10" class="fr qa-num">1</a>
+<span id="q18128">سوال: کیا ٹایلس پر سجدہ کرنا صحیح ہے؟ جواب: ٹایلس پر صحیح نہیں ہے۔
+<span class=disn>sistani.org</span></span></div>
+<div class="one-qa"><span id="q10">سوال: دوسرا۔ جواب: دوسرا۔</span></div>`;
+  assert.ok(sajda > S.pages('en').length);
+  const opened = [],
+    queue = [
+      { personal: false, pages: [sajda], terms: ['ٹائلس', 'tiles'] },
+      { covers: 'fully', points: [{ ref: 'U18128', text: 'Tiles par sajda sahih nahi hai.' }] }
+    ].map((r) => JSON.stringify(r));
+  const reply = await S.answer(
+    { question: 'Kya tiles par sajda ho sakta hai' },
+    {
+      generateAnswer: async () => queue.shift(),
+      fetcher: async (url) => {
+        opened.push(url);
+        return page(url.includes('/urdu/qa/01819/') ? urduQa : QA);
+      }
+    }
+  );
+  assert.equal(reply.text, 'Tiles par sajda sahih nahi hai. (سوال و جواب 18128)');
+  assert.deepEqual(reply.sources, [
+    { title: 'سوال و جواب 18128', href: 'https://www.sistani.org/urdu/qa/01819/#18128' }
+  ]);
+  // Urdu and English questions with the same number keep apart.
+  const ids = S.passages('/urdu/qa/01819/', urduQa).map((p) => p.id);
+  assert.deepEqual(ids, ['U18128', 'U10']);
+  assert.deepEqual(
+    S.passages('/english/qa/01/', QA).map((p) => p.id),
+    ['Q10']
+  );
+});
