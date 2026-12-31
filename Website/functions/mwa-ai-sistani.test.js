@@ -13,6 +13,35 @@ const QA = `<div class="one-qa"><a href="/english/qa/10/" name="10" class="fr qa
 <span class="nvy">Answer</span>: If you can stop, you must; within 45 minutes.</div>
 <span class=disn>sistani.org/10</span></span></div>`;
 const BOOK = `<div class="baz book-text">Heading<br />Ruling 177. Earth purifies &amp; cleans.<br />1. it is dry<br />Ruling 178. Next.</div>`;
+const isCheck = (schema) => Boolean(schema.properties.points?.items.properties.match);
+const passed = (input, match = 'same') =>
+  JSON.stringify({
+    points: JSON.parse(input.message.split('\nPOINTS: ')[1]).map(({ n, ruling, reply }) => ({
+      n,
+      asked: '',
+      ruled: '',
+      match,
+      faithful: true,
+      precautionLost: /precaution/.test(ruling) && !/precaution/i.test(reply)
+    }))
+  });
+// Stands in for the AI where a test is not about the separate check (#497): the check passes, and
+// each point names the first words of its own passage unless the test gives other words.
+const checked = (model) => async (options) => {
+  if (isCheck(options.schema)) return passed(options.input);
+  const reply = JSON.parse(await model(options));
+  const found = options.input.message.split('\nPASSAGES: ')[1];
+  if (found && reply.points)
+    reply.points = reply.points.map((point) => ({
+      names: JSON.parse(found)
+        .find((x) => x.id === point.ref)
+        ?.text.split(/\s+/)
+        .slice(0, 3)
+        .join(' '),
+      ...point
+    }));
+  return JSON.stringify(reply);
+};
 const page = (body, ok = true) => ({ ok, status: ok ? 200 : 500, text: async () => body });
 function database(sistaniEnabled = true) {
   const settings = { enabled: true, voiceEnabled: true, sistaniEnabled };
@@ -192,7 +221,7 @@ test('no reference means no answer, and figures must be in the passage named', a
     ];
     return S.answer(
       { question },
-      { generateAnswer: async () => queue.shift(), fetcher: async () => page(QA) }
+      { generateAnswer: checked(async () => queue.shift()), fetcher: async () => page(QA) }
     );
   };
   const good = await run([
@@ -247,7 +276,7 @@ test('a long chapter is read best match first, always in the same order, with a 
         page(
           url.includes('/book/') ? `<div class="baz book-text">${long.join('<br />')}</div>` : ''
         ),
-      generateAnswer: async ({ input }) => {
+      generateAnswer: checked(async ({ input }) => {
         if (!asked++)
           return JSON.stringify({
             personal: false,
@@ -260,19 +289,21 @@ test('a long chapter is read best match first, always in the same order, with a 
             ? { covers: 'no', points: [] }
             : { covers: 'fully', points: [{ ref: ids.at(-1), text: 'It is.' }] }
         );
-      }
+      })
     }
   );
   assert.equal(asked, 3);
   assert.equal(reply.sources.length, 1);
 });
 test('a broad question gets an overview with up to five links (#437)', async () => {
-  const many = Array.from({ length: 7 }, (_, i) => QA.replaceAll('10', String(20 + i))).join('');
+  const many = Array.from({ length: 7 }, (_, i) =>
+    QA.replaceAll('10', String(20 + i)).replace('in a car', 'in car ' + (20 + i))
+  ).join('');
   const reply = await S.answer(
     { question: 'What are the rules of praying in a car?' },
     {
       fetcher: async () => page(many),
-      generateAnswer: async ({ schema }) =>
+      generateAnswer: checked(async ({ schema }) =>
         JSON.stringify(
           schema.properties.covers
             ? {
@@ -284,6 +315,7 @@ test('a broad question gets an overview with up to five links (#437)', async () 
               }
             : { personal: false, pages: [1], terms: [] }
         )
+      )
     }
   );
   assert.equal(reply.sources.length, 5);
@@ -297,7 +329,7 @@ test('a rule based on precaution never loses those words (#437)', async () => {
       const reply = await S.answer(
         { question: 'May I pray in a car?' },
         {
-          generateAnswer: async () => queue.shift(),
+          generateAnswer: checked(async () => queue.shift()),
           fetcher: async () => page(careful + QA.replaceAll('10', '11'))
         }
       );
@@ -315,12 +347,13 @@ test('a rule based on precaution never loses those words (#437)', async () => {
     { question: 'May I pray in a car?' },
     {
       fetcher: async () => page(named),
-      generateAnswer: async () =>
+      generateAnswer: checked(async () =>
         JSON.stringify(
           asked++
             ? { covers: 'fully', points: [{ ref: 'Q12', text: 'Stop if you can.' }] }
             : { personal: false, pages: [1], terms: [] }
         )
+      )
     }
   );
   assert.equal(asked, 2);
@@ -383,7 +416,7 @@ test('two rulings may be joined, each sentence citing its own (#480)', async () 
   const reply = await S.answer(
     { question: 'Can I pray namaz if few drops of urine fall in my pants and I remember it' },
     {
-      generateAnswer: async () => queue.shift(),
+      generateAnswer: checked(async () => queue.shift()),
       fetcher: async (url) => {
         opened.push(url);
         return page(url.includes('/2129/') ? urine : url.includes('/2220/') ? clothes : '');
@@ -401,54 +434,240 @@ test('two rulings may be joined, each sentence citing its own (#480)', async () 
   // The page named after urine is opened; "fall" no longer finds "Infallible".
   assert.ok(opened.some((u) => u.endsWith('/english/book/48/2129/')));
   assert.ok(!opened.some((u) => u.endsWith('/english/book/48/2284/')));
-  // Both urine pages, clothing in prayer, and the exceptions to it (#493).
-  assert.equal(opened.length, 4);
 });
 
-test('praying with something impure always opens the clothing rulings and exceptions (#493)', async () => {
-  const urine = '/english/book/48/2129/',
-    clothes = ['/english/book/48/2220/', '/english/book/48/2221/'],
-    known = new Set(S.pages('en').map((p) => p.path));
-  for (const path of [urine, ...clothes]) assert.ok(known.has(path), path);
-  for (const question of [
-    'Can I pray namaz if few drops of urine fall in my pants and I remember it',
-    'Peshab ke chand qatre kapron par gir jayen to namaz ho sakti hai',
-    'کپڑوں پر پیشاب کے قطرے ہوں تو نماز ہو سکتی ہے'
+test('every page belongs to a subject, and no subject names a page that is gone (#497)', () => {
+  const groups = require('./mwa-ai-sistani-subjects.json'),
+    key = (path) => {
+      const numbers = path.match(/\d+/g);
+      return numbers.length > 1 ? numbers.join('/') : String(+numbers[0]);
+    },
+    known = new Set([...S.pages('en'), ...S.pages('ur')].map((p) => key(p.path))),
+    grouped = new Set(Object.values(groups).flatMap((keys) => keys.split(' ')));
+  assert.deepEqual(
+    [...known].filter((k) => !grouped.has(k)),
+    [],
+    'pages without a subject'
+  );
+  assert.deepEqual(
+    [...grouped].filter((k) => !known.has(k)),
+    [],
+    'pages that are gone'
+  );
+});
+
+test('opening one page opens its subject in both languages, whatever the subject (#497)', () => {
+  const list = [...S.pages('en'), ...S.pages('ur')],
+    at = (path) => list.find((p) => p.path === path),
+    opens = (...paths) => S.withSubjects(paths.map(at), list, 18).map((p) => p.path);
+  for (const [one, other] of [
+    ['/english/qa/01283/', '/urdu/qa/01819/'],
+    ['/urdu/qa/01829/', '/english/qa/01161/'],
+    ['/english/qa/01221/', '/urdu/qa/01743/'],
+    ['/urdu/qa/02642/', '/english/qa/01237/'],
+    ['/english/book/48/2129/', '/english/book/48/2220/'],
+    ['/english/qa/01166/', '/urdu/qa/01843/']
   ])
-    assert.deepEqual(S.related(question), [urine, ...clothes], question);
-  for (const question of ['Can I pray with blood on my shirt', 'Najis kapron mein namaz'])
-    assert.deepEqual(S.related(question), clothes, question);
-  for (const question of [
-    'Kya tiles par sajda ho sakta hai',
-    'Is urine najis',
-    'How do I pray on a journey',
-    'Does donating blood break my fast'
-  ])
-    assert.deepEqual(S.related(question), [], question);
-  // Even when the page picker finds nothing, in either script.
-  for (const question of ['Can I pray with urine on my clothes', 'پیشاب کے ساتھ نماز']) {
-    const opened = [],
-      seen = [];
-    await S.answer(
-      { question },
-      {
-        generateAnswer: async ({ input }) => {
-          if (!input.message.includes('PASSAGES: '))
-            return JSON.stringify({ personal: false, pages: [], terms: [] });
-          seen.push(input.message);
-          return JSON.stringify({ covers: 'no', points: [] });
-        },
-        fetcher: async (url) => {
-          opened.push(new URL(url).pathname);
-          return page(
-            `<div class="baz book-text">Ruling ${url.includes('/2220/') ? 786 : 1}. Text.<br />Ruling 9. Next.</div>`
-          );
+    assert.ok(opens(one).includes(other), one + ' opens ' + other);
+  const many = opens('/english/qa/01178/', '/english/qa/01178/');
+  assert.equal(many[0], '/english/qa/01178/');
+  assert.equal(many.length, 18);
+  assert.equal(new Set(many).size, 18);
+  assert.deepEqual(opens(), []);
+});
+
+// Two rulings on things that are alike: only the first is about silver.
+const ALIKE =
+  QA.replace('May I pray in a car?', 'Is silver allowed?').replaceAll('10', '31') +
+  QA.replace('May I pray in a car?', 'Is gold allowed?').replaceAll('10', '32');
+async function alike(replies, { check, wider = [], thing = [], fetcher, clock } = {}) {
+  const calls = { read: [], checks: 0, all: 0 };
+  const reply = await S.answer(
+    { question: 'Is gold allowed?' },
+    {
+      clock,
+      fetcher: fetcher || (async () => page(ALIKE)),
+      generateAnswer: async ({ schema, input, timeoutMs }) => {
+        calls.all += 1;
+        assert.ok(timeoutMs > 0);
+        if (isCheck(schema)) {
+          calls.checks += 1;
+          return check ? check(input) : passed(input);
         }
+        if (!schema.properties.covers)
+          return JSON.stringify({ personal: false, pages: [1], wider, thing, terms: [] });
+        calls.read.push(JSON.parse(input.message.split('\nPASSAGES: ')[1]).map((p) => p.id));
+        return JSON.stringify(replies.shift() || { covers: 'no', points: [] });
       }
-    );
-    for (const path of [urine, ...clothes]) assert.ok(opened.includes(path), path);
-    assert.ok(seen[0].includes('B48R786'));
+    }
+  );
+  return { reply, calls };
+}
+const says = (ref, names) => ({
+  covers: 'fully',
+  points: [{ ref, names, text: 'It is allowed.' }]
+});
+const bySubject = (input) =>
+  JSON.stringify({
+    points: JSON.parse(input.message.split('\nPOINTS: ')[1]).map(({ n, ruling }) => ({
+      n,
+      asked: 'gold',
+      ruled: '',
+      match: /gold/.test(ruling) ? 'same' : 'similar',
+      faithful: true,
+      precautionLost: false
+    }))
+  });
+
+test('a ruling on something similar is never shown, and he tries again without it (#497)', async () => {
+  const { reply, calls } = await alike([says('Q31', 'silver'), says('Q32', 'gold')], {
+    check: bySubject
+  });
+  assert.deepEqual(
+    reply.sources.map((x) => x.title),
+    ['Question 32']
+  );
+  assert.ok(calls.read[0].includes('Q31'));
+  assert.ok(!calls.read[1].includes('Q31'));
+  const only = await alike([says('Q31', 'silver'), says('Q31', 'silver')], { check: bySubject });
+  assert.deepEqual(only.reply, { say: 'missing' });
+});
+
+test('a stray ruling is left out, but a condition on the subject never is (#497)', async () => {
+  const both = {
+    covers: 'fully',
+    points: [...says('Q31', 'silver').points, ...says('Q32', 'gold').points]
+  };
+  const stray = await alike([both], { check: bySubject });
+  assert.deepEqual(
+    stray.reply.sources.map((x) => x.title),
+    ['Question 32']
+  );
+  const unfaithful = (input) =>
+    JSON.stringify({
+      points: JSON.parse(passed(input)).points.map((p) => ({ ...p, faithful: p.n === 1 }))
+    });
+  assert.deepEqual((await alike([both, both, both], { check: unfaithful })).reply, {
+    say: 'missing'
+  });
+});
+
+test('rulings that name the very thing are read by themselves first (#497)', async () => {
+  const list = [
+    { id: 'U1', text: 'ٹایلس پر صحیح نہیں ہے' },
+    { id: 'Q2', text: 'Yes, on concrete or mosaic, until then.' },
+    { id: 'Q3', text: 'Gold, such as a necklace or ring' },
+    { id: 'Q4', text: 'A silver ring' }
+  ];
+  const ids = (...names) => S.naming(list, names).map((p) => p.id);
+  assert.deepEqual(ids('ceramic', 'ٹائل'), ['U1']);
+  assert.deepEqual(ids('gold ring'), ['Q3']);
+  assert.deepEqual(ids(), []);
+  const { reply, calls } = await alike([says('Q32', 'gold')], { thing: ['gold'] });
+  assert.deepEqual(calls.read, [['Q32']]);
+  assert.equal(reply.sources[0].title, 'Question 32');
+  // They may not hold the answer: then everything is read as before.
+  const none = await alike([{ covers: 'no', points: [] }, says('Q31', 'silver')], {
+    thing: ['gold']
+  });
+  assert.equal(none.calls.read[1].length, 2);
+  assert.ok(none.reply.text);
+});
+
+test('a prohibition followed by except is written again, and never shown (#497)', async () => {
+  const wrote = (text) => ({ covers: 'fully', points: [{ ref: 'Q32', names: 'gold', text }] });
+  const good = 'Gold is allowed. Wine may not be drunk. It is also impure.';
+  for (const bad of [
+    'It is pure and may not be drunk, except wine, which is impure.',
+    'Peena jaiz nahin, wine ke siwa.',
+    'پینا جائز نہیں، سوائے شراب کے۔'
+  ]) {
+    assert.equal((await alike([wrote(bad), wrote(good)])).reply.text, good + ' (Question 32)');
+    assert.deepEqual((await alike([wrote(bad), wrote(bad)])).reply, { say: 'missing' });
   }
+  for (const clear of [
+    'It is not allowed unless a life depends on it.',
+    'It is not allowed except when a life depends on it.',
+    'Everything is allowed except wine.',
+    'It is not allowed. Fish is allowed except when it has no scales.'
+  ])
+    assert.equal((await alike([wrote(clear)])).calls.read.length, 1, clear);
+});
+
+test('Urdu script in an English reply is asked for again once, not refused (#497)', async () => {
+  const mixed = {
+    covers: 'fully',
+    points: [{ ref: 'Q32', names: 'gold', text: 'سونا is allowed.' }]
+  };
+  const { reply, calls } = await alike([mixed, says('Q32', 'gold')]);
+  assert.equal(reply.text, 'It is allowed. (Question 32)');
+  assert.equal(calls.read.length, 2);
+  assert.ok((await alike([mixed, mixed])).reply.text);
+});
+
+test('nothing is shown unless the separate check passes it (#497)', async () => {
+  const results = (over) => (input) => {
+    const { points } = JSON.parse(passed(input));
+    return JSON.stringify({ points: points.map((p) => ({ ...p, ...over })) });
+  };
+  for (const check of [
+    () => JSON.stringify({ points: [] }),
+    results({ n: 9 }),
+    results({ faithful: false }),
+    results({ precautionLost: true }),
+    results({ precautionLost: undefined }),
+    results({ match: 'different' }),
+    // One part of a ruling, with no other point that settles the question.
+    results({ match: 'step' })
+  ])
+    assert.deepEqual((await alike([says('Q32', 'gold'), says('Q32', 'gold')], { check })).reply, {
+      say: 'missing'
+    });
+  await assert.rejects(
+    alike([says('Q32', 'gold')], {
+      check: () => {
+        throw Error('the check did not answer');
+      }
+    })
+  );
+});
+
+test('the words he rests on must really be in the ruling (#497)', async () => {
+  const wrong = await alike([says('Q31', 'gold'), says('Q31', 'gold')]);
+  assert.deepEqual(wrong.reply, { say: 'missing' });
+  assert.equal(wrong.calls.checks, 0);
+  const again = await alike([says('Q32', ''), says('Q32', 'GOLD allowed')]);
+  assert.equal(again.reply.sources[0].title, 'Question 32');
+  // Side by side or not, but every word has to be there.
+  assert.ok((await alike([says('Q32', 'gold question')])).reply.text);
+  const part = await alike([says('Q32', 'gold ring'), says('Q32', 'gold ring')]);
+  assert.deepEqual(part.reply, { say: 'missing' });
+});
+
+test('before giving up he looks once more in the subjects next to it (#497)', async () => {
+  const list = [...S.pages('en'), ...S.pages('ur')],
+    far = list.findIndex((p) => p.path === '/english/qa/01184/') + 1;
+  const { reply, calls } = await alike([{ covers: 'no', points: [] }, says('Q32', 'gold')], {
+    wider: [far],
+    fetcher: async (url) =>
+      page(url.endsWith('/01184/') ? ALIKE : ALIKE.replaceAll('31', '41').replaceAll('32', '42'))
+  });
+  assert.equal(reply.sources[0].href, 'https://www.sistani.org/english/qa/01184/#32');
+  assert.equal(calls.read.length, 2);
+});
+
+test('he stops in time, and never sends more than nine requests (#497)', async () => {
+  let time = 0;
+  const slow = await alike([says('Q31', 'silver'), says('Q32', 'gold')], {
+    check: bySubject,
+    clock: () => (time += 3000)
+  });
+  assert.deepEqual(slow.reply, { say: 'missing' });
+  const long = await alike(
+    Array.from({ length: 20 }, () => says('Q31', 'silver')),
+    { check: bySubject, wider: [100, 101, 102] }
+  );
+  assert.ok(long.calls.all <= 9);
 });
 
 test('a Roman Urdu question can be answered from the Urdu library (#486)', async () => {
@@ -467,7 +686,7 @@ test('a Roman Urdu question can be answered from the Urdu library (#486)', async
   const reply = await S.answer(
     { question: 'Kya tiles par sajda ho sakta hai' },
     {
-      generateAnswer: async () => queue.shift(),
+      generateAnswer: checked(async () => queue.shift()),
       fetcher: async (url) => {
         opened.push(url);
         return page(url.includes('/urdu/qa/01819/') ? urduQa : QA);

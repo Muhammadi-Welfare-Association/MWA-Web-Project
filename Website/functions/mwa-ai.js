@@ -727,6 +727,7 @@ async function handle(
         generateAnswer,
         env,
         token,
+        script,
         languageRule: script === 'en' ? ENGLISH_RULE : scriptRule(asked),
         schema: withSpoken,
         spokenPrompt:
