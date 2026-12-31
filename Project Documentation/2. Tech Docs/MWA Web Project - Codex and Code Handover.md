@@ -5,6 +5,8 @@
 
 ## MWA Khadim: search both English and Urdu Sistani.org libraries, prefer the exact match (#486)
 
+**State: merged, not deployed.** PR #487 merged into `main` as `95733ef` on 31 December 2026 after all 5 CI checks passed; Issue #486 closed. Goes live with the next `functions:mwa-website:mwaAiChat` deploy, together with #480 (PR #481). After deploy, ask "Kya tiles par sajda ho sakta hai" in Khadim and check that the answer comes from the Urdu Q&A (سوال و جواب 18128) with its link.
+
 - **Problem:** "Kya tiles par sajda ho sakta hai" (Roman Urdu) got a nearby ruling (brick and clay, Islamic Laws Ruling 1067) instead of the exact answer in Sistani.org's Urdu Q&A (سجدہ, `/urdu/qa/01819/#18128`: ٹایلس پر صحیح نہیں ہے). Khadim chose the library by the question's script, so Roman Urdu (Latin letters) searched only the English pages, which never mention tiles.
 - **Change (`Website/functions/mwa-ai-sistani.js`):** every question now searches both libraries, with the question's own script first. The page picker may choose up to 8 pages from both and gives search words in English and Urdu. Title matching uses word starts for English titles and any part for Urdu titles. The answer prompt prefers the passage that names the very thing asked about, Q&A or book, and gives both when both answer it directly. Urdu Q&A passages are now `U<number>` (English stay `Q<number>`), so the two can't clash. The reply stays in the visitor's language; the citation shows the source's own title, e.g. "(سوال و جواب 18128)".
 - **Tests:** `mwa-ai-sistani.test.js` adds a Roman Urdu → Urdu Q&A test (answer, citation, link, separate ids). Functions 794/794.
