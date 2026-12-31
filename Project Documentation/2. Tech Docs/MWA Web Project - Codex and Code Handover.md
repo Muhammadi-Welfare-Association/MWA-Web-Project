@@ -3,20 +3,33 @@
 
 > **Competition Management handoff for Code:** [Continue the Logo Competition release](#code-takeover-for-the-logo-competition--21-december-2026-sydney).
 
-## Verified contacts before an EOI or volunteer sign-up, and SMS spending (Issue #490) — 31 December 2026 (Claude Code)
+## Verified contacts before an EOI or volunteer sign-up, and one-credit SMS (Issue #490, branch `feature/490-verified-contacts`) — 31 December 2026 (Claude Code)
 
-**State: Issue #490 is written and waits for the owner's approval. Nothing built, and SMS is still off.** Added to Epic #457.
+**State: built and tested with sample data. Not merged and NOT deployed. SMS is still off, nothing was sent and no live data was touched.** Part of Epic #457. It builds on PR #485 (Volunteers stage 2), now merged.
 
-- **Mobile:** a verified mobile is compulsory for everyone, under-18s included.
-- **Email:** the person adds and verifies one, or chooses "I don't have an email". That choice is never remembered, so they are asked at each visit.
-- **No sharing:** every person needs their own number. A number on more than one record stops the form, and goes to the existing Community Database review list for the office to sort out.
-- **Found in the code:** only My MWA accounts and mobiles verified on the reciter or volunteer form are recorded as verified. A known mobile is not checked with a code today, and a missing email is not asked for.
-- **SMS (proposal):** at most one credit (160 plain characters) for each text, alerts only, details by email. Today `composeSms` can reach 2 or 3 credits when several programmes are listed. The owner is reviewing a matrix of who gets an email or a text. DataFlows registers the sender name after 4 January 2027.
-- **Next action:** the owner approves Issue #490 and finishes reviewing the matrix in it. Then build on its own branch.
+- **Shared check, `Website/functions/contact-check.js`:** used by both forms and run again when the form is sent.
+  - A mobile is verified once with a code, for everyone, under-18s included. Before the code, the answer never says whether the number is known or shared.
+  - An email is verified once with a code, or the person ticks **I don't have an email**. The tick is never remembered.
+  - A number on more than one record is refused after the code and goes to the existing `_communityReviewQueue` as `shared-contact`. An email on another record is refused too.
+  - A missing email is added to a known record only after the mobile code, the email code and the right name. A different email is used for messages and goes to the office as `new-contact`; it does not overwrite the record.
+  - Results are kept on the person as `formVerified`, not `contactVerification`, which belongs to My MWA and stops office corrections. If the office changes a contact, it must be verified again. My MWA accounts keep their own contacts.
+  - Codes come from the Calendar booking service. The mobile and the email each use their own session, because a second code on one session cancels the first.
+- **Pages:** `Website/website/ContactCheck.jsx` is the first step of both forms. Coordinators and Leads see **No email**. The Community Database list marks verified contacts.
+- **One credit for each SMS:** `sms-service.js` refuses anything over 160 plain characters. Wording helpers are in `message-texts.js`. Several programmes or dates become a count.
+- **Who gets an email or an SMS, `message-matrix.js`:** the owner's updated matrix of 31 December, for reciters, volunteers, coordinators and Leads. **Late only** is within 24 hours of the start; for something that moved, the earlier of the old and new times counts.
+- **Admin Console:** each module's choices are in its own card in Tools & Automation, Notification Settings (`MessageMatrix.jsx`). Only the Super Admin can change them; other admins with Tools and that module can read them. Saved in `_notificationRules/matrix-<module>`, with revision checks and an audit entry. Another module needs a section in `message-matrix.js`, a switch in `MODULES` in `sms-service.js`, and a call to `Matrix.decide`.
+- **Volunteers' SMS:** same shared service, with their own switch, off at first. `volunteerNotificationWorker` now also needs the `DATAFLOWS_API_TOKEN` secret. Delivery results feed **please call**. Leads are texted on the mobile in their own record.
+- **Worth knowing:** the volunteer reminder goes at 5 pm the day before, so **Late only** texts people with an email only when the start is by 5 pm. The panel says so.
+- **Checks:** 9 new contact-check, matrix and SMS database tests plus the updated reciter, volunteer, SMS and settings ones; all Website database suites passed (one test expected the old, shorter My MWA reply; corrected and passed on its own); volunteer timeline 18/18, run in parts; Website Functions unit tests 797 passed, 204 skipped; Calendar functions 215 passed, 34 skipped; Website pages 315 passed, 2 skipped, and Calendar pages 109 passed, both with the Admin Team checks; format, ESLint (no errors) and syntax passed. Vite loads on this PC again, but the production build stops at CSS minifying (`lightningcss` native file missing here), so GitHub CI checks the build.
+- **Seen by eye with sample data:** the settings table on desktop and phone, saving a choice, the read-only view, and both forms on a phone for a known, new and shared number
+- **Before release, each with the owner's approval:** everything listed for stages 1 and 2 below; the secret and its access for the volunteer worker; the DataFlows sender name (after 4 January 2027), monthly limit and one real test SMS. The office should sort out shared numbers first, because those people cannot use the forms until then.
+- **Guide:** the owner approved the new first step of the **reciting** guide on 31 December; the PDF, the Help page and Khadim's words are rebuilt, and guide tests pass 9/9. Khadim's copy goes live only with a Functions release. The Tools guide does not mention the message choices yet; adding them needs the owner's approval of the wording.
+- **Git:** PR #495. Main was merged into both branches on 31 December; only this handover clashed.
+- **Next action:** the owner reviews PR #495.
 
 ## Volunteer Module stage 2: reminders, changes and open calls (Issue #482, branch `feature/482-volunteers-reminders`) — 31 December 2026 (Claude Code)
 
-**State: built and tested with sample data. Not merged and NOT deployed. No email has been sent and no live data touched.** Builds on stage 1 below. The branch also carries the documents from PR #479.
+**State: merged into `main` on 31 December 2026 (PR #485, which also carried PR #479). NOT deployed. No email has been sent and no live data touched.** Builds on stage 1 below.
 
 - **New `Website/functions/volunteers-timeline.js`:** follows each current call (`watch: true`) from the existing `volunteerNotificationWorker`. No new function, collection, rule, index or secret.
 - **How changes are found:** each sign-up keeps what the person was last shown for each job (`seen`). The worker compares it with the calendar, so an interrupted run carries on and nobody is told twice. The call keeps `told` and `changes` for each event. A change must stand for 15 minutes, or goes at the next run within 24 hours of the start.
@@ -29,7 +42,7 @@
 - **Checks:** 15 new stage 2 database tests, including 200 people told exactly once after an interrupted run; stage 1 volunteer database tests 11/11; event merge 1/1; all earlier Website database suites 165 passed, 24 skipped; Website Functions unit tests 793 passed, 192 skipped; Calendar functions 215 passed, 34 skipped; Website pages 313 passed and Calendar pages 97 passed, where 7 files could not load Vite; Website Admin Team 2/2; format, ESLint (no errors) and syntax passed. `sharp` loads on this PC again; Vite is still blocked. Not run here: both production builds and the My MWA sign-in suite, which GitHub CI runs.
 - **Seen by eye with sample data:** the question on a phone, answering it, open calls and My MWA on a phone, the Lead's list on desktop, and the wording of the change, reminder, short-job and cancellation emails.
 - **Release needs, each with the owner's approval:** the same as stage 1: Firestore rules, `websiteCmsApi`, `volunteerNotificationWorker`, the Calendar functions `updateProgramExtras` and event merge, and both hosting sites. Release both stages together.
-- **Next action:** the owner reviews the pull request. Then the access review, release approvals and live test in #473 and #482. Stage 3 needs its own issue.
+- **Next action:** the access review, release approvals and live test in #473 and #482. Stage 3 needs its own issue.
 
 ## MWA Khadim: praying with something impure on the clothes or body (Issue #493, branch `fix/493-khadim-impure-clothes`) — 31 December 2026 (Claude Code)
 

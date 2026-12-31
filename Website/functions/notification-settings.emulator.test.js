@@ -138,6 +138,47 @@ test(
         ),
         { status: 403 }
       );
+      // The table of emails and texts (#490): the Super Admin changes it, module admins only see it.
+      const reciters = await actor('reciters', ['tools-automation', 'speakers-reciters']),
+        seen = await Settings.list(db, reciters),
+        table = seen.matrix[0],
+        values = Object.fromEntries(table.messages.map((row) => [row.id, row.value]));
+      assert.deepEqual(
+        seen.matrix.map((row) => [row.id, row.canManage, row.smsOn]),
+        [['reciters', false, false]]
+      );
+      assert.equal((await Settings.list(db, tools)).matrix.length, 0);
+      assert.equal((await Settings.list(db, owner)).matrix.length, 2);
+      const change = {
+        matrix: 'reciters',
+        revision: 0,
+        values: { ...values, soon: { ...values.soon, text: 'late' } }
+      };
+      await assert.rejects(Settings.saveMatrix(db, reciters, change), { status: 403 });
+      await assert.rejects(Settings.saveMatrix(db, noTools, change), { status: 403 });
+      for (const bad of [
+        { matrix: 'niaz' },
+        { values: {} },
+        { values: { ...values, soon: { ...values.soon, text: 'day-before' } } },
+        { values: { ...values, dropout: { ...values.dropout, noEmail: 'yes' } } }
+      ])
+        await assert.rejects(Settings.saveMatrix(db, owner, { ...change, ...bad }), {
+          status: 400
+        });
+      await Settings.saveMatrix(db, owner, change);
+      await assert.rejects(Settings.saveMatrix(db, owner, change), { status: 409 });
+      const [after] = (await Settings.list(db, owner)).matrix;
+      assert.deepEqual(
+        [after.revision, after.messages.find((row) => row.id === 'soon').value.text],
+        [1, 'late']
+      );
+      const logged = (await db.collection('auditLog').get()).docs
+        .map((doc) => doc.data())
+        .filter((log) => log.action === 'notification.matrix_updated');
+      assert.deepEqual(
+        logged.map((log) => log.diff),
+        [{ 'soon.text': { before: 'no', after: 'late' } }]
+      );
       const legacy = (await db.doc('_niazPrivate/settings').get()).data();
       assert.deepEqual(legacy.coordinatorEmails, ['private@example.invalid']);
       for (const log of (await db.collection('auditLog').get()).docs)

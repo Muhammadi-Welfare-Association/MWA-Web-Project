@@ -40,7 +40,13 @@ async function setup(work) {
       await db.doc('events/' + id).set(event(id, days));
     const person = async (id, firstName, mobile, email, extra = {}) => {
       const profile = { firstName, lastName: 'Test', mobile, email };
-      await db.doc('communityPeople/' + id).set({ personId: id, profile, revision: 1, ...extra });
+      await db.doc('communityPeople/' + id).set({
+        personId: id,
+        profile,
+        revision: 1,
+        formVerified: { mobile: { value: mobile }, email: { value: email } },
+        ...extra
+      });
       if (extra.mergedInto) return;
       const ref = db.doc('_communityContactIndex/' + Identity.hash(['mobile', mobile])),
         old = (await ref.get()).data()?.personIds || [];
@@ -188,7 +194,9 @@ test('someone signed in to My MWA offers without a mobile step, as themselves on
       choices = [{ eventId: 'e1', recitations: ['Soz'] }];
     assert.deepEqual((await call('/me', {}, 'ali-login')).body, {
       name: 'Ali Test',
-      mobile: '+61400000001'
+      mobile: '+61400000001',
+      verified: true,
+      email: true
     });
     assert.equal((await call('/me', {})).code, 401);
     assert.equal((await call('/me', {}, 'stranger')).code, 403);

@@ -149,10 +149,6 @@ export function callProblem(form) {
   return '';
 }
 export function personProblem({ person, age, guardian, jobs }) {
-  if (!person) return 'Select your mobile number first.';
-  if (person.shared && !person.name?.trim()) return 'Enter your full name.';
-  if (person.isNew && !(person.firstName?.trim() && person.lastName?.trim()))
-    return 'Enter your first and last name.';
   if (!person.adult && !age) return 'Choose 18 or over, or Under 18.';
   if (!person.adult && age === 'under18' && !(guardian.name.trim() && guardian.mobile.trim()))
     return 'Enter your parent or guardian’s name and mobile.';

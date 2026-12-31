@@ -886,7 +886,8 @@ exports.reciterNotificationWorker = require('firebase-functions/v2/scheduler').o
   },
   () => require('./reciters-notifications').run(db)
 );
-// Volunteers (#473): sign-up confirmations, drop-out alerts and event lists still to be refreshed.
+// Volunteers (#473, #490): emails and texts to volunteers and Leads, and event lists still to be
+// refreshed. Texts stay off until the Super Admin turns them on in Notification Settings.
 exports.volunteerNotificationWorker = require('firebase-functions/v2/scheduler').onSchedule(
   {
     schedule: 'every 5 minutes',
@@ -894,7 +895,7 @@ exports.volunteerNotificationWorker = require('firebase-functions/v2/scheduler')
     timeoutSeconds: 240,
     maxInstances: 1,
     concurrency: 1,
-    secrets: mailSecrets
+    secrets: [...mailSecrets, smsToken]
   },
   () => require('./volunteers-notifications').run(db)
 );

@@ -5,9 +5,12 @@
 const { randomBytes } = require('node:crypto');
 const R = require('./reciters-model'),
   A = require('./reciters-api'),
+  Contact = require('./contact-check'),
   T = require('./reciters-timeline'),
   C = require('./enquiries-core'),
   S = require('./sms-service'),
+  Matrix = require('./message-matrix'),
+  { shortWhen, clock, fit, addressed } = require('./message-texts'),
   { accessActive } = require('./moduleAccess'),
   { OWNER_EMAIL } = require('./adminAccess');
 const SITE = 'https://refreshed.muhammadiwelfare.org.au';
@@ -46,9 +49,7 @@ const KINDS = {
 const LINKED = ['approved', 'moved', 'reply'];
 // The coordinator is asked to call when one of these could not be emailed.
 const FLAGGED = ['approved', 'moved', 'moved_pending', 'venue', 'cancelled', 'reply'];
-// Sent by SMS as well once SMS is on. A receipt is only ever an email.
-const TEXTED = [...FLAGGED, 'soon'];
-// Reminders go by SMS alone, with an email only when the SMS could not be sent.
+// Reminders are already sent in the daytime, so they never wait for the morning.
 const REMINDERS = ['reply', 'soon'];
 function compose(kind, name, rows, link) {
   const list = rows
@@ -131,99 +132,54 @@ function compose(kind, name, rows, link) {
       };
   }
 }
-const shortWhen = (startAt) =>
-    new Date(startAt)
-      .toLocaleString('en-AU', {
-        timeZone: 'Australia/Sydney',
-        weekday: 'short',
-        day: 'numeric',
-        month: 'short',
-        hour: 'numeric',
-        minute: '2-digit'
-      })
-      .replace(/,/g, '')
-      .replace(/:00/, '')
-      .replace(/\s([ap]m)$/i, '$1'),
-  clock = (startAt) => shortWhen(startAt).split(' ').pop();
-/** Fits `title` into what is left of one SMS, but never shorter than is useful. */
-function fit(title, build) {
-  const name = S.plain(title) || 'MWA programme',
-    room = Math.max(14, 160 - build('').length);
-  return build(name.length <= room ? name : name.slice(0, room - 1).trim() + '.');
-}
-/** The SMS for one person. A first name helps when a family shares a mobile. */
-function composeSms(kind, name, rows, link) {
-  const first = S.plain(name).split(' ')[0].slice(0, 12),
-    to = 'MWA: ' + (first ? first + ', ' : ''),
-    [{ event }] = rows,
-    many = rows.length > 1,
+/** The text for one person: one credit, whatever happened and however many programmes. */
+function composeSms(kind, name, rows, link, hasEmail = true) {
+  const [{ event }] = rows,
+    many = rows.length > 1 ? rows.length + ' programmes' : '',
     at = shortWhen(event.startAt),
-    venue = S.plain(event.venueName).slice(0, 40);
-  // Several programmes: the link lists them all, or each is named when there is no link.
-  const all = () =>
-    rows
-      .map(
-        (row) =>
-          (S.plain(row.event.title) || 'MWA programme').slice(0, 30) +
-          ' ' +
-          shortWhen(row.event.startAt)
-      )
-      .join('; ');
-  switch (kind) {
-    case 'approved':
-      return many
-        ? `${to}please confirm if you can recite at ${rows.length} programmes, from ${at}: ${link}`
-        : fit(event.title, (title) => `${to}please confirm reciting at ${title}, ${at}: ${link}`);
-    case 'moved':
-      return many
-        ? `${to}new times for ${rows.length} programmes. Please confirm again: ${link}`
-        : fit(event.title, (title) => `${to}new time for ${title}: ${at}. Confirm again: ${link}`);
-    case 'reply':
-      return many
-        ? `${to}are you going tomorrow? ${rows.length} programmes: ${link}`
-        : fit(
-            event.title,
-            (title) => `${to}are you going tomorrow? ${title}, ${clock(event.startAt)}: ${link}`
-          );
-    case 'soon':
-      return many
-        ? `${to}reminder, you are reciting tomorrow: ${all()}`
-        : fit(
-            event.title,
-            (title) =>
-              `${to}reminder, you are reciting tomorrow at ${title}, ${clock(event.startAt)}` +
-              (venue ? ', ' + venue : '')
-          );
-    case 'moved_pending':
-      return many
-        ? `${to}new times: ${all()}. Your offers still stand.`
-        : fit(
-            event.title,
-            (title) => `${to}new time for ${title}: ${at}. Your offer still stands.`
-          );
-    case 'venue':
-      return many
-        ? `${to}new venues: ` +
-            rows
-              .map(
-                (row) =>
-                  shortWhen(row.event.startAt) + ', ' + S.plain(row.event.venueName).slice(0, 40)
-              )
-              .join('; ')
-        : fit(
-            event.title,
-            (title) => `${to}new venue for ${title}, ${at}: ${venue || 'see the MWA calendar'}`
-          );
-    case 'cancelled':
-      return many
-        ? `${to}these programmes are cancelled: ${all()}`
-        : fit(
-            event.title,
-            (title) => `${to}cancelled: ${title}, ${at}. Thank you for offering to recite.`
-          );
-    default:
-      throw Error('No SMS for ' + kind);
-  }
+    venue = S.plain(event.venueName).slice(0, 40),
+    more = hasEmail ? 'Details are in your email.' : 'See the MWA calendar.';
+  return addressed(name, (to) => {
+    const one = (build) => fit(event.title, (title) => to + build(title));
+    switch (kind) {
+      case 'received':
+        return `${to}we have received your offer to recite. We will message you if a place is available.`;
+      case 'approved':
+        return many
+          ? `${to}please confirm reciting at ${many} from ${at}: ${link}`
+          : one((title) => `please confirm reciting at ${title}, ${at}: ${link}`);
+      case 'moved':
+        return many
+          ? `${to}new times for ${many}. Please confirm again: ${link}`
+          : one((title) => `new time for ${title}: ${at}. Confirm again: ${link}`);
+      case 'reply':
+        return many
+          ? `${to}are you going tomorrow? ${many}: ${link}`
+          : one((title) => `are you going tomorrow? ${title}, ${clock(event.startAt)}: ${link}`);
+      case 'soon':
+        return many
+          ? `${to}reminder, you are reciting tomorrow at ${many}, first at ${clock(event.startAt)}. ${more}`
+          : one(
+              (title) =>
+                `reminder, you are reciting tomorrow at ${title}, ${clock(event.startAt)}` +
+                (venue ? ', ' + venue : '')
+            );
+      case 'moved_pending':
+        return many
+          ? `${to}new times for ${many}. Your offers still stand. ${more}`
+          : one((title) => `new time for ${title}: ${at}. Your offer still stands.`);
+      case 'venue':
+        return many
+          ? `${to}new venues for ${many}, from ${at}. ${more}`
+          : one((title) => `new venue for ${title}, ${at}: ${venue || 'see the MWA calendar'}`);
+      case 'cancelled':
+        return many
+          ? `${to}${many} are cancelled, from ${at}. ${more}`
+          : one((title) => `cancelled: ${title}, ${at}. Thank you for offering to recite.`);
+      default:
+        throw Error('No SMS for ' + kind);
+    }
+  });
 }
 /** Nobody is texted between 9 pm and 8 am, unless the event is within a day. */
 function resting(now, startAt) {
@@ -237,6 +193,7 @@ function resting(now, startAt) {
   return (hour < 8 || hour >= 21) && Date.parse(startAt) - now > DAY;
 }
 async function contactFor(db, eoi) {
+  if (eoi.noEmail) return Contact.laterEmail(db, eoi.personId);
   if (eoi.email) return eoi.email;
   if (!eoi.personId) return '';
   const read = async (id) => (await db.doc('communityPeople/' + R.id(id)).get()).data();
@@ -271,11 +228,23 @@ async function deliver(db, group, { send, now, sms }) {
   }
   if (!rows.length) return 0;
   rows.sort((a, b) => a.event.startAt.localeCompare(b.event.startAt));
-  const texting = sms.on && TEXTED.includes(kind);
+  // A programme moved from tomorrow to next month is urgent today, so the earlier time counts.
+  const soonest = rows
+      .flatMap(({ eoi, event }) => [event.startAt, kind.startsWith('moved') && eoi.was?.startAt])
+      .filter((at) => Date.parse(at) > now)
+      .sort()[0],
+    to = await contactFor(db, rows[0].eoi),
+    // Who gets an email or a text is set in Notification Settings (#490).
+    want = Matrix.decide(sms.matrix[kind === 'moved_pending' ? 'moved' : kind], {
+      hasEmail: !!to,
+      startAt: soonest,
+      now
+    }),
+    texting = sms.on && want.text;
   // The email waits too, so both arrive together.
-  if (texting && !REMINDERS.includes(kind) && resting(now, rows[0].event.startAt)) return 0;
-  const to = await contactFor(db, rows[0].eoi),
-    text = { id: '', state: '' },
+  if (texting && !REMINDERS.includes(kind) && resting(now, soonest)) return 0;
+  const text = { id: '', state: '' },
+    unsent = to ? '' : 'no-email',
     done = (mailState) =>
       Promise.all(
         rows.map(({ eoi }) =>
@@ -287,8 +256,8 @@ async function deliver(db, group, { send, now, sms }) {
           })
         )
       );
-  if (!to && !texting) {
-    await done('no-email');
+  if (!want.email && !texting) {
+    await done(unsent);
     return 0;
   }
   const key =
@@ -314,18 +283,14 @@ async function deliver(db, group, { send, now, sms }) {
       text,
       await sms.send({
         to: rows[0].eoi.mobile,
-        text: composeSms(kind, rows[0].eoi.name, rows, link),
+        text: composeSms(kind, rows[0].eoi.name, rows, link, want.email),
         key
       })
     );
     if (text.state === 'sent') count = 1;
-    if (REMINDERS.includes(kind) && count) {
-      await done('');
-      return count;
-    }
   }
-  if (!to) {
-    await done('no-email');
+  if (!want.email) {
+    await done(unsent);
     return count;
   }
   try {
@@ -353,8 +318,9 @@ async function coordinators(db, now, module = A.MODULE) {
     emails = found.docs.filter((doc) => accessActive(doc.data(), now)).map((doc) => doc.id);
   return emails.length ? emails : [OWNER_EMAIL];
 }
-async function tellCoordinators(db, { send, now, subject, body, key }) {
+async function tellCoordinators(db, { on, send, now, subject, body, key }) {
   let sent = 0;
+  if (!on) return sent;
   for (const to of await coordinators(db, now))
     try {
       await send(db, {
@@ -370,9 +336,14 @@ async function tellCoordinators(db, { send, now, subject, body, key }) {
     }
   return sent;
 }
-/** A short SMS to the coordinators' mobiles saved in the SMS settings, for urgent matters only. */
-async function textCoordinators(sms, text, key) {
-  if (!sms.on) return;
+/** A short SMS to the coordinators' mobiles saved in the SMS settings, when the matrix says so. */
+async function textCoordinators(sms, about, event, now, text, key) {
+  const { text: due } = Matrix.decide(sms.matrix[about], {
+    hasEmail: true,
+    startAt: event.startAt,
+    now
+  });
+  if (!sms.on || !due || resting(now, event.startAt)) return;
   for (const to of sms.coordinators) await sms.send({ to, text, key: `${key}:${to}` });
 }
 async function dropouts(db, { send, now, sms }) {
@@ -383,17 +354,20 @@ async function dropouts(db, { send, now, sms }) {
       event = (await db.doc('events/' + eoi.eventId).get()).data();
     if (eoi.status === 'not_going' && event && R.open(event, eoi.eventId, now)) {
       const key = `dropout:${eoi.id}:${eoi.answeredAt}`;
-      if (Date.parse(event.startAt) - now < 2 * DAY)
-        await textCoordinators(
-          sms,
-          fit(
-            event.title,
-            (title) =>
-              `MWA Reciters: ${S.plain(eoi.name).slice(0, 30)} is not going: ${title}, ${shortWhen(event.startAt)}. Please find someone else.`
-          ),
-          key
-        );
+      await textCoordinators(
+        sms,
+        'dropout',
+        event,
+        now,
+        fit(
+          event.title,
+          (title) =>
+            `MWA Reciters: ${S.plain(eoi.name).split(' ')[0].slice(0, 20)} is not going: ${title}, ${shortWhen(event.startAt)}. Please find someone else.`
+        ),
+        key
+      );
       sent += await tellCoordinators(db, {
+        on: sms.matrix.dropout.email === 'yes',
         send,
         now,
         subject: 'MWA Reciters - A reciter is not going',
@@ -458,14 +432,18 @@ async function timeline(db, eventId, { send, now, sms }) {
     if (short.length)
       await textCoordinators(
         sms,
+        'short',
+        event,
+        now,
         fit(
           event.title,
           (title) =>
-            `MWA Reciters: ${title}, ${shortWhen(event.startAt)} still needs ${S.plain(short.join(', '))}.`
+            `MWA Reciters: ${title}, ${shortWhen(event.startAt)} still needs ${S.plain(short.join(', ')).slice(0, 60)}.`
         ),
         `${item.kind}:${eventId}:${at}`
       );
     sent += await tellCoordinators(db, {
+      on: sms.matrix.short.email === 'yes',
       send,
       now,
       ...coordinatorNote(item.kind, event, state, eois),
@@ -501,6 +479,7 @@ async function run(
     sms = {
       on: S.isOn(saved, 'reciters'),
       coordinators: saved.coordinatorMobiles,
+      matrix: (await Matrix.read(db, 'reciters')).values,
       send: (message) => S.send(db, { ...message, service: 'reciters' }, options)
     };
   const active = await db.collection('reciterEvents').where('active', '==', true).get();

@@ -24,7 +24,7 @@ const stubs = {
         export const communityAuth = null, communityReady = Promise.resolve(),
           portalApi = async () => ({}), onAuthStateChanged = () => {};
         export const recitersApi = async () => ({}), moduleApi = () => async () => ({}),
-          startBookingVerification = () => {}, verifyBookingMobile = () => {},
+          startBookingVerification = () => {}, verifyBookingMobile = () => {}, verifyBookingEmailCode = () => {},
           contactError = () => '', verificationPhone = (v) => v;`
     }));
     b.onLoad({ filter: /\.css$/ }, () => ({ contents: '', loader: 'js' }));
@@ -154,7 +154,7 @@ test('a Lead sees the full name, the Under 18 mark, the parent and who to call',
   for (const part of [
     /Zain Test Under 18 0400 000 001/,
     /Parent or guardian: Parent Test, 0400 000 099/,
-    /Please call: we have no email/,
+    /Please call: our message may not have reached them/,
     /Please call their parent/,
     /5 signed up, 3 needed/,
     /Enough people/,
@@ -216,7 +216,6 @@ test('a copy has the other label, no people, and only events still to come', () 
 test('what is missing is explained one step at a time', () => {
   const who = { mobile: '1', adult: false },
     base = { person: who, age: '', guardian: { name: '', mobile: '' }, jobs: [] };
-  assert.match(V.personProblem({ ...base, person: null }), /mobile number first/);
   assert.match(V.personProblem(base), /18 or over/);
   assert.match(V.personProblem({ ...base, age: 'under18' }), /parent or guardian/);
   assert.match(V.personProblem({ ...base, person: { adult: true } }), /at least one job/);

@@ -1,12 +1,20 @@
 import React, { useEffect, useState } from 'react';
 import { CheckCircle2, HandHeart } from 'lucide-react';
 import { eventWhen } from './reciters-model.mjs';
-import { MemberStep, Message, MobileStep, useMember, useTask } from './RecitersPublic.jsx';
+import {
+  contactFields,
+  contactProblem,
+  MemberStep,
+  Message,
+  MobileStep,
+  useMember,
+  useTask
+} from './ContactCheck.jsx';
 import { volunteersApi } from './volunteers-client.js';
 import { AgeFields, GroupLabel, JobPicker, MyJobs, NO_GUARDIAN, Others } from './VolunteerJobs.jsx';
 import { GROUPS, personProblem } from './volunteers-view.mjs';
 
-export function Done({ call, saved }) {
+export function Done({ call, saved, noEmail = false }) {
   return (
     <section className="niaz-panel" role="status">
       <GroupLabel group={call.group} />
@@ -26,9 +34,9 @@ export function Done({ call, saved }) {
       </ul>
       {call.bring && <p>Please bring: {call.bring}</p>}
       <p>
-        If we have your email address, you will get a confirmation in a few minutes, with a private
-        link to change your jobs or tell us you can’t make it. If you don’t get one, please contact
-        the Volunteer Lead.
+        {noEmail
+          ? 'You have no email with us, so please take a photo of this page. To change your jobs, or if you can’t make it, tell the Volunteer Lead.'
+          : 'You will get an email in a few minutes, with a private link to change your jobs or tell us you can’t make it. If you don’t get it, please contact the Volunteer Lead.'}
       </p>
       <h3>Who else is helping</h3>
       <Others call={call} others={saved.others} />
@@ -44,14 +52,15 @@ function SignUp({ callId }) {
     [jobs, setJobs] = useState([]),
     [saved, setSaved] = useState(null),
     member = useMember(volunteersApi),
-    account = other ? null : member,
+    [noEmail, setNoEmail] = useState(false),
+    account = other || !member ? null : { ...member, noEmail },
     { busy, error, run } = useTask(),
     who = account || person,
     minor = !who?.adult && age === 'under18';
   useEffect(() => {
     run(async () => setCall(await volunteersApi('/call?id=' + encodeURIComponent(callId))));
   }, [callId]);
-  if (saved) return <Done call={call} saved={saved} />;
+  if (saved) return <Done call={call} saved={saved} noEmail={!!who?.noEmail && !who.email} />;
   if (!call) return error ? <Message error={error} /> : <Message>Loading…</Message>;
   function changeAge(value) {
     setAge(value);
@@ -59,7 +68,7 @@ function SignUp({ callId }) {
     if (value === 'under18')
       setJobs(jobs.filter((id) => call.jobs.find((job) => job.id === id)?.minors));
   }
-  const problem = personProblem({ person: who, age, guardian, jobs }),
+  const problem = contactProblem(who) || personProblem({ person: who, age, guardian, jobs }),
     askAge = who && !who.adult;
   return (
     <>
@@ -89,15 +98,14 @@ function SignUp({ callId }) {
               };
               setSaved(
                 account
-                  ? await volunteersApi('/submit', body, await account.token())
+                  ? await volunteersApi(
+                      '/submit',
+                      { ...body, noEmail: !account.email && noEmail },
+                      await account.token()
+                    )
                   : await volunteersApi('/submit', {
                       ...body,
-                      mobile: person.mobile,
-                      name: person.name,
-                      firstName: person.firstName,
-                      lastName: person.lastName,
-                      email: person.email,
-                      verification: person.verification
+                      ...contactFields(person)
                     })
               );
               window.scrollTo?.(0, 0);
@@ -105,9 +113,14 @@ function SignUp({ callId }) {
           }}
         >
           {account ? (
-            <MemberStep member={account} onOther={() => setOther(true)} />
+            <MemberStep
+              member={account}
+              noEmail={noEmail}
+              onNoEmail={setNoEmail}
+              onOther={() => setOther(true)}
+            />
           ) : (
-            <MobileStep person={person} setPerson={setPerson} api={volunteersApi} askEmail />
+            <MobileStep person={person} setPerson={setPerson} api={volunteersApi} />
           )}
           {askAge && (
             <section className="niaz-panel" aria-label="Your age">

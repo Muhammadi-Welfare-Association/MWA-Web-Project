@@ -18,8 +18,8 @@ An expression of interest is called an **EOI** below. All times are Sydney time.
 |---|---|
 | Invitation | One link can cover one event, a month of events or more. It is shared in community WhatsApp groups. |
 | Choices | A reciter can choose several events and several recitations. An EOI is recorded for each event. |
-| Identification | Search by mobile number only. A number already in the Community Database is selected without a code. |
-| New people | They verify the mobile with a one-time code and give their name. This creates a community record, so next time the mobile is enough. |
+| Identification | By the person's own mobile number, verified once with a code. A number on more than one record is stopped until the office sorts it out (#490). |
+| New people | They verify the mobile, then verify an email or tick **I don't have an email**, and give their name. This creates a community record. The tick is asked for again at every visit. |
 | Who sees details | The coordinator sees names and mobile numbers. The event's reciter list shows names. |
 | Rejections | No email or SMS is ever sent. |
 | Wording | Reciters are never told approved, selected, accepted or rejected. They see "submitted", "please confirm if you can recite", or that places were not available. Approve and Reject appear only on the coordinator's screen. |
@@ -48,10 +48,10 @@ Each coordinator signs in with their own account, so the audit log shows who mad
 ```mermaid
 flowchart TD
   A[Coordinator picks events and shares one link] --> B[Reciter enters full mobile number]
-  B --> C{In Community Database?}
+  B --> C{Mobile and email already verified?}
   C -- Yes --> D[Selects the number]
-  C -- No --> E[One-time code, then first and last name]
-  E --> F[Community record created]
+  C -- No --> E[Code for the mobile, then an email code or 'I don't have an email']
+  E --> F[Record completed, or created with first and last name]
   F --> G[Chooses events and recitations]
   D --> G
   G --> H[One EOI per event: EOI pending]
@@ -75,11 +75,12 @@ flowchart TD
 
 ### 4.2 Submit an EOI
 
-1. The reciter types their mobile. A match appears **only when the whole number is entered**, and shows only that number, never a name.
-2. If several people share the number, the form asks for the reciter's name and the coordinator confirms who it is.
-3. The reciter selects events, then one or more recitations **for each event**. "Copy to all selected events" saves repeating the same choices.
-4. Recitations: Soz, Salam, Marsiya, Noha, Manqabat, Naat, Quran Recitation, Hadis-e-Kisa, Dua e Kumail, Dua e Tawassul, Dua e Nudba, Other. "Other" needs a short description.
-5. The thank-you page says: *"We'll contact you if you're selected. If you don't hear from us before the event, you haven't been selected this time."*
+1. The reciter types their whole mobile. If it has never been verified, they enter a code sent by SMS. Until then the page says nothing about the number, not even whether MWA knows it.
+2. If more than one person has the number, the form stops politely and names nobody. The number goes to the Community Database review list for the office.
+3. If there is no verified email, they add one with an emailed code, or tick **I don't have an email**. An email MWA already holds is shown partly hidden.
+4. The reciter selects events, then one or more recitations **for each event**. "Copy to all selected events" saves repeating the same choices.
+5. Recitations: Soz, Salam, Marsiya, Noha, Manqabat, Naat, Quran Recitation, Hadis-e-Kisa, Dua e Kumail, Dua e Tawassul, Dua e Nudba, Other. "Other" needs a short description.
+6. The thank-you page says: *"We'll contact you if you're selected. If you don't hear from us before the event, you haven't been selected this time."*
 
 Submitting again for the same event updates a pending EOI instead of adding a second one. If that event is already decided, the decision stays and the coordinator sees the new choices. The reciter always gets the same thank-you page, so the form never reveals someone's status.
 
@@ -144,22 +145,30 @@ People who were rejected, withdrew or said Not going are not told. A "time chang
 
 ## 8. Messages
 
-| Message | SMS | Email |
-|---|---|---|
-| EOI received | – | Yes |
-| Approved, with Going / Not going link | Yes | Yes |
-| Reminder to reply | Yes | – |
-| Reminder to reciters who are going | Yes | – |
-| Event cancelled or changed | Yes | Yes |
-| Rejected | – | – |
-| Coordinator: finalise, and check final list | Only if short of reciters | Yes |
-| Coordinator: a reciter drops out | Only within 48 hours of the event | Yes |
+The Super Admin can change this table in the Admin Console: Tools & Automation, Notification Settings, Speakers & Reciters. These are the original choices (#490).
 
-**While SMS is off, the reminders to reciters go by email.** With SMS on, a reminder is emailed only if its SMS could not be sent. A calendar change is announced only after it has stayed the same for 15 minutes, or within about 5 minutes if the event is within 24 hours, so a quick correction does not send a wrong message.
+| Message | Email | SMS if they have an email | SMS if they have no email |
+|---|---|---|---|
+| Offer to recite received | Yes | No | Yes |
+| Please confirm | Yes | Late only | Yes |
+| Not replied yet, day before | Yes | Yes | Yes |
+| Reminder, day before | Yes | No | Yes |
+| New date or time | Yes | Late only | Yes |
+| New venue | Yes | Late only | Yes |
+| Cancelled | Yes | Yes | Yes |
+| Rejected | – | – | – |
+| Coordinators: someone drops out | Yes | Late only | – |
+| Coordinators: final list, and reciters still needed | Yes | Day before only, when short | – |
+
+**Late only** means the event starts within 24 hours.
+
+**Email carries the details; an SMS is a short alert.** While SMS is off, only the Email column is in use. A calendar change is announced only after it has stayed the same for 15 minutes, or within about 5 minutes if the event is within 24 hours, so a quick correction does not send a wrong message.
 
 Example approval SMS:
 
 > MWA: Ali, please confirm reciting at Majlis, Fri 15 Jan 7:30pm: [link]
+
+Every SMS is one credit: at most 160 plain characters. Several programmes become a count, never a list, and a longer message is refused.
 
 The table flags anyone with no email or a failed SMS, so the coordinator can call them.
 
@@ -194,7 +203,7 @@ The table flags anyone with no email or a failed SMS, so the coordinator can cal
 
 ### Known risk accepted by the owner
 
-Someone who knows another person's mobile could submit an EOI for them. Coordinator approval limits this, and approval messages go only to the contact already on record. The form cannot change an existing person's name, email or mobile.
+Someone who knows another person's already verified mobile could submit an EOI for them. Coordinator approval limits this, and approval messages go only to the contact already on record. The form cannot change an existing person's name or mobile. It can add a missing email only after a mobile code, an email code and the right name.
 
 ## 12. Build stages
 
@@ -210,9 +219,10 @@ Someone who knows another person's mobile could submit an EOI for them. Coordina
 ### Main acceptance tests
 
 - [ ] A known mobile is found only when complete, and no name is shown.
-- [ ] An unknown mobile cannot submit without the one-time code; the next visit needs only the mobile.
+- [ ] An unverified mobile cannot submit without the one-time code; the next visit needs only the mobile.
+- [ ] Without a verified email, **I don't have an email** must be ticked at every visit.
 - [ ] One submission for three events creates three EOIs, each with its own recitations.
-- [ ] Approving sends one SMS and one email; rejecting sends nothing.
+- [ ] Approving sends one email, and an SMS when the choices in Notification Settings say so; rejecting sends nothing.
 - [ ] A rejection cannot be discovered from the form or My MWA.
 - [ ] Opening the Going link changes nothing until a button is tapped.
 - [ ] Each event closes at its own time, and the late call works as described.

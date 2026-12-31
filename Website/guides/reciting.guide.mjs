@@ -7,12 +7,13 @@ const pages = [
     flows: ['offer', 'mobile', 'closing'],
     body: `
 <p>MWA shares an invitation link when reciters are needed. Open that link to begin.</p>
-<h2>1. Find your mobile number</h2>
+<h2>1. Confirm your mobile and email</h2>
 ${list([
-  'If you are signed in to My MWA and your mobile is on your record, your details are already filled in.',
-  'Otherwise type your whole mobile number and press <b>Select</b> when it appears.',
-  'If your number is new to MWA, press <b>Send code by SMS</b>, type the code, and enter your name. You do this only once.',
-  'If your family shares one number, type your full name too.'
+  'If you are signed in to My MWA, details you have already verified are filled in.',
+  'Otherwise type your own mobile number. The first time, we send a code by SMS to confirm it.',
+  'Add your email and type the code we send you, or tick <b>I don’t have an email</b>. We ask again each time until you add one.',
+  'If you are new to MWA, enter your name.',
+  'Each person needs their own mobile number. If yours is on more than one record, please contact the MWA office.'
 ])}
 <h2>2. Choose events and recitations</h2>
 ${steps([
@@ -76,6 +77,7 @@ export default guide({
   sub: 'Recite at an MWA programme',
   covers: [
     'Website/website/RecitersPublic.jsx',
+    'Website/website/ContactCheck.jsx',
     'Website/website/ReciterReplies.jsx',
     'Website/website/MyMwaReciting.jsx'
   ],

@@ -9,7 +9,9 @@ const API = 'https://sms.dataflows.com.au/api/http',
   DAY = 86400000,
   TIMEOUT_MS = 20000;
 /** Modules that can send SMS. Each one has its own switch, off until the Super Admin turns it on. */
-const MODULES = { reciters: 'Speakers & Reciters' };
+const MODULES = { reciters: 'Speakers & Reciters', volunteers: 'Volunteers' };
+/** The longest text that costs one credit. Nothing longer is ever sent (#490). */
+const ONE = 160;
 const hash = (...parts) => createHash('sha256').update(parts.join('\n')).digest('hex');
 const month = (now) => dateKey(new Date(now).toISOString()).slice(0, 7);
 const usageRef = (db, now) => db.doc('_smsUsage/' + month(now));
@@ -32,7 +34,7 @@ const plain = (value) =>
     .trim();
 /** How many SMS the message is charged as. */
 function parts(text) {
-  const [one, more] = GSM.test(text) ? [160, 153] : [70, 67];
+  const [one, more] = GSM.test(text) ? [ONE, 153] : [70, 67];
   return text.length <= one ? 1 : Math.ceil(text.length / more);
 }
 
@@ -107,6 +109,10 @@ async function send(
     count = parts(text),
     stamp = () => new Date().toISOString();
   if (!number) return { id: '', state: 'no-mobile' };
+  if (count > 1) {
+    console.error('An SMS of more than one credit was not sent.', service, text.length);
+    return { id: '', state: 'failed' };
+  }
   const start = await db.runTransaction(async (tx) => {
     const [found, saved, used] = [
         await tx.get(ref),
@@ -315,6 +321,7 @@ async function runTest(db, options = {}) {
 }
 module.exports = {
   MODULES,
+  ONE,
   SETTINGS,
   plain,
   parts,

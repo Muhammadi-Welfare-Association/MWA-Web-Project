@@ -6,6 +6,7 @@ const test = require('node:test'),
   Identity = require('./community-identity'),
   R = require('./reciters-model'),
   A = require('./reciters-api'),
+  Contact = require('./contact-check'),
   N = require('./reciters-notifications');
 const DAY = 86400000,
   actor = { uid: 'coordinator', email: 'coordinator@example.org' },
@@ -36,7 +37,13 @@ async function setup(work) {
     await db.doc('events/past').set(event('past', -2));
     const person = async (id, firstName, lastName, mobile, email = '') => {
       const profile = { firstName, lastName, mobile, email };
-      await db.doc('communityPeople/' + id).set({ personId: id, profile, revision: 1 });
+      // Already verified through a form, so these tests start at the choices themselves.
+      await db.doc('communityPeople/' + id).set({
+        personId: id,
+        profile,
+        revision: 1,
+        formVerified: { mobile: { value: mobile }, ...(email ? { email: { value: email } } : {}) }
+      });
       const ref = db.doc('_communityContactIndex/' + Identity.hash(['mobile', mobile])),
         old = (await ref.get()).data()?.personIds || [];
       await ref.set({ personIds: [...old, id] });
@@ -91,19 +98,21 @@ test('invitations cover only upcoming confirmed MWA programmes', options, () =>
 );
 test('lookup never returns a name, and an unknown number must be verified', options, () =>
   setup(async (db, invite) => {
-    assert.deepEqual(await A.lookup(db, { mobile: '0400000001' }), {
+    assert.deepEqual(await Contact.lookup(db, { mobile: '0400000001' }), {
       mobile: '+61400000001',
-      known: true,
-      shared: false
+      verified: true,
+      email: true
     });
-    assert.equal((await A.lookup(db, { mobile: '0400000002' })).shared, true);
-    assert.equal((await A.lookup(db, { mobile: '0400000003' })).known, false);
-    await assert.rejects(A.lookup(db, { mobile: '04000000' }), { status: 400 });
+    // A shared number looks exactly like one we do not know.
+    for (const mobile of ['0400000002', '0400000003'])
+      assert.equal((await Contact.lookup(db, { mobile })).verified, false);
+    await assert.rejects(Contact.lookup(db, { mobile: '04000000' }), { status: 400 });
     const input = {
       inviteId: invite.id,
       mobile: '0400000003',
       firstName: 'New',
       lastName: 'Reciter',
+      noEmail: true,
       choices: [{ eventId: 'e1', recitations: ['Naat'] }]
     };
     await assert.rejects(A.submit(db, input), { status: 401 });
@@ -132,25 +141,22 @@ test('lookup never returns a name, and an unknown number must be verified', opti
     assert.equal(eoi.name, 'New Reciter');
     assert.equal(person.profile.mobile, '+61400000003');
     // Next time the number alone is enough, and there is still one EOI.
-    assert.equal((await A.lookup(db, { mobile: '0400000003' })).known, true);
+    assert.equal((await Contact.lookup(db, { mobile: '0400000003' })).verified, true);
     await A.submit(db, { ...input, firstName: '', lastName: '' });
     assert.equal((await all(db)).length, 1);
   })
 );
-test('a shared number asks for the name and flags anyone who cannot be matched', options, () =>
+test('a number on two records cannot be used, whatever name is typed', options, () =>
   setup(async (db, invite) => {
     const input = {
       inviteId: invite.id,
       mobile: '0400000002',
+      noEmail: true,
       choices: [{ eventId: 'e1', recitations: ['Soz'] }]
     };
-    await assert.rejects(A.submit(db, input), { status: 400 });
-    await A.submit(db, { ...input, name: 'zain shared' });
-    await A.submit(db, { ...input, name: 'Someone Else' });
-    const rows = await all(db);
-    assert.equal(rows.length, 2);
-    assert.equal(rows.find((row) => row.personId === 'fam1').needsIdentity, false);
-    assert.equal(rows.find((row) => !row.personId).needsIdentity, true);
+    for (const name of [undefined, 'Zain Shared', 'Someone Else'])
+      await assert.rejects(A.submit(db, { ...input, name }), { status: 401 });
+    assert.equal((await all(db)).length, 0);
   })
 );
 test('resubmitting never duplicates, changes a decision or reveals it', options, () =>

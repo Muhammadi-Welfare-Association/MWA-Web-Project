@@ -630,8 +630,18 @@ export default function MembershipAdmin({ initialTab = '' } = {}) {
                             <td>
                               {p.profile?.email || p.profile?.mobile ? (
                                 <>
-                                  {p.profile?.email && <span>{p.profile.email}</span>}
-                                  {p.profile?.mobile && <span>{p.profile.mobile}</span>}
+                                  {p.profile?.email && (
+                                    <span>
+                                      {p.profile.email}
+                                      {p.verified?.email && <small>Verified</small>}
+                                    </span>
+                                  )}
+                                  {p.profile?.mobile && (
+                                    <span>
+                                      {p.profile.mobile}
+                                      {p.verified?.mobile && <small>Verified</small>}
+                                    </span>
+                                  )}
                                 </>
                               ) : (
                                 '—'
