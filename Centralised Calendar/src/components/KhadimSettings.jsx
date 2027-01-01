@@ -127,8 +127,16 @@ export function KhadimSwitch({ settings, busy, onChange }) {
       <p id="khadim-aalim-board-help">
         When on, everyone can read the Resident Aalim’s published answers. If Khadim finds no clear
         answer on Sistani.org, he looks there, or offers to send him the question. Khadim does this
-        only while Answers from Sistani.org is also on. Only the Resident Aalim can write or change
-        answers, and only the Super Admin can use this switch.
+        only while Answers from Sistani.org is also on. Only the Resident Aalim and the Super Admin
+        can write or change answers, and only the Super Admin can use this switch.
+        {settings.mayChangeBoard && (
+          <>
+            {' '}
+            <a href="/aalim-board/answers/" className="text-link">
+              Open the questions
+            </a>
+          </>
+        )}
       </p>
       <div className="notification-row">
         <h3>Keep questions</h3>

@@ -1,11 +1,13 @@
 'use strict';
 // Aalim Q&A Board (#509): religious questions Khadim could not answer, sent only after the visitor's
 // yes, answered by the Resident Aalim and then public. A question never holds a name, an account or an
-// address. Only his own Google account may read the waiting ones or change an answer; admins may not.
+// address. Only his own Google account and the Super Admin's (the owner account) may read the waiting
+// ones or change an answer; other admins may not.
 const { createHash } = require('node:crypto');
 const { clean } = require('./mwa-ai-questions');
 const { usageDay } = require('./mwa-ai-usage');
 const { extractClientIp } = require('./clientIp');
+const { OWNER_EMAIL } = require('./adminAccess');
 const AALIM_EMAIL = 'aalim@muhammadiwelfare.org.au';
 const QUESTIONS = '_aalimQuestions',
   COUNTER = '_aalimBoard/counter',
@@ -124,6 +126,7 @@ async function desk(db) {
           followsSistani: d.followsSistani,
           askedAt: d.askedAt,
           deleteAfter: d.deleteAfter || null,
+          changedBy: d.changedBy || null,
           revision: d.revision
         };
       })
@@ -174,7 +177,7 @@ function readAnswer(input) {
   }
   return { question, answer, topic: input.topic, scholar, reference };
 }
-// An answer he is still working on. Parts may be missing, and nobody else can see it.
+// An answer still being worked on. Parts may be missing, and it is not public.
 function readDraft(input) {
   const part = (value, max) => (typeof value === 'string' ? value.trim().slice(0, max) : '');
   return {
@@ -207,7 +210,9 @@ async function change(db, actor, input, now = Date.now()) {
       fail(409, 'This question was changed in another window. Reload the page and try again.');
     if (draft && before.status === 'published')
       fail(400, 'This answer is public. Publish the change, or take it off the board first.');
-    const { deleteAfter, ...kept } = before,
+    const { deleteAfter, ...was } = before,
+      // Each of the two can see whether the other one made the last change.
+      kept = { ...was, changedBy: actor.email === OWNER_EMAIL ? 'admin' : 'aalim' },
       revision = before.revision + 1;
     tx.set(
       ref,
@@ -292,8 +297,8 @@ async function notify(
     body:
       'Assalamu alaikum,\n\n' +
       (count === 1
-        ? `A visitor sent question ${numbers[0]} through MWA Khadim.`
-        : `Visitors sent ${count} new questions through MWA Khadim.`) +
+        ? `A visitor sent question ${numbers[0]} through the MWA website.`
+        : `Visitors sent ${count} new questions through the MWA website.`) +
       `\n\nSign in with this Google account to read and answer: ${site}${DESK}\n\n` +
       `A question that is not answered is deleted after ${DAYS} days.\n\nMuhammadi Welfare Association`
   });
@@ -303,10 +308,15 @@ async function notify(
   await batch.commit();
   return count;
 }
-const isAalim = (token) =>
-  token?.email_verified === true &&
-  String(token.email || '').toLowerCase() === AALIM_EMAIL &&
-  token.firebase?.sign_in_provider === 'google.com';
+// The account behind a sign-in, if it is one of the two that may use the private page.
+function editor(token) {
+  const email = String(token?.email || '').toLowerCase();
+  return token?.email_verified === true &&
+    token.firebase?.sign_in_provider === 'google.com' &&
+    [AALIM_EMAIL, OWNER_EMAIL].includes(email)
+    ? email
+    : null;
+}
 // A visitor's own question from the form, without Khadim. The browser check keeps out automatic posts.
 async function askDirectly(req, { db, origins, verifyAppCheck }) {
   if (req.method !== 'POST') fail(405, 'Method not allowed.');
@@ -355,12 +365,11 @@ async function handle(req, res, { db, getAuth, origins, verifyAppCheck }) {
     } catch {
       fail(401, 'Sign in again.');
     }
-    if (!isAalim(token))
-      fail(403, `This page opens only for ${AALIM_EMAIL}, signed in with Google.`);
+    const email = editor(token);
+    if (!email)
+      fail(403, 'This page opens only for the Resident Aalim and the Super Admin, with Google.');
     return res.json(
-      req.method === 'GET'
-        ? await desk(db)
-        : await change(db, { uid: token.uid, email: AALIM_EMAIL }, req.body)
+      req.method === 'GET' ? await desk(db) : await change(db, { uid: token.uid, email }, req.body)
     );
   } catch (error) {
     return res
@@ -380,6 +389,6 @@ module.exports = {
   change,
   cleanup,
   notify,
-  isAalim,
+  editor,
   handle
 };

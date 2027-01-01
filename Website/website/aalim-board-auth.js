@@ -1,4 +1,4 @@
-// The Resident Aalim's own sign-in (#509), apart from My MWA and the Admin Console, so that it opens
+// Sign-in for the Resident Aalim and the Super Admin (#509), apart from My MWA and the Admin Console, so that it opens
 // nothing else and ends when the browser is closed. The server decides who may enter.
 import { getApps, initializeApp } from 'firebase/app';
 import {

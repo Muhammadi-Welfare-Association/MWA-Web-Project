@@ -10,6 +10,7 @@ const LISTS = [
   ['published', 'Published', 'Nothing is published yet.'],
   ['off', 'Not on the board', 'No questions here.']
 ];
+const BY_ADMIN = 'Last changed by the Super Admin.';
 export function AnswerForm({ item, topics, live, busy, onSave, onCancel }) {
   const other = item.scholar && item.scholar !== SISTANI;
   const [form, setForm] = useState({
@@ -216,6 +217,7 @@ export function DeskView({ data, busy, status, onChange }) {
           />
         ) : list === 'published' ? (
           <Answer key={item.number} item={item}>
+            {item.changedBy === 'admin' && <p className="aalim-hint">{BY_ADMIN}</p>}
             {actions(item)}
           </Answer>
         ) : (
@@ -228,12 +230,13 @@ export function DeskView({ data, busy, status, onChange }) {
             <h2 dir="auto">{item.question}</h2>
             {item.answer && (
               <>
-                <p className="aalim-scholar">Your saved answer. Only you can see it.</p>
+                <p className="aalim-scholar">Saved answer. It is not public.</p>
                 <p className="aalim-answer" dir="auto">
                   {item.answer}
                 </p>
               </>
             )}
+            {item.changedBy === 'admin' && <p className="aalim-hint">{BY_ADMIN}</p>}
             {item.followsSistani === false && (
               <p className="aalim-scholar">This visitor does not follow Ayatullah Sistani.</p>
             )}
@@ -313,7 +316,7 @@ export default function AalimDesk() {
       <div className="aalim-head">
         <div>
           <div className="eyebrow">Resident Aalim</div>
-          <h1>{data ? 'My questions' : 'Sign in'}</h1>
+          <h1>{data ? 'Questions' : 'Sign in'}</h1>
         </div>
         {user && (
           <button type="button" className="btn alt" onClick={() => account.leave()}>
@@ -342,8 +345,8 @@ export default function AalimDesk() {
       ) : (
         <section className="aalim-item">
           <p>
-            This page is only for the Resident Aalim, with the Google account
-            aalim@muhammadiwelfare.org.au.
+            This page is only for the Resident Aalim and the Super Admin. Please use your MWA Google
+            account.
           </p>
           <div className="aalim-actions">
             <button type="button" className="btn" onClick={signIn}>

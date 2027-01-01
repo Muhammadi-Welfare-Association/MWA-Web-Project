@@ -218,13 +218,16 @@ const GOOGLE = {
   email_verified: true,
   firebase: { sign_in_provider: 'google.com' }
 };
-test('only the Resident Aalim, signed in with Google, opens his page; not even the Super Admin', async () => {
+const OWNER = { ...GOOGLE, uid: 'w', email: 'admin@muhammadiwelfare.org.au' };
+test('only the Resident Aalim and the Super Admin, signed in with Google, open the private page', async () => {
   const db = database();
   await ask(db, 'May I pray on plane seats?');
   assert.equal((await call(db, { token: GOOGLE })).body.waiting.length, 1);
   assert.equal((await call(db, {})).code, 401);
   for (const token of [
-    { ...GOOGLE, email: 'admin@muhammadiwelfare.org.au' },
+    { ...GOOGLE, email: 'events@muhammadiwelfare.org.au' },
+    { ...OWNER, email_verified: false },
+    { ...OWNER, firebase: { sign_in_provider: 'password' } },
     { ...GOOGLE, email: 'aalim@muhammadiwelfare.org.au.evil.org' },
     { ...GOOGLE, email_verified: false },
     { ...GOOGLE, firebase: { sign_in_provider: 'password' } },
@@ -234,7 +237,12 @@ test('only the Resident Aalim, signed in with Google, opens his page; not even t
       assert.equal((await call(db, { token, method, body: answer(1001) })).code, 403);
   const other = { token: GOOGLE, method: 'POST', body: answer(1001) };
   assert.equal((await call(db, { ...other, headers: { Origin: 'https://evil.org' } })).code, 403);
-  assert.equal((await call(db, other)).code, 200);
+  assert.equal((await call(db, other)).body.published[0].changedBy, 'aalim');
+  const edit = { token: OWNER, method: 'POST', body: answer(1001, 1, { answer: 'Edited.' }) };
+  const edited = (await call(db, edit)).body.published[0];
+  assert.deepEqual([edited.answer, edited.changedBy], ['Edited.', 'admin']);
+  assert.equal(db.all('auditLog').at(-1).userEmail, OWNER.email);
+  assert(!('changedBy' in (await B.published(db))[0]));
 });
 test('the public board shows nothing while it is switched off', async () => {
   const db = database();

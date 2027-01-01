@@ -93,6 +93,9 @@ test('the Resident Aalim sees waiting questions with both choices; the public pa
   assert.match(desk, /does not follow Ayatullah Sistani/);
   assert.match(desk, />Write an answer</);
   assert.match(desk, />Discard</);
+  assert(!desk.includes('Super Admin'));
+  const byAdmin = { ...data, waiting: [item({ changedBy: 'admin' })] };
+  assert.match(html(DeskView, { data: byAdmin, status: '' }), /Last changed by the Super Admin/);
   const form = (live) => html(AnswerForm, { item: item(), topics: ['Prayer'], live });
   assert.match(form(false), /Save, keep private/);
   assert(!form(true).includes('keep private'), 'a public answer cannot be saved as private');
