@@ -83,6 +83,13 @@ const {
   voidOrDiscardPurchaseRequest
 } = require('./expensesPurchaseRequests');
 const { listBudgets, saveBudget, updateBudgetStatus } = require('./expensesBudgets');
+const {
+  listObaExportPresets,
+  saveObaExportPreset,
+  archiveObaExportPreset,
+  queryExpensesReport,
+  exportExpensesReport
+} = require('./expensesReports');
 
 const ALLOWED_AUDIT_ENTITY_TYPES = new Set([
   'all',
@@ -97,6 +104,7 @@ const ALLOWED_AUDIT_ENTITY_TYPES = new Set([
   'suppliers',
   'purchaseRequests',
   'budgets',
+  'reports',
   'approvalPolicies',
   'approvalActions',
   'settings',
@@ -212,7 +220,7 @@ async function handle(req, res, { db, getAuth, origins, payeeKey = null, env = p
     res.set('Access-Control-Allow-Methods', 'GET, POST, OPTIONS');
     res.set(
       'Access-Control-Expose-Headers',
-      'Content-Disposition, X-Transfer-Statement-Id, X-Expense-Sha256, X-Payable-Count, X-Excluded-Count'
+      'Content-Disposition, X-Transfer-Statement-Id, X-Expense-Sha256, X-Payable-Count, X-Excluded-Count, X-Report-Id, X-Report-Format, X-Report-Row-Count'
     );
   }
 
@@ -1889,6 +1897,113 @@ async function handle(req, res, { db, getAuth, origins, payeeKey = null, env = p
         env
       });
       return res.json({ ok: true, ...result, environment });
+    }
+
+    if (subPath === '/reports') {
+      if (req.method !== 'GET') return res.status(405).json({ error: 'Method not allowed.' });
+      const result = await queryExpensesReport(db, principal, req.query || {}, { env });
+      return res.json({ ...result, environment });
+    }
+
+    if (subPath === '/reports/presets') {
+      if (req.method === 'GET') {
+        const result = await listObaExportPresets(db, principal, { env });
+        return res.json({ ...result, environment });
+      }
+      if (req.method === 'POST') {
+        if (!origin || !origins.has(origin)) {
+          return res.status(403).json({ error: 'Request origin is not allowed.' });
+        }
+        if (!req.is('application/json')) {
+          return res.status(415).json({ error: 'Use a JSON request body.' });
+        }
+        const body = req.body && typeof req.body === 'object' ? req.body : {};
+        const expectedVersion =
+          body.expectedVersion === null || body.expectedVersion === undefined
+            ? null
+            : Number(body.expectedVersion);
+        if (
+          expectedVersion !== null &&
+          (!Number.isInteger(expectedVersion) || expectedVersion < 0)
+        ) {
+          return res
+            .status(400)
+            .json({ error: 'expectedVersion must be a non-negative integer or null.' });
+        }
+        const result = await saveObaExportPreset(db, {
+          actor: principal,
+          presetId: body.presetId || null,
+          name: body.name,
+          description: body.description || '',
+          granularity: body.granularity || 'claims',
+          columns: body.columns,
+          expectedVersion,
+          idempotencyKey: body.idempotencyKey || null,
+          env
+        });
+        return res.json({ ok: true, ...result, environment });
+      }
+      return res.status(405).json({ error: 'Method not allowed.' });
+    }
+
+    const reportPresetArchiveMatch = /^\/reports\/presets\/([a-zA-Z0-9._:-]+)\/archive$/.exec(
+      subPath
+    );
+    if (reportPresetArchiveMatch) {
+      if (req.method !== 'POST') return res.status(405).json({ error: 'Method not allowed.' });
+      if (!origin || !origins.has(origin)) {
+        return res.status(403).json({ error: 'Request origin is not allowed.' });
+      }
+      if (!req.is('application/json')) {
+        return res.status(415).json({ error: 'Use a JSON request body.' });
+      }
+      const body = req.body && typeof req.body === 'object' ? req.body : {};
+      const expectedVersion =
+        body.expectedVersion === null || body.expectedVersion === undefined
+          ? null
+          : Number(body.expectedVersion);
+      if (expectedVersion !== null && (!Number.isInteger(expectedVersion) || expectedVersion < 0)) {
+        return res
+          .status(400)
+          .json({ error: 'expectedVersion must be a non-negative integer or null.' });
+      }
+      const result = await archiveObaExportPreset(db, {
+        actor: principal,
+        presetId: reportPresetArchiveMatch[1],
+        expectedVersion,
+        idempotencyKey: body.idempotencyKey || null,
+        env
+      });
+      return res.json({ ok: true, ...result, environment });
+    }
+
+    if (subPath === '/reports/export') {
+      if (req.method !== 'POST') return res.status(405).json({ error: 'Method not allowed.' });
+      if (!origin || !origins.has(origin)) {
+        return res.status(403).json({ error: 'Request origin is not allowed.' });
+      }
+      if (!req.is('application/json')) {
+        return res.status(415).json({ error: 'Use a JSON request body.' });
+      }
+      const body = req.body && typeof req.body === 'object' ? req.body : {};
+      const exported = await exportExpensesReport(db, {
+        actor: principal,
+        format: body.format,
+        filters: body.filters && typeof body.filters === 'object' ? body.filters : {},
+        presetId: body.presetId || null,
+        columnsOverride: Array.isArray(body.columnsOverride) ? body.columnsOverride : null,
+        idempotencyKey: body.idempotencyKey || null,
+        env
+      });
+      res.set('Cache-Control', 'no-store, no-cache, must-revalidate, private');
+      res.set('Pragma', 'no-cache');
+      res.set('Content-Type', exported.contentType);
+      res.set('Content-Disposition', `attachment; filename="${exported.fileName}"`);
+      res.set('X-Report-Id', exported.reportId);
+      res.set('X-Report-Format', exported.format);
+      res.set('X-Report-Row-Count', String(exported.rowCount));
+      res.set('X-Expense-Sha256', exported.sha256);
+      return res.status(200).send(exported.buffer);
     }
 
     return res.status(404).json({ error: 'Expenses route not found.' });

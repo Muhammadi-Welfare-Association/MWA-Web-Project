@@ -167,10 +167,10 @@ export const WORKSPACE_TABS = Object.freeze([
     id: 'reports',
     label: 'Reports',
     liveInSlice: 'VS-17',
-    live: false,
+    live: true,
     summary:
       'Filtered operational reports with full-dataset server vector PDF export and configurable OBA CSV/XLSX exports.',
-    requiredAnyCapabilities: ['reports.read_filtered', 'audit.read']
+    requiredAnyCapabilities: ['reports.read_filtered']
   },
   {
     id: 'settings',
@@ -627,6 +627,10 @@ export const ACTIVITY_ACTION_LABELS = Object.freeze({
   'attachment.certificate_generated': 'Certificate PDF stored',
   'attachment.removed': 'Draft attachment removed',
   'attachment.superseded': 'Attachment superseded (retained)',
+  'report.exported': 'Operational report exported',
+  'report.preset_created': 'OBA export preset created',
+  'report.preset_updated': 'OBA export preset updated',
+  'report.preset_archived': 'OBA export preset archived',
   'payee.updated': 'Payee bank details updated',
   'payee.verified': 'Payee bank details verified',
   'payee.rejected': 'Payee bank details rejected',
@@ -993,5 +997,28 @@ export function buildAuFinancialYearOptions(baseDate = new Date()) {
 }
 
 export function canManageBudgets(principal) {
+  return Boolean(principal?.capabilities?.includes('settings.manage'));
+}
+
+export const REPORT_RECONCILIATION_FILTERS = Object.freeze([
+  { id: 'all', label: 'All Reconciliation States' },
+  { id: 'unreconciled', label: 'Unreconciled (Any)' },
+  { id: 'paid_unreconciled', label: 'Paid — Awaiting Bank Match' },
+  { id: 'partially_reconciled', label: 'Partially Reconciled' },
+  { id: 'reconciled', label: 'Reconciled' }
+]);
+
+export const REPORT_RECONCILIATION_META = Object.freeze({
+  unreconciled: { label: 'Unreconciled', tone: 'inactive' },
+  paid_unreconciled: { label: 'Paid (Unreconciled)', tone: 'uat' },
+  partially_reconciled: { label: 'Partially Reconciled', tone: 'uat' },
+  reconciled: { label: 'Reconciled', tone: 'active' }
+});
+
+export function canViewFilteredReports(principal) {
+  return Boolean(principal?.capabilities?.includes('reports.read_filtered'));
+}
+
+export function canManageObaPresets(principal) {
   return Boolean(principal?.capabilities?.includes('settings.manage'));
 }

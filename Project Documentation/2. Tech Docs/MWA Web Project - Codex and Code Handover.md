@@ -3,6 +3,30 @@
 
 > **Competition Management handoff for Code:** [Continue the Logo Competition release](#code-takeover-for-the-logo-competition--21-december-2026-sydney).
 
+## Expenses VS-17 — Filtered Reports Workspace UI, Full-Dataset Server Vector PDF & Configurable OBA CSV/XLSX Exports (Issue #190 / PR #508) — 1 January 2027 (Antigravity)
+
+**State: implemented, locally verified (format, ESLint 0 errors / 0 warnings on touched files, syntax, 26/26 Expenses Functions unit/RBAC tests, 20/20 `expenses-entry.test.mjs` SSR render checks, 8/8 Firestore Emulator suites & production build all green), rebased onto `origin/main` (`616ff6b`), and approved by owner for squash merge into `main` once CI & CodeQL pass. Not deployed.** Third vertical slice of Milestone 5 Epic `#171` (`VS-15`..`VS-18`) and Release `v1.0` (`3 · Expenses v1.0`). Also ticked off completed `#189` in Master Epic `#166`.
+
+- **GitHub Issue / PR:** `#190` / PR `#508` (*[P0][Expenses VS-17] Filtered Reports workspace UI, full-dataset server vector PDF export & configurable OBA CSV/XLSX export*, assigned to `abulhasanlakhani`, Milestone `3 · Expenses v1.0 — Suppliers, Budgets, Reports, ZIP Backups & Go-Live`, labels `task`, `area:website`, `area:functions`, `area:design-system`, `priority:p0-active-release`, `area:finance`).
+- **`/grill-me` Decisions Confirmed & Implemented:**
+  1. **Row Granularity (Claim-level default + optional Line-Item breakdown toggle):** Implemented `expensesReports.js` and `/api/expenses/reports` (`GET /reports`, `GET/POST /reports/presets`, `POST /reports/presets/:id/archive`, `POST /reports/export`) supporting multi-dimensional filtering (AU Financial Year, `dateFrom`/`dateTo`, portfolio, Calendar Event including `__none__`, supplier, category, claim status, settlement mode, reconciliation state, search text) with consistent Claim-level and Line-Item granularity across paginated on-screen preview, CSV/XLSX, and vector PDF.
+  2. **Configurable OBA CSV/XLSX Mapping Presets:** Shipped 3 built-in presets (`Standard OBA Claim Register`, `OBA Line-Item Account Coding`, `Auditor Governance & Reconciliation Pack`) plus saveable custom column-mapping presets persisted in `expenseSettings/obaExportPresets` (optimistic `version` `409` concurrency, idempotency keys, non-destructive archive, editable by `settings.manage`, selectable by all `reports.read_filtered` roles, plus ad-hoc column/header overrides per download). Enforces spreadsheet formula-injection neutralisation (`neutralizeSpreadsheetText`), UTF-8 BOM CSV, and 2-sheet `exceljs` XLSX (`OBA Export` with `#,##0.00` numeric currency columns & totals row + `Summary & Filters`).
+  3. **Full-Dataset Server Vector PDF (`pdf-lib`, A4 Landscape):** Generates branded A4 Landscape native vector PDFs with MWA logo header, UAT banner when `environment !== 'production'`, Australia/Sydney timestamp, active filter summary, executive KPI strip, side-by-side Category/Portfolio/Status breakdown tables, multi-page full itemised register with repeating headers & grand total row, masked bank indicators only, page numbers, and OBA statutory disclaimer footer.
+  4. **RBAC, Default Scope & Audit Logging:** Strictly enforces `reports.read_filtered` (Treasurer, President, Secretary, Auditor only — hard `403` for SoD-only Super Admin, Portfolio Manager, Volunteer) on `/api/expenses/reports` and tightens the `Reports` tab (`live: true`) in `expenses-model.mjs` to `['reports.read_filtered']`. Excludes `draft` and `withdrawn` claims by default unless explicitly filtered or toggled via *"Include draft & withdrawn claims"*. Never decrypts `_expensePayeeVault` (masked fields only) and logs every PDF/CSV/XLSX export + preset mutation to immutable `financeAudit` (`entityType: 'reports'`) with filter criteria, row count, and SHA-256 hash.
+- **Affected Files:**
+  - `Website/functions/expensesReports.js` (new), `Website/functions/expensesReports.test.js` (new), `Website/functions/expensesReports.emulator.test.js` (new)
+  - `Website/functions/expenses-api.js`, `Website/functions/package.json`
+  - `Website/website/ExpensesReports.jsx` (new)
+  - `Website/website/ExpensesAdmin.jsx`, `Website/website/expenses-model.mjs`, `Website/website/expenses-documents-client.mjs`, `Website/website/expenses.css`, `Website/website/expenses-entry.test.mjs`
+- **Verification:**
+  - `node --test Website/functions/expensesReports.test.js Website/functions/expensesPurchaseRequests.test.js Website/functions/expensesSuppliers.test.js Website/functions/expensesClaims.test.js Website/functions/expensesApprovals.test.js Website/functions/expensesSchema.test.js`: 26/26 passed.
+  - `node --test Website/website/expenses-entry.test.mjs`: 20/20 passed (including `VS-17` Reports SSR renders for Treasurer, Auditor, and SoD-only Super Admin guard).
+  - `npx eslint` on all touched/new files: 0 errors, 0 warnings; `npm run lint:syntax`: passed; `npm run format:check`: passed.
+  - Firestore Emulator suite (`expensesSchema`, `expensesPayments`, `expensesBankImports`, `expensesReconciliation`, `expensesReminders`, `expensesSuppliers`, `expensesPurchaseRequests`, `expensesReports`): 8/8 passed.
+  - `VITE_MWA_AI_ENABLED=false npm --prefix Website run build`: both Website and Calendar bundles built cleanly.
+- **Git / Deployment status:** Branch `feature/190-expenses-vs17-reports` rebased onto `origin/main` (`616ff6b`) and approved by owner for squash merge into `main` (PR `#508`, closes `#190`) once CI & CodeQL pass. Zero live Firebase/production deployments executed.
+- **Next action:** Complete squash merge of PR `#508` once CI & CodeQL pass, tick off `#190` in Epic `#171` & Master Epic `#166`, and proceed to `/grill-me` for `#191` (`VS-18` Backups workspace UI & server-side streaming R2 ZIP + `manifest.csv` export jobs).
+
 ## Verified contacts before an EOI or volunteer sign-up, and one-credit SMS (Issue #490, branch `feature/490-verified-contacts`) — 31 December 2026 (Claude Code)
 
 **State: merged into `main` on 31 December 2026 (PR #495, `8171b38`) and LIVE since 31 December 2026 (Issue #499). SMS is off.** Part of Epic #457. It builds on PR #485 (Volunteers stage 2), now merged.

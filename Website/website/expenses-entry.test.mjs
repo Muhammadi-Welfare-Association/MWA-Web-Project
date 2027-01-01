@@ -14,11 +14,14 @@ import {
   DEFAULT_DECLARATION_TEMPLATES,
   PAYMENT_STATUS_META,
   PAYMENT_SUBVIEWS,
+  REPORT_RECONCILIATION_FILTERS,
   WORKSPACE_TABS,
   canGenerateUnmaskedTransferStatement,
   canInitiatePayments,
   canManageBankReconciliation,
+  canManageObaPresets,
   canViewBankReconciliation,
+  canViewFilteredReports,
   computeGst10Cents,
   filterVisibleTabs,
   formatActivityActionLabel,
@@ -56,6 +59,7 @@ const output = await build({
       export { default as ExpensesSuppliers } from './website/ExpensesSuppliers.jsx';
       export { default as ExpensesPurchaseRequests } from './website/ExpensesPurchaseRequests.jsx';
       export { default as ExpensesBudgets } from './website/ExpensesBudgets.jsx';
+      export { default as ExpensesReports } from './website/ExpensesReports.jsx';
       export { default as ExpensesTransferStatementModal } from './website/ExpensesTransferStatementModal.jsx';
       export { default as ExpensesNewClaimForm } from './website/ExpensesNewClaimForm.jsx';
       export { default as ExpensesClaimsList } from './website/ExpensesClaimsList.jsx';
@@ -128,6 +132,7 @@ const {
   ExpensesSuppliers,
   ExpensesPurchaseRequests,
   ExpensesBudgets,
+  ExpensesReports,
   ExpensesTransferStatementModal,
   ExpensesNewClaimForm,
   ExpensesClaimsList,
@@ -438,11 +443,11 @@ test('expenses-model filters the 11 Brief §4 tabs by capability and routes SoD-
   const superTabs = filterVisibleTabs(superPrincipal);
   const superIds = superTabs.map((t) => t.id);
   assert.ok(superIds.includes('settings'));
-  assert.ok(superIds.includes('reports'));
+  assert.ok(!superIds.includes('reports'));
   assert.ok(!superIds.includes('pending-approvals'));
   assert.ok(!superIds.includes('payments'));
   assert.equal(resolveDefaultTab(superTabs, '', superPrincipal), 'settings');
-  assert.equal(resolveDefaultTab(superTabs, 'reports', superPrincipal), 'reports');
+  assert.equal(resolveDefaultTab(superTabs, 'budgets', superPrincipal), 'budgets');
 
   const treasurerPrincipal = {
     roles: ['treasurer'],
@@ -1310,4 +1315,129 @@ test('VS-16 Purchase Requests & 3-level Operational Budgets SSR render (Treasure
   );
   assert.match(audBudgetHtml, /Read-only budget view/);
   assert.doesNotMatch(audBudgetHtml, /Add Budget/);
+});
+
+test('VS-17 ExpensesReports SSR renders Treasurer, Auditor, and SoD-only Super Admin guards cleanly', () => {
+  const noopApi = async () => ({});
+  const noopToken = async () => 'tok';
+
+  const reportsTab = WORKSPACE_TABS.find((t) => t.id === 'reports');
+  assert.ok(reportsTab);
+  assert.equal(reportsTab.live, true);
+  assert.deepEqual(reportsTab.requiredAnyCapabilities, ['reports.read_filtered']);
+  assert.equal(REPORT_RECONCILIATION_FILTERS.length, 5);
+  assert.equal(formatActivityActionLabel('report.exported'), 'Operational report exported');
+
+  const trPrincipal = {
+    roles: ['treasurer'],
+    capabilities: ['reports.read_filtered', 'settings.manage', 'claims.read_all']
+  };
+  const audPrincipal = {
+    roles: ['auditor'],
+    capabilities: ['reports.read_filtered', 'claims.read_all', 'audit.read']
+  };
+  const superOnlyPrincipal = {
+    roles: ['super_admin'],
+    capabilities: ['settings.manage', 'roles.manage', 'backups.export', 'audit.read']
+  };
+
+  assert.equal(canViewFilteredReports(trPrincipal), true);
+  assert.equal(canManageObaPresets(trPrincipal), true);
+  assert.equal(canViewFilteredReports(audPrincipal), true);
+  assert.equal(canManageObaPresets(audPrincipal), false);
+  assert.equal(canViewFilteredReports(superOnlyPrincipal), false);
+
+  const sampleReportData = {
+    filters: { financialYear: 'FY2026-27', granularity: 'claims', includeDraftsWithdrawn: false },
+    pagination: { page: 1, pageSize: 50, totalRows: 1, totalPages: 1 },
+    summary: {
+      granularity: 'claims',
+      claimCount: 1,
+      lineItemCount: 2,
+      rowCount: 1,
+      totalAmountCents: 55000,
+      totalGstCents: 5000,
+      totalNetExGstCents: 50000,
+      totalPaidCents: 55000,
+      totalReconciledCents: 55000,
+      totalOutstandingCents: 0,
+      byCategory: [{ id: 'Catering', label: 'Catering', lineCount: 2, amountCents: 55000 }],
+      byPortfolio: [{ id: 'mwayg', label: 'MWAYG', claimCount: 1, amountCents: 55000 }],
+      byStatus: [{ id: 'reconciled', label: 'Reconciled', claimCount: 1, amountCents: 55000 }]
+    },
+    rows: [
+      {
+        id: 'exp_1',
+        claimNumber: 'EXP-FY2026-27-0001',
+        incurredDate: '2026-08-15',
+        portfolioName: 'MWAYG',
+        eventTitle: 'Youth Night',
+        supplierName: 'Al-Noor Catering',
+        supplierAbn: '51 824 753 556',
+        description: 'Youth dinner',
+        category: 'Catering',
+        status: 'reconciled',
+        statusLabel: 'Reconciled',
+        reconciliationState: 'reconciled',
+        reconciliationStateLabel: 'Reconciled',
+        gstCents: 5000,
+        amountCents: 55000,
+        paidAmountCents: 55000,
+        payeeBankMasked: '***-456 / ****7890 (Verified)'
+      }
+    ],
+    presets: [
+      {
+        id: 'oba_claim_register',
+        name: 'Standard OBA Claim Register',
+        description: 'Default OBA claim export',
+        granularity: 'claims',
+        builtIn: true,
+        columns: [{ key: 'claimNumber', header: 'Claim Number' }]
+      }
+    ],
+    presetsVersion: 1,
+    fieldCatalog: [{ key: 'claimNumber', defaultHeader: 'Claim Number', granularity: 'both' }]
+  };
+
+  // Treasurer sees preset manager controls + PDF/CSV/XLSX exports
+  const trHtml = renderToStaticMarkup(
+    React.createElement(ExpensesReports, {
+      api: noopApi,
+      getIdToken: noopToken,
+      principal: trPrincipal,
+      portfolios: [{ id: 'mwayg', name: 'MWAYG' }],
+      initialData: sampleReportData
+    })
+  );
+  assert.match(trHtml, /Filtered Operational Reports &amp; OBA Exports/);
+  assert.match(trHtml, /Customise \/ Manage OBA Presets/);
+  assert.match(trHtml, /Download Vector PDF/);
+  assert.match(trHtml, /Export OBA CSV/);
+  assert.match(trHtml, /Export OBA XLSX/);
+  assert.match(trHtml, /\*\*\*-456 \/ \*\*\*\*7890 \(Verified\)/);
+
+  // Auditor sees read-only report access (no preset management label)
+  const audHtml = renderToStaticMarkup(
+    React.createElement(ExpensesReports, {
+      api: noopApi,
+      getIdToken: noopToken,
+      principal: audPrincipal,
+      portfolios: [{ id: 'mwayg', name: 'MWAYG' }],
+      initialData: sampleReportData
+    })
+  );
+  assert.match(audHtml, /Read-Only Report &amp; Export Access/);
+  assert.doesNotMatch(audHtml, /Manage OBA Presets/);
+
+  // SoD-only Super Admin gets clean access-denied guard if component ever mounted directly
+  const superHtml = renderToStaticMarkup(
+    React.createElement(ExpensesReports, {
+      api: noopApi,
+      getIdToken: noopToken,
+      principal: superOnlyPrincipal,
+      portfolios: []
+    })
+  );
+  assert.match(superHtml, /does not include operational report access/);
 });
