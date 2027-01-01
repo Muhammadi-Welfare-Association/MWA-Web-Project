@@ -31,6 +31,7 @@ import ExpensesReminderSettings from './ExpensesReminderSettings.jsx';
 import ExpensesSuppliers from './ExpensesSuppliers.jsx';
 import ExpensesPurchaseRequests from './ExpensesPurchaseRequests.jsx';
 import ExpensesBudgets from './ExpensesBudgets.jsx';
+import ExpensesReports from './ExpensesReports.jsx';
 import './expenses.css';
 
 const TAB_ICONS = {
@@ -356,6 +357,14 @@ export default function ExpensesAdmin() {
               principal={principal}
               portfolios={portfolios}
               onChanged={() => setClaimsRefresh((n) => n + 1)}
+            />
+          ) : currentTab?.id === 'reports' ? (
+            <ExpensesReports
+              api={api}
+              getIdToken={getIdToken}
+              principal={principal}
+              portfolios={portfolios}
+              categories={categories}
             />
           ) : currentTab?.id === 'settings' ? (
             <>

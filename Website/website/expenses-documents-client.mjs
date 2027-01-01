@@ -295,3 +295,63 @@ export async function requestTransferStatementPdf({
     excludedCount
   };
 }
+
+export async function requestExpensesReportExport({
+  getIdToken,
+  format = 'pdf',
+  filters = {},
+  presetId = null,
+  columnsOverride = null,
+  idempotencyKey = ''
+}) {
+  if (typeof getIdToken !== 'function') {
+    throw new Error('Sign in again to export operational reports.');
+  }
+  const token = await getIdToken();
+  const response = await fetch('/api/expenses/reports/export', {
+    method: 'POST',
+    headers: {
+      Authorization: 'Bearer ' + token,
+      'Content-Type': 'application/json'
+    },
+    body: JSON.stringify({
+      format,
+      filters,
+      presetId: presetId || null,
+      columnsOverride:
+        Array.isArray(columnsOverride) && columnsOverride.length ? columnsOverride : null,
+      idempotencyKey: idempotencyKey || null
+    })
+  });
+
+  if (!response.ok) {
+    let data = {};
+    try {
+      data = await response.json();
+    } catch {
+      data = {};
+    }
+    const err = new Error(data.error || `Could not export ${String(format).toUpperCase()} report.`);
+    err.status = response.status;
+    err.code = data.code || null;
+    throw err;
+  }
+
+  const blob = await response.blob();
+  const reportId = response.headers.get('X-Report-Id') || '';
+  const sha256 = response.headers.get('X-Expense-Sha256') || '';
+  const rowCount = Number(response.headers.get('X-Report-Row-Count') || 0);
+  const resolvedFormat = response.headers.get('X-Report-Format') || format;
+  const disposition = response.headers.get('Content-Disposition') || '';
+  const fnMatch = /filename="([^"]+)"/i.exec(disposition);
+  const fileName = fnMatch?.[1] || `MWA-Expenses-Report-${reportId || 'latest'}.${resolvedFormat}`;
+
+  return {
+    blob,
+    fileName,
+    reportId,
+    format: resolvedFormat,
+    rowCount,
+    sha256
+  };
+}
