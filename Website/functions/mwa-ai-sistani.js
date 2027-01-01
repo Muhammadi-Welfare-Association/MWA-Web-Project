@@ -302,8 +302,9 @@ const SAY = {
   }
 };
 const AALIM = { id: 'aalim', title: 'Resident Aalim', href: '/services/resident-aalim/' };
-const STATES = ['follows', 'accepts', 'declined'],
-  STEPS = ['taqleed', 'offer'];
+// 'board' is someone who wants the Resident Aalim's own answers; 'send' waits for a yes to ask him (#509).
+const STATES = ['follows', 'accepts', 'declined', 'board'],
+  STEPS = ['taqleed', 'offer', 'board', 'send'];
 // What the visitor's page remembers. It is only ever used to choose the next step, and never stored here.
 function remembered(data) {
   const { state, step, question } = data?.taqleed || {};
@@ -439,6 +440,13 @@ const onPrecaution = (text) =>
       .replace(/[\u064b-\u0652]/g, '')
       .replace(/نماز\s*(?:ے\s*)?احت[یي]اط|namaz[- ]?e?[- ]?(?:ehtiyat|ihtiyat)/gi, '')
   );
+// Whether the check found every side the same and nothing lost. Only a clear yes counts.
+const trueTo = (r) =>
+  r.faithful === true &&
+  r.precautionLost === false &&
+  Array.isArray(r.sides) &&
+  r.sides.length > 0 &&
+  r.sides.every((x) => x?.agrees === true);
 const bare = (text) =>
   even(text)
     .replace(/ئ/g, 'ی')
@@ -710,6 +718,9 @@ module.exports = {
   SAY,
   AALIM,
   PLAN_RULE,
+  CHECK_PROMPT,
+  CHECK_SCHEMA,
+  trueTo,
   fetchPage,
   plain,
   passages,

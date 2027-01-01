@@ -3,6 +3,20 @@
 
 > **Competition Management handoff for Code:** [Continue the Logo Competition release](#code-takeover-for-the-logo-competition--21-december-2026-sydney).
 
+## Aalim Q&A Board (Issue #509, branch `feature/509-aalim-board`) — 1 January 2027 (Claude Code)
+
+**State: built and tested on the branch. Not merged, not deployed, and no live AI test yet.** The switch is off by default.
+
+- **What it does:** visitors send a religious question from **Ask Resident Aalim** (`/aalim-board/ask/`) or, after a clear yes, through Khadim. They get a question number; no name, email or phone is asked for. Only `aalim@muhammadiwelfare.org.au`, signed in with Google, can answer, save privately, publish, discard or take off the board. Nothing is public until the Resident Aalim publishes it. Everyone can read `/aalim-board/`.
+- **Links:** the Resident Aalim page, and the Resident Aalim card in the home page services carousel. Both appear only while the board is switched on. The Aalim's own page is `/aalim-board/answers/`.
+- **Against scripts and floods:** the form needs a valid App Check token (enforced, not monitored), our own web address and an empty hidden field. Form and Khadim share the limits in `aalim-board.js`: one question a minute and 3 a day for each visitor (by hashed address), 30 a day in total, 100 waiting. A repeated question gets its old number, also after it was discarded. The alert email goes at most once an hour and never contains a question.
+- **Khadim:** Sistani.org first, then the board, never both in one answer. Visitors who do not follow Ayatullah Sistani are offered the board. Personal questions go to the Resident Aalim directly. A separate check must agree that a board answer fits the question; otherwise it is not used.
+- **Data:** `_aalimQuestions` and `_aalimBoard` are server only (no Firestore rule, so browsers are refused). Unanswered, saved and discarded questions are deleted after 90 days. Each publish, discard and take-off is in the audit log without the question text. The Super Admin's switch is in the Khadim settings; admins cannot change an answer.
+- **Files:** `Website/functions/aalim-board.js`, `mwa-ai-aalim.js`, `mwa-ai.js`, `mwa-ai-sistani.js`, `mwa-ai-settings.js`, `enquiries-gmail.js`, `index.js`; `Website/website/AalimBoard.jsx`, `AalimAsk.jsx`, `AalimDesk.jsx`, `aalim-board*`, `service-pages.js`, `firebase-bridge.jsx`, `index.html`, `mwa-assistant-session.mjs`; Calendar `KhadimSettings.jsx`, `AuditLog.jsx`.
+- **Checks:** 18 new server tests and 6 new page tests; Khadim, enquiry and board server tests 184 passed, 2 skipped; Website pages 322 passed, 2 skipped; Admin Team render checks, format, lint and the production build passed. Pages seen on desktop and phone with pretend data. On this PC Windows blocks the `sharp` image library, so the image and PDF server tests cannot run here; GitHub CI runs them.
+- **Not checked yet:** a real Google sign-in as the Resident Aalim, a real email, and Khadim's board answers with the live AI.
+- **Next action:** owner's approval to merge. A release then needs both hosting sites and `mwaAiChat`, `websiteCmsApi`, `enquiriesMailWorker` and `insightsMultiSnapshotCleanup`. Before switching on: confirm the account can sign in to Google, the privacy wording mentions questions sent to the Resident Aalim, and the owner approves the guide wording.
+
 ## Expenses VS-17 — Filtered Reports Workspace UI, Full-Dataset Server Vector PDF & Configurable OBA CSV/XLSX Exports (Issue #190 / PR #508) — 1 January 2027 (Antigravity)
 
 **State: implemented, locally verified (format, ESLint 0 errors / 0 warnings on touched files, syntax, 26/26 Expenses Functions unit/RBAC tests, 20/20 `expenses-entry.test.mjs` SSR render checks, 8/8 Firestore Emulator suites & production build all green), rebased onto `origin/main` (`616ff6b`), and approved by owner for squash merge into `main` once CI & CodeQL pass. Not deployed.** Third vertical slice of Milestone 5 Epic `#171` (`VS-15`..`VS-18`) and Release `v1.0` (`3 · Expenses v1.0`). Also ticked off completed `#189` in Master Epic `#166`.

@@ -6,6 +6,7 @@ import {
   serviceFormKey
 } from './service-contact.mjs';
 import './service-pages.css';
+import './aalim-board.css';
 const route = location.pathname.replace(/\/+$/, '');
 const page = pages.find((p) => route === '/services/' + p.id);
 if (page) {
@@ -41,6 +42,18 @@ if (page) {
   }
   for (const link of main.querySelectorAll('.service-enquire'))
     link.dataset.serviceEnquire = page.id;
+  // The public Q&A board while it is switched on, and the Resident Aalim's own sign-in (#509).
+  if (page.id === 'resident-aalim') {
+    const more = main.querySelector('.service-more');
+    more.insertAdjacentHTML(
+      'beforebegin',
+      `<section class="service-board" hidden><div><h2>Questions and answers</h2><p>Send a religious question, or read what the Resident Aalim has answered.</p></div><div class="service-board-actions"><a class="btn" href="/aalim-board/ask/">Ask Resident Aalim</a><a class="btn alt" href="/aalim-board/">Open the Q&amp;A board</a></div></section>`
+    );
+    more.insertAdjacentHTML(
+      'afterend',
+      `<p class="service-aalim-sign-in"><a href="/aalim-board/answers/">Resident Aalim sign-in</a></p>`
+    );
+  }
   function render() {
     const content = window.MWA_PUBLIC_CONTENT || {};
     const value = (key) => content[prefix + key] ?? page[key] ?? '';
@@ -123,3 +136,24 @@ function updateServiceLinks() {
 window.addEventListener('mwa-content-rendered', updateServiceLinks);
 window.addEventListener('mwa-content-load-finished', updateServiceLinks);
 updateServiceLinks();
+
+// "Ask Resident Aalim" on his card and on his page, only while the Q&A board is switched on (#509).
+const aalimBoard = document.querySelector('.service-board'),
+  aalimCard = [...document.querySelectorAll('#services .service-card-actions')].find((actions) =>
+    actions.querySelector('a[href="/services/resident-aalim/"]')
+  );
+if (aalimBoard || (aalimCard && location.pathname === '/'))
+  fetch('/api/aalim-board/status', { cache: 'no-store' })
+    .then((response) => (response.ok ? response.json() : null))
+    .then((board) => {
+      if (!board?.enabled) return;
+      if (aalimBoard) aalimBoard.hidden = false;
+      if (aalimCard) {
+        const ask = document.createElement('a');
+        ask.className = 'btn alt small';
+        ask.href = '/aalim-board/ask/';
+        ask.textContent = 'Ask Resident Aalim ↗';
+        aalimCard.append(ask);
+      }
+    })
+    .catch(() => {});
