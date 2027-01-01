@@ -53,6 +53,20 @@
           }
         },
         {
+          "source": "/api/expenses/backups",
+          "function": {
+            "functionId": "expensesDocumentsApi",
+            "region": "australia-southeast1"
+          }
+        },
+        {
+          "source": "/api/expenses/backups/**",
+          "function": {
+            "functionId": "expensesDocumentsApi",
+            "region": "australia-southeast1"
+          }
+        },
+        {
           "source": "/api/expenses/**",
           "function": {
             "functionId": "expensesApi",
