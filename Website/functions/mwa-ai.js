@@ -6,6 +6,9 @@ const Voice = require('./mwa-ai-voice');
 const Guides = require('./mwa-ai-guides');
 const Documents = require('./mwa-ai-documents');
 const Sistani = require('./mwa-ai-sistani');
+const Aalim = require('./mwa-ai-aalim');
+// An answer from the Aalim board has to be ready before the website stops waiting (35 seconds).
+const BOARD_MS = 32000;
 const Questions = require('./mwa-ai-questions');
 const { reserve, release, reserveVoice } = require('./mwa-ai-usage');
 // Public-only for every caller, regardless of sign-in or module grants.
@@ -604,6 +607,7 @@ async function handle(
     speak = Voice.speak,
     prepareVoice = Voice.prepare,
     sistani = Sistani.answer,
+    submitQuestion = require('./aalim-board').submit,
     token,
     now = () => new Date(),
     // Streams the written reply and then its sound to the browser.
@@ -656,7 +660,9 @@ async function handle(
   // The written reply never depends on voice being available.
   const voices = { openai: settings.ashEnabled, google: settings.googleVoiceEnabled };
   if (!settings.voiceEnabled || !(voices.openai || voices.google)) input.spoken = false;
-  const known = settings.sistaniEnabled ? Sistani.remembered(request.data) : {};
+  const known = settings.sistaniEnabled ? Sistani.remembered(request.data) : {},
+    board = settings.sistaniEnabled && settings.aalimBoardEnabled,
+    started = Date.now();
   let line = null;
   // Only from a chat that told the visitor so (mwa-ai-questions.js).
   const keepQuestion = async (question, result) => {
@@ -664,7 +670,7 @@ async function handle(
       await Questions.keep(db, { question, result, spoken: asking }, now().getTime());
   };
   const finish = async ({ asked = input.message, result, ...more }) => {
-    const kept = more.taqleed?.step
+    const kept = ['taqleed', 'offer', 'board'].includes(more.taqleed?.step)
       ? null
       : keepQuestion(asked, result || Questions.resultOf(more.answer));
     const reply = await deliver(more);
@@ -719,7 +725,60 @@ async function handle(
         });
     if (!state) return say('taqleed', { taqleed: { step: 'taqleed', question } });
     const taqleed = { state };
-    if (state === 'declined') return say('declined', { taqleed });
+    if (state === 'declined' || (state === 'board' && !board)) return say('declined', { taqleed });
+    const tools = { generateAnswer, env, token },
+      // Looked up beside Sistani.org, because both have to end before the website stops waiting.
+      looking = board
+        ? Aalim.find(db, { question, history: input.history }, tools).catch(() => null)
+        : null;
+    // The Resident Aalim's published answer, or the offer to send him the question.
+    const fromBoard = async () => {
+      const found = await looking,
+        none = state === 'board' ? 'declined' : 'missing';
+      if (!found) return say(none, { taqleed });
+      if (found.personal) return say('personal', { taqleed });
+      const hit = await Aalim.answerFrom(found.matches, found.question, {
+        ...tools,
+        script,
+        roman: (text) => ROMAN_URDU.test(text),
+        until: started + BOARD_MS
+      });
+      if (hit) {
+        const intro = Aalim.SAY.answer[script](
+            Aalim.according(hit.item.scholar, script),
+            hit.summary
+          ),
+          answer = intro + '\n\n' + withoutUrls(hit.text);
+        return finish({
+          answer,
+          speech: answer.length <= Voice.MAX_SPOKEN ? answer : '',
+          links: [
+            {
+              ...Aalim.LINK,
+              title: `Question ${hit.item.number} on the Aalim Q&A board`,
+              href: Aalim.LINK.href + '?q=' + hit.item.number
+            }
+          ],
+          cards: [],
+          language,
+          asked: question,
+          result: 'answered',
+          taqleed
+        });
+      }
+      const offer = Aalim.SAY.send[script](found.question, state !== 'board');
+      return finish({
+        answer: offer,
+        speech: offer.length <= Voice.MAX_SPOKEN ? offer : '',
+        links: [],
+        cards: [],
+        language,
+        asked: question,
+        result: 'not_found',
+        taqleed: { state, step: 'send', question: found.question }
+      });
+    };
+    if (state === 'board') return fromBoard();
     const asked = { message: question, urdu: script === 'ur' };
     const found = await sistani(
       { question, history: input.history, spoken: input.spoken },
@@ -740,6 +799,7 @@ async function handle(
         'I could not get an answer from Sistani.org just now. Please try again, or ask our Resident Aalim.'
       );
     });
+    if (found.say === 'missing' && board) return fromBoard();
     if (found.say) return say(found.say, { taqleed });
     const text = withoutUrls(found.text);
     return finish({
@@ -756,21 +816,61 @@ async function handle(
   };
   // Yes or no to Khadim's own question about taqleed; '' when the visitor said something else.
   const replied = () => {
+    if (['board', 'send'].includes(known.step) && !board) return null;
+    if (known.step === 'send') {
+      const reply = Aalim.consent(input.message);
+      return reply && sendToAalim(known.question, known.state || 'follows', reply === 'yes');
+    }
     const reply = known.step ? Sistani.yesOrNo(input.message) : '';
     if (!reply) return null;
     if (reply === 'yes')
-      return religious(known.question, known.step === 'taqleed' ? 'follows' : 'accepts');
-    return known.step === 'taqleed' ? offer(known.question) : religious(known.question, 'declined');
+      return religious(
+        known.question,
+        { taqleed: 'follows', offer: 'accepts', board: 'board' }[known.step]
+      );
+    if (known.step === 'taqleed') return offer(known.question);
+    return known.step === 'offer' && board
+      ? offer(known.question, 'board', Aalim.SAY.board)
+      : religious(known.question, 'declined');
   };
-  const offer = (question) => {
-    const script = URDU_SCRIPT.test(question) ? 'ur' : ROMAN_URDU.test(question) ? 'roman' : 'en';
+  const scriptIn = (text) =>
+    URDU_SCRIPT.test(text) ? 'ur' : ROMAN_URDU.test(text) ? 'roman' : 'en';
+  const offer = (question, step = 'offer', words = Sistani.SAY.offer) => {
+    const script = scriptIn(question);
     return finish({
-      answer: Sistani.SAY.offer[script],
-      speech: Sistani.SAY.offer[script],
+      answer: words[script],
+      speech: words[script],
       links: [],
       cards: [],
       language: script === 'roman' ? 'other' : script,
-      taqleed: { step: 'offer', question }
+      taqleed: { step, question }
+    });
+  };
+  // The visitor's answer to "Shall I send this?". Nothing was saved for the Aalim before a yes.
+  const sendToAalim = async (question, state, agreed) => {
+    const script = scriptIn(question);
+    let answer = Aalim.SAY.kept[script],
+      link = Sistani.AALIM;
+    if (agreed)
+      try {
+        const { number, already } = await submitQuestion(
+          db,
+          { question, followsSistani: state !== 'board', identity },
+          now().getTime()
+        );
+        answer = Aalim.SAY[already ? 'already' : 'sent'][script](number);
+        link = Aalim.LINK;
+      } catch (error) {
+        if (error.status !== 429) throw error;
+        answer = Aalim.SAY.full[script];
+      }
+    return deliver({
+      answer,
+      speech: answer,
+      links: [link],
+      cards: [],
+      language: script === 'roman' ? 'other' : script,
+      taqleed: { state }
     });
   };
   const day = await reserve(db, identity);

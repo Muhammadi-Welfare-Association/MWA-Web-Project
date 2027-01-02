@@ -7,19 +7,23 @@ export const CHAT_IDLE_MS = 30 * 60 * 1000;
 const MAX_MESSAGES = 40;
 const isText = (value, size) => typeof value === 'string' && value.length <= size;
 // The taqleed step or answer, kept with the chat so that Khadim asks only once (#432).
-const taqleedOf = (value) =>
-  ['follows', 'accepts', 'declined'].includes(value?.state)
-    ? { state: value.state }
-    : ['taqleed', 'offer'].includes(value?.step) && isText(value.question, 1000)
-      ? { step: value.step, question: value.question }
-      : null;
+// An open question, such as whether to ask the Resident Aalim, is kept beside that answer (#509).
+const taqleedOf = (value) => {
+  const state = ['follows', 'accepts', 'declined', 'board'].includes(value?.state) && {
+      state: value.state
+    },
+    step = ['taqleed', 'offer', 'board', 'send'].includes(value?.step) &&
+      isText(value.question, 1000) && { step: value.step, question: value.question };
+  return state || step ? { ...state, ...step } : null;
+};
+// A question that was left open earlier must not be answered by a later yes.
+const stateOnly = (taqleed) => (taqleed ? { state: taqleed.state } : null);
 /** What to send with the next question: the answer already given, or the question still open. */
 export const taqleedFrom = (messages) => {
   const last = messages.at(-1);
   return (
     (last?.role === 'model' && last.taqleed?.step && last.taqleed) ||
-    messages.findLast((m) => m.taqleed?.state)?.taqleed ||
-    null
+    stateOnly(messages.findLast((m) => m.taqleed?.state)?.taqleed)
   );
 };
 const DAY = { weekday: 'long', day: 'numeric', month: 'long', year: 'numeric' };
