@@ -24,7 +24,8 @@ const {
   listClaims,
   getClaimDetail,
   getOverviewSummary,
-  loadCalendarEvents
+  loadCalendarEvents,
+  getEventExpensesSummary
 } = require('./expensesClaims');
 const { listApprovalPolicies, saveApprovalPolicyVersion } = require('./expensesApprovalPolicies');
 const {
@@ -253,6 +254,16 @@ async function handle(req, res, { db, getAuth, origins, payeeKey = null, env = p
       const items = await loadCalendarEvents(db);
       return res.json({
         items,
+        environment
+      });
+    }
+
+    const eventSummaryMatch = /^\/events\/([a-zA-Z0-9._:-]+)\/summary$/.exec(subPath);
+    if (eventSummaryMatch) {
+      if (req.method !== 'GET') return res.status(405).json({ error: 'Method not allowed.' });
+      const summary = await getEventExpensesSummary(db, principal, eventSummaryMatch[1], { env });
+      return res.json({
+        ...summary,
         environment
       });
     }

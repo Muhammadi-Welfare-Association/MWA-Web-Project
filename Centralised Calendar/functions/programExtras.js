@@ -4,7 +4,13 @@
 // through the updateProgramExtras callable, and are never part of the public projection.
 
 // Volunteer calls can fill an event's list, so it holds more people than the other two.
+const adminModules = require('./adminModules.json');
 const LIMITS = { list: 50, volunteers: 500, name: 120, short: 60, notes: 500 };
+
+function isExpensesModuleLive(modulesCatalog = adminModules) {
+  const list = Array.isArray(modulesCatalog?.modules) ? modulesCatalog.modules : [];
+  return list.some((m) => m?.id === 'expenses' && m.live === true);
+}
 
 const text = (v, max) => (typeof v === 'string' ? v.trim().slice(0, max) : '');
 
@@ -35,10 +41,17 @@ function parseAmount(v) {
  * Validates a partial extras patch. Only keys present in `input` are returned, so callers can
  * update one section at a time. Throws Error with a user-facing message on invalid input.
  */
-function sanitizeProgramExtras(input) {
+function sanitizeProgramExtras(input, options = {}) {
   const src = input && typeof input === 'object' ? input : {};
   if ('niazSponsor' in src)
     throw new Error('Use Niaz assignments to manage sponsors for this event.');
+  const expensesLive =
+    typeof options.expensesLive === 'boolean' ? options.expensesLive : isExpensesModuleLive();
+  if (expensesLive && 'expenses' in src) {
+    throw new Error(
+      'Use Expenses Management to submit and track expenses for this event. Historical inline expense notes remain read-only.'
+    );
+  }
   const out = {};
   if ('reciters' in src) {
     out.reciters = sanitizeList(src.reciters, 'Reciters', (x) => ({
@@ -84,6 +97,7 @@ const expensesTotal = (expenses) =>
 
 module.exports = {
   LIMITS,
+  isExpensesModuleLive,
   sanitizeProgramExtras,
   fromCall,
   keepSignups,
