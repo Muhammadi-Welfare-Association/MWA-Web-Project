@@ -106,6 +106,16 @@
 - **Git / Deployment status:** Branch `feature/190-expenses-vs17-reports` rebased onto `origin/main` (`616ff6b`) and approved by owner for squash merge into `main` (PR `#508`, closes `#190`) once CI & CodeQL pass. Zero live Firebase/production deployments executed.
 - **Next action:** Complete squash merge of PR `#508` once CI & CodeQL pass, tick off `#190` in Epic `#171` & Master Epic `#166`, and proceed to `/grill-me` for `#191` (`VS-18` Backups workspace UI & server-side streaming R2 ZIP + `manifest.csv` export jobs).
 
+## Reciters and Volunteers project briefs brought up to date (Issue #469, branch `docs/469-module-briefs`) — 31 December 2026 (Claude Code)
+
+**State: documents only. The owner approved merging PR #502, and closing PR #470 without merging it, on 2 January 2027. Nothing to deploy.**
+
+- **Reciters brief, version 3:** starts from the as-built rewrite in PR #470, which was never merged, and adds #490: verified contacts, one-credit SMS and the message choices. This branch replaces PR #470, which is closed without merging.
+- **Volunteers brief, version 2:** stages 1 and 2 are described as live, with SMS off. Adds the message table, the decisions of 31 December, the live test, what is still open and the build record. History, the Volunteer tag, exports and guides are marked as not built.
+- **Checked against the code:** contact check, message choices, timelines, Lead actions, My MWA and test-data rules. Every page of both PDFs was looked at.
+- **PDF copies for the owner:** saved in `Project Documentation/3. Modules/Speakers and Reciters` and `.../Volunteers` in the `MWA-membership-deploy` folder. Git ignores them, so they are not in the repository; make them again if a brief changes.
+- **Next action:** the live test in #499, when the owner is ready; update both briefs after it.
+
 ## Verified contacts before an EOI or volunteer sign-up, and one-credit SMS (Issue #490, branch `feature/490-verified-contacts`) — 31 December 2026 (Claude Code)
 
 **State: merged into `main` on 31 December 2026 (PR #495, `8171b38`) and LIVE since 31 December 2026 (Issue #499). SMS is off.** Part of Epic #457. It builds on PR #485 (Volunteers stage 2), now merged.
