@@ -1,4 +1,4 @@
-import { card, steps, table } from './layout.mjs';
+import { card, list, steps, table } from './layout.mjs';
 import { ask, guide, line } from './kit.mjs';
 const pages = [
   {
@@ -135,6 +135,18 @@ ${ask(
 <p>Write down the exact question and answer. They are needed to correct it. Often the mistake is on the website itself, and changing the website also corrects Khadim.</p>`
   },
   {
+    title: 'Aalim Q&A Board',
+    flows: ['aalim-board'],
+    body: `
+${list([
+  '<b>Aalim Q&amp;A Board</b> in the <b>MWA Khadim</b> settings opens or closes the board. Only the Super Admin can use this switch.',
+  'Only the Resident Aalim and the Super Admin can open the questions. The Super Admin enters answers on the Resident Aalim’s behalf when he is not available.',
+  '<b>Publish on the board</b> makes an answer public. <b>Save, keep private</b> keeps it for later. <b>Discard</b> keeps a question off the board.',
+  'Before publishing, remove anything that shows who asked.',
+  'The Resident Aalim gets an email when new questions are waiting.'
+])}`
+  },
+  {
     title: 'Khadim notes',
     flows: ['khadim'],
     body: `
@@ -205,7 +217,7 @@ ${table(
     ]
   ]
 )}
-${card('What he will not do', '<p>Khadim does not give legal advice or religious rulings. He tells people to speak to a solicitor or the Resident Aalim.</p>', 'info')}`
+${card('What he will not do', '<p>Khadim does not give legal advice or rulings of his own. When these answers are turned on, he gives a short summary of a published ruling, with a link to it.</p>', 'info')}`
   },
   {
     title: 'Delete test data',

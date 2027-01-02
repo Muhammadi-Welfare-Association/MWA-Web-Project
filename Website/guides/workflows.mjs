@@ -131,6 +131,7 @@ export const WORKFLOWS = {
       services:
         'Costs of graves, help with basic needs, counselling, community support, funeral services and Resident Aalim',
       contact: 'Send an enquiry',
+      'ask-aalim': 'Ask the Resident Aalim a religious question, and find the answer by its number',
       media: 'Photos, slideshows, YouTube recordings, and asking to remove a photo',
       documents: 'Where to find the Constitution, Will Form, Code of Conduct and other documents',
       appearance: 'Colours, dark mode and text size',
@@ -316,6 +317,7 @@ export const WORKFLOWS = {
       'send-to': 'Choose who receives staff alerts: the Send to lists',
       notices: 'Turn automatic emails and reminders on or off',
       khadim: 'Turn Khadim or its voice on or off',
+      'aalim-board': 'Open or close the Aalim Q&A Board, and who may answer there',
       documents: 'Check and approve the text Khadim answers from in a document',
       'test-data': 'Delete test records before the website goes live: Super Admin only',
       audit: 'Search the audit log: who approved, changed or deleted something',

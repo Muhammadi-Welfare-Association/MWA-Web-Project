@@ -77,10 +77,7 @@ export function AskForm({ onSent, send = sendQuestion }) {
           onChange={(event) => set({ question: event.target.value })}
         />
       </label>
-      <p className="aalim-hint">
-        English or Urdu. Please leave out names, contact details and anything that shows who you
-        are.
-      </p>
+      <p className="aalim-hint">English or Urdu.</p>
       <fieldset>
         <legend>Whose rulings do you follow?</legend>
         {[
@@ -126,6 +123,12 @@ export function AskForm({ onSent, send = sendQuestion }) {
       <button className="btn" disabled={busy}>
         {busy ? 'Sending…' : 'Send question'}
       </button>
+      <p className="aalim-hint">
+        We do not ask for your name, email or phone number. Please do not write them in your
+        question. The Resident Aalim and the MWA Super Admin can read it. If it is published,
+        everyone can read the question and answer, and Khadim may use them. Questions that are not
+        published are deleted after 90 days.
+      </p>
     </form>
   );
 }
