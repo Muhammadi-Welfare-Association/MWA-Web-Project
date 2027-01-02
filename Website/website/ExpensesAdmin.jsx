@@ -60,6 +60,9 @@ export default function ExpensesAdmin() {
   const [loading, setLoading] = useState(true);
   const [error, setError] = useState('');
   const [activeTab, setActiveTab] = useState('');
+  const [initialEventId] = useState(() =>
+    typeof location !== 'undefined' ? new URLSearchParams(location.search).get('eventId') || '' : ''
+  );
   const [editingClaim, setEditingClaim] = useState(null);
   const [claimsRefresh, setClaimsRefresh] = useState(0);
 
@@ -257,13 +260,14 @@ export default function ExpensesAdmin() {
             />
           ) : currentTab?.id === 'new-expense' ? (
             <ExpensesNewClaimForm
-              key={editingClaim?.claim?.id || 'new'}
+              key={editingClaim?.claim?.id || `new-${initialEventId || 'none'}`}
               api={api}
               getIdToken={getIdToken}
               portfolios={portfolios}
               categories={categories}
               displayName={session.user?.displayName || ''}
               initialClaim={editingClaim?.claim || null}
+              initialEventId={editingClaim ? '' : initialEventId}
               initialLineItems={editingClaim?.lineItems || null}
               initialAttachments={editingClaim?.attachments || null}
               onCancelEdit={() => {
@@ -366,6 +370,7 @@ export default function ExpensesAdmin() {
               principal={principal}
               portfolios={portfolios}
               categories={categories}
+              initialEventId={initialEventId}
             />
           ) : currentTab?.id === 'settings' ? (
             <>

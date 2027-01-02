@@ -9,6 +9,33 @@ const hash = (value) => createHash('sha256').update(value).digest('hex');
 const id = (value) => typeof value === 'string' && /^[A-Za-z0-9_-]{1,128}$/.test(value);
 const stamp = () => new Date().toISOString();
 
+function expensesCollectionsForMerge(env = process.env) {
+  const envName =
+    String(env?.MWA_EXPENSES_ENV || '')
+      .trim()
+      .toLowerCase() === 'production'
+      ? 'production'
+      : 'uat';
+  if (envName === 'production') {
+    return {
+      envName,
+      expenses: 'expenses',
+      lineItems: 'expenseLineItems',
+      purchaseRequests: 'expensePurchaseRequests',
+      budgets: 'expenseBudgets',
+      financeAudit: 'financeAudit'
+    };
+  }
+  return {
+    envName,
+    expenses: '_expensesUat_expenses',
+    lineItems: '_expensesUat_lineItems',
+    purchaseRequests: '_expensesUat_purchaseRequests',
+    budgets: '_expensesUat_budgets',
+    financeAudit: '_expensesUat_financeAudit'
+  };
+}
+
 function fail(code, message, HttpsError) {
   throw new HttpsError(code, message);
 }
@@ -19,9 +46,10 @@ function associationKey(sponsorId, eventId) {
   return mergeKey(sponsorId, eventId, 'sandbox-donation');
 }
 
-async function inventory(db, read, keepId, removeId, HttpsError) {
+async function inventory(db, read, keepId, removeId, HttpsError, options = {}) {
   if (!id(keepId) || !id(removeId) || keepId === removeId)
     fail('invalid-argument', 'Choose two different events.', HttpsError);
+  const expensesCols = expensesCollectionsForMerge(options.env || process.env);
   const keepRef = db.doc(`events/${keepId}`),
     removeRef = db.doc(`events/${removeId}`);
   const [keepSnap, removeSnap] = await Promise.all([read(keepRef), read(removeRef)]);
@@ -103,7 +131,27 @@ async function inventory(db, read, keepId, removeId, HttpsError) {
       query('_responseViewers', 'eventId', keepId),
       query('_responseViewers', 'eventId', removeId)
     ],
-    ['outbox', query('_niazOutbox', 'eventId', keepId), query('_niazOutbox', 'eventId', removeId)]
+    ['outbox', query('_niazOutbox', 'eventId', keepId), query('_niazOutbox', 'eventId', removeId)],
+    [
+      'expenseClaims',
+      query(expensesCols.expenses, 'eventId', keepId),
+      query(expensesCols.expenses, 'eventId', removeId)
+    ],
+    [
+      'expenseLineItems',
+      query(expensesCols.lineItems, 'eventId', keepId),
+      query(expensesCols.lineItems, 'eventId', removeId)
+    ],
+    [
+      'expensePurchaseRequests',
+      query(expensesCols.purchaseRequests, 'eventId', keepId),
+      query(expensesCols.purchaseRequests, 'eventId', removeId)
+    ],
+    [
+      'expenseBudgets',
+      query(expensesCols.budgets, 'eventId', keepId),
+      query(expensesCols.budgets, 'eventId', removeId)
+    ]
   ];
   const rows = {};
   for (const [name, ...queries] of specs) {
@@ -140,7 +188,17 @@ async function inventory(db, read, keepId, removeId, HttpsError) {
       .sort()
       .join('|')
   );
-  return { keep, remove, keepRef, removeRef, rows, coverage, version, count: docs.length };
+  return {
+    keep,
+    remove,
+    keepRef,
+    removeRef,
+    rows,
+    coverage,
+    version,
+    count: docs.length,
+    expensesCols
+  };
 }
 
 function requireAccess(actor, inv, HttpsError) {
@@ -148,7 +206,8 @@ function requireAccess(actor, inv, HttpsError) {
   const required = [
     ['niaz', ['sponsorships', 'eois', 'ledgers', 'associations', 'outbox']],
     ['donations', ['donations']],
-    ['form-builder', ['forms', 'responses', 'indexes', 'viewers']]
+    ['form-builder', ['forms', 'responses', 'indexes', 'viewers']],
+    ['expenses', ['expenseClaims', 'expenseLineItems', 'expensePurchaseRequests', 'expenseBudgets']]
   ];
   for (const [module, kinds] of required)
     if (
@@ -184,8 +243,8 @@ function requireAccess(actor, inv, HttpsError) {
     );
 }
 
-async function preview(db, actor, keepId, removeId, HttpsError) {
-  const inv = await inventory(db, (ref) => ref.get(), keepId, removeId, HttpsError);
+async function preview(db, actor, keepId, removeId, HttpsError, options = {}) {
+  const inv = await inventory(db, (ref) => ref.get(), keepId, removeId, HttpsError, options);
   requireAccess(actor, inv, HttpsError);
   const sponsorIds = [
     ...new Set(inv.rows.sponsorships.map((doc) => doc.data().sponsorId).filter(id))
@@ -236,7 +295,33 @@ async function preview(db, actor, keepId, removeId, HttpsError) {
         : null,
       inv.rows.eois.length
         ? 'Pending sponsorship requests will move to the retained event for coordinator review.'
-        : null
+        : null,
+      (() => {
+        const expClaims = inv.rows.expenseClaims.length;
+        const expPrs = inv.rows.expensePurchaseRequests.length;
+        const expBudgets = inv.rows.expenseBudgets.length;
+        if (!expClaims && !expPrs && !expBudgets) return null;
+        return `Linked Expenses records (${expClaims} claim${expClaims === 1 ? '' : 's'}, ${expPrs} purchase request${expPrs === 1 ? '' : 's'}, ${expBudgets} budget${expBudgets === 1 ? '' : 's'}) will move to the surviving event.`;
+      })(),
+      (() => {
+        const keepActiveFys = new Set(
+          inv.rows.expenseBudgets
+            .map((d) => d.data())
+            .filter((b) => b.eventId === keepId && b.scope === 'event' && b.status === 'active')
+            .map((b) => b.financialYear)
+        );
+        const dupCount = inv.rows.expenseBudgets
+          .map((d) => d.data())
+          .filter(
+            (b) =>
+              b.eventId === removeId &&
+              b.scope === 'event' &&
+              b.status === 'active' &&
+              keepActiveFys.has(b.financialYear)
+          ).length;
+        if (!dupCount) return null;
+        return `${dupCount} duplicate active Event budget${dupCount === 1 ? '' : 's'} on the removed event will be transitioned to Closed (preserving history) because the surviving event already has an active budget for the same Financial Year.`;
+      })()
     ].filter(Boolean)
   };
 }
@@ -263,7 +348,8 @@ function normalizeExtras(inv, input, HttpsError) {
       fail('invalid-argument', `Select no more than ${max} ${kind}.`, HttpsError);
   }
   try {
-    const safe = sanitizeProgramExtras(chosen);
+    // Allow preserving existing read-only inline expense notes during merges even after Expenses is live (#192).
+    const safe = sanitizeProgramExtras(chosen, { expensesLive: false });
     if (
       ['volunteers', 'reciters', 'expenses'].some(
         (kind) => safe[kind].length !== chosen[kind].length
@@ -366,10 +452,17 @@ async function execute(
   actor,
   input,
   HttpsError,
-  { findOverlaps, refreshConflicts, dateKey, logError }
+  { findOverlaps, refreshConflicts, dateKey, logError, env }
 ) {
   const result = await db.runTransaction(async (tx) => {
-    const inv = await inventory(db, (ref) => tx.get(ref), input.keepId, input.removeId, HttpsError);
+    const inv = await inventory(
+      db,
+      (ref) => tx.get(ref),
+      input.keepId,
+      input.removeId,
+      HttpsError,
+      { env }
+    );
     requireAccess(actor, inv, HttpsError);
     const choice = decisions(inv, input, HttpsError);
     if (
@@ -619,6 +712,133 @@ async function execute(
         mergeOperationId: mergeId,
         updatedAt: at
       });
+
+    // VS-19 (#192): Transactionally re-link Expenses claims, line items, purchase requests & budgets.
+    let relinkedClaims = 0;
+    let relinkedLineItems = 0;
+    let relinkedPurchaseRequests = 0;
+    let relinkedBudgets = 0;
+    let closedDuplicateBudgets = 0;
+
+    for (const doc of inv.rows.expenseClaims) {
+      if (doc.data().eventId === inv.remove.id) {
+        tx.update(doc.ref, {
+          eventId: inv.keep.id,
+          mergedFromEventId: inv.remove.id,
+          version: Number(doc.data().version || 1) + 1,
+          updatedAt: at
+        });
+        relinkedClaims += 1;
+      }
+    }
+    for (const doc of inv.rows.expenseLineItems) {
+      if (doc.data().eventId === inv.remove.id) {
+        tx.update(doc.ref, {
+          eventId: inv.keep.id,
+          mergedFromEventId: inv.remove.id,
+          version: Number(doc.data().version || 1) + 1,
+          updatedAt: at
+        });
+        relinkedLineItems += 1;
+      }
+    }
+    for (const doc of inv.rows.expensePurchaseRequests) {
+      if (doc.data().eventId === inv.remove.id) {
+        tx.update(doc.ref, {
+          eventId: inv.keep.id,
+          mergedFromEventId: inv.remove.id,
+          version: Number(doc.data().version || 1) + 1,
+          updatedAt: at
+        });
+        relinkedPurchaseRequests += 1;
+      }
+    }
+
+    const activeKeepBudgetFys = new Set(
+      inv.rows.expenseBudgets
+        .map((d) => d.data())
+        .filter((b) => b.eventId === inv.keep.id && b.scope === 'event' && b.status === 'active')
+        .map((b) => b.financialYear)
+    );
+    for (const doc of inv.rows.expenseBudgets) {
+      const b = doc.data();
+      if (b.eventId === inv.keep.id) {
+        if (b.eventTitle !== choice.title) {
+          tx.update(doc.ref, {
+            eventTitle: choice.title,
+            version: Number(b.version || 1) + 1,
+            updatedAt: at
+          });
+        }
+        continue;
+      }
+      if (b.eventId !== inv.remove.id) continue;
+
+      const isDuplicateActive =
+        b.scope === 'event' && b.status === 'active' && activeKeepBudgetFys.has(b.financialYear);
+
+      if (isDuplicateActive) {
+        const mergeNote = `Closed on event merge into ${inv.keep.id} (${choice.title}): surviving event already holds an active ${b.financialYear} budget.`;
+        const nextNotes = b.notes ? `${b.notes} | ${mergeNote}` : mergeNote;
+        tx.update(doc.ref, {
+          eventId: inv.keep.id,
+          eventTitle: choice.title,
+          status: 'closed',
+          mergedFromEventId: inv.remove.id,
+          notes: nextNotes.slice(0, 500),
+          version: Number(b.version || 1) + 1,
+          updatedAt: at
+        });
+        closedDuplicateBudgets += 1;
+      } else {
+        tx.update(doc.ref, {
+          eventId: inv.keep.id,
+          eventTitle: choice.title,
+          mergedFromEventId: inv.remove.id,
+          version: Number(b.version || 1) + 1,
+          updatedAt: at
+        });
+        if (b.scope === 'event' && b.status === 'active') {
+          activeKeepBudgetFys.add(b.financialYear);
+        }
+        relinkedBudgets += 1;
+      }
+    }
+
+    const totalExpensesChanged =
+      relinkedClaims +
+      relinkedLineItems +
+      relinkedPurchaseRequests +
+      relinkedBudgets +
+      closedDuplicateBudgets;
+    if (totalExpensesChanged > 0) {
+      tx.create(db.collection(inv.expensesCols.financeAudit).doc(), {
+        schemaVersion: 1,
+        environment: inv.expensesCols.envName,
+        entityType: 'expenses',
+        entityId: inv.keep.id,
+        entityVersion: 1,
+        action: 'event.merged_relinked',
+        actorUid: actor.uid,
+        actorEmail: actor.email,
+        actorRoles: ['admin'],
+        idempotencyKey: mergeId,
+        note: `Re-linked Expenses records from merged event ${inv.remove.id} into ${inv.keep.id}`,
+        before: null,
+        after: {
+          mergeId,
+          keptId: inv.keep.id,
+          removedId: inv.remove.id,
+          title: choice.title,
+          relinkedClaims,
+          relinkedLineItems,
+          relinkedPurchaseRequests,
+          relinkedBudgets,
+          closedDuplicateBudgets
+        },
+        timestamp: at
+      });
+    }
     tx.create(db.collection('auditLog').doc(), {
       module: 'events-bookings',
       entityType: 'event',
@@ -698,5 +918,6 @@ module.exports = {
   execute,
   mergeKey,
   associationKey,
+  expensesCollectionsForMerge,
   MAX_LINKS
 };

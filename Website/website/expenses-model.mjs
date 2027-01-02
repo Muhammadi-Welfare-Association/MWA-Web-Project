@@ -636,6 +636,7 @@ export const ACTIVITY_ACTION_LABELS = Object.freeze({
   'backup.job_failed': 'R2 ZIP backup failed',
   'backup.job_expired': 'Expired backup ZIP purged',
   'backup.zip_downloaded': 'Backup ZIP archive downloaded',
+  'event.merged_relinked': 'Calendar event merged (expenses re-linked)',
   'payee.updated': 'Payee bank details updated',
   'payee.verified': 'Payee bank details verified',
   'payee.rejected': 'Payee bank details rejected',

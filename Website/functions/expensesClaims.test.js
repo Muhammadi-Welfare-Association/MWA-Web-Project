@@ -1,7 +1,11 @@
 const { test } = require('node:test');
 const assert = require('node:assert/strict');
 const { handle } = require('./expenses-api');
-const { computeGst10Cents, formatClaimNumber } = require('./expensesClaims');
+const {
+  computeGst10Cents,
+  formatClaimNumber,
+  getEventExpensesSummary
+} = require('./expensesClaims');
 
 function createMockDb(initialDocs = {}) {
   const store = new Map(Object.entries(initialDocs));
@@ -835,5 +839,118 @@ test('PR #319 review fix: loadCalendarEvents uses single-field startAt DESC inde
   assert.ok(
     recordedCalls.some((c) => c.method === 'orderBy' && c.field === 'startAt' && c.dir === 'desc'),
     'must order by startAt descending so newest events are never truncated first'
+  );
+});
+
+test('VS-19 (#192): getEventExpensesSummary returns scoped integer-cents rollups, active Event budget utilisation, and zero PII', async () => {
+  const { buildPrincipal } = require('./expensesRbac');
+  const db = createMockDb({
+    '_expensesUat_expenses/exp1': {
+      id: 'exp1',
+      eventId: 'evt_1',
+      portfolioId: 'mwayg',
+      claimantUid: 'u1',
+      claimantEmail: 'vol1@mwa.test',
+      claimantDisplayName: 'Secret Name',
+      status: 'submitted',
+      totalAmountCents: 15000
+    },
+    '_expensesUat_expenses/exp2': {
+      id: 'exp2',
+      eventId: 'evt_1',
+      portfolioId: 'mwayg',
+      claimantUid: 'u2',
+      claimantEmail: 'vol2@mwa.test',
+      status: 'payable',
+      totalAmountCents: 25000
+    },
+    '_expensesUat_expenses/exp3': {
+      id: 'exp3',
+      eventId: 'evt_1',
+      portfolioId: 'education',
+      claimantUid: 'u2',
+      claimantEmail: 'vol2@mwa.test',
+      status: 'reconciled',
+      totalAmountCents: 40000,
+      reconciledAmountCents: 40000
+    },
+    '_expensesUat_expenses/expDraft': {
+      id: 'expDraft',
+      eventId: 'evt_1',
+      portfolioId: 'mwayg',
+      status: 'draft',
+      totalAmountCents: 99900
+    },
+    '_expensesUat_purchaseRequests/pr1': {
+      id: 'pr1',
+      eventId: 'evt_1',
+      portfolioId: 'mwayg',
+      status: 'approved',
+      convertedExpenseId: null,
+      estimatedAmountCents: 10000
+    },
+    '_expensesUat_purchaseRequests/prConv': {
+      id: 'prConv',
+      eventId: 'evt_1',
+      portfolioId: 'mwayg',
+      status: 'approved',
+      convertedExpenseId: 'exp2',
+      estimatedAmountCents: 25000
+    },
+    '_expensesUat_budgets/bdg1': {
+      id: 'bdg1',
+      scope: 'event',
+      financialYear: 'FY2026-27',
+      portfolioId: 'mwayg',
+      eventId: 'evt_1',
+      status: 'active',
+      allocatedAmountCents: 100000
+    }
+  });
+
+  const env = { MWA_EXPENSES_ENV: 'uat' };
+  const treasurer = buildPrincipal({
+    uid: 'tr1',
+    email: 'tr@mwa.test',
+    isAdmin: true,
+    accessDoc: { status: 'active', roles: ['treasurer'] }
+  });
+  const pm = buildPrincipal({
+    uid: 'pm1',
+    email: 'pm@mwa.test',
+    isAdmin: true,
+    accessDoc: { status: 'active', roles: ['portfolio_manager'], portfolioIds: ['mwayg'] }
+  });
+  const superOnly = buildPrincipal({
+    uid: 'sup1',
+    email: 'admin@muhammadiwelfare.org.au',
+    isAdmin: true,
+    accessDoc: null
+  });
+
+  // Treasurer sees full event rollup across all portfolios (90% utilisation -> warning), zero PII
+  const trSummary = await getEventExpensesSummary(db, treasurer, 'evt_1', { env });
+  assert.equal(trSummary.scope, 'all');
+  assert.equal(trSummary.totals.pendingClaimCents, 15000);
+  assert.equal(trSummary.totals.committedPrCents, 10000);
+  assert.equal(trSummary.totals.committedCents, 25000);
+  assert.equal(trSummary.totals.approvedCents, 25000);
+  assert.equal(trSummary.totals.paidCents, 40000);
+  assert.equal(trSummary.totals.totalUtilisedCents, 90000);
+  assert.equal(trSummary.activeBudget.utilisationPct, 90);
+  assert.equal(trSummary.activeBudget.alertLevel, 'warning');
+  assert.equal(JSON.stringify(trSummary).includes('Secret Name'), false);
+
+  // PM sees only assigned portfolio (`mwayg` -> excludes `education` $400 claim)
+  const pmSummary = await getEventExpensesSummary(db, pm, 'evt_1', { env });
+  assert.equal(pmSummary.scope, 'portfolio');
+  assert.equal(pmSummary.totals.paidCents, 0);
+  assert.equal(pmSummary.totals.totalUtilisedCents, 50000);
+  assert.equal(pmSummary.activeBudget.utilisationPct, 50);
+
+  // SoD-only Super Admin (no claims.read_* capability) gets 403
+  await assert.rejects(
+    () => getEventExpensesSummary(db, superOnly, 'evt_1', { env }),
+    (err) => err?.status === 403
   );
 });

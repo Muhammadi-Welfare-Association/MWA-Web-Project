@@ -57,6 +57,7 @@ export default function ExpensesReports({
   principal = null,
   portfolios = [],
   categories = [],
+  initialEventId = '',
   initialData = null
 }) {
   const canRead = canViewFilteredReports(principal);
@@ -65,7 +66,8 @@ export default function ExpensesReports({
 
   const [filters, setFilters] = useState(() => ({
     ...DEFAULT_FILTERS,
-    financialYear: initialData?.filters?.financialYear || currentFy,
+    financialYear: initialEventId ? 'all' : initialData?.filters?.financialYear || currentFy,
+    eventId: initialEventId || initialData?.filters?.eventId || 'all',
     granularity: initialData?.filters?.granularity || 'claims',
     includeDraftsWithdrawn: Boolean(initialData?.filters?.includeDraftsWithdrawn)
   }));

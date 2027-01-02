@@ -1542,5 +1542,9 @@ test('VS-18 ExpensesBackups SSR renders Treasurer, Super Admin, Auditor (read-on
       initialData: sampleBackupData
     })
   );
+  assert.equal(
+    formatActivityActionLabel('event.merged_relinked'),
+    'Calendar event merged (expenses re-linked)'
+  );
   assert.equal(volHtml, '');
 });
