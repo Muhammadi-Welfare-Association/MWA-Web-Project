@@ -1,6 +1,11 @@
 const test = require('node:test');
 const assert = require('node:assert');
-const { sanitizeProgramExtras, keepSignups, expensesTotal } = require('./programExtras');
+const {
+  isExpensesModuleLive,
+  sanitizeProgramExtras,
+  keepSignups,
+  expensesTotal
+} = require('./programExtras');
 const { projectPublicEvent } = require('./publicProjection');
 
 test('program extras: partial patches, trimming, empty rows dropped', () => {
@@ -68,4 +73,31 @@ test('program extras never reach the public projection', () => {
   assert.equal(p.speakerName, 'Sheikh A');
   for (const k of ['niazSponsor', 'reciters', 'volunteers', 'expenses'])
     assert.equal(k in p, false, k);
+});
+
+test('VS-19 (#192): inline event.expenses writes stay open while expenses.live is false and reject once expenses.live is true', () => {
+  assert.equal(isExpensesModuleLive(), false, 'expenses remains live: false until VS-20 cutover');
+  assert.equal(isExpensesModuleLive({ modules: [{ id: 'expenses', live: true }] }), true);
+
+  // When expensesLive === false, inline expenses remain editable for UAT non-disruption
+  const allowed = sanitizeProgramExtras(
+    { expenses: [{ description: 'Legacy Tea', amount: 25 }] },
+    { expensesLive: false }
+  );
+  assert.equal(allowed.expenses.length, 1);
+
+  // Once expensesLive === true, inline event.expenses writes are rejected while reciters/volunteers remain editable
+  assert.throws(
+    () =>
+      sanitizeProgramExtras(
+        { expenses: [{ description: 'Blocked Inline', amount: 50 }] },
+        { expensesLive: true }
+      ),
+    /Use Expenses Management/
+  );
+  const recitersOnly = sanitizeProgramExtras(
+    { reciters: [{ name: 'Reciter B', role: 'Quran' }] },
+    { expensesLive: true }
+  );
+  assert.equal(recitersOnly.reciters.length, 1);
 });

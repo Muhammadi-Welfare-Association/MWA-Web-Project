@@ -79,6 +79,7 @@ export default function ExpensesNewClaimForm({
   categories = DEFAULT_EXPENSE_CATEGORIES,
   displayName = '',
   initialClaim = null,
+  initialEventId = '',
   initialLineItems = null,
   initialAttachments = null,
   onSaved,
@@ -103,7 +104,7 @@ export default function ExpensesNewClaimForm({
   const [portfolioId, setPortfolioId] = useState(
     initialClaim?.portfolioId || portfolios[0]?.id || ''
   );
-  const [eventId, setEventId] = useState(initialClaim?.eventId || '');
+  const [eventId, setEventId] = useState(initialClaim?.eventId || initialEventId || '');
   const [incurredDate, setIncurredDate] = useState(initialClaim?.incurredDate || todaySydneyIso());
   const [description, setDescription] = useState(initialClaim?.description || '');
   const [supplierId, setSupplierId] = useState(initialClaim?.supplierId || '');

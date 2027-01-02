@@ -239,3 +239,184 @@ test(
     }
   }
 );
+
+test(
+  'VS-19 (#192): atomic event merge enforces expenses access, re-links claims/lineItems/PRs/budgets, closes duplicate same-FY active budget, and logs financeAudit',
+  { skip: !process.env.FIRESTORE_EMULATOR_HOST, timeout: 120000 },
+  async () => {
+    const app = initializeApp({ projectId: 'demo-mwa-merge' }, `merge-exp-${randomUUID()}`);
+    const db = getFirestore(app);
+    const prefix = randomUUID().slice(0, 8);
+    const keepId = `exp-keep-${prefix}`;
+    const removeId = `exp-remove-${prefix}`;
+    const startAt = '2027-07-14T08:00:00.000Z';
+    const endAt = '2027-07-14T10:00:00.000Z';
+    const env = { MWA_EXPENSES_ENV: 'uat' };
+    const cols = Merge.expensesCollectionsForMerge(env);
+
+    const baseEvent = {
+      title: 'Muharram Programme A',
+      status: 'confirmed',
+      visibility: 'public',
+      departmentName: 'MWA Programs',
+      venueId: 'main',
+      startAt,
+      endAt,
+      audience: 'family'
+    };
+
+    const actorWithoutExpenses = {
+      uid: 'admin-no-exp',
+      email: 'events-only@muhammadiwelfare.org.au',
+      modules: ['events-bookings', 'niaz', 'donations', 'form-builder']
+    };
+    const actorWithExpenses = {
+      uid: 'admin-with-exp',
+      email: 'treasurer@muhammadiwelfare.org.au',
+      modules: ['events-bookings', 'expenses', 'niaz', 'donations', 'form-builder']
+    };
+
+    try {
+      const batch = db.batch();
+      batch.set(db.doc(`events/${keepId}`), baseEvent);
+      batch.set(db.doc(`events/${removeId}`), { ...baseEvent, title: 'Muharram Programme B' });
+      batch.set(db.doc(`${cols.expenses}/claim-${prefix}`), {
+        id: `claim-${prefix}`,
+        eventId: removeId,
+        portfolioId: 'mwayg',
+        status: 'approved',
+        totalAmountCents: 25000,
+        version: 2
+      });
+      batch.set(db.doc(`${cols.lineItems}/li-${prefix}`), {
+        id: `li-${prefix}`,
+        expenseId: `claim-${prefix}`,
+        eventId: removeId,
+        amountCents: 25000,
+        version: 1
+      });
+      batch.set(db.doc(`${cols.purchaseRequests}/pr-${prefix}`), {
+        id: `pr-${prefix}`,
+        eventId: removeId,
+        status: 'approved',
+        estimatedAmountCents: 15000,
+        version: 1
+      });
+      // Both keepId and removeId have an active FY2027-28 event budget (collision!), plus removeId has a non-conflicting FY2026-27 budget
+      batch.set(db.doc(`${cols.budgets}/bdg-keep-${prefix}`), {
+        id: `bdg-keep-${prefix}`,
+        scope: 'event',
+        financialYear: 'FY2027-28',
+        eventId: keepId,
+        eventTitle: 'Muharram Programme A',
+        status: 'active',
+        allocatedAmountCents: 50000,
+        version: 1
+      });
+      batch.set(db.doc(`${cols.budgets}/bdg-rem-dup-${prefix}`), {
+        id: `bdg-rem-dup-${prefix}`,
+        scope: 'event',
+        financialYear: 'FY2027-28',
+        eventId: removeId,
+        eventTitle: 'Muharram Programme B',
+        status: 'active',
+        allocatedAmountCents: 30000,
+        version: 1
+      });
+      batch.set(db.doc(`${cols.budgets}/bdg-rem-ok-${prefix}`), {
+        id: `bdg-rem-ok-${prefix}`,
+        scope: 'event',
+        financialYear: 'FY2026-27',
+        eventId: removeId,
+        eventTitle: 'Muharram Programme B',
+        status: 'active',
+        allocatedAmountCents: 20000,
+        version: 1
+      });
+      await batch.commit();
+
+      // 1. Admin without `expenses` module is blocked from merging linked Expenses records
+      await assert.rejects(
+        Merge.preview(db, actorWithoutExpenses, keepId, removeId, HttpsError, { env }),
+        { code: 'permission-denied' }
+      );
+
+      // 2. Preview with `expenses` module reports linked counts & duplicate budget warning
+      const rev = await Merge.preview(db, actorWithExpenses, keepId, removeId, HttpsError, { env });
+      assert.equal(rev.counts.expenseClaims, 1);
+      assert.equal(rev.counts.expenseLineItems, 1);
+      assert.equal(rev.counts.expensePurchaseRequests, 1);
+      assert.equal(rev.counts.expenseBudgets, 3);
+      assert.ok(rev.warnings.some((w) => /duplicate active Event budget/i.test(w)));
+
+      // 3. Execute atomic merge
+      await Merge.execute(
+        db,
+        actorWithExpenses,
+        {
+          keepId,
+          removeId,
+          version: rev.version,
+          title: 'Combined Muharram Programme',
+          fields: { startAt, endAt, audience: 'family' },
+          extras: { volunteers: [], reciters: [], expenses: [] },
+          sponsorIds: [],
+          donationIds: [],
+          coverageSource: 'clear',
+          confirmDelete: true
+        },
+        HttpsError,
+        {
+          findOverlaps: async () => [],
+          refreshConflicts: async () => {},
+          dateKey,
+          env
+        }
+      );
+
+      const relinkedClaim = (await db.doc(`${cols.expenses}/claim-${prefix}`).get()).data();
+      assert.equal(relinkedClaim.eventId, keepId);
+      assert.equal(relinkedClaim.mergedFromEventId, removeId);
+      assert.equal(relinkedClaim.version, 3);
+
+      const relinkedLi = (await db.doc(`${cols.lineItems}/li-${prefix}`).get()).data();
+      assert.equal(relinkedLi.eventId, keepId);
+
+      const relinkedPr = (await db.doc(`${cols.purchaseRequests}/pr-${prefix}`).get()).data();
+      assert.equal(relinkedPr.eventId, keepId);
+
+      // Surviving active FY2027-28 budget stays active with updated title
+      const keepBdg = (await db.doc(`${cols.budgets}/bdg-keep-${prefix}`).get()).data();
+      assert.equal(keepBdg.status, 'active');
+      assert.equal(keepBdg.eventTitle, 'Combined Muharram Programme');
+
+      // Duplicate active FY2027-28 budget from removeId is transitioned to closed with merge note
+      const dupBdg = (await db.doc(`${cols.budgets}/bdg-rem-dup-${prefix}`).get()).data();
+      assert.equal(dupBdg.status, 'closed');
+      assert.equal(dupBdg.eventId, keepId);
+      assert.match(dupBdg.notes, /Closed on event merge/);
+
+      // Non-conflicting FY2026-27 budget from removeId remains active on keepId
+      const okBdg = (await db.doc(`${cols.budgets}/bdg-rem-ok-${prefix}`).get()).data();
+      assert.equal(okBdg.status, 'active');
+      assert.equal(okBdg.eventId, keepId);
+
+      // Verify financeAudit recorded `event.merged_relinked`
+      const auditSnap = await db
+        .collection(cols.financeAudit)
+        .where('entityId', '==', keepId)
+        .where('action', '==', 'event.merged_relinked')
+        .get();
+      assert.equal(auditSnap.size, 1);
+      const audit = auditSnap.docs[0].data();
+      assert.equal(audit.after.relinkedClaims, 1);
+      assert.equal(audit.after.relinkedLineItems, 1);
+      assert.equal(audit.after.relinkedPurchaseRequests, 1);
+      assert.equal(audit.after.relinkedBudgets, 1);
+      assert.equal(audit.after.closedDuplicateBudgets, 1);
+    } finally {
+      await db.terminate();
+      await deleteApp(app);
+    }
+  }
+);

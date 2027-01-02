@@ -75,12 +75,17 @@ const generateAnswer = async (options) => {
   return OpenAi.ask({ ...options, timeoutMs: Math.min(options.timeoutMs, 10000) });
 };
 // The language rule of the website, in short.
-const languageRule = (question) =>
-  /[\u0600-\u06ff]/.test(question)
-    ? ' Write every text in Urdu script.'
-    : /^(?:kya|khoon|musafir|talaq)\b/i.test(question)
-      ? ' Write every text in Roman Urdu, in English letters.'
-      : ' Write every text in English.';
+const URDU = /[\u0600-\u06ff]/;
+const scriptOf = (question) =>
+  URDU.test(question) ? 'ur' : /^(?:kya|khoon|musafir|talaq)\b/i.test(question) ? 'roman' : 'en';
+const RULES = {
+  ur: ' Write every text in Urdu script.',
+  roman: ' Write every text in Roman Urdu, in English letters.',
+  en: ' Write every text in English.'
+};
+// The names of Urdu sources stay in Urdu, so they are not counted.
+const wrongLetters = (question, text = '') =>
+  scriptOf(question) !== 'ur' && URDU.test(text.replace(/\([^()]*\)/g, ''));
 const results = [];
 const work = async () => {
   for (let job; (job = jobs.shift());) {
@@ -89,11 +94,17 @@ const work = async () => {
     try {
       const reply = await Sistani.answer(
         { question },
-        { generateAnswer, env: process.env, languageRule: languageRule(question) }
+        {
+          generateAnswer,
+          env: process.env,
+          script: scriptOf(question),
+          languageRule: RULES[scriptOf(question)]
+        }
       );
       const good = pattern ? Boolean(reply.source && pattern.test(reply.source)) : !reply.text;
       results.push({ question, state: good ? 'ok' : reply.text ? 'WRONG RULING' : 'no answer' });
-      results.at(-1).said = reply.text || reply.say;
+      results.at(-1).said =
+        (wrongLetters(question, reply.text) ? '[URDU SCRIPT] ' : '') + (reply.text || reply.say);
     } catch (error) {
       results.push({ question, state: 'error', said: error.message });
     }

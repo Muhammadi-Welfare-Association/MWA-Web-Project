@@ -482,6 +482,16 @@ export default function EventMergeModal({
                     {review.counts.eois} sponsorship requests · {review.counts.viewers} event viewer
                     grants remain in history and move to the surviving event.
                   </p>
+                  {((review.counts.expenseClaims || 0) > 0 ||
+                    (review.counts.expensePurchaseRequests || 0) > 0 ||
+                    (review.counts.expenseBudgets || 0) > 0) && (
+                    <p>
+                      <strong>Expenses Management:</strong> {review.counts.expenseClaims || 0}{' '}
+                      claims · {review.counts.expensePurchaseRequests || 0} purchase requests ·{' '}
+                      {review.counts.expenseBudgets || 0} event budgets will re-link to the
+                      surviving event (audited in <code>financeAudit</code>).
+                    </p>
+                  )}
                   <p>
                     The server rechecks all linked records and third-party booking conflicts before
                     saving.

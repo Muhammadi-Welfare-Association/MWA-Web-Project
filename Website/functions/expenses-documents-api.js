@@ -19,6 +19,12 @@ const {
   loadDeclarationTemplates,
   generateNoReceiptCertificate
 } = require('./expensesDeclarations');
+const {
+  listBackupJobs,
+  createAndRunBackupJob,
+  downloadBackupJobZip,
+  expireStaleBackupJobs
+} = require('./expensesBackups');
 
 const ALLOWED_CORS_HEADERS = [
   'Authorization',
@@ -36,6 +42,10 @@ function normalizeDocumentsSubPath(rawPath) {
   if (clean === '/api/expenses/documents') return '/';
   if (clean.startsWith('/api/expenses/documents/')) {
     return clean.slice('/api/expenses/documents'.length);
+  }
+  if (clean === '/api/expenses/backups') return '/backups';
+  if (clean.startsWith('/api/expenses/backups/')) {
+    return clean.slice('/api/expenses'.length);
   }
   return clean;
 }
@@ -90,7 +100,10 @@ async function handle(
     res.set('Vary', 'Origin');
     res.set('Access-Control-Allow-Headers', ALLOWED_CORS_HEADERS);
     res.set('Access-Control-Allow-Methods', 'GET, POST, DELETE, OPTIONS');
-    res.set('Access-Control-Expose-Headers', 'X-Expense-Sha256, Content-Disposition');
+    res.set(
+      'Access-Control-Expose-Headers',
+      'X-Expense-Sha256, Content-Disposition, X-Backup-Job-Id, X-Backup-Manifest-Sha256'
+    );
   }
 
   if (req.method === 'OPTIONS') {
@@ -106,6 +119,72 @@ async function handle(
   }
 
   try {
+    // GET /api/expenses/backups & POST /api/expenses/backups (VS-18 R2 ZIP Backups)
+    if (subPath === '/backups') {
+      if (req.method === 'GET') {
+        const limit = Number.parseInt(String(req.query?.limit ?? '30'), 10);
+        const result = await listBackupJobs(db, principal, {
+          limit: Number.isFinite(limit) ? limit : 30,
+          env
+        });
+        return res.json({ ...result, environment });
+      }
+      if (req.method === 'POST') {
+        if (!origin || !origins.has(origin)) {
+          return res.status(403).json({ error: 'Request origin is not allowed.' });
+        }
+        const body =
+          req.body && typeof req.body === 'object' && !Buffer.isBuffer(req.body) ? req.body : {};
+        const store = storeFactory({ env, r2AccessKeyId, r2SecretAccessKey });
+        const result = await createAndRunBackupJob(db, {
+          actor: principal,
+          scopeType: body.scopeType || null,
+          financialYear: body.financialYear || null,
+          dateFrom: body.dateFrom || null,
+          dateTo: body.dateTo || null,
+          includeSuperseded: body.includeSuperseded !== false,
+          includeDraftsWithdrawn: body.includeDraftsWithdrawn === true,
+          idempotencyKey: body.idempotencyKey || req.get('X-Idempotency-Key') || null,
+          store,
+          env
+        });
+        return res.status(201).json({ ok: true, ...result, environment });
+      }
+      return res.status(405).json({ error: 'Method not allowed.' });
+    }
+
+    if (subPath === '/backups/purge-expired') {
+      if (req.method !== 'POST') return res.status(405).json({ error: 'Method not allowed.' });
+      if (!origin || !origins.has(origin)) {
+        return res.status(403).json({ error: 'Request origin is not allowed.' });
+      }
+      const store = storeFactory({ env, r2AccessKeyId, r2SecretAccessKey });
+      const result = await expireStaleBackupJobs(db, { actor: principal, store, env });
+      return res.json({ ok: true, ...result, environment });
+    }
+
+    const backupDownloadMatch = /^\/backups\/([a-zA-Z0-9._:-]+)\/download$/.exec(subPath);
+    if (backupDownloadMatch) {
+      if (req.method !== 'GET') return res.status(405).json({ error: 'Method not allowed.' });
+      const store = storeFactory({ env, r2AccessKeyId, r2SecretAccessKey });
+      const result = await downloadBackupJobZip(db, {
+        actor: principal,
+        jobId: backupDownloadMatch[1],
+        store,
+        env
+      });
+      res.set('Cache-Control', 'no-store, no-cache, must-revalidate, private');
+      res.set('Pragma', 'no-cache');
+      res.set('Content-Type', 'application/zip');
+      res.set('Content-Disposition', `attachment; filename="${result.fileName}"`);
+      res.set('X-Backup-Job-Id', result.jobId);
+      res.set('X-Expense-Sha256', result.zipSha256);
+      if (result.manifestSha256) {
+        res.set('X-Backup-Manifest-Sha256', result.manifestSha256);
+      }
+      return res.status(200).send(result.bytes);
+    }
+
     // GET /api/expenses/documents/declaration-templates
     if (req.method === 'GET' && subPath === '/declaration-templates') {
       const templates = await loadDeclarationTemplates(db, { env, autoSeed: true });

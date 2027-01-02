@@ -31,6 +31,8 @@ import ExpensesReminderSettings from './ExpensesReminderSettings.jsx';
 import ExpensesSuppliers from './ExpensesSuppliers.jsx';
 import ExpensesPurchaseRequests from './ExpensesPurchaseRequests.jsx';
 import ExpensesBudgets from './ExpensesBudgets.jsx';
+import ExpensesReports from './ExpensesReports.jsx';
+import ExpensesBackups from './ExpensesBackups.jsx';
 import './expenses.css';
 
 const TAB_ICONS = {
@@ -58,6 +60,9 @@ export default function ExpensesAdmin() {
   const [loading, setLoading] = useState(true);
   const [error, setError] = useState('');
   const [activeTab, setActiveTab] = useState('');
+  const [initialEventId] = useState(() =>
+    typeof location !== 'undefined' ? new URLSearchParams(location.search).get('eventId') || '' : ''
+  );
   const [editingClaim, setEditingClaim] = useState(null);
   const [claimsRefresh, setClaimsRefresh] = useState(0);
 
@@ -255,13 +260,14 @@ export default function ExpensesAdmin() {
             />
           ) : currentTab?.id === 'new-expense' ? (
             <ExpensesNewClaimForm
-              key={editingClaim?.claim?.id || 'new'}
+              key={editingClaim?.claim?.id || `new-${initialEventId || 'none'}`}
               api={api}
               getIdToken={getIdToken}
               portfolios={portfolios}
               categories={categories}
               displayName={session.user?.displayName || ''}
               initialClaim={editingClaim?.claim || null}
+              initialEventId={editingClaim ? '' : initialEventId}
               initialLineItems={editingClaim?.lineItems || null}
               initialAttachments={editingClaim?.attachments || null}
               onCancelEdit={() => {
@@ -357,6 +363,15 @@ export default function ExpensesAdmin() {
               portfolios={portfolios}
               onChanged={() => setClaimsRefresh((n) => n + 1)}
             />
+          ) : currentTab?.id === 'reports' ? (
+            <ExpensesReports
+              api={api}
+              getIdToken={getIdToken}
+              principal={principal}
+              portfolios={portfolios}
+              categories={categories}
+              initialEventId={initialEventId}
+            />
           ) : currentTab?.id === 'settings' ? (
             <>
               {(principal?.capabilities?.includes('settings.manage') ||
@@ -380,31 +395,27 @@ export default function ExpensesAdmin() {
                 principal={principal}
                 initialPortfolios={portfolios}
               />
+              {(principal?.capabilities?.includes('backups.export') ||
+                principal?.capabilities?.includes('audit.read')) && (
+                <ExpensesBackups getIdToken={getIdToken} principal={principal} />
+              )}
               <div className="expenses-panel">
                 <div className="expenses-panel-head">
                   <div>
-                    <h2>Upcoming Settings &amp; Governance Modules</h2>
+                    <h2>Declaration Templates</h2>
                     <p>
-                      Additional Brief §4 configuration sections lighting up in upcoming vertical
-                      slices.
+                      Versioned v1 No-Receipt Declaration templates are active in New Expense across
+                      all three settlement modes.
                     </p>
                   </div>
                 </div>
                 <div className="expenses-placeholder-grid">
                   <article className="expenses-placeholder-card">
-                    <span className="expenses-badge is-uat">v1.0</span>
+                    <span className="expenses-badge is-active">Active · v1</span>
                     <h3>No-Receipt Declaration Templates</h3>
                     <p>
-                      Versioned v1 templates are active in New Expense; template-editor controls
-                      will be added in a future slice.
-                    </p>
-                  </article>
-                  <article className="expenses-placeholder-card">
-                    <span className="expenses-badge is-uat">VS-18</span>
-                    <h3>R2 Evidence Backups</h3>
-                    <p>
-                      Server-side streaming ZIP + manifest.csv archive jobs for 7-year ACNC/NSW
-                      statutory retention.
+                      Personal Reimbursement, Direct Supplier Invoice, and Already Paid / Petty Cash
+                      Acquittal Certificate templates are live and versioned.
                     </p>
                   </article>
                 </div>

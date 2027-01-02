@@ -43,13 +43,14 @@ function toJsonSchema(schema) {
   }
   return out;
 }
-function requestBody({ system, input, schema, model }) {
+function requestBody({ system, input, schema, model, think = 'none' }) {
   return {
     model,
     // OpenAI does not keep the conversation for later use.
     store: false,
-    reasoning: { effort: 'none' },
-    max_output_tokens: 2048,
+    // Thinking takes longer and its words count as output, so only a check that needs it asks for it.
+    reasoning: { effort: think },
+    max_output_tokens: think === 'none' ? 2048 : 4096,
     prompt_cache_options: { mode: 'explicit' },
     input: [
       {
@@ -78,7 +79,7 @@ function requestBody({ system, input, schema, model }) {
     }
   };
 }
-async function ask({ system, input, schema, timeoutMs, env, fetcher = fetch }) {
+async function ask({ system, input, schema, timeoutMs, env, think, fetcher = fetch }) {
   const key = (env.OPENAI_API_KEY || '').trim(),
     model = env.MWA_AI_OPENAI_MODEL || 'gpt-6-luna';
   if (!key || !MODEL.test(model)) throw Error('OpenAI is not set up');
@@ -86,7 +87,9 @@ async function ask({ system, input, schema, timeoutMs, env, fetcher = fetch }) {
     method: 'POST',
     headers: { Authorization: 'Bearer ' + key, 'Content-Type': 'application/json' },
     signal: AbortSignal.timeout(timeoutMs),
-    body: JSON.stringify(requestBody({ system: system + rulesFor(schema), input, schema, model }))
+    body: JSON.stringify(
+      requestBody({ system: system + rulesFor(schema), input, schema, model, think })
+    )
   });
   if (!response.ok) throw Error('OpenAI returned ' + response.status);
   const result = await response.json(),
