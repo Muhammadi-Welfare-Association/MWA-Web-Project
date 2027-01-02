@@ -14,7 +14,7 @@
 
 ## Aalim Q&A Board (Issue #509, branch `feature/509-aalim-board`) — 1 January 2027 (Claude Code)
 
-**State: built, tested and approved by the owner for merging into `main` (PR #510, 2 January 2027). Not deployed, and no live AI test yet.** The switch is off by default.
+**State: merged into `main` on 2 January 2027 (PR #510, `9b955cf`). Not deployed, and no live AI test yet.** The switch is off by default.
 
 - **What it does:** visitors send a religious question from **Ask Resident Aalim** (`/aalim-board/ask/`) or, after a clear yes, through Khadim. They get a question number; no name, email or phone is asked for. Only `aalim@muhammadiwelfare.org.au` and the Super Admin account (`OWNER_EMAIL`), signed in with Google, can answer, with the same rights (owner's change, 1 January 2027). They can save privately, publish, discard or take off the board. Nothing is public until one of them publishes it. Everyone can read `/aalim-board/`.
 - **Links:** the Resident Aalim page, and the Resident Aalim card in the home page services carousel. Both appear only while the board is switched on. The Aalim's own page is `/aalim-board/answers/`.
@@ -24,7 +24,8 @@
 - **Files:** `Website/functions/aalim-board.js`, `mwa-ai-aalim.js`, `mwa-ai.js`, `mwa-ai-sistani.js`, `mwa-ai-settings.js`, `enquiries-gmail.js`, `index.js`; `Website/website/AalimBoard.jsx`, `AalimAsk.jsx`, `AalimDesk.jsx`, `aalim-board*`, `service-pages.js`, `firebase-bridge.jsx`, `index.html`, `mwa-assistant-session.mjs`; Calendar `KhadimSettings.jsx`, `AuditLog.jsx`.
 - **Checks:** 18 new server tests and 6 new page tests; Khadim, enquiry and board server tests 184 passed, 2 skipped; Website pages 322 passed, 2 skipped; Admin Team render checks, format, lint and the production build passed. Pages seen on desktop and phone with pretend data. On this PC Windows blocks the `sharp` image library, so the image and PDF server tests cannot run here; GitHub CI runs them.
 - **Not checked yet:** a real Google sign-in as the Resident Aalim, a real email, and Khadim's board answers with the live AI.
-- **Next action:** draft the guide and privacy wording for the owner. A release, with the owner's approval, needs both hosting sites and `mwaAiChat`, `websiteCmsApi`, `enquiriesMailWorker` and `insightsMultiSnapshotCleanup`. Before switching on: confirm the account can sign in to Google, the privacy wording mentions questions sent to the Resident Aalim, and the owner approves the guide wording.
+- **Guides (branch `docs/509-aalim-guides`):** the owner approved the wording on 2 January 2027. New page **Ask the Resident Aalim** in the website guide, with the privacy wording, which is also below the question form; new page **Aalim Q&A Board** in the Tools guide, and a corrected line on rulings there. PDFs, Help pages and Khadim's words are rebuilt; guide tests 9/9, Website pages 323, Khadim and board tests 171 passed, build passed. The website guide still says that Khadim does not give religious rulings; the owner has not been asked to change that line yet.
+- **Next action:** merge the guides. A release, with the owner's approval, needs both hosting sites and `mwaAiChat`, `websiteCmsApi`, `enquiriesMailWorker` and `insightsMultiSnapshotCleanup`. Before switching on: confirm the account can sign in to Google, the privacy wording mentions questions sent to the Resident Aalim, and the owner approves the guide wording.
 
 ## Expenses VS-20 — Mandatory Brief §10 End-to-End Acceptance Suite, User Guides, Cutover Verifier & UAT/Production Runbook (Issue #193) — 2 January 2027 (Antigravity)
 

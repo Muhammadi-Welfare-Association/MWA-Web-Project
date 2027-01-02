@@ -239,6 +239,20 @@ ${table(
 )}`
   },
   {
+    title: 'Ask the Resident Aalim',
+    flows: ['ask-aalim'],
+    body: `
+${steps([
+  'Open <b>Services</b>, then <b>Resident Aalim</b>, and press <b>Ask Resident Aalim</b>. Khadim can also send your question, if you say yes.',
+  'Write your question and choose whose rulings you follow.',
+  'Tick the box to agree that the question and answer may be public, then press <b>Send question</b>.',
+  'Write down your question number.'
+])}
+<p>To look for your answer, press <b>Open the Q&amp;A board</b> and search for your number. You can also search by words or choose a topic. Not every question is published.</p>
+<p>For a private matter, such as marriage, family, money or health, please contact the Resident Aalim directly.</p>
+${card('Your privacy', '<p>We do not ask for your name, email or phone number. Please do not write them in your question. The Resident Aalim and the MWA Super Admin can read it. If it is published, everyone can read the question and answer, and Khadim may use them. Questions that are not published are deleted after 90 days.</p>', 'info')}`
+  },
+  {
     title: 'Documents, photos and videos',
     flows: ['documents', 'media'],
     body: `
@@ -348,6 +362,8 @@ export default guide({
     'Website/website/mobile-menu.js',
     'Website/website/service-pages.js',
     'Website/website/contact-form.js',
+    'Website/website/AalimAsk.jsx',
+    'Website/website/AalimBoard.jsx',
     'Website/website/MediaHubPage.jsx',
     'Website/website/MwaAssistant.jsx',
     'Website/website/ResourcesPage.jsx',
