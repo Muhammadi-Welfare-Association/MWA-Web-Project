@@ -4,6 +4,8 @@
 const Store = require('./community-store'),
   M = require('./community-identity');
 const { LIMITS, VOICE_LIMITS, usageDay } = require('./mwa-ai-usage');
+const { isOwner } = require('./adminAccess');
+const isSuperAdmin = (actor) => actor.token?.email_verified === true && isOwner(actor.token.email);
 const PATH = '_mwaAiSettings/main';
 const MODULE = ['tools-automation'];
 // Khadim: never saved means on, as before this switch existed. Voice starts off. A malformed saved
@@ -18,6 +20,8 @@ const SWITCHES = {
   googleVoiceEnabled: { action: 'khadim.google_voice_', name: 'MWA Khadim Google voice' },
   // Answers to religious questions from Sistani.org (#432). Off until the Resident Aalim has tested them.
   sistaniEnabled: { action: 'khadim.sistani_', name: 'MWA Khadim answers from Sistani.org' },
+  // The public Aalim Q&A Board, and Khadim's use of it (#509). Only the Super Admin may switch it.
+  aalimBoardEnabled: { action: 'khadim.aalim_board_', name: 'Aalim Q&A Board' },
   // Keeps the words of questions for 30 days, for officers (mwa-ai-questions.js).
   questionsEnabled: { action: 'khadim.questions_', name: 'MWA Khadim keeping questions' }
 };
@@ -29,6 +33,7 @@ function parse(snap) {
       ashEnabled: true,
       googleVoiceEnabled: false,
       sistaniEnabled: false,
+      aalimBoardEnabled: false,
       questionsEnabled: false,
       revision: 0,
       updatedAt: null
@@ -40,6 +45,7 @@ function parse(snap) {
     ashEnabled: (data.ashEnabled ?? true) === true,
     googleVoiceEnabled: data.googleVoiceEnabled === true,
     sistaniEnabled: data.sistaniEnabled === true,
+    aalimBoardEnabled: data.aalimBoardEnabled === true,
     questionsEnabled: data.questionsEnabled === true,
     revision: Number.isSafeInteger(data.revision) ? data.revision : 0,
     updatedAt: data.updatedAt || null
@@ -66,6 +72,7 @@ async function view(db, actor, now = Date.now()) {
     (snap.exists && snap.data().day === usageDay(now) && Number(snap.data()[key])) || 0;
   return {
     ...settings,
+    mayChangeBoard: isSuperAdmin(actor),
     usage: { today: today(usage, 'count'), limit: LIMITS.site },
     voiceUsage: { today: today(voice, 'replies'), limit: VOICE_LIMITS.replies }
   };
@@ -75,9 +82,13 @@ async function save(db, actor, input, now = Date.now()) {
     typeof input?.enabled !== 'boolean' ||
     typeof input.voiceEnabled !== 'boolean' ||
     // A page opened before these switches existed does not send them; they then stay as saved.
-    ['ashEnabled', 'googleVoiceEnabled', 'sistaniEnabled', 'questionsEnabled'].some(
-      (key) => input[key] !== undefined && typeof input[key] !== 'boolean'
-    ) ||
+    [
+      'ashEnabled',
+      'googleVoiceEnabled',
+      'sistaniEnabled',
+      'aalimBoardEnabled',
+      'questionsEnabled'
+    ].some((key) => input[key] !== undefined && typeof input[key] !== 'boolean') ||
     !Number.isSafeInteger(input.revision) ||
     input.revision < 0
   )
@@ -93,6 +104,8 @@ async function save(db, actor, input, now = Date.now()) {
     );
     const changed = Object.keys(SWITCHES).filter((key) => before[key] !== next[key]);
     if (!changed.length) return;
+    if (changed.includes('aalimBoardEnabled') && !isSuperAdmin(actor))
+      M.fail(403, 'Only the MWA Super Admin can switch the Aalim Q&A Board.');
     const at = new Date(now).toISOString(),
       revision = before.revision + 1;
     tx.set(ref, {

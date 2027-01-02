@@ -327,6 +327,22 @@ exports.websiteCmsApi = onRequest(
         return require('./mwa-ai-notes').handle(req, res, { db, getAuth, origins });
       if (req.path.replace(/\/$/, '') === '/api/khadim-questions')
         return require('./mwa-ai-questions').handle(req, res, { db, getAuth, origins });
+      if (/^\/api\/aalim-board(?:\/|$)/.test(req.path))
+        return require('./aalim-board').handle(req, res, {
+          db,
+          getAuth,
+          origins,
+          verifyAppCheck: async (token) => {
+            try {
+              await getAppCheck().verifyToken(token || '');
+            } catch {
+              throw Object.assign(
+                Error('Refresh the page to complete the MWA security check, then try again.'),
+                { status: 403 }
+              );
+            }
+          }
+        });
       if (/^\/api\/my-mwa(?:\/|$)/.test(req.path))
         return require('./my-mwa-api').handle(req, res, { db, getAuth, origins });
       if (req.path.replace(/\/$/, '') === '/api/membership-info')
@@ -576,7 +592,16 @@ exports.enquiriesMailWorker = require('firebase-functions/v2/scheduler').onSched
     maxInstances: 1,
     secrets: mailSecrets
   },
-  () => require('./enquiries-gmail').run(db)
+  // Also tells the Resident Aalim that questions are waiting on his page (#509).
+  async () => {
+    const mail = require('./enquiries-gmail'),
+      done = await Promise.allSettled([
+        mail.run(db),
+        require('./aalim-board').notify(db, (message) => mail.sendServiceNotice(db, message))
+      ]),
+      failed = done.find((r) => r.status === 'rejected');
+    if (failed) throw failed.reason;
+  }
 );
 
 // Isolated Expenses Notification Outbox Worker (#179 / VS-6): binds ONLY Gmail OAuth mailSecrets.
@@ -618,13 +643,15 @@ exports.insightsMultiSnapshotCleanup = require('firebase-functions/v2/scheduler'
     secrets: [posterAccessKey, posterSecretKey]
   },
   // Also deletes questions asked to Khadim once they are 30 days old (#439), and test records
-  // that have been in the Super Admin's bin for 30 days, with their uploaded files (#458).
+  // that have been in the Super Admin's bin for 30 days, with their uploaded files (#458). Questions
+  // for the Resident Aalim that stay unanswered or off the board go after 90 days (#509).
   async () => {
     const done = await Promise.allSettled([
       require('./insights-multi-cleanup').run(db, {
         enabled: process.env.MWA_INSIGHTS_MULTI_CLEANUP_ENABLED === 'true'
       }),
       require('./mwa-ai-questions').cleanup(db),
+      require('./aalim-board').cleanup(db),
       require('./test-data').purge(db)
     ]);
     const failed = done.find((r) => r.status === 'rejected');

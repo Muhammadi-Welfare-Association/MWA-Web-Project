@@ -8,17 +8,23 @@ import { fileURLToPath } from 'node:url';
 import React from 'react';
 import { renderToStaticMarkup } from 'react-dom/server';
 import {
+  BACKUP_JOB_STATE_META,
   BANK_IMPORT_STATUS_META,
   BANK_PRESET_META,
   BANK_RECONCILIATION_SUBVIEWS,
   DEFAULT_DECLARATION_TEMPLATES,
   PAYMENT_STATUS_META,
   PAYMENT_SUBVIEWS,
+  REPORT_RECONCILIATION_FILTERS,
   WORKSPACE_TABS,
   canGenerateUnmaskedTransferStatement,
   canInitiatePayments,
+  canManageBackups,
   canManageBankReconciliation,
+  canManageObaPresets,
+  canViewBackupHistory,
   canViewBankReconciliation,
+  canViewFilteredReports,
   computeGst10Cents,
   filterVisibleTabs,
   formatActivityActionLabel,
@@ -56,6 +62,8 @@ const output = await build({
       export { default as ExpensesSuppliers } from './website/ExpensesSuppliers.jsx';
       export { default as ExpensesPurchaseRequests } from './website/ExpensesPurchaseRequests.jsx';
       export { default as ExpensesBudgets } from './website/ExpensesBudgets.jsx';
+      export { default as ExpensesReports } from './website/ExpensesReports.jsx';
+      export { default as ExpensesBackups } from './website/ExpensesBackups.jsx';
       export { default as ExpensesTransferStatementModal } from './website/ExpensesTransferStatementModal.jsx';
       export { default as ExpensesNewClaimForm } from './website/ExpensesNewClaimForm.jsx';
       export { default as ExpensesClaimsList } from './website/ExpensesClaimsList.jsx';
@@ -128,6 +136,8 @@ const {
   ExpensesSuppliers,
   ExpensesPurchaseRequests,
   ExpensesBudgets,
+  ExpensesReports,
+  ExpensesBackups,
   ExpensesTransferStatementModal,
   ExpensesNewClaimForm,
   ExpensesClaimsList,
@@ -438,11 +448,11 @@ test('expenses-model filters the 11 Brief §4 tabs by capability and routes SoD-
   const superTabs = filterVisibleTabs(superPrincipal);
   const superIds = superTabs.map((t) => t.id);
   assert.ok(superIds.includes('settings'));
-  assert.ok(superIds.includes('reports'));
+  assert.ok(!superIds.includes('reports'));
   assert.ok(!superIds.includes('pending-approvals'));
   assert.ok(!superIds.includes('payments'));
   assert.equal(resolveDefaultTab(superTabs, '', superPrincipal), 'settings');
-  assert.equal(resolveDefaultTab(superTabs, 'reports', superPrincipal), 'reports');
+  assert.equal(resolveDefaultTab(superTabs, 'budgets', superPrincipal), 'budgets');
 
   const treasurerPrincipal = {
     roles: ['treasurer'],
@@ -1310,4 +1320,231 @@ test('VS-16 Purchase Requests & 3-level Operational Budgets SSR render (Treasure
   );
   assert.match(audBudgetHtml, /Read-only budget view/);
   assert.doesNotMatch(audBudgetHtml, /Add Budget/);
+});
+
+test('VS-17 ExpensesReports SSR renders Treasurer, Auditor, and SoD-only Super Admin guards cleanly', () => {
+  const noopApi = async () => ({});
+  const noopToken = async () => 'tok';
+
+  const reportsTab = WORKSPACE_TABS.find((t) => t.id === 'reports');
+  assert.ok(reportsTab);
+  assert.equal(reportsTab.live, true);
+  assert.deepEqual(reportsTab.requiredAnyCapabilities, ['reports.read_filtered']);
+  assert.equal(REPORT_RECONCILIATION_FILTERS.length, 5);
+  assert.equal(formatActivityActionLabel('report.exported'), 'Operational report exported');
+
+  const trPrincipal = {
+    roles: ['treasurer'],
+    capabilities: ['reports.read_filtered', 'settings.manage', 'claims.read_all']
+  };
+  const audPrincipal = {
+    roles: ['auditor'],
+    capabilities: ['reports.read_filtered', 'claims.read_all', 'audit.read']
+  };
+  const superOnlyPrincipal = {
+    roles: ['super_admin'],
+    capabilities: ['settings.manage', 'roles.manage', 'backups.export', 'audit.read']
+  };
+
+  assert.equal(canViewFilteredReports(trPrincipal), true);
+  assert.equal(canManageObaPresets(trPrincipal), true);
+  assert.equal(canViewFilteredReports(audPrincipal), true);
+  assert.equal(canManageObaPresets(audPrincipal), false);
+  assert.equal(canViewFilteredReports(superOnlyPrincipal), false);
+
+  const sampleReportData = {
+    filters: { financialYear: 'FY2026-27', granularity: 'claims', includeDraftsWithdrawn: false },
+    pagination: { page: 1, pageSize: 50, totalRows: 1, totalPages: 1 },
+    summary: {
+      granularity: 'claims',
+      claimCount: 1,
+      lineItemCount: 2,
+      rowCount: 1,
+      totalAmountCents: 55000,
+      totalGstCents: 5000,
+      totalNetExGstCents: 50000,
+      totalPaidCents: 55000,
+      totalReconciledCents: 55000,
+      totalOutstandingCents: 0,
+      byCategory: [{ id: 'Catering', label: 'Catering', lineCount: 2, amountCents: 55000 }],
+      byPortfolio: [{ id: 'mwayg', label: 'MWAYG', claimCount: 1, amountCents: 55000 }],
+      byStatus: [{ id: 'reconciled', label: 'Reconciled', claimCount: 1, amountCents: 55000 }]
+    },
+    rows: [
+      {
+        id: 'exp_1',
+        claimNumber: 'EXP-FY2026-27-0001',
+        incurredDate: '2026-08-15',
+        portfolioName: 'MWAYG',
+        eventTitle: 'Youth Night',
+        supplierName: 'Al-Noor Catering',
+        supplierAbn: '51 824 753 556',
+        description: 'Youth dinner',
+        category: 'Catering',
+        status: 'reconciled',
+        statusLabel: 'Reconciled',
+        reconciliationState: 'reconciled',
+        reconciliationStateLabel: 'Reconciled',
+        gstCents: 5000,
+        amountCents: 55000,
+        paidAmountCents: 55000,
+        payeeBankMasked: '***-456 / ****7890 (Verified)'
+      }
+    ],
+    presets: [
+      {
+        id: 'oba_claim_register',
+        name: 'Standard OBA Claim Register',
+        description: 'Default OBA claim export',
+        granularity: 'claims',
+        builtIn: true,
+        columns: [{ key: 'claimNumber', header: 'Claim Number' }]
+      }
+    ],
+    presetsVersion: 1,
+    fieldCatalog: [{ key: 'claimNumber', defaultHeader: 'Claim Number', granularity: 'both' }]
+  };
+
+  // Treasurer sees preset manager controls + PDF/CSV/XLSX exports
+  const trHtml = renderToStaticMarkup(
+    React.createElement(ExpensesReports, {
+      api: noopApi,
+      getIdToken: noopToken,
+      principal: trPrincipal,
+      portfolios: [{ id: 'mwayg', name: 'MWAYG' }],
+      initialData: sampleReportData
+    })
+  );
+  assert.match(trHtml, /Filtered Operational Reports &amp; OBA Exports/);
+  assert.match(trHtml, /Customise \/ Manage OBA Presets/);
+  assert.match(trHtml, /Download Vector PDF/);
+  assert.match(trHtml, /Export OBA CSV/);
+  assert.match(trHtml, /Export OBA XLSX/);
+  assert.match(trHtml, /\*\*\*-456 \/ \*\*\*\*7890 \(Verified\)/);
+
+  // Auditor sees read-only report access (no preset management label)
+  const audHtml = renderToStaticMarkup(
+    React.createElement(ExpensesReports, {
+      api: noopApi,
+      getIdToken: noopToken,
+      principal: audPrincipal,
+      portfolios: [{ id: 'mwayg', name: 'MWAYG' }],
+      initialData: sampleReportData
+    })
+  );
+  assert.match(audHtml, /Read-Only Report &amp; Export Access/);
+  assert.doesNotMatch(audHtml, /Manage OBA Presets/);
+
+  // SoD-only Super Admin gets clean access-denied guard if component ever mounted directly
+  const superHtml = renderToStaticMarkup(
+    React.createElement(ExpensesReports, {
+      api: noopApi,
+      getIdToken: noopToken,
+      principal: superOnlyPrincipal,
+      portfolios: []
+    })
+  );
+  assert.match(superHtml, /does not include operational report access/);
+});
+
+test('VS-18 ExpensesBackups SSR renders Treasurer, Super Admin, Auditor (read-only), and Volunteer (hidden) views cleanly + all 11 Brief §4 tabs live', () => {
+  const noopToken = async () => 'tok';
+
+  // Milestone 5 complete: all 11 Brief §4 tabs are now live!
+  assert.equal(WORKSPACE_TABS.length, 11);
+  assert.ok(
+    WORKSPACE_TABS.every((t) => t.live === true),
+    'All 11 Brief §4 workspace tabs should be live in VS-18'
+  );
+  assert.equal(BACKUP_JOB_STATE_META.completed.label, 'Ready to Download');
+  assert.equal(formatActivityActionLabel('backup.zip_downloaded'), 'Backup ZIP archive downloaded');
+
+  const trPrincipal = {
+    roles: ['treasurer'],
+    capabilities: ['backups.export', 'audit.read', 'settings.manage']
+  };
+  const superPrincipal = {
+    roles: ['super_admin'],
+    capabilities: ['backups.export', 'audit.read', 'settings.manage', 'roles.manage']
+  };
+  const audPrincipal = {
+    roles: ['auditor'],
+    capabilities: ['audit.read', 'claims.read_all']
+  };
+  const volPrincipal = {
+    roles: ['volunteer'],
+    capabilities: ['claims.submit', 'claims.read_own']
+  };
+
+  assert.equal(canManageBackups(trPrincipal), true);
+  assert.equal(canManageBackups(superPrincipal), true);
+  assert.equal(canManageBackups(audPrincipal), false);
+  assert.equal(canViewBackupHistory(audPrincipal), true);
+  assert.equal(canViewBackupHistory(volPrincipal), false);
+
+  const sampleBackupData = {
+    expiryDays: 7,
+    availableFinancialYears: ['FY2026-27'],
+    items: [
+      {
+        id: 'BKP-20261226-ABC123',
+        state: 'completed',
+        rawState: 'completed',
+        scopeLabel: 'FY2026-27',
+        requestedByEmail: 'admin@muhammadiwelfare.org.au',
+        fileName: 'MWA-Expenses-Backup-FY2026-27-BKP-20261226-ABC123.zip',
+        zipSizeBytes: 204800,
+        manifestSha256: 'abcdef1234567890abcdef1234567890abcdef1234567890abcdef1234567890',
+        claimCount: 4,
+        fileCount: 7,
+        verifiedCount: 7,
+        mismatchCount: 0,
+        missingCount: 0,
+        downloadable: true,
+        createdAt: '2026-12-26T02:00:00.000Z',
+        expiresAt: '2027-01-02T02:00:00.000Z'
+      }
+    ]
+  };
+
+  // Super Admin sees full launcher & Download ZIP button
+  const superHtml = renderToStaticMarkup(
+    React.createElement(ExpensesBackups, {
+      getIdToken: noopToken,
+      principal: superPrincipal,
+      initialData: sampleBackupData
+    })
+  );
+  assert.match(superHtml, /R2 Evidence ZIP Backups/);
+  assert.match(superHtml, /Build R2 ZIP Backup/);
+  assert.match(superHtml, /Download ZIP/);
+  assert.match(superHtml, /7\/7 verified/);
+  assert.match(superHtml, /manifest abcdef1234/);
+
+  // Auditor sees read-only job history without launcher or Download ZIP
+  const audHtml = renderToStaticMarkup(
+    React.createElement(ExpensesBackups, {
+      getIdToken: noopToken,
+      principal: audPrincipal,
+      initialData: sampleBackupData
+    })
+  );
+  assert.match(audHtml, /Read-Only Backup History/);
+  assert.match(audHtml, /BKP-20261226-ABC123/);
+  assert.doesNotMatch(audHtml, /Build R2 ZIP Backup/);
+  assert.doesNotMatch(audHtml, /Download ZIP/);
+
+  // Volunteer renders nothing
+  const volHtml = renderToStaticMarkup(
+    React.createElement(ExpensesBackups, {
+      getIdToken: noopToken,
+      principal: volPrincipal,
+      initialData: sampleBackupData
+    })
+  );
+  assert.equal(
+    formatActivityActionLabel('event.merged_relinked'),
+    'Calendar event merged (expenses re-linked)'
+  );
+  assert.equal(volHtml, '');
 });

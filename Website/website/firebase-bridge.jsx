@@ -27,6 +27,9 @@ const RegistrationList = lazy(() =>
 const MediaHubPage = lazy(() => import('./MediaHubPage.jsx'));
 const HelpCentre = lazy(() => import('./HelpCentre.jsx'));
 const ResourcesPage = lazy(() => import('./ResourcesPage.jsx'));
+const AalimBoard = lazy(() => import('./AalimBoard.jsx'));
+const AalimAsk = lazy(() => import('./AalimAsk.jsx'));
+const AalimDesk = lazy(() => import('./AalimDesk.jsx'));
 const CompetitionPublic = lazy(() => import('./CompetitionPublic.jsx'));
 import './contact-form.js';
 import './enquiry-popup.js';
@@ -172,6 +175,19 @@ if (resourcesRoute) {
   main.id = 'resources-main';
   document.querySelector('#main').after(main);
   document.querySelector('.skip')?.setAttribute('href', '#resources-main');
+}
+// Questions and answers, and the Resident Aalim's own page (#509).
+const AalimRoute = {
+  '/aalim-board': AalimBoard,
+  '/aalim-board/ask': AalimAsk,
+  '/aalim-board/answers': AalimDesk
+}[location.pathname.replace(/\/$/, '')];
+if (AalimRoute) {
+  document.querySelector('#main').hidden = true;
+  const main = document.createElement('main');
+  main.id = 'aalim-main';
+  document.querySelector('#main').after(main);
+  document.querySelector('.skip')?.setAttribute('href', '#aalim-main');
 }
 if (competitionsRoute) {
   document.querySelector('#main').hidden = true;
@@ -333,6 +349,7 @@ function WebsiteSession() {
         createPortal(<CompetitionPublic />, document.querySelector('#competitions-root'))}
       {helpRoute && createPortal(<HelpCentre />, document.querySelector('#help-main'))}
       {resourcesRoute && createPortal(<ResourcesPage />, document.querySelector('#resources-main'))}
+      {AalimRoute && createPortal(<AalimRoute />, document.querySelector('#aalim-main'))}
       {mediaRoute && createPortal(<MediaHubPage />, document.querySelector('#media-root'))}
       {location.pathname === '/' &&
         createPortal(

@@ -19,7 +19,8 @@ const MODULES = [
   ['expenses', 'Expenses'],
   ['donations', 'Donations'],
   ['social-media', 'Social Media'],
-  ['speakers-reciters', 'Speakers & Reciters']
+  ['speakers-reciters', 'Speakers & Reciters'],
+  ['aalim-board', 'Aalim Q&A Board']
 ];
 const blank = { user: '', from: '', to: '', module: '', activity: 'changes' };
 const activityLabel = (action) =>
@@ -35,6 +36,12 @@ const activityLabel = (action) =>
     'khadim.openai_voice_disabled': 'MWA Khadim OpenAI voice turned off',
     'khadim.google_voice_enabled': 'MWA Khadim Google voice turned on',
     'khadim.google_voice_disabled': 'MWA Khadim Google voice turned off',
+    'khadim.aalim_board_enabled': 'Aalim Q&A Board turned on',
+    'khadim.aalim_board_disabled': 'Aalim Q&A Board turned off',
+    'aalim_board.published': 'Answer published',
+    'aalim_board.edited': 'Answer changed',
+    'aalim_board.taken_off': 'Answer taken off the board',
+    'aalim_board.discarded': 'Question discarded',
     'khadim.sistani_enabled': 'MWA Khadim answers from Sistani.org turned on',
     'khadim.sistani_disabled': 'MWA Khadim answers from Sistani.org turned off',
     'khadim.questions_enabled': 'MWA Khadim started keeping questions',

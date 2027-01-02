@@ -1,6 +1,14 @@
 import { useState } from 'react';
+import { ADMIN_MODULES } from '@mwa/access';
 import { updateProgramExtras } from '../services/eventsService.js';
 import { NiazCardSponsors } from './NiazCardSponsors.jsx';
+import { EventExpensesSummary } from './EventExpensesSummary.jsx';
+
+export function isExpensesLiveFlag() {
+  return Array.isArray(ADMIN_MODULES)
+    ? ADMIN_MODULES.some((m) => m?.id === 'expenses' && m.live === true)
+    : false;
+}
 
 // Admin-only MWA Programs extras: shown as lists in the booking details/form, edited in a separate dialog.
 export const EXTRA_SECTIONS = {
@@ -60,6 +68,9 @@ export function ProgramExtrasSummary({
   extras,
   onManage,
   canManageNiaz = false,
+  canAccessExpenses = false,
+  expensesLive = isExpensesLiveFlag(),
+  initialExpensesSummary = null,
   niazRefreshKey = 0
 }) {
   const data = { ...event, ...(extras || {}) };
@@ -74,8 +85,38 @@ export function ProgramExtrasSummary({
         onManage={onManage ? () => onManage('niaz') : undefined}
         refreshKey={niazRefreshKey}
       />
+      <EventExpensesSummary
+        eventId={event.id}
+        canAccess={canAccessExpenses}
+        expensesLive={expensesLive}
+        initialSummary={initialExpensesSummary}
+      />
       {Object.entries(EXTRA_SECTIONS).map(([key, sec]) => {
         const items = sec.single ? (data[key] ? [data[key]] : []) : data[key] || [];
+        // VS-19 (#192): Once Expenses Management is live, retire inline event.expenses editing
+        // while preserving any pre-existing historical inline entries read-only.
+        if (key === 'expenses' && expensesLive) {
+          if (items.length === 0) return null;
+          return (
+            <div key={key} className="extras-section">
+              <div className="extras-head">
+                <b>Legacy Inline Expense Notes (read-only · {items.length})</b>
+              </div>
+              <div className="muted" style={{ fontSize: 12, marginBottom: 4 }}>
+                New expenses are tracked in Expenses Management above. Historical inline entries are
+                retained read-only.
+              </div>
+              <ul className="extras-list">
+                {items.map((it, i) => (
+                  <li key={it.id || i}>{describe(key, it)}</li>
+                ))}
+              </ul>
+              <div>
+                <b>Legacy Total:</b> {money(total(items))}
+              </div>
+            </div>
+          );
+        }
         return (
           <div key={key} className="extras-section">
             <div className="extras-head">

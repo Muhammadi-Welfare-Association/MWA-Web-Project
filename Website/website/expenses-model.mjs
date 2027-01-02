@@ -167,10 +167,10 @@ export const WORKSPACE_TABS = Object.freeze([
     id: 'reports',
     label: 'Reports',
     liveInSlice: 'VS-17',
-    live: false,
+    live: true,
     summary:
       'Filtered operational reports with full-dataset server vector PDF export and configurable OBA CSV/XLSX exports.',
-    requiredAnyCapabilities: ['reports.read_filtered', 'audit.read']
+    requiredAnyCapabilities: ['reports.read_filtered']
   },
   {
     id: 'settings',
@@ -627,6 +627,16 @@ export const ACTIVITY_ACTION_LABELS = Object.freeze({
   'attachment.certificate_generated': 'Certificate PDF stored',
   'attachment.removed': 'Draft attachment removed',
   'attachment.superseded': 'Attachment superseded (retained)',
+  'report.exported': 'Operational report exported',
+  'report.preset_created': 'OBA export preset created',
+  'report.preset_updated': 'OBA export preset updated',
+  'report.preset_archived': 'OBA export preset archived',
+  'backup.job_started': 'R2 ZIP backup started',
+  'backup.job_completed': 'R2 ZIP backup completed',
+  'backup.job_failed': 'R2 ZIP backup failed',
+  'backup.job_expired': 'Expired backup ZIP purged',
+  'backup.zip_downloaded': 'Backup ZIP archive downloaded',
+  'event.merged_relinked': 'Calendar event merged (expenses re-linked)',
   'payee.updated': 'Payee bank details updated',
   'payee.verified': 'Payee bank details verified',
   'payee.rejected': 'Payee bank details rejected',
@@ -994,4 +1004,46 @@ export function buildAuFinancialYearOptions(baseDate = new Date()) {
 
 export function canManageBudgets(principal) {
   return Boolean(principal?.capabilities?.includes('settings.manage'));
+}
+
+export const REPORT_RECONCILIATION_FILTERS = Object.freeze([
+  { id: 'all', label: 'All Reconciliation States' },
+  { id: 'unreconciled', label: 'Unreconciled (Any)' },
+  { id: 'paid_unreconciled', label: 'Paid — Awaiting Bank Match' },
+  { id: 'partially_reconciled', label: 'Partially Reconciled' },
+  { id: 'reconciled', label: 'Reconciled' }
+]);
+
+export const REPORT_RECONCILIATION_META = Object.freeze({
+  unreconciled: { label: 'Unreconciled', tone: 'inactive' },
+  paid_unreconciled: { label: 'Paid (Unreconciled)', tone: 'uat' },
+  partially_reconciled: { label: 'Partially Reconciled', tone: 'uat' },
+  reconciled: { label: 'Reconciled', tone: 'active' }
+});
+
+export function canViewFilteredReports(principal) {
+  return Boolean(principal?.capabilities?.includes('reports.read_filtered'));
+}
+
+export function canManageObaPresets(principal) {
+  return Boolean(principal?.capabilities?.includes('settings.manage'));
+}
+
+export const BACKUP_JOB_STATE_META = Object.freeze({
+  queued: { label: 'Queued', tone: 'uat' },
+  running: { label: 'Building ZIP…', tone: 'uat' },
+  completed: { label: 'Ready to Download', tone: 'active' },
+  failed: { label: 'Failed', tone: 'suspended' },
+  expired: { label: 'Expired', tone: 'inactive' }
+});
+
+export function canManageBackups(principal) {
+  return Boolean(principal?.capabilities?.includes('backups.export'));
+}
+
+export function canViewBackupHistory(principal) {
+  return Boolean(
+    principal?.capabilities?.includes('backups.export') ||
+    principal?.capabilities?.includes('audit.read')
+  );
 }
