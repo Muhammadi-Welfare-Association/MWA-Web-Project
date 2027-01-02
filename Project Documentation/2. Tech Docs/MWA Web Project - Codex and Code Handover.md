@@ -3,9 +3,41 @@
 
 > **Competition Management handoff for Code:** [Continue the Logo Competition release](#code-takeover-for-the-logo-competition--21-december-2026-sydney).
 
-## Expenses VS-19 — Calendar Event `<EventExpensesSummary>` Rollups, Legacy `ProgramExtras` Retirement & `eventMergeService` Re-linking (Issue #192) — 2 January 2027 (Antigravity)
+## Expenses VS-20 — Mandatory Brief §10 End-to-End Acceptance Suite, User Guides, Cutover Verifier & UAT/Production Runbook (Issue #193) — 2 January 2027 (Antigravity)
 
-**State: implemented, locally verified (format, ESLint 0 errors, syntax, 33/33 Website + Calendar unit/SSR render checks, 2/2 Calendar `eventMergeService` Firestore Emulator tests & Website/Calendar production build all green), PR opened for review/approval. Not merged or deployed.** First vertical slice of final Milestone 6 Epic `#172` (`VS-19`..`VS-20`) under Release `v1.0` (`3 · Expenses v1.0`).
+**State: implemented, locally verified (`verify:expenses-cutover` 9/9 PASS for UAT, 96/96 Expenses Functions unit tests, 10/10 Expenses Firestore Emulator suites incl. Brief §10 acceptance suite, 36/36 Website/Calendar SSR & Guides tests, ESLint 0 errors, syntax, Prettier, Website + Calendar production build all green), PR opened for review/approval. Not merged or deployed.** Final 20th vertical slice (`VS-20`) completing Phase Epic `#172` (Milestone 6) and all 20 vertical slices under Master Epic `#166` (`3 · Expenses v1.0`). All production cutover switches (`MWA_EXPENSES_ENV=uat`, `expense-documents-uat`, `adminModules.json` `expenses.live: false`) remain strictly locked **OFF** until formal MWA UAT sign-off and explicit deployment authorisation.
+
+- **GitHub Issue:** `#193` (*[P0][Expenses VS-20] Mandatory Brief §10 end-to-end acceptance suite, UAT runbook, user guides & authorised production cutover*, assigned to `abulhasanlakhani`, Milestone `3 · Expenses v1.0 — Suppliers, Budgets, Reports, ZIP Backups & Go-Live`, labels `documentation`, `task`, `area:website`, `area:functions`, `area:ops`, `area:security`, `priority:p0-active-release`, `area:finance`).
+- **`/grill-me` Decisions Confirmed & Implemented:**
+  1. **Automated Brief §10 Acceptance & Security Regression Suite:** Added `Website/functions/expensesAcceptance.emulator.test.js` (wired into `Website/functions/package.json` `test:emulator`, isolated onto `FY2028-29` + valid ATO ABN `53004085616` to prevent shared-emulator collisions) chaining the complete Brief §10 end-to-end lifecycle against the Firestore Emulator & local R2 store: direct client HTTP `403` denial across UAT & Prod collections (`firestore.rules`), 6-role RBAC & hard Separation-of-Duties locks, AES-256-GCM dual-control Payee Bank Vault (including AAD tamper rejection), Suppliers/ABN checksum + duplicate invoice detection, 3-level Budgets & Purchase Request conversion, all 3 settlement modes (`personal_reimbursement`, `direct_supplier_invoice`, `already_paid_acquittal`), untouched PDF upload + SHA-256 verification + 7-year statutory non-deletion, No-Receipt Certificate server vector PDFs, 4-band approvals + two-step constitutional gates, restricted Bank Transfer Statement vector PDF (`403` for Auditor & SoD Super Admin), manual EFT/Acquittal payments, CBA NetBank import + 1:1 & split reconciliation + unlink reversal, Calendar Event rollup, filtered vector PDF + formula-safe OBA CSV/XLSX reports, R2 ZIP backup (`manifest.csv`, `claims-index.csv`, `README.txt`, SHA-256 verified, zero bank secrets), and immutable `financeAudit` coverage across all 10 domains.
+  2. **Read-Only Cutover Pre-Flight Verifier & Static Parity Tests:** Added `scripts/verify-expenses-cutover.mjs` (exposed as `npm run verify:expenses-cutover` and checked by `lint:syntax`) and `Website/functions/expensesCutoverReadiness.test.js` asserting 9 static UAT/Production parity & security invariants: 21-collection UAT/Prod namespace isolation, `allow read, write: if false` on all 42 Expenses collections in `Centralised Calendar/firestore.rules`, 25 UAT / 25 Prod 1:1 symmetrical composite indexes in `Centralised Calendar/firestore.indexes.json`, `adminModules.json` parity (`expenses.live === false` locked for UAT; explicitly flags `admin-modules-gate` for `--target=production` until formal cutover), `Website/firebase.json` rewrite precedence, least-privilege Secret Manager isolation across `expensesApi`/`expensesDocumentsApi`/`expensesWorker`/`expensesMonthlyReminder`, Cloudflare R2 cross-environment bucket guardrails, Calendar `eventMergeService.js` namespace alignment, and presence of required guides/runbook.
+  3. **User Guides & UAT Sign-Off / Production Cutover Runbook:** Published 3 concise Markdown documents under `Project Documentation/3. Modules/Expenses Management/`:
+     - `Expenses Management - Volunteer Claimant Guide.md`
+     - `Expenses Management - Treasurer and Office-Bearer Guide.md`
+     - `Expenses Management - UAT Sign-Off and Production Cutover Runbook.md` (with 14-row Brief §10 stakeholder sign-off matrix, secret/R2/env matrices, authorised UAT rehearsal steps, authorised Production cutover steps, and non-destructive rollback procedure).
+     - Left owner-approved `Website/guides/expenses.guide.mjs` and `Website/guides/approvals.json` untouched (`guides.test.mjs` green) until formal UAT wording sign-off (documented as a pre-go-live step in the Cutover Runbook).
+- **Affected Files:**
+  - `scripts/verify-expenses-cutover.mjs` (new)
+  - `Website/functions/expensesCutoverReadiness.test.js` (new)
+  - `Website/functions/expensesAcceptance.emulator.test.js` (new)
+  - `Website/functions/package.json`, `package.json`
+  - `Project Documentation/3. Modules/Expenses Management/Expenses Management - Volunteer Claimant Guide.md` (new)
+  - `Project Documentation/3. Modules/Expenses Management/Expenses Management - Treasurer and Office-Bearer Guide.md` (new)
+  - `Project Documentation/3. Modules/Expenses Management/Expenses Management - UAT Sign-Off and Production Cutover Runbook.md` (new)
+  - `Project Documentation/2. Tech Docs/MWA Web Project - Codex and Code Handover.md`
+- **Verification:**
+  - `npm run verify:expenses-cutover`: 9/9 passed (`target=uat`; `--target=production` flags only `admin-modules-gate` as expected while `expenses.live` remains `false`).
+  - `node --test Website/functions/expenses*.test.js`: 96/96 unit/RBAC/cutover-readiness tests passed (10 emulator tests skipped when emulator absent).
+  - `node --test Website/website/expenses-entry.test.mjs Website/guides/guides.test.mjs "Centralised Calendar/functions/programExtras.test.js" "Centralised Calendar/src/components/EventExpensesSummary.render.test.js"`: 36/36 passed.
+  - Firestore Emulator full Expenses suite (all 10 suites: `expensesSchema`, `expensesPayments`, `expensesBankImports`, `expensesReconciliation`, `expensesReminders`, `expensesSuppliers`, `expensesPurchaseRequests`, `expensesReports`, `expensesBackups`, `expensesAcceptance`): 10/10 passed.
+  - `npx eslint` on all new/modified JS/MJS files: 0 errors, 0 warnings; `npm run lint:syntax`: passed; `npm run format:check`: passed.
+  - `VITE_MWA_AI_ENABLED=false npm --prefix Website run build`: both Website and Calendar production bundles built cleanly.
+- **Git / Deployment status:** Branch `feature/193-expenses-vs20-acceptance-cutover` pushed and PR opened (closes `#193`). Awaiting CI, CodeQL, and owner review/approval before merge. Zero live Firebase/production deployments executed; `MWA_EXPENSES_ENV` defaults to `uat` and `adminModules.json` keeps `expenses.live: false`.
+- **Next action:** Review/approve and squash-merge the `#193` PR once CI & CodeQL pass, tick off `#193` in Epic `#172` & Master Epic `#166`, close Phase Epic `#172`, and await formal MWA authorisation before executing Phase 1 (hosted UAT rehearsal) or Phase 2 (Production cutover) in the Runbook.
+
+## Expenses VS-19 — Calendar Event `<EventExpensesSummary>` Rollups, Legacy `ProgramExtras` Retirement & `eventMergeService` Re-linking (Issue #192 / PR #512) — 2 January 2027 (Antigravity)
+
+**State: merged into `main` (`64b00cf`, PR #512, closes `#192`). Not deployed.** First vertical slice of final Milestone 6 Epic `#172` (`VS-19`..`VS-20`) under Release `v1.0` (`3 · Expenses v1.0`). Ticked off `#192` in Epics `#172` & `#166`.
 
 - **GitHub Issue:** `#192` (*[P0][Expenses VS-19] Calendar Event `<EventExpensesSummary>` rollups, legacy ProgramExtras retirement & eventMergeService re-linking*, assigned to `abulhasanlakhani`, Milestone `3 · Expenses v1.0 — Suppliers, Budgets, Reports, ZIP Backups & Go-Live`, labels `task`, `area:website`, `area:calendar`, `area:functions`, `priority:p0-active-release`, `area:finance`).
 - **`/grill-me` Decisions Confirmed & Implemented:**
