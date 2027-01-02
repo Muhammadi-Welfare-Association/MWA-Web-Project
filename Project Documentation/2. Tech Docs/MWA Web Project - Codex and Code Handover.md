@@ -5,10 +5,11 @@
 
 ## Membership module test checklist (Issue #505, branch `claude/youthful-goodall-v4fdbm`) — 31 December 2026 (Claude Code cloud session)
 
-**State: documentation only. No test has been run, and no code, switch, rule or deployment changed.** A pull request to `main` awaits the owner's review; not merged.
+**State: documentation only. No test has been run, and no code, switch, rule or deployment changed.** The owner asked on 2 January 2027 for the cloud, GitHub and local copies to match, so PR #506 is set to merge into `main` once its checks pass.
 
 - **File:** `Project Documentation/4. Testing/Membership module test checklist.md` (new folder, allowed in `.gitignore`). It has the testing order, setup and switches, member and officer checks, access checks, what depends on real dates, and the sign-off steps. The owner also has a private editable copy; ticks made there do not update this file.
 - **Seen while preparing it, read only:** signed out, `/api/membership-info` on the live site returned the $140 fee, no joining fee, no benefits and the consent prompt off. The live switches themselves were not read; the last record (22 December) says they are off.
+- **Local copy:** the owner's documentation folder is the OneDrive checkout `C:\Users\sajja\OneDrive - SIZA Family\1. Professional\AI Apps\MWA`. A cloud session cannot reach it, because that computer runs Windows on ARM, so it must be updated there. Its branch and unsaved edits were not checked. Look at `git status` first, then `git pull --ff-only` on `main`; never reset or clean it. Documents kept out of Git by `.gitignore` stay local, because this repository is public.
 - **Next:** the owner will say when testing starts. Each test window, switch change and deployment needs separate approval.
 
 ## Aalim Q&A Board (Issue #509, branch `feature/509-aalim-board`) — 1 January 2027 (Claude Code)
