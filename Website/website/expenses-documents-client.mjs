@@ -355,3 +355,137 @@ export async function requestExpensesReportExport({
     sha256
   };
 }
+
+export async function fetchExpensesBackupJobs({ getIdToken, limit = 30 }) {
+  if (typeof getIdToken !== 'function') {
+    throw new Error('Sign in again to load backup history.');
+  }
+  const token = await getIdToken();
+  const response = await fetch(`/api/expenses/backups?limit=${encodeURIComponent(String(limit))}`, {
+    method: 'GET',
+    headers: {
+      Authorization: 'Bearer ' + token
+    }
+  });
+  let data = {};
+  try {
+    data = await response.json();
+  } catch {
+    data = {};
+  }
+  if (!response.ok) {
+    const err = new Error(data.error || 'Could not load backup jobs.');
+    err.status = response.status;
+    err.code = data.code || null;
+    throw err;
+  }
+  return data;
+}
+
+export async function runExpensesBackupJob({
+  getIdToken,
+  scopeType = 'financial_year',
+  financialYear = null,
+  dateFrom = null,
+  dateTo = null,
+  includeSuperseded = true,
+  includeDraftsWithdrawn = false,
+  idempotencyKey = ''
+}) {
+  if (typeof getIdToken !== 'function') {
+    throw new Error('Sign in again to run a backup job.');
+  }
+  const token = await getIdToken();
+  const headers = {
+    Authorization: 'Bearer ' + token,
+    'Content-Type': 'application/json'
+  };
+  if (idempotencyKey) headers['X-Idempotency-Key'] = String(idempotencyKey);
+
+  const response = await fetch('/api/expenses/backups', {
+    method: 'POST',
+    headers,
+    body: JSON.stringify({
+      scopeType,
+      financialYear,
+      dateFrom,
+      dateTo,
+      includeSuperseded,
+      includeDraftsWithdrawn,
+      idempotencyKey: idempotencyKey || null
+    })
+  });
+  let data = {};
+  try {
+    data = await response.json();
+  } catch {
+    data = {};
+  }
+  if (!response.ok) {
+    const err = new Error(data.error || 'Could not create R2 ZIP backup archive.');
+    err.status = response.status;
+    err.code = data.code || null;
+    throw err;
+  }
+  return data;
+}
+
+export async function downloadExpensesBackupZip({ getIdToken, jobId }) {
+  if (typeof getIdToken !== 'function') {
+    throw new Error('Sign in again to download backup archives.');
+  }
+  const token = await getIdToken();
+  const response = await fetch(`/api/expenses/backups/${encodeURIComponent(jobId)}/download`, {
+    method: 'GET',
+    headers: {
+      Authorization: 'Bearer ' + token
+    }
+  });
+  if (!response.ok) {
+    let data = {};
+    try {
+      data = await response.json();
+    } catch {
+      data = {};
+    }
+    const err = new Error(data.error || 'Could not download backup ZIP archive.');
+    err.status = response.status;
+    err.code = data.code || null;
+    throw err;
+  }
+  const blob = await response.blob();
+  const disposition = response.headers.get('Content-Disposition') || '';
+  const fnMatch = /filename="([^"]+)"/i.exec(disposition);
+  const fileName = fnMatch?.[1] || `MWA-Expenses-Backup-${jobId}.zip`;
+  const zipSha256 = response.headers.get('X-Expense-Sha256') || '';
+  const manifestSha256 = response.headers.get('X-Backup-Manifest-Sha256') || '';
+  return { blob, fileName, zipSha256, manifestSha256 };
+}
+
+export async function purgeExpiredExpensesBackups({ getIdToken }) {
+  if (typeof getIdToken !== 'function') {
+    throw new Error('Sign in again to clean up expired backups.');
+  }
+  const token = await getIdToken();
+  const response = await fetch('/api/expenses/backups/purge-expired', {
+    method: 'POST',
+    headers: {
+      Authorization: 'Bearer ' + token,
+      'Content-Type': 'application/json'
+    },
+    body: JSON.stringify({})
+  });
+  let data = {};
+  try {
+    data = await response.json();
+  } catch {
+    data = {};
+  }
+  if (!response.ok) {
+    const err = new Error(data.error || 'Could not purge expired backup archives.');
+    err.status = response.status;
+    err.code = data.code || null;
+    throw err;
+  }
+  return data;
+}

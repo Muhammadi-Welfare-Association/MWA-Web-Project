@@ -631,6 +631,12 @@ export const ACTIVITY_ACTION_LABELS = Object.freeze({
   'report.preset_created': 'OBA export preset created',
   'report.preset_updated': 'OBA export preset updated',
   'report.preset_archived': 'OBA export preset archived',
+  'backup.job_started': 'R2 ZIP backup started',
+  'backup.job_completed': 'R2 ZIP backup completed',
+  'backup.job_failed': 'R2 ZIP backup failed',
+  'backup.job_expired': 'Expired backup ZIP purged',
+  'backup.zip_downloaded': 'Backup ZIP archive downloaded',
+  'event.merged_relinked': 'Calendar event merged (expenses re-linked)',
   'payee.updated': 'Payee bank details updated',
   'payee.verified': 'Payee bank details verified',
   'payee.rejected': 'Payee bank details rejected',
@@ -1021,4 +1027,23 @@ export function canViewFilteredReports(principal) {
 
 export function canManageObaPresets(principal) {
   return Boolean(principal?.capabilities?.includes('settings.manage'));
+}
+
+export const BACKUP_JOB_STATE_META = Object.freeze({
+  queued: { label: 'Queued', tone: 'uat' },
+  running: { label: 'Building ZIP…', tone: 'uat' },
+  completed: { label: 'Ready to Download', tone: 'active' },
+  failed: { label: 'Failed', tone: 'suspended' },
+  expired: { label: 'Expired', tone: 'inactive' }
+});
+
+export function canManageBackups(principal) {
+  return Boolean(principal?.capabilities?.includes('backups.export'));
+}
+
+export function canViewBackupHistory(principal) {
+  return Boolean(
+    principal?.capabilities?.includes('backups.export') ||
+    principal?.capabilities?.includes('audit.read')
+  );
 }

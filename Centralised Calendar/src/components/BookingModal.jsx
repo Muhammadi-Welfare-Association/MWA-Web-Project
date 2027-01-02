@@ -153,6 +153,7 @@ export function BookingModalInner({
       .trim()
       .toLowerCase() === PROGRAM_TYPE_NAME ||
       isProgramType(departments, editing.departmentId));
+  const canAccessExpenses = !!isAdmin && !!adminSession?.canAccess('expenses') && !!editing;
   const [form, setForm] = useState(() => emptyForm(editing, initialDate, isAdmin, hijriOverrides));
   // Optional membership consent box (#282): public requests only, shown while switched on.
   const [consentPrompt, setConsentPrompt] = useState(false),
@@ -744,6 +745,7 @@ export function BookingModalInner({
       extras={extras}
       onManage={busy || locked ? undefined : setExtrasSection}
       canManageNiaz={canManageNiaz}
+      canAccessExpenses={canAccessExpenses}
       niazRefreshKey={niazRefreshKey}
     />
   );

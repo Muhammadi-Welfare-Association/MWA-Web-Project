@@ -1447,6 +1447,187 @@ async function loadCalendarEvents(db, { now = new Date() } = {}) {
   }
 }
 
+const EVENT_SUMMARY_PENDING_STATUSES = new Set([
+  'submitted',
+  'returned_for_correction',
+  'under_portfolio_review',
+  'pending_approval'
+]);
+const EVENT_SUMMARY_APPROVED_STATUSES = new Set([
+  'approved',
+  'payable',
+  'payment_initiated',
+  'partially_paid'
+]);
+const EVENT_SUMMARY_PAID_STATUSES = new Set(['paid', 'reconciled']);
+
+// Read-only Calendar Event Expenses Rollup (#192 / VS-19).
+// Returns integer-cents operational totals, counts, and active Event budget utilisation ONLY
+// (zero claimant PII, supplier details, or bank info). Scoped to the caller's Expenses RBAC.
+async function getEventExpensesSummary(db, actor, eventId, { env = process.env } = {}) {
+  if (!actor || !actor.email) {
+    throw httpError(403, 'Forbidden: unauthenticated', 'unauthenticated');
+  }
+  const cleanEventId = typeof eventId === 'string' ? eventId.trim() : '';
+  if (!cleanEventId || !/^[a-zA-Z0-9._:-]+$/.test(cleanEventId)) {
+    throw httpError(400, 'Invalid eventId.', 'invalid-event-id');
+  }
+
+  const canReadAll = canPerform(actor, CAPABILITIES.CLAIMS_READ_ALL).allowed;
+  const canReadPortfolio = canPerform(actor, CAPABILITIES.CLAIMS_READ_PORTFOLIO).allowed;
+  const canReadOwn = canPerform(actor, CAPABILITIES.CLAIMS_READ_OWN).allowed;
+
+  if (!canReadAll && !canReadPortfolio && !canReadOwn) {
+    throw httpError(403, 'Forbidden: missing-capability', 'missing-capability');
+  }
+
+  const scope = canReadAll ? 'all' : canReadPortfolio ? 'portfolio' : 'own';
+  const allowedPortfolios = new Set(Array.isArray(actor.portfolioIds) ? actor.portfolioIds : []);
+  const actorEmail = normalizeEmail(actor.email);
+
+  const [claimsSnap, prsSnap, budgetsSnap] = await Promise.all([
+    db.collection(expensesCollection('expenses', env)).where('eventId', '==', cleanEventId).get(),
+    db
+      .collection(expensesCollection('purchaseRequests', env))
+      .where('eventId', '==', cleanEventId)
+      .get(),
+    db.collection(expensesCollection('budgets', env)).where('eventId', '==', cleanEventId).get()
+  ]);
+
+  const inScope = (rec) => {
+    if (!rec) return false;
+    if (scope === 'all') return true;
+    if (scope === 'portfolio') {
+      return Boolean(rec.portfolioId && allowedPortfolios.has(rec.portfolioId));
+    }
+    return (
+      (actor.uid && rec.claimantUid === actor.uid) ||
+      (actorEmail && normalizeEmail(rec.claimantEmail) === actorEmail)
+    );
+  };
+
+  let pendingClaimCount = 0;
+  let pendingClaimCents = 0;
+  let committedPrCount = 0;
+  let committedPrCents = 0;
+  let approvedClaimCount = 0;
+  let approvedCents = 0;
+  let paidClaimCount = 0;
+  let paidCents = 0;
+  let reconciledClaimCount = 0;
+  let reconciledCents = 0;
+
+  claimsSnap.forEach((docSnap) => {
+    const claim = docSnap.data() || {};
+    if (!inScope(claim)) return;
+    const amt = Math.max(0, Number(claim.totalAmountCents || 0));
+    if (EVENT_SUMMARY_PENDING_STATUSES.has(claim.status)) {
+      pendingClaimCount += 1;
+      pendingClaimCents += amt;
+    } else if (EVENT_SUMMARY_APPROVED_STATUSES.has(claim.status)) {
+      approvedClaimCount += 1;
+      approvedCents += amt;
+    } else if (EVENT_SUMMARY_PAID_STATUSES.has(claim.status)) {
+      paidClaimCount += 1;
+      paidCents += amt;
+      if (claim.status === 'reconciled') {
+        reconciledClaimCount += 1;
+        reconciledCents += Math.max(0, Number(claim.reconciledAmountCents || amt));
+      }
+    }
+  });
+
+  prsSnap.forEach((docSnap) => {
+    const pr = docSnap.data() || {};
+    if (pr.status !== 'approved' || pr.convertedExpenseId) return;
+    if (scope === 'all') {
+      // included
+    } else if (scope === 'portfolio') {
+      if (!pr.portfolioId || !allowedPortfolios.has(pr.portfolioId)) return;
+    } else {
+      const sameUser =
+        (actor.uid && pr.requesterUid === actor.uid) ||
+        (actorEmail && normalizeEmail(pr.requesterEmail) === actorEmail);
+      if (!sameUser) return;
+    }
+    committedPrCount += 1;
+    committedPrCents += Math.max(0, Number(pr.estimatedAmountCents || 0));
+  });
+
+  const committedCents = pendingClaimCents + committedPrCents;
+  const totalClaimCount = pendingClaimCount + approvedClaimCount + paidClaimCount;
+  const totalUtilisedCents = committedCents + approvedCents + paidCents;
+
+  let activeBudget = null;
+  if (scope === 'all' || scope === 'portfolio') {
+    const candidates = [];
+    budgetsSnap.forEach((docSnap) => {
+      const b = { id: docSnap.id, ...docSnap.data() };
+      if (b.scope !== 'event' || b.status !== 'active') return;
+      if (scope === 'portfolio' && (!b.portfolioId || !allowedPortfolios.has(b.portfolioId))) {
+        return;
+      }
+      candidates.push(b);
+    });
+    candidates.sort((a, b) =>
+      String(b.financialYear || '').localeCompare(String(a.financialYear || ''))
+    );
+    if (candidates.length > 0) {
+      const b = candidates[0];
+      const allocatedAmountCents = Math.max(0, Number(b.allocatedAmountCents || 0));
+      const remainingCents = allocatedAmountCents - totalUtilisedCents;
+      const utilisationPct =
+        allocatedAmountCents > 0
+          ? Math.round((totalUtilisedCents / allocatedAmountCents) * 1000) / 10
+          : totalUtilisedCents > 0
+            ? 100
+            : 0;
+      const alertLevel =
+        totalUtilisedCents > allocatedAmountCents && totalUtilisedCents > 0
+          ? 'over'
+          : utilisationPct >= 80
+            ? 'warning'
+            : 'healthy';
+      activeBudget = {
+        id: b.id,
+        financialYear: b.financialYear || '',
+        allocatedAmountCents,
+        totalUtilisedCents,
+        remainingCents,
+        utilisationPct,
+        alertLevel
+      };
+    }
+  }
+
+  return {
+    eventId: cleanEventId,
+    scope,
+    counts: {
+      totalClaims: totalClaimCount,
+      pendingClaims: pendingClaimCount,
+      committedPurchaseRequests: committedPrCount,
+      approvedClaims: approvedClaimCount,
+      paidClaims: paidClaimCount,
+      reconciledClaims: reconciledClaimCount
+    },
+    totals: {
+      pendingClaimCents,
+      committedPrCents,
+      committedCents,
+      approvedCents,
+      paidCents,
+      reconciledCents,
+      totalUtilisedCents
+    },
+    activeBudget,
+    capabilities: {
+      canViewReports: canPerform(actor, CAPABILITIES.REPORTS_READ_FILTERED).allowed,
+      canSubmit: canPerform(actor, CAPABILITIES.CLAIMS_SUBMIT).allowed
+    }
+  };
+}
+
 module.exports = {
   EXPENSE_CATEGORIES,
   computeGst10Cents,
@@ -1457,5 +1638,6 @@ module.exports = {
   listClaims,
   getClaimDetail,
   getOverviewSummary,
-  loadCalendarEvents
+  loadCalendarEvents,
+  getEventExpensesSummary
 };

@@ -8,6 +8,7 @@ import { fileURLToPath } from 'node:url';
 import React from 'react';
 import { renderToStaticMarkup } from 'react-dom/server';
 import {
+  BACKUP_JOB_STATE_META,
   BANK_IMPORT_STATUS_META,
   BANK_PRESET_META,
   BANK_RECONCILIATION_SUBVIEWS,
@@ -18,8 +19,10 @@ import {
   WORKSPACE_TABS,
   canGenerateUnmaskedTransferStatement,
   canInitiatePayments,
+  canManageBackups,
   canManageBankReconciliation,
   canManageObaPresets,
+  canViewBackupHistory,
   canViewBankReconciliation,
   canViewFilteredReports,
   computeGst10Cents,
@@ -60,6 +63,7 @@ const output = await build({
       export { default as ExpensesPurchaseRequests } from './website/ExpensesPurchaseRequests.jsx';
       export { default as ExpensesBudgets } from './website/ExpensesBudgets.jsx';
       export { default as ExpensesReports } from './website/ExpensesReports.jsx';
+      export { default as ExpensesBackups } from './website/ExpensesBackups.jsx';
       export { default as ExpensesTransferStatementModal } from './website/ExpensesTransferStatementModal.jsx';
       export { default as ExpensesNewClaimForm } from './website/ExpensesNewClaimForm.jsx';
       export { default as ExpensesClaimsList } from './website/ExpensesClaimsList.jsx';
@@ -133,6 +137,7 @@ const {
   ExpensesPurchaseRequests,
   ExpensesBudgets,
   ExpensesReports,
+  ExpensesBackups,
   ExpensesTransferStatementModal,
   ExpensesNewClaimForm,
   ExpensesClaimsList,
@@ -1440,4 +1445,106 @@ test('VS-17 ExpensesReports SSR renders Treasurer, Auditor, and SoD-only Super A
     })
   );
   assert.match(superHtml, /does not include operational report access/);
+});
+
+test('VS-18 ExpensesBackups SSR renders Treasurer, Super Admin, Auditor (read-only), and Volunteer (hidden) views cleanly + all 11 Brief §4 tabs live', () => {
+  const noopToken = async () => 'tok';
+
+  // Milestone 5 complete: all 11 Brief §4 tabs are now live!
+  assert.equal(WORKSPACE_TABS.length, 11);
+  assert.ok(
+    WORKSPACE_TABS.every((t) => t.live === true),
+    'All 11 Brief §4 workspace tabs should be live in VS-18'
+  );
+  assert.equal(BACKUP_JOB_STATE_META.completed.label, 'Ready to Download');
+  assert.equal(formatActivityActionLabel('backup.zip_downloaded'), 'Backup ZIP archive downloaded');
+
+  const trPrincipal = {
+    roles: ['treasurer'],
+    capabilities: ['backups.export', 'audit.read', 'settings.manage']
+  };
+  const superPrincipal = {
+    roles: ['super_admin'],
+    capabilities: ['backups.export', 'audit.read', 'settings.manage', 'roles.manage']
+  };
+  const audPrincipal = {
+    roles: ['auditor'],
+    capabilities: ['audit.read', 'claims.read_all']
+  };
+  const volPrincipal = {
+    roles: ['volunteer'],
+    capabilities: ['claims.submit', 'claims.read_own']
+  };
+
+  assert.equal(canManageBackups(trPrincipal), true);
+  assert.equal(canManageBackups(superPrincipal), true);
+  assert.equal(canManageBackups(audPrincipal), false);
+  assert.equal(canViewBackupHistory(audPrincipal), true);
+  assert.equal(canViewBackupHistory(volPrincipal), false);
+
+  const sampleBackupData = {
+    expiryDays: 7,
+    availableFinancialYears: ['FY2026-27'],
+    items: [
+      {
+        id: 'BKP-20261226-ABC123',
+        state: 'completed',
+        rawState: 'completed',
+        scopeLabel: 'FY2026-27',
+        requestedByEmail: 'admin@muhammadiwelfare.org.au',
+        fileName: 'MWA-Expenses-Backup-FY2026-27-BKP-20261226-ABC123.zip',
+        zipSizeBytes: 204800,
+        manifestSha256: 'abcdef1234567890abcdef1234567890abcdef1234567890abcdef1234567890',
+        claimCount: 4,
+        fileCount: 7,
+        verifiedCount: 7,
+        mismatchCount: 0,
+        missingCount: 0,
+        downloadable: true,
+        createdAt: '2026-12-26T02:00:00.000Z',
+        expiresAt: '2027-01-02T02:00:00.000Z'
+      }
+    ]
+  };
+
+  // Super Admin sees full launcher & Download ZIP button
+  const superHtml = renderToStaticMarkup(
+    React.createElement(ExpensesBackups, {
+      getIdToken: noopToken,
+      principal: superPrincipal,
+      initialData: sampleBackupData
+    })
+  );
+  assert.match(superHtml, /R2 Evidence ZIP Backups/);
+  assert.match(superHtml, /Build R2 ZIP Backup/);
+  assert.match(superHtml, /Download ZIP/);
+  assert.match(superHtml, /7\/7 verified/);
+  assert.match(superHtml, /manifest abcdef1234/);
+
+  // Auditor sees read-only job history without launcher or Download ZIP
+  const audHtml = renderToStaticMarkup(
+    React.createElement(ExpensesBackups, {
+      getIdToken: noopToken,
+      principal: audPrincipal,
+      initialData: sampleBackupData
+    })
+  );
+  assert.match(audHtml, /Read-Only Backup History/);
+  assert.match(audHtml, /BKP-20261226-ABC123/);
+  assert.doesNotMatch(audHtml, /Build R2 ZIP Backup/);
+  assert.doesNotMatch(audHtml, /Download ZIP/);
+
+  // Volunteer renders nothing
+  const volHtml = renderToStaticMarkup(
+    React.createElement(ExpensesBackups, {
+      getIdToken: noopToken,
+      principal: volPrincipal,
+      initialData: sampleBackupData
+    })
+  );
+  assert.equal(
+    formatActivityActionLabel('event.merged_relinked'),
+    'Calendar event merged (expenses re-linked)'
+  );
+  assert.equal(volHtml, '');
 });
